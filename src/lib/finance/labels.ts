@@ -104,6 +104,7 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
 };
 
 const EXEMPT_RF_TYPES = new Set<RfType>(['LCI', 'LCA', 'CRI', 'CRA', 'DEBENTURE_INCENTIVADA']);
+const SAFE_RF_TYPES = new Set<RfType>(['CDB', 'LCI', 'LCA', 'TESOURO']);
 const DAY_15_ANNIVERSARY_RF_TYPES = new Set<RfType>([
 	'TESOURO',
 	'CRI',
@@ -124,6 +125,14 @@ export interface ResolvedAnniversaryConfig {
  */
 export function defaultTaxRegimeForRfType(rfType: RfType): TaxRegime {
 	return EXEMPT_RF_TYPES.has(rfType) ? 'EXEMPT' : 'REGRESSIVE_RF';
+}
+
+/**
+ * Return true if the asset is backed by Sovereign (Tesouro) or FGC-protected
+ * instruments (CDB, LCI, LCA).
+ */
+export function isProtectedAsset(assetClass: AssetClass, rfType: RfType | null): boolean {
+	return assetClass === 'RENDA_FIXA' && rfType !== null && SAFE_RF_TYPES.has(rfType);
 }
 
 /**

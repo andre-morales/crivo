@@ -120,6 +120,13 @@ export interface SerializedDashboardSummary {
 	xirrCurveNetFormatted: string | null;
 	xirrCurveNetSign: number | null;
 	market: SerializedDashboardMarket | null;
+	safety: {
+		protectedShareFormatted: string | null;
+		protectedGrossFormatted: string;
+		unprotectedGrossFormatted: string;
+		protectedAssetCount: number;
+		unprotectedAssetCount: number;
+	};
 	byAssetClass: SerializedAllocationSlice[];
 	byIndexer: SerializedAllocationSlice[];
 	byMaturity: SerializedAllocationSlice[];
@@ -191,6 +198,7 @@ export function getPortfolioDashboard(
 			snapshots.push({
 				assetId: asset.id,
 				assetClass: asset.assetClass,
+				rfType: asset.rfType,
 				indexer: terms.indexer,
 				maturityDate: terms.maturityDate,
 				isOpen,
@@ -324,6 +332,15 @@ function serializeDashboardSummary(
 		xirrCurveNetFormatted: summary.xirrCurveNet ? formatPercent(summary.xirrCurveNet) : null,
 		xirrCurveNetSign: summary.xirrCurveNet ? decimalSign(summary.xirrCurveNet) : null,
 		market: summary.market ? serializeDashboardMarket(summary.market) : null,
+		safety: {
+			protectedShareFormatted: summary.safety.protectedShare
+				? formatPercent(summary.safety.protectedShare, 1)
+				: null,
+			protectedGrossFormatted: formatBRL(summary.safety.protectedGrossValue),
+			unprotectedGrossFormatted: formatBRL(summary.safety.unprotectedGrossValue),
+			protectedAssetCount: summary.safety.protectedAssetCount,
+			unprotectedAssetCount: summary.safety.unprotectedAssetCount
+		},
 		byAssetClass: serializeSlices(summary.byAssetClass, ASSET_CLASS_LABELS),
 		byIndexer: serializeSlices(summary.byIndexer, INDEXER_LABELS),
 		byMaturity: serializeSlices(summary.byMaturity, MATURITY_BUCKET_LABELS),

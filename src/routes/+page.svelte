@@ -269,6 +269,33 @@
 				</span>
 			{/if}
 		</article>
+
+		<article class="card kpi">
+			<span class="kpi__label">
+				Segurança da Carteira
+				<HelpTooltip label="Como é calculada a Segurança da Carteira">
+					Percentual do patrimônio na curva alocado em títulos soberanos ou protegidos pelo FGC
+					(Tesouro, CDB, LCI e LCA). CRI, CRA, Debêntures e demais classes são contabilizados como
+					não protegidos.
+					<br /><br />
+					Cálculo simplificado por tipo de ativo (não verifica o teto por emissor do FGC).
+				</HelpTooltip>
+			</span>
+			{#if d.safety.protectedShareFormatted}
+				<strong class="kpi__value num">{d.safety.protectedShareFormatted}</strong>
+				<span class="kpi__sub muted">
+					Protegido: <span class="num">{d.safety.protectedGrossFormatted}</span>
+					({d.safety.protectedAssetCount})
+				</span>
+				<span class="kpi__sub muted">
+					Outros: <span class="num">{d.safety.unprotectedGrossFormatted}</span>
+					({d.safety.unprotectedAssetCount})
+				</span>
+			{:else}
+				<strong class="kpi__value muted">—</strong>
+				<span class="kpi__sub muted">Nenhuma posição em aberto.</span>
+			{/if}
+		</article>
 	</section>
 
 	<!-- Allocation Breakdowns -->
@@ -430,7 +457,7 @@
 
 	.kpi-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
 		gap: 0.9rem;
 		margin-bottom: 1.25rem;
 	}

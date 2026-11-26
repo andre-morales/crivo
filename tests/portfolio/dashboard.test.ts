@@ -37,6 +37,7 @@ describe('getPortfolioDashboard integration', () => {
 		expect(dashboard.openPositionCount).toBe(0);
 		expect(dashboard.curveGrossFormatted).toContain('0,00');
 		expect(dashboard.market).toBeNull();
+		expect(dashboard.safety.protectedShareFormatted).toBeNull();
 		expect(dashboard.openPositions).toEqual([]);
 	});
 
@@ -167,7 +168,10 @@ describe('getPortfolioDashboard integration', () => {
 		expect(dashboard.openPositions[0].name).toBe('CRA JBS 2030');
 		expect(dashboard.openPositions[1].name).toBe('CDB Pré 12%');
 
-		// Breakdowns
+		// Breakdowns & safety
+		expect(dashboard.safety.protectedAssetCount).toBe(1);
+		expect(dashboard.safety.unprotectedAssetCount).toBe(1);
+		expect(dashboard.safety.protectedShareFormatted).not.toBeNull();
 		expect(dashboard.byAssetClass).toHaveLength(1);
 		expect(dashboard.byIndexer).toHaveLength(2);
 		expect(dashboard.byMaturity).toHaveLength(2);

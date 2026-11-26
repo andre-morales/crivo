@@ -6,16 +6,17 @@
  * by asset class, indexer, and maturity bucket.
  */
 import type Decimal from 'decimal.js';
-import type { AssetClass, Indexer } from '#lib/server/db/schema';
+import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import { calendarDaysBetween } from '#lib/utils/date';
 import { sum, ZERO } from './decimal';
-import { MATURITY_BUCKETS, type MaturityBucket } from './labels';
+import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from './labels';
 import type { LedgerTransaction } from './ledger';
 import { buildLedgerCashFlows, calculateXirr, type CashFlow } from './xirr';
 
 export interface PortfolioAssetSnapshot {
 	assetId: number;
 	assetClass: AssetClass;
+	rfType: RfType | null;
 	indexer: Indexer | null;
 	maturityDate: string | null;
 	isOpen: boolean;
@@ -63,6 +64,14 @@ export interface ConsolidatedMarketSummary {
 	openPositionCount: number;
 }
 
+export interface PortfolioSafetySummary {
+	protectedGrossValue: Decimal;
+	unprotectedGrossValue: Decimal;
+	protectedShare: Decimal | null;
+	protectedAssetCount: number;
+	unprotectedAssetCount: number;
+}
+
 export interface ConsolidatedPortfolioSummary {
 	asOfDate: string;
 	totalAssetCount: number;
@@ -85,6 +94,7 @@ export interface ConsolidatedPortfolioSummary {
 	xirrCurveGross: Decimal | null;
 	xirrCurveNet: Decimal | null;
 	market: ConsolidatedMarketSummary | null;
+	safety: PortfolioSafetySummary;
 	byAssetClass: Array<AllocationSlice<AssetClass>>;
 	byIndexer: Array<AllocationSlice<Indexer>>;
 	byMaturity: Array<AllocationSlice<MaturityBucket>>;
@@ -138,6 +148,7 @@ export function aggregatePortfolio(
 	});
 
 	const positiveOpenPositions = openPositions.filter((pos) => pos.curveGrossValue.gt(ZERO));
+	const safety = buildSafetySummary(positiveOpenPositions);
 	const byAssetClass = buildGroupedSlices(positiveOpenPositions, (pos) => pos.assetClass);
 	const byIndexer = buildGroupedSlices(
 		positiveOpenPositions.filter((pos): pos is PortfolioAssetSnapshot & { indexer: Indexer } =>
@@ -176,9 +187,42 @@ export function aggregatePortfolio(
 		xirrCurveGross,
 		xirrCurveNet,
 		market,
+		safety,
 		byAssetClass,
 		byIndexer,
 		byMaturity
+	};
+}
+
+/**
+ * Aggregate open portfolio value into protected (Tesouro/CDB/LCI/LCA) vs. unprotected
+ * instruments.
+ */
+function buildSafetySummary(
+	openPositions: readonly PortfolioAssetSnapshot[]
+): PortfolioSafetySummary {
+	let protectedGrossValue = ZERO;
+	let unprotectedGrossValue = ZERO;
+	let protectedAssetCount = 0;
+	let unprotectedAssetCount = 0;
+
+	for (const pos of openPositions) {
+		if (isProtectedAsset(pos.assetClass, pos.rfType)) {
+			protectedGrossValue = protectedGrossValue.plus(pos.curveGrossValue);
+			protectedAssetCount += 1;
+		} else {
+			unprotectedGrossValue = unprotectedGrossValue.plus(pos.curveGrossValue);
+			unprotectedAssetCount += 1;
+		}
+	}
+
+	const totalGross = protectedGrossValue.plus(unprotectedGrossValue);
+	return {
+		protectedGrossValue,
+		unprotectedGrossValue,
+		protectedShare: totalGross.gt(ZERO) ? protectedGrossValue.div(totalGross) : null,
+		protectedAssetCount,
+		unprotectedAssetCount
 	};
 }
 

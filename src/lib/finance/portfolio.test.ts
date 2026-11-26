@@ -11,6 +11,9 @@ describe('aggregatePortfolio', () => {
 		expect(summary.curveGrossValue.isZero()).toBe(true);
 		expect(summary.xirrCurveGross).toBeNull();
 		expect(summary.market).toBeNull();
+		expect(summary.safety.protectedShare).toBeNull();
+		expect(summary.safety.protectedAssetCount).toBe(0);
+		expect(summary.safety.unprotectedAssetCount).toBe(0);
 		expect(summary.byAssetClass).toEqual([]);
 		expect(summary.byIndexer).toEqual([]);
 		expect(summary.byMaturity).toEqual([]);
@@ -21,6 +24,7 @@ describe('aggregatePortfolio', () => {
 			{
 				assetId: 1,
 				assetClass: 'RENDA_FIXA',
+				rfType: 'CDB',
 				indexer: 'PRE',
 				maturityDate: '2026-06-01', // UP_TO_1Y from 2026-01-01
 				isOpen: true,
@@ -46,6 +50,7 @@ describe('aggregatePortfolio', () => {
 			{
 				assetId: 2,
 				assetClass: 'RENDA_FIXA',
+				rfType: 'CRA',
 				indexer: 'IPCA_PLUS',
 				maturityDate: '2030-01-01', // 3Y_TO_5Y (1461 days)
 				isOpen: true,
@@ -90,6 +95,13 @@ describe('aggregatePortfolio', () => {
 		expect(summary.market!.grossValue.toFixed(2)).toBe('28000.00');
 		expect(summary.market!.deltaVsCurveGross.toFixed(2)).toBe('300.00');
 
+		// Safety: CDB (11,200) protected vs CRA (16,500) unprotected -> 11200 / 27700
+		expect(summary.safety.protectedAssetCount).toBe(1);
+		expect(summary.safety.unprotectedAssetCount).toBe(1);
+		expect(summary.safety.protectedGrossValue.toFixed(2)).toBe('11200.00');
+		expect(summary.safety.unprotectedGrossValue.toFixed(2)).toBe('16500.00');
+		expect(summary.safety.protectedShare?.toFixed(4)).toBe(d('11200').div('27700').toFixed(4));
+
 		// Breakdowns
 		expect(summary.byAssetClass).toHaveLength(1);
 		expect(summary.byAssetClass[0].share.toFixed(4)).toBe('1.0000');
@@ -103,6 +115,7 @@ describe('aggregatePortfolio', () => {
 			{
 				assetId: 1,
 				assetClass: 'RENDA_FIXA',
+				rfType: 'CDB',
 				indexer: 'PRE',
 				maturityDate: '2025-12-01',
 				isOpen: false,
@@ -140,6 +153,7 @@ describe('aggregatePortfolio', () => {
 		const mk = (id: number, maturityDate: string | null): PortfolioAssetSnapshot => ({
 			assetId: id,
 			assetClass: 'RENDA_FIXA',
+			rfType: 'LCI',
 			indexer: 'CDI_PCT',
 			maturityDate,
 			isOpen: true,
