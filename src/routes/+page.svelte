@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AllocationCard from '#lib/components/AllocationCard.svelte';
+	import AllocationPieCard from '#lib/components/AllocationPieCard.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import { RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
@@ -274,7 +275,7 @@
 	{#if d.openPositionCount > 0}
 		<section class="alloc-grid">
 			<AllocationCard title="Alocação por Classe" items={d.byAssetClass} />
-			<AllocationCard title="Alocação por Indexador" subtitle="Renda Fixa" items={d.byIndexer} />
+			<AllocationPieCard title="Alocação por Indexador" subtitle="Renda Fixa" items={d.byIndexer} />
 			<AllocationCard title="Alocação por Vencimento" subtitle="Renda Fixa" items={d.byMaturity} />
 		</section>
 	{/if}
