@@ -35,21 +35,21 @@
 		issueDate: data.terms.issueDate,
 		maturityDate: data.terms.maturityDate
 	});
-	let metaDetails = $derived(
+	let metaItems = $derived(
 		[
-			TAX_REGIME_LABELS[data.asset.taxRegime],
+			data.asset.brokerName ? { label: 'Corretora', value: data.asset.brokerName } : null,
+			{ label: 'Regime', value: TAX_REGIME_LABELS[data.asset.taxRegime] },
+			data.asset.ticker ? { label: 'Código', value: data.asset.ticker } : null,
+			data.asset.issuer ? { label: 'Emissor', value: data.asset.issuer } : null,
 			...(data.terms.indexer === 'IPCA_PLUS'
 				? [
 						data.terms.effectiveAnniversaryLabel
-							? `Aniversário: ${data.terms.effectiveAnniversaryLabel}`
+							? { label: 'Aniversário', value: data.terms.effectiveAnniversaryLabel }
 							: null,
-						`Defasagem: ${data.terms.indexLagMonths} mês(es)`
+						{ label: 'Defasagem', value: `${data.terms.indexLagMonths} mês(es)` }
 					]
-				: []),
-			data.asset.ticker,
-			data.asset.issuer,
-			data.asset.notes
-		].filter(Boolean)
+				: [])
+		].filter((item): item is { label: string; value: string } => item !== null)
 	);
 </script>
 
@@ -65,17 +65,22 @@
 				<span class="badge">{RF_TYPE_LABELS[data.asset.rfType]}</span>
 			{/if}
 			<span class="badge badge--accent">{data.terms.rateFormatted}</span>
-			{#if data.asset.brokerName}
-				<span class="badge">{data.asset.brokerName}</span>
-			{/if}
 			{#if data.terms.maturityDate}
 				<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
 			{/if}
 		</div>
-		{#if metaDetails.length > 0}
-			<p class="muted meta-line">
-				{metaDetails.join(' · ')}
-			</p>
+		{#if metaItems.length > 0}
+			<dl class="meta-grid">
+				{#each metaItems as item (item.label)}
+					<div class="meta-item">
+						<dt>{item.label}</dt>
+						<dd>{item.value}</dd>
+					</div>
+				{/each}
+			</dl>
+		{/if}
+		{#if data.asset.notes}
+			<p class="muted meta-notes">{data.asset.notes}</p>
 		{/if}
 	</div>
 
@@ -597,9 +602,37 @@
 		gap: 0.4rem;
 	}
 
-	.meta-line {
-		margin: 0.45rem 0 0;
-		font-size: 0.9rem;
+	.meta-grid {
+		margin: 0.6rem 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem 1.25rem;
+		font-size: 0.86rem;
+	}
+
+	.meta-item {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+	}
+
+	.meta-item dt {
+		color: var(--text-muted);
+	}
+
+	.meta-item dt::after {
+		content: ':';
+	}
+
+	.meta-item dd {
+		margin: 0;
+		font-weight: 500;
+		color: var(--text);
+	}
+
+	.meta-notes {
+		margin: 0.35rem 0 0;
+		font-size: 0.86rem;
 	}
 
 	.head-controls {

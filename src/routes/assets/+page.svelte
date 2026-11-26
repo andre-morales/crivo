@@ -57,6 +57,11 @@
 
 	{#if data.assets.length > 0}
 		<section class="card">
+			<p class="table-legend">
+				<span class="estimated-value num">~</span> Valores em âmbar, se presentes, usam estimativa
+				para dias sem taxa oficial do BCB —
+				<a href="/settings" class="inline-link">sincronizar em Configurações</a>.
+			</p>
 			<div class="table-wrap">
 				<table class="table">
 					<thead>
@@ -65,9 +70,10 @@
 							<th>Tipo / Taxa</th>
 							<th>Vencimento</th>
 							<th class="num-right">Principal Restante</th>
-							<th class="num-right">Curva (Bruto / Líq.)</th>
-							<th class="num-right">Mercado (Bruto / Líq.)</th>
-							<th class="num-right">Lucro Total (Curva)</th>
+							<th class="num-right">Curva</th>
+							<th class="num-right">Mercado</th>
+							<th class="num-right">Lucro na Curva</th>
+							<th>Corretora</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -77,9 +83,9 @@
 									<a href="/assets/{item.id}" class="asset-link">
 										<strong>{item.name}</strong>
 									</a>
-									{#if item.brokerName || item.ticker || item.issuer}
+									{#if item.ticker || item.issuer}
 										<div class="sub muted">
-											{[item.brokerName, item.ticker, item.issuer].filter(Boolean).join(' · ')}
+											{[item.ticker, item.issuer].filter(Boolean).join(' · ')}
 										</div>
 									{/if}
 								</td>
@@ -96,11 +102,10 @@
 								</td>
 								<td class="num num-right">{item.remainingCostBasisFormatted}</td>
 								<td class="num num-right">
-									<div>{item.curveValueFormatted}</div>
+									<div class:estimated-value={item.isEstimated}>
+										{#if item.isEstimated}~{/if}{item.curveValueFormatted}
+									</div>
 									<div class="sub muted">Líq.: {item.netCurveValueFormatted}</div>
-									{#if item.isEstimated}
-										<span class="badge badge--warning">Estimado</span>
-									{/if}
 								</td>
 								<td class="num num-right">
 									{#if item.marketValueFormatted}
@@ -130,6 +135,7 @@
 										Líq.: {item.netTotalReturnCurveFormatted}
 									</div>
 								</td>
+								<td class="muted">{item.brokerName ?? '—'}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -193,5 +199,21 @@
 		align-items: center;
 		gap: 0.35rem;
 		white-space: nowrap;
+	}
+
+	.table-legend {
+		margin: 0 0 0.75rem;
+		font-size: 0.84rem;
+		color: var(--text-muted);
+	}
+
+	.estimated-value {
+		color: var(--warning);
+		font-weight: 600;
+	}
+
+	.inline-link {
+		color: var(--accent);
+		text-decoration: underline;
 	}
 </style>
