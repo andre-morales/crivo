@@ -16,14 +16,14 @@ import {
 	assets,
 	brokers,
 	fixedIncomeTerms,
+	type Indexer,
+	type IndexName,
 	indexRates,
 	marketValuations,
 	projectionAssumptions,
-	transactions,
-	type Indexer,
-	type IndexName,
 	type RfType,
 	type TaxRegime,
+	transactions,
 	type TransactionType
 } from '#lib/server/db/schema';
 
@@ -206,7 +206,7 @@ export function loadMarketDataContext(db: CrivoDb): MarketDataContext {
 	for (const row of rateRows) {
 		if (row.indexName === 'CDI') cdi.set(row.date, row.value);
 		else if (row.indexName === 'SELIC') selic.set(row.date, row.value);
-		else if (row.indexName === 'IPCA') ipca.set(row.date, row.value);
+		else ipca.set(row.date, row.value);
 	}
 
 	const assumptionRows = db.select().from(projectionAssumptions).all();
@@ -227,7 +227,7 @@ export function loadMarketDataContext(db: CrivoDb): MarketDataContext {
 /**
  * Return -1, 0, or 1 representing the sign of a Decimal for UI styling.
  */
-function decimalSign(value: { isZero(): boolean; isNegative(): boolean }): number {
+function decimalSign(value: { isZero: () => boolean; isNegative: () => boolean }): number {
 	if (value.isZero()) return 0;
 	return value.isNegative() ? -1 : 1;
 }
@@ -333,7 +333,7 @@ function serializePositionSummary(
  */
 function formatEffectiveAnniversaryLabel(
 	config: ResolvedAnniversaryConfig,
-	assetTxs: readonly { type: TransactionType; date: string }[]
+	assetTxs: ReadonlyArray<{ type: TransactionType; date: string }>
 ): string {
 	switch (config.source) {
 		case 'MANUAL':

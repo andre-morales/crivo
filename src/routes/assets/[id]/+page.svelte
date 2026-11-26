@@ -1,26 +1,24 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
-	import {
-		RF_TYPE_LABELS,
-		TAX_REGIME_LABELS,
-		TRANSACTION_TYPE_LABELS,
-		type SupportedCurveIndexer
-	} from '#lib/finance/labels';
+	import { RF_TYPE_LABELS, TAX_REGIME_LABELS, TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
 	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let showEditAsset = $state(false);
-	let isEditOpen = $derived(showEditAsset || Boolean(form?.editError));
+	const isEditOpen = $derived(showEditAsset || Boolean(form?.editError));
 	let editingTx = $state<SerializedTransactionRow | null>(null);
+	let showDeleteDialog = $state(false);
+	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
 
-	let editInitial = $derived({
+	const editInitial = $derived({
 		name: data.asset.name,
 		ticker: data.asset.ticker,
 		brokerId: data.asset.brokerId,
@@ -28,14 +26,14 @@
 		taxRegime: data.asset.taxRegime,
 		issuer: data.asset.issuer,
 		notes: data.asset.notes,
-		indexer: data.terms.indexer as SupportedCurveIndexer,
+		indexer: data.terms.indexer,
 		ratePercentInput: data.terms.ratePercentInput,
 		indexLagMonths: data.terms.indexLagMonths,
 		anniversaryDay: data.terms.anniversaryDay,
 		issueDate: data.terms.issueDate,
 		maturityDate: data.terms.maturityDate
 	});
-	let metaItems = $derived(
+	const metaItems = $derived(
 		[
 			data.asset.brokerName ? { label: 'Corretora', value: data.asset.brokerName } : null,
 			{ label: 'Regime', value: TAX_REGIME_LABELS[data.asset.taxRegime] },
@@ -433,7 +431,7 @@
 									<th>Data</th>
 									<th class="num-right">PU</th>
 									<th>Obs.</th>
-									<th style="width: 1%"></th>
+									<th class="col-actions"></th>
 								</tr>
 							</thead>
 							<tbody>
@@ -504,7 +502,7 @@
 							<th class="num-right">Taxas</th>
 							<th>Taxa Lote</th>
 							<th>Obs.</th>
-							<th style="width: 1%"></th>
+							<th class="col-actions"></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -555,14 +553,12 @@
 
 	<!-- Danger zone -->
 	<section class="danger-row">
-		<form method="POST" action="?/deleteAsset">
+		<form bind:this={deleteAssetFormEl} method="POST" action="?/deleteAsset">
 			<button
 				class="btn btn--text btn--danger"
-				type="submit"
-				onclick={(e) => {
-					if (!confirm(`Remover "${data.asset.name}" e todos os seus lançamentos?`)) {
-						e.preventDefault();
-					}
+				type="button"
+				onclick={() => {
+					showDeleteDialog = true;
 				}}
 			>
 				Excluir ativo permanentemente
@@ -570,6 +566,22 @@
 		</form>
 	</section>
 </div>
+
+<ConfirmDialog
+	open={showDeleteDialog}
+	title="Excluir ativo"
+	confirmLabel="Excluir permanentemente"
+	danger
+	onCancel={() => {
+		showDeleteDialog = false;
+	}}
+	onConfirm={() => {
+		showDeleteDialog = false;
+		deleteAssetFormEl?.requestSubmit();
+	}}
+>
+	Remover <strong>{data.asset.name}</strong> e todos os seus lançamentos? Esta ação não pode ser desfeita.
+</ConfirmDialog>
 
 <style>
 	.breadcrumb {

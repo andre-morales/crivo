@@ -1,7 +1,7 @@
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
 import { calendarDaysBetween } from '#lib/utils/date';
-import { d, dOrZero, maxZero, sum, ZERO, type DecimalInput } from './decimal';
+import { d, type DecimalInput, dOrZero, maxZero, sum, ZERO } from './decimal';
 
 const IR_BRACKETS = [
 	{ maxDays: 180, rate: d('0.225') },

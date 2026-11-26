@@ -1,6 +1,6 @@
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
 import type { TransactionType } from '#lib/server/db/schema';
-import { d, dOrZero, maxZero, ZERO, type DecimalInput } from './decimal';
+import { d, type DecimalInput, dOrZero, maxZero, ZERO } from './decimal';
 
 export interface LedgerTransaction {
 	id: number;
@@ -96,7 +96,7 @@ export function sortTransactionsChronologically<
  */
 export function resolveDisposalQuantity(
 	tx: Pick<LedgerTransaction, 'id' | 'type' | 'quantity'>,
-	openLots: readonly Pick<OpenLot, 'quantity'>[]
+	openLots: ReadonlyArray<Pick<OpenLot, 'quantity'>>
 ): Decimal {
 	const isImplicitFullMaturity =
 		tx.type === 'MATURITY' && (tx.quantity === null || tx.quantity === undefined);
@@ -120,12 +120,12 @@ function consumeLotsFifo(openLots: OpenLot[], quantityToDispose: Decimal): Decim
 	let allocatedCost = ZERO;
 
 	while (remainingToSell.gt(ZERO)) {
-		const lot = openLots[0];
-		if (!lot) {
+		if (openLots.length === 0) {
 			throw new Error(
 				`Insufficient open quantity for disposal: short by ${remainingToSell.toFixed()}`
 			);
 		}
+		const lot = openLots[0];
 
 		if (remainingToSell.gte(lot.quantity)) {
 			// Consume entire lot without leaving rounding dust

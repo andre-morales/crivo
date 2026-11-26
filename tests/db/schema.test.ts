@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createDb, runMigrations, type DbConnection } from '#lib/server/db';
+import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import {
 	assets,
 	brokers,

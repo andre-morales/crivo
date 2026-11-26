@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
 import {
 	calculateFixedIncomeCurve,
@@ -7,8 +7,8 @@ import {
 	type IndexRateLookup,
 	type ProjectionAssumptionsInput
 } from './curve';
-import { d, ZERO, type DecimalInput } from './decimal';
-import { replayLotFifoLedger, type LedgerTransaction, type LotFifoResult } from './ledger';
+import { d, type DecimalInput, ZERO } from './decimal';
+import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from './ledger';
 import { estimatePositionTax, type PositionTaxSummary } from './tax';
 
 export interface MarketValuationSnapshot {
@@ -269,8 +269,8 @@ function mergeEvaluatedLots(
 
 	return ledger.openLots.map((lot) => {
 		const curveLot = curveByTxId.get(lot.txId);
-		const curveValue = curveLot ? curveLot.curveValue : ZERO;
-		const rate = curveLot ? curveLot.rate : ZERO;
+		const curveValue = curveLot?.curveValue ?? ZERO;
+		const rate = curveLot?.rate ?? ZERO;
 		const curveUnitPrice = lot.quantity.gt(ZERO) ? curveValue.div(lot.quantity) : ZERO;
 		const marketValue = marketUnitPrice ? lot.quantity.times(marketUnitPrice) : null;
 		const marketDeltaVsCurve = marketValue ? marketValue.minus(curveValue) : null;
@@ -294,8 +294,8 @@ function mergeEvaluatedLots(
 			netCurveValue: lotCurveTax.netValue,
 			marketValue,
 			marketDeltaVsCurve,
-			estimatedIrMarket: lotMarketTax ? lotMarketTax.estimatedIr : null,
-			netMarketValue: lotMarketTax ? lotMarketTax.netValue : null
+			estimatedIrMarket: lotMarketTax?.estimatedIr ?? null,
+			netMarketValue: lotMarketTax?.netValue ?? null
 		};
 	});
 }

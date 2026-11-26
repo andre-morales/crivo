@@ -3,8 +3,8 @@ import { HUNDRED, toStorageString, ZERO } from '#lib/finance/decimal';
 import {
 	defaultTaxRegimeForRfType,
 	RF_TRANSACTION_TYPES,
-	SUPPORTED_CURVE_INDEXERS,
 	type RfTransactionType,
+	SUPPORTED_CURVE_INDEXERS,
 	type SupportedCurveIndexer
 } from '#lib/finance/labels';
 import { replayLotFifoLedger } from '#lib/finance/ledger';
@@ -14,10 +14,10 @@ import {
 	fixedIncomeTerms,
 	marketValuations,
 	RF_TYPES,
-	TAX_REGIMES,
-	transactions,
 	type RfType,
-	type TaxRegime
+	TAX_REGIMES,
+	type TaxRegime,
+	transactions
 } from '#lib/server/db/schema';
 import {
 	getNonNegativeInt,
@@ -267,7 +267,7 @@ function parseRfTransactionForm(assetId: number, formData: FormData): ParsedRfTr
 	if ((type === 'BUY' || type === 'SELL') && (!quantity || quantity.lte(ZERO))) {
 		throw new Error('Informe uma quantidade positiva.');
 	}
-	if (quantity && quantity.lte(ZERO)) {
+	if (quantity?.lte(ZERO)) {
 		throw new Error('A quantidade deve ser maior que zero.');
 	}
 
@@ -277,8 +277,7 @@ function parseRfTransactionForm(assetId: number, formData: FormData): ParsedRfTr
 		throw new Error('Informe um valor bruto positivo.');
 	}
 
-	const derivedUnitPrice =
-		unitPrice ?? (quantity && quantity.gt(ZERO) ? grossAmount.div(quantity) : null);
+	const derivedUnitPrice = unitPrice ?? (quantity?.gt(ZERO) ? grossAmount.div(quantity) : null);
 
 	const contractedRateStorage =
 		type === 'BUY' && contractedRatePct ? toStorageString(contractedRatePct.div(HUNDRED), 8) : null;

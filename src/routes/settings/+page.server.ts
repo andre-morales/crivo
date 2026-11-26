@@ -2,8 +2,9 @@ import { fail } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
 import { d, HUNDRED, toStorageString } from '#lib/finance/decimal';
 import { getDb } from '#lib/server/db';
-import { brokers, INDEX_NAMES, projectionAssumptions, type IndexName } from '#lib/server/db/schema';
+import { brokers, INDEX_NAMES, type IndexName, projectionAssumptions } from '#lib/server/db/schema';
 import { getIndexSyncStatus } from '#lib/server/bcb/sync';
+import { getOptionalString, getTrimmedString } from '#lib/server/forms';
 import type { Actions, PageServerLoad } from './$types';
 
 const DEFAULT_ASSUMPTIONS: Record<IndexName, string> = {
@@ -43,8 +44,8 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	addBroker: async ({ request }) => {
 		const formData = await request.formData();
-		const name = String(formData.get('name') ?? '').trim();
-		const notes = String(formData.get('notes') ?? '').trim() || null;
+		const name = getTrimmedString(formData, 'name');
+		const notes = getOptionalString(formData, 'notes');
 
 		if (!name) {
 			return fail(400, { brokerError: 'Informe o nome da corretora.' });
@@ -79,9 +80,7 @@ export const actions: Actions = {
 
 		const parsed: Array<{ indexName: IndexName; annualRate: string }> = [];
 		for (const indexName of INDEX_NAMES) {
-			const raw = String(formData.get(indexName) ?? '')
-				.trim()
-				.replace(',', '.');
+			const raw = getTrimmedString(formData, indexName).replace(',', '.');
 			if (!raw) {
 				return fail(400, { assumptionError: `Informe uma taxa válida para ${indexName}.` });
 			}

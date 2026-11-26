@@ -8,8 +8,8 @@
 		RF_TYPE_LABELS,
 		RF_TYPE_OPTIONS,
 		SUPPORTED_CURVE_INDEXERS,
-		TAX_REGIME_LABELS,
-		type SupportedCurveIndexer
+		type SupportedCurveIndexer,
+		TAX_REGIME_LABELS
 	} from '#lib/finance/labels';
 	import type { RfType, TaxRegime } from '#lib/server/db/schema';
 
@@ -29,7 +29,7 @@
 		maturityDate: string | null;
 	}
 
-	let {
+	const {
 		action,
 		submitLabel,
 		brokers,
@@ -57,27 +57,24 @@
 	);
 	let indexLagMonths = $derived<number>(initial?.indexLagMonths ?? 0);
 
-	let rateLabel = $derived(
-		indexer === 'CDI_PCT'
-			? 'Taxa (% do CDI)'
-			: indexer === 'IPCA_PLUS'
-				? 'Spread real (% a.a.)'
-				: indexer === 'CDI_PLUS' || indexer === 'SELIC_PLUS'
-					? 'Spread (% a.a.)'
-					: 'Taxa prefixada (% a.a.)'
-	);
+	const RATE_LABEL_BY_INDEXER: Record<SupportedCurveIndexer, string> = {
+		CDI_PCT: 'Taxa (% do CDI)',
+		CDI_PLUS: 'Spread (% a.a.)',
+		SELIC_PLUS: 'Spread (% a.a.)',
+		IPCA_PLUS: 'Spread real (% a.a.)',
+		PRE: 'Taxa prefixada (% a.a.)'
+	};
 
-	let ratePlaceholder = $derived(
-		indexer === 'CDI_PCT'
-			? 'Ex: 110'
-			: indexer === 'IPCA_PLUS'
-				? 'Ex: 6,50'
-				: indexer === 'CDI_PLUS'
-					? 'Ex: 2,00'
-					: indexer === 'SELIC_PLUS'
-						? 'Ex: 0,15'
-						: 'Ex: 12,50'
-	);
+	const RATE_PLACEHOLDER_BY_INDEXER: Record<SupportedCurveIndexer, string> = {
+		CDI_PCT: 'Ex: 110',
+		CDI_PLUS: 'Ex: 2,00',
+		SELIC_PLUS: 'Ex: 0,15',
+		IPCA_PLUS: 'Ex: 6,50',
+		PRE: 'Ex: 12,50'
+	};
+
+	const rateLabel = $derived(RATE_LABEL_BY_INDEXER[indexer]);
+	const ratePlaceholder = $derived(RATE_PLACEHOLDER_BY_INDEXER[indexer]);
 
 	/**
 	 * Update default tax regime whenever the Renda Fixa type changes.
@@ -126,7 +123,9 @@
 				class="input"
 				name="rfType"
 				value={rfType}
-				onchange={(e) => handleRfTypeChange(e.currentTarget.value as RfType)}
+				onchange={(e) => {
+					handleRfTypeChange(e.currentTarget.value as RfType);
+				}}
 			>
 				{#each RF_TYPE_OPTIONS as typeOption (typeOption)}
 					<option value={typeOption}>{RF_TYPE_LABELS[typeOption]}</option>

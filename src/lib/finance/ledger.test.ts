@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roundMoney } from './decimal';
-import { replayLotFifoLedger, type LedgerTransaction } from './ledger';
+import { type LedgerTransaction, replayLotFifoLedger } from './ledger';
 
 describe('replayLotFifoLedger', () => {
 	it('opens a single lot on BUY and includes fees in cost basis', () => {

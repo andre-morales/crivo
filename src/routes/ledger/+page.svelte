@@ -6,7 +6,7 @@
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let editingTx = $state<SerializedTransactionRow | null>(null);
 </script>
@@ -78,7 +78,7 @@
 							<th class="num-right">Valor Bruto</th>
 							<th class="num-right">IR</th>
 							<th>Obs.</th>
-							<th style="width: 1%"></th>
+							<th class="col-actions"></th>
 						</tr>
 					</thead>
 					<tbody>

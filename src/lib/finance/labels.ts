@@ -1,6 +1,6 @@
 import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/server/db/schema';
 import { parseIsoDate } from '#lib/utils/date';
-import { formatPercent, type DecimalInput } from './decimal';
+import { type DecimalInput, formatPercent } from './decimal';
 
 export const SUPPORTED_CURVE_INDEXERS = [
 	'PRE',

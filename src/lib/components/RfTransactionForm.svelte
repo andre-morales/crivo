@@ -3,12 +3,12 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import {
 		RF_TRANSACTION_TYPES,
-		TRANSACTION_TYPE_LABELS,
-		type RfTransactionType
+		type RfTransactionType,
+		TRANSACTION_TYPE_LABELS
 	} from '#lib/finance/labels';
 	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
 
-	let {
+	const {
 		action,
 		submitLabel,
 		defaultDate,
@@ -34,10 +34,12 @@
 		(initial?.type as RfTransactionType | undefined) ?? 'BUY'
 	);
 
-	let showQuantityFields = $derived(txType === 'BUY' || txType === 'SELL' || txType === 'MATURITY');
-	let showTaxField = $derived(txType !== 'BUY');
-	let showContractedRateField = $derived(txType === 'BUY');
-	let quantityRequired = $derived(txType === 'BUY' || txType === 'SELL');
+	const showQuantityFields = $derived(
+		txType === 'BUY' || txType === 'SELL' || txType === 'MATURITY'
+	);
+	const showTaxField = $derived(txType !== 'BUY');
+	const showContractedRateField = $derived(txType === 'BUY');
+	const quantityRequired = $derived(txType === 'BUY' || txType === 'SELL');
 </script>
 
 {#if error}

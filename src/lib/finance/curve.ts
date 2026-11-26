@@ -2,11 +2,11 @@ import Decimal from 'decimal.js';
 import type { Indexer, IndexName } from '#lib/server/db/schema';
 import { addMonths, formatIsoDate, parseIsoDate } from '#lib/utils/date';
 import { businessDaysInMonth, countBusinessDays, listBusinessDays } from './calendar';
-import { d, dOrZero, maxZero, ONE, ZERO, type DecimalInput } from './decimal';
+import { d, type DecimalInput, dOrZero, maxZero, ONE, ZERO } from './decimal';
 import {
+	type LedgerTransaction,
 	resolveDisposalQuantity,
-	sortTransactionsChronologically,
-	type LedgerTransaction
+	sortTransactionsChronologically
 } from './ledger';
 
 const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
@@ -94,14 +94,7 @@ export function calculateFixedIncomeCurve(
 		periodBusinessDaysCache: new Map<string, number>()
 	};
 
-	const dataAvailableUntil =
-		ctx.indexer === 'CDI_PCT' || ctx.indexer === 'CDI_PLUS'
-			? ctx.cdiSeries.latestDate
-			: ctx.indexer === 'SELIC_PLUS'
-				? ctx.selicSeries.latestDate
-				: ctx.indexer === 'IPCA_PLUS'
-					? ctx.ipcaSeries.latestDate
-					: null;
+	const dataAvailableUntil = resolveDataAvailableUntil(ctx);
 
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
 	const { eventsByDate, checkpoints } = buildTimelineCheckpoints(sorted, asOfDate);
@@ -133,6 +126,24 @@ export function calculateFixedIncomeCurve(
 		isEstimated,
 		dataAvailableUntil
 	};
+}
+
+/**
+ * Resolve the latest cached index observation date relevant to the asset's indexer,
+ * or null for fixed-rate (PRE) instruments that need no market series.
+ */
+function resolveDataAvailableUntil(ctx: CurveContext): string | null {
+	switch (ctx.indexer) {
+		case 'CDI_PCT':
+		case 'CDI_PLUS':
+			return ctx.cdiSeries.latestDate;
+		case 'SELIC_PLUS':
+			return ctx.selicSeries.latestDate;
+		case 'IPCA_PLUS':
+			return ctx.ipcaSeries.latestDate;
+		case 'PRE':
+			return null;
+	}
 }
 
 /**
@@ -500,12 +511,12 @@ function disposeCurveLotsFifo(openLots: CurveLotValuation[], quantityToDispose: 
 	let remaining = quantityToDispose;
 
 	while (remaining.gt(ZERO)) {
-		const lot = openLots[0];
-		if (!lot) {
+		if (openLots.length === 0) {
 			throw new Error(
 				`Insufficient open quantity for curve disposal: short by ${remaining.toFixed()}`
 			);
 		}
+		const lot = openLots[0];
 
 		if (remaining.gte(lot.quantity)) {
 			remaining = remaining.minus(lot.quantity);

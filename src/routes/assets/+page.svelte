@@ -4,10 +4,10 @@
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let showCreateForm = $state(false);
-	let isFormVisible = $derived(
+	const isFormVisible = $derived(
 		showCreateForm || data.assets.length === 0 || Boolean(form?.createError)
 	);
 </script>
@@ -83,7 +83,7 @@
 									<a href="/assets/{item.id}" class="asset-link">
 										<strong>{item.name}</strong>
 									</a>
-									{#if item.ticker || item.issuer}
+									{#if item.ticker ?? item.issuer}
 										<div class="sub muted">
 											{[item.ticker, item.issuer].filter(Boolean).join(' · ')}
 										</div>

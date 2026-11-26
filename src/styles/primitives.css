@@ -68,6 +68,10 @@
 	white-space: nowrap;
 }
 
+.table th.col-actions {
+	width: 1%;
+}
+
 .table tbody tr:last-child td {
 	border-bottom: none;
 }

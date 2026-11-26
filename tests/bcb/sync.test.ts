@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { createDb, runMigrations, type DbConnection } from '#lib/server/db';
+import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { indexRates } from '#lib/server/db/schema';
 import { getIndexSyncStatus, syncAllBcbIndices, syncBcbIndex } from '#lib/server/bcb/sync';
+
+/**
+ * Extract the URL string from a mocked fetch input parameter.
+ */
+function resolveRequestUrl(input: RequestInfo | URL): string {
+	if (typeof input === 'string') return input;
+	if (input instanceof URL) return input.toString();
+	return input.url;
+}
 
 describe('BCB SGS sync integration', () => {
 	let conn: DbConnection | null = null;
@@ -25,7 +34,7 @@ describe('BCB SGS sync integration', () => {
 
 		const requestedUrls: string[] = [];
 		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
-			const url = String(input);
+			const url = resolveRequestUrl(input);
 			requestedUrls.push(url);
 			if (url.includes('bcdata.sgs.12')) {
 				return new Response(

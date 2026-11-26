@@ -250,7 +250,7 @@ describe('calculateFixedIncomeCurve', () => {
 			.times(d('1.06').pow(d(duClamped).div(252)));
 		expect(clampedRes.totalCurveValue.toFixed(8)).toBe(expectedClamped.toFixed(8));
 
-		// useLotDateAnniversary derives each lot's anniversary day dynamically from lot.date
+		// Derive each lot's anniversary day dynamically from lot.date via useLotDateAnniversary
 		const perLotRes = calculateFixedIncomeCurve({
 			terms: {
 				indexer: 'IPCA_PLUS',

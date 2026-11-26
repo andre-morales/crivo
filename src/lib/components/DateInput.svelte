@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { on } from 'svelte/events';
 	import { brDateToIso, isoToBrDate, parseIsoDate } from '#lib/utils/date';
 
-	let {
+	const {
 		name,
 		value = '',
 		required = false,
@@ -62,7 +63,7 @@
 	}
 
 	let displayValue = $derived(safeIsoToBr(value));
-	let isoValue = $derived(parseDisplayToIso(displayValue));
+	const isoValue = $derived(parseDisplayToIso(displayValue));
 	let textEl = $state<HTMLInputElement | null>(null);
 	let pickerEl = $state<HTMLInputElement | null>(null);
 
@@ -82,8 +83,7 @@
 		const handleReset = () => {
 			displayValue = safeIsoToBr(value);
 		};
-		form.addEventListener('reset', handleReset);
-		return () => form.removeEventListener('reset', handleReset);
+		return on(form, 'reset', handleReset);
 	});
 
 	/**

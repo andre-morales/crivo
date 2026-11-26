@@ -2,7 +2,7 @@
 	import '../app.css';
 	import { page } from '$app/state';
 
-	let { children } = $props();
+	const { children } = $props();
 
 	const navItems = [
 		{ href: '/', label: 'Dashboard' },

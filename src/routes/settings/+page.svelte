@@ -4,7 +4,7 @@
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
-	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let syncStatus = $derived(data.syncStatus);
 	let syncing = $state(false);
@@ -199,7 +199,7 @@
 						<tr>
 							<th>Nome</th>
 							<th>Observações</th>
-							<th style="width: 1%"></th>
+							<th class="col-actions"></th>
 						</tr>
 					</thead>
 					<tbody>

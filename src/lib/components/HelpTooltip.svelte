@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	let { children, label = 'Ajuda' }: { children: Snippet; label?: string } = $props();
+	const { children, label = 'Ajuda' }: { children: Snippet; label?: string } = $props();
 </script>
 
 <span class="help-tip">

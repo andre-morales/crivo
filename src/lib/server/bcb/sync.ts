@@ -10,10 +10,10 @@ import { d, HUNDRED, toStorageString } from '#lib/finance/decimal';
 import type { CrivoDb } from '#lib/server/db';
 import {
 	INDEX_NAMES,
-	indexRates,
-	transactions,
 	type IndexName,
-	type IndexPeriodType
+	type IndexPeriodType,
+	indexRates,
+	transactions
 } from '#lib/server/db/schema';
 import { buildDateChunks } from './format';
 
@@ -155,7 +155,7 @@ export function getIndexSyncStatus(db: CrivoDb): IndexSyncStatus[] {
 		return {
 			indexName,
 			periodType: BCB_SERIES[indexName].periodType,
-			count: Number(entry?.count ?? 0),
+			count: entry?.count ?? 0,
 			earliestDate: entry?.earliestDate ?? null,
 			latestDate: entry?.latestDate ?? null,
 			lastFetchedAt: entry?.lastFetchedAt ?? null
@@ -220,7 +220,9 @@ function resolveSyncStartDate(
  */
 async function fetchBcbChunk(url: string, indexName: IndexName): Promise<NormalizedRateRow[]> {
 	const controller = new AbortController();
-	const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+	const timer = setTimeout(() => {
+		controller.abort();
+	}, REQUEST_TIMEOUT_MS);
 
 	let response: Response;
 	try {
@@ -244,13 +246,13 @@ async function fetchBcbChunk(url: string, indexName: IndexName): Promise<Normali
 	}
 
 	const rows: NormalizedRateRow[] = [];
-	for (const item of payload as BcbRawRow[]) {
-		if (!item?.data || item.valor === undefined || item.valor === null || item.valor === '') {
+	for (const item of payload as Array<Partial<BcbRawRow> | null | undefined>) {
+		if (!item?.data || !item.valor) {
 			continue;
 		}
 		rows.push({
 			date: brDateToIso(item.data),
-			value: normalizeBcbValue(String(item.valor))
+			value: normalizeBcbValue(item.valor)
 		});
 	}
 	return rows;

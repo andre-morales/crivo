@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
 import { parseIsoDate } from '#lib/utils/date';
 import { d } from '#lib/finance/decimal';
 
@@ -6,7 +6,8 @@ import { d } from '#lib/finance/decimal';
  * Extract a trimmed string field from FormData (returns empty string if absent).
  */
 export function getTrimmedString(formData: FormData, key: string): string {
-	return String(formData.get(key) ?? '').trim();
+	const value = formData.get(key);
+	return typeof value === 'string' ? value.trim() : '';
 }
 
 /**
