@@ -41,7 +41,6 @@ export interface MarketDataContext {
 export interface SerializedEvaluatedLot {
 	txId: number;
 	date: string;
-	brokerName: string | null;
 	quantity: string;
 	rateFormatted: string;
 	daysHeld: number;
@@ -113,6 +112,8 @@ export interface FixedIncomeAssetListItem {
 	id: number;
 	name: string;
 	ticker: string | null;
+	brokerId: number | null;
+	brokerName: string | null;
 	rfType: RfType | null;
 	taxRegime: TaxRegime;
 	issuer: string | null;
@@ -141,8 +142,6 @@ export interface SerializedTransactionRow {
 	assetName?: string;
 	type: TransactionType;
 	date: string;
-	brokerId: number | null;
-	brokerName: string | null;
 	quantity: string | null;
 	unitPriceInput: string | null;
 	unitPriceFormatted: string | null;
@@ -170,6 +169,8 @@ export interface FixedIncomeAssetDetail {
 		id: number;
 		name: string;
 		ticker: string | null;
+		brokerId: number | null;
+		brokerName: string | null;
 		rfType: RfType | null;
 		taxRegime: TaxRegime;
 		issuer: string | null;
@@ -243,8 +244,7 @@ function formatQuantity(value: string): string {
  */
 function serializePositionSummary(
 	pos: FixedIncomePositionSummary,
-	indexer: Indexer,
-	brokerNameById: ReadonlyMap<number, string>
+	indexer: Indexer
 ): SerializedPositionSummary {
 	return {
 		asOfDate: pos.asOfDate,
@@ -306,7 +306,6 @@ function serializePositionSummary(
 		lots: pos.lots.map((lot) => ({
 			txId: lot.txId,
 			date: lot.date,
-			brokerName: lot.brokerId ? (brokerNameById.get(lot.brokerId) ?? null) : null,
 			quantity: formatQuantity(lot.quantity.toFixed(6)),
 			rateFormatted: formatIndexerRate(indexer, lot.rate),
 			daysHeld: lot.daysHeld,
@@ -379,6 +378,8 @@ export function listFixedIncomeAssets(
 	if (rows.length === 0) return [];
 
 	const marketData = loadMarketDataContext(db);
+	const brokerRows = db.select().from(brokers).all();
+	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
 	const allTxs = db.select().from(transactions).all();
 	const allVals = db.select().from(marketValuations).all();
 
@@ -399,6 +400,7 @@ export function listFixedIncomeAssets(
 	return rows.map(({ asset, terms }) => {
 		const assetTxs = txsByAsset.get(asset.id) ?? [];
 		const assetVals = valsByAsset.get(asset.id) ?? [];
+		const brokerName = asset.brokerId ? (brokerNameById.get(asset.brokerId) ?? null) : null;
 
 		try {
 			const annConfig = resolveAnniversaryConfig({
@@ -425,6 +427,8 @@ export function listFixedIncomeAssets(
 				id: asset.id,
 				name: asset.name,
 				ticker: asset.ticker,
+				brokerId: asset.brokerId ?? null,
+				brokerName,
 				rfType: asset.rfType,
 				taxRegime: asset.taxRegime,
 				issuer: asset.issuer,
@@ -455,6 +459,8 @@ export function listFixedIncomeAssets(
 				id: asset.id,
 				name: asset.name,
 				ticker: asset.ticker,
+				brokerId: asset.brokerId ?? null,
+				brokerName,
 				rfType: asset.rfType,
 				taxRegime: asset.taxRegime,
 				issuer: asset.issuer,
@@ -487,7 +493,6 @@ export function listFixedIncomeAssets(
 function serializeTransactionRow(
 	tx: typeof transactions.$inferSelect,
 	indexer: Indexer | null,
-	brokerNameById: ReadonlyMap<number, string>,
 	assetName?: string
 ): SerializedTransactionRow {
 	return {
@@ -496,8 +501,6 @@ function serializeTransactionRow(
 		...(assetName !== undefined ? { assetName } : {}),
 		type: tx.type,
 		date: tx.date,
-		brokerId: tx.brokerId ?? null,
-		brokerName: tx.brokerId ? (brokerNameById.get(tx.brokerId) ?? null) : null,
 		quantity: tx.quantity ? formatQuantity(tx.quantity) : null,
 		unitPriceInput: tx.unitPrice ? formatQuantity(tx.unitPrice) : null,
 		unitPriceFormatted: tx.unitPrice ? formatPU(tx.unitPrice) : null,
@@ -534,8 +537,13 @@ export function getFixedIncomeAssetDetail(
 
 	if (!row) return null;
 
-	const brokerRows = db.select().from(brokers).orderBy(asc(brokers.name)).all();
-	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
+	const brokerRow = row.asset.brokerId
+		? db
+				.select({ name: brokers.name })
+				.from(brokers)
+				.where(eq(brokers.id, row.asset.brokerId))
+				.get()
+		: null;
 
 	const assetTxs = db
 		.select()
@@ -575,7 +583,7 @@ export function getFixedIncomeAssetDetail(
 			indexRates: marketData.indexRates,
 			assumptions: marketData.assumptions
 		});
-		position = serializePositionSummary(evaluated, row.terms.indexer, brokerNameById);
+		position = serializePositionSummary(evaluated, row.terms.indexer);
 	} catch (err) {
 		evaluationError = err instanceof Error ? err.message : 'Erro ao avaliar posição.';
 	}
@@ -585,6 +593,8 @@ export function getFixedIncomeAssetDetail(
 			id: row.asset.id,
 			name: row.asset.name,
 			ticker: row.asset.ticker,
+			brokerId: row.asset.brokerId ?? null,
+			brokerName: brokerRow?.name ?? null,
 			rfType: row.asset.rfType,
 			taxRegime: row.asset.taxRegime,
 			issuer: row.asset.issuer,
@@ -606,9 +616,7 @@ export function getFixedIncomeAssetDetail(
 		},
 		position,
 		evaluationError,
-		transactions: assetTxs.map((tx) =>
-			serializeTransactionRow(tx, row.terms.indexer, brokerNameById)
-		),
+		transactions: assetTxs.map((tx) => serializeTransactionRow(tx, row.terms.indexer)),
 		valuations: assetVals.map((val) => ({
 			id: val.id,
 			date: val.date,
@@ -635,10 +643,5 @@ export function listGlobalTransactions(db: CrivoDb): SerializedTransactionRow[] 
 		.orderBy(desc(transactions.date), desc(transactions.id))
 		.all();
 
-	const brokerRows = db.select().from(brokers).all();
-	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
-
-	return rows.map(({ tx, assetName, indexer }) =>
-		serializeTransactionRow(tx, indexer, brokerNameById, assetName)
-	);
+	return rows.map(({ tx, assetName, indexer }) => serializeTransactionRow(tx, indexer, assetName));
 }

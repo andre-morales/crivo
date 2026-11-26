@@ -16,6 +16,7 @@
 	export interface FixedIncomeAssetFormInitial {
 		name: string;
 		ticker: string | null;
+		brokerId: number | null;
 		rfType: RfType | null;
 		taxRegime: TaxRegime;
 		issuer: string | null;
@@ -31,6 +32,7 @@
 	let {
 		action,
 		submitLabel,
+		brokers,
 		initial = null,
 		error = null,
 		success = null,
@@ -38,6 +40,7 @@
 	}: {
 		action: string;
 		submitLabel: string;
+		brokers: ReadonlyArray<{ id: number; name: string }>;
 		initial?: FixedIncomeAssetFormInitial | null;
 		error?: string | null;
 		success?: string | null;
@@ -203,6 +206,20 @@
 				/>
 			</label>
 		{/if}
+
+		<label class="field">
+			<span>Corretora (opcional)</span>
+			<select
+				class="input"
+				name="brokerId"
+				value={initial?.brokerId ? String(initial.brokerId) : ''}
+			>
+				<option value="">Sem corretora</option>
+				{#each brokers as broker (broker.id)}
+					<option value={String(broker.id)}>{broker.name}</option>
+				{/each}
+			</select>
+		</label>
 
 		<label class="field">
 			<span>Código / Ticker (opcional)</span>

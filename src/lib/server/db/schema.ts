@@ -67,6 +67,7 @@ export const assets = sqliteTable('assets', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
 	name: text('name').notNull(),
 	ticker: text('ticker'),
+	brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
 	assetClass: text('asset_class', { enum: ASSET_CLASSES }).notNull(),
 	rfType: text('rf_type', { enum: RF_TYPES }),
 	taxRegime: text('tax_regime', { enum: TAX_REGIMES }).notNull(),
@@ -96,7 +97,6 @@ export const transactions = sqliteTable(
 		assetId: integer('asset_id')
 			.notNull()
 			.references(() => assets.id, { onDelete: 'cascade' }),
-		brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
 		type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
 		date: text('date').notNull(),
 		quantity: text('quantity'),

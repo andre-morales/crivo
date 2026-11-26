@@ -36,6 +36,7 @@ export type MutationResult<T = undefined> =
 interface ParsedFixedIncomeAsset {
 	name: string;
 	ticker: string | null;
+	brokerId: number | null;
 	rfType: RfType;
 	taxRegime: TaxRegime;
 	issuer: string | null;
@@ -84,7 +85,7 @@ function parseFixedIncomeAssetForm(formData: FormData): ParsedFixedIncomeAsset {
 
 	const indexerRaw = getTrimmedString(formData, 'indexer');
 	if (!isOneOf(SUPPORTED_CURVE_INDEXERS, indexerRaw)) {
-		throw new Error('Selecione um indexador suportado (Prefixado, % do CDI ou IPCA +).');
+		throw new Error('Selecione um indexador suportado.');
 	}
 	const indexer: SupportedCurveIndexer = indexerRaw;
 
@@ -115,6 +116,7 @@ function parseFixedIncomeAssetForm(formData: FormData): ParsedFixedIncomeAsset {
 	return {
 		name,
 		ticker: getOptionalString(formData, 'ticker'),
+		brokerId: getPositiveInt(formData, 'brokerId'),
 		rfType,
 		taxRegime,
 		issuer: getOptionalString(formData, 'issuer'),
@@ -144,6 +146,7 @@ export function createFixedIncomeAssetFromForm(
 				.values({
 					name: parsed.name,
 					ticker: parsed.ticker,
+					brokerId: parsed.brokerId,
 					assetClass: 'RENDA_FIXA',
 					rfType: parsed.rfType,
 					taxRegime: parsed.taxRegime,
@@ -194,6 +197,7 @@ export function updateFixedIncomeAssetFromForm(
 				.set({
 					name: parsed.name,
 					ticker: parsed.ticker,
+					brokerId: parsed.brokerId,
 					rfType: parsed.rfType,
 					taxRegime: parsed.taxRegime,
 					issuer: parsed.issuer,
@@ -226,7 +230,6 @@ export function updateFixedIncomeAssetFromForm(
 
 interface ParsedRfTransaction {
 	assetId: number;
-	brokerId: number | null;
 	type: RfTransactionType;
 	date: string;
 	quantity: string | null;
@@ -249,7 +252,6 @@ function parseRfTransactionForm(assetId: number, formData: FormData): ParsedRfTr
 	const type: RfTransactionType = typeRaw;
 
 	const date = parseRequiredIsoDate(formData, 'date', 'Data');
-	const brokerId = getPositiveInt(formData, 'brokerId');
 	const quantity = parseOptionalDecimal(formData, 'quantity', 'Quantidade');
 	const unitPrice = parseOptionalDecimal(formData, 'unitPrice', 'PU / Preço Unitário');
 	const grossInput = parseOptionalDecimal(formData, 'grossAmount', 'Valor Bruto');
@@ -283,7 +285,6 @@ function parseRfTransactionForm(assetId: number, formData: FormData): ParsedRfTr
 
 	return {
 		assetId,
-		brokerId,
 		type,
 		date,
 		quantity: quantity ? toStorageString(quantity, 8) : null,
@@ -356,7 +357,6 @@ export function updateRfTransactionFromForm(
 
 		db.update(transactions)
 			.set({
-				brokerId: candidate.brokerId,
 				type: candidate.type,
 				date: candidate.date,
 				quantity: candidate.quantity,

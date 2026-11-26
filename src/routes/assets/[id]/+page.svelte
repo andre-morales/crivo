@@ -23,6 +23,7 @@
 	let editInitial = $derived({
 		name: data.asset.name,
 		ticker: data.asset.ticker,
+		brokerId: data.asset.brokerId,
 		rfType: data.asset.rfType,
 		taxRegime: data.asset.taxRegime,
 		issuer: data.asset.issuer,
@@ -64,6 +65,9 @@
 				<span class="badge">{RF_TYPE_LABELS[data.asset.rfType]}</span>
 			{/if}
 			<span class="badge badge--accent">{data.terms.rateFormatted}</span>
+			{#if data.asset.brokerName}
+				<span class="badge">{data.asset.brokerName}</span>
+			{/if}
 			{#if data.terms.maturityDate}
 				<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
 			{/if}
@@ -111,6 +115,7 @@
 		<FixedIncomeAssetForm
 			action="?/updateAsset"
 			submitLabel="Salvar alterações"
+			brokers={data.brokers}
 			initial={editInitial}
 			error={form?.editError ?? null}
 			success={form?.editSuccess ?? null}
@@ -154,9 +159,8 @@
 					Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o valor
 					integral de cupons e amortizações na data do pagamento (método TIR/fluxo descontado).
 					<br /><br />
-					Em títulos com amortização, e que foram comprados no secundário, algumas
-					corretoras abatem o saldo proporcionalmente ou pelo % do PU Par, gerando pequenas
-					diferenças no cálculo.
+					Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem o
+					saldo proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
 				</HelpTooltip>
 				{#if data.position.isEstimated}
 					<span class="badge badge--warning">Estimado</span>
@@ -296,7 +300,6 @@
 					<thead>
 						<tr>
 							<th>Data Compra</th>
-							<th>Corretora</th>
 							<th class="num-right">Qtd</th>
 							<th>Taxa do Lote</th>
 							<th class="num-right">IR (Prazo)</th>
@@ -312,7 +315,6 @@
 						{#each data.position.lots as lot (lot.txId)}
 							<tr>
 								<td class="num">{isoToBrDate(lot.date)}</td>
-								<td class="muted">{lot.brokerName ?? '—'}</td>
 								<td class="num num-right">{lot.quantity}</td>
 								<td class="num">{lot.rateFormatted}</td>
 								<td class="num num-right">
@@ -368,7 +370,6 @@
 			<RfTransactionForm
 				action="?/addTransaction"
 				submitLabel="Registrar lançamento"
-				brokers={data.brokers}
 				defaultDate={data.todayIso}
 				error={form?.txError ?? null}
 				success={form?.txSuccess ?? null}
@@ -469,7 +470,6 @@
 					<RfTransactionForm
 						action="?/updateTransaction"
 						submitLabel="Salvar alterações"
-						brokers={data.brokers}
 						defaultDate={data.todayIso}
 						initial={editingTx}
 						error={form?.txEditError ?? null}
@@ -492,7 +492,6 @@
 						<tr>
 							<th>Data</th>
 							<th>Tipo</th>
-							<th>Corretora</th>
 							<th class="num-right">Qtd</th>
 							<th class="num-right">PU</th>
 							<th class="num-right">Valor Bruto</th>
@@ -517,7 +516,6 @@
 										{TRANSACTION_TYPE_LABELS[tx.type]}
 									</span>
 								</td>
-								<td class="muted">{tx.brokerName ?? '—'}</td>
 								<td class="num num-right">{tx.quantity ?? '—'}</td>
 								<td class="num num-right">{tx.unitPriceFormatted ?? '—'}</td>
 								<td class="num num-right">{tx.grossAmountFormatted}</td>

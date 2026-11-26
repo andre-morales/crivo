@@ -12,13 +12,11 @@ export interface LedgerTransaction {
 	taxAmount?: DecimalInput | null;
 	feeAmount?: DecimalInput | null;
 	contractedRate?: DecimalInput | null;
-	brokerId?: number | null;
 }
 
 export interface OpenLot {
 	txId: number;
 	date: string;
-	brokerId: number | null;
 	contractedRate: Decimal | null;
 	originalQuantity: Decimal;
 	quantity: Decimal;
@@ -196,7 +194,6 @@ function applyBuy(
 	acc.openLots.push({
 		txId: tx.id,
 		date: tx.date,
-		brokerId: tx.brokerId ?? null,
 		contractedRate:
 			tx.contractedRate !== null && tx.contractedRate !== undefined ? d(tx.contractedRate) : null,
 		originalQuantity: qty,

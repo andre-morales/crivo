@@ -13,8 +13,7 @@ describe('replayLotFifoLedger', () => {
 				unitPrice: '1000',
 				grossAmount: '10000',
 				feeAmount: '25',
-				contractedRate: '0.075',
-				brokerId: 2
+				contractedRate: '0.075'
 			}
 		];
 
@@ -22,7 +21,6 @@ describe('replayLotFifoLedger', () => {
 
 		expect(res.openLots).toHaveLength(1);
 		expect(res.openLots[0].txId).toBe(1);
-		expect(res.openLots[0].brokerId).toBe(2);
 		expect(res.openLots[0].contractedRate?.toFixed()).toBe('0.075');
 		expect(res.openLots[0].quantity.toFixed()).toBe('10');
 		expect(res.openLots[0].costBasis.toFixed()).toBe('10025');

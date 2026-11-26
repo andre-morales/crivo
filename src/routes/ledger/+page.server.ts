@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
-import { assets, brokers, transactions } from '#lib/server/db/schema';
+import { assets, transactions } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
 import { getTodayIsoDate } from '#lib/utils/date';
 import { listGlobalTransactions } from '#lib/server/portfolio/fixed-income';
@@ -19,11 +19,9 @@ export const load: PageServerLoad = async () => {
 		.where(eq(assets.assetClass, 'RENDA_FIXA'))
 		.orderBy(asc(assets.name))
 		.all();
-	const brokerList = db.select().from(brokers).orderBy(asc(brokers.name)).all();
 
 	return {
 		assets: assetList,
-		brokers: brokerList,
 		transactions: listGlobalTransactions(db),
 		todayIso: getTodayIsoDate()
 	};

@@ -47,7 +47,7 @@ A local-first, single-user Brazilian portfolio tracker built with a lean stack a
 
 ### 4.1 `brokers` (Corretoras)
 
-Tracks where each purchase/lot is custodied (metadata for organization; no heavy per-broker analytics required in v1).
+Tracks the current custodian of each asset (metadata for organization; no heavy per-broker analytics required in v1).
 
 - `id` (PK)
 - `name` (TEXT, unique — e.g., `"BTG Pactual"`, `"XP"`, `"NuInvest"`)
@@ -56,11 +56,14 @@ Tracks where each purchase/lot is custodied (metadata for organization; no heavy
 
 ### 4.2 `assets` (Ativos)
 
-Represents the security itself, independent of how many times or at which broker you bought it.
+Represents an asset position held at a single custodian (`broker_id`, updated in place on custody transfer / STVM).
+
+> **v1 limitation:** Holding the exact same Renda Variável ticker (`ACAO`, `FII`, `ETF`) simultaneously across multiple brokers is intentionally not supported (single `broker_id` per asset; Renda Fixa titles can be registered as separate rows per broker if ever needed).
 
 - `id` (PK)
 - `name` (TEXT — e.g., `"CRA JBS 2030"`, `"Tesouro IPCA+ 2035"`, `"HGLG11"`)
 - `ticker` (TEXT, nullable — e.g., `"HGLG11"`, `"ITUB4"`, CETIP code `"CRA02300..."`)
+- `broker_id` (FK → `brokers.id`, nullable, `ON DELETE SET NULL`)
 - `asset_class` (TEXT enum: `RENDA_FIXA` | `FII` | `ACAO` | `ETF` | `FUNDO`)
 - `rf_type` (TEXT enum, nullable: `CDB` | `LCI` | `LCA` | `CRI` | `CRA` | `TESOURO` | `DEBENTURE` | `DEBENTURE_INCENTIVADA`)
 - `tax_regime` (TEXT enum: `EXEMPT` | `REGRESSIVE_RF` | `EQUITY` | `FII` | `FUND_LONG` | `FUND_SHORT`)
@@ -82,11 +85,10 @@ Holds the default contract terms for a Renda Fixa security.
 
 ### 4.4 `transactions` (Ledger)
 
-Immutable log of all portfolio events. Multiple `BUY` entries for the same asset create distinct **lots** (preserving purchase date for IR brackets, broker, and per-lot contracted rate).
+Immutable log of all portfolio events. Multiple `BUY` entries for the same asset create distinct **lots** (preserving purchase date for IR brackets and per-lot contracted rate).
 
 - `id` (PK)
 - `asset_id` (FK → `assets.id`)
-- `broker_id` (FK → `brokers.id`, nullable)
 - `type` (TEXT enum: `BUY` | `SELL` | `AMORTIZATION` | `COUPON` | `DIVIDEND` | `JCP` | `MATURITY` | `SPLIT` | `COME_COTAS`)
 - `date` (TEXT `YYYY-MM-DD`)
 - `quantity` (TEXT decimal, nullable — used for `BUY`, `SELL`, `MATURITY`, and quota reduction on `COME_COTAS`)
@@ -150,7 +152,7 @@ All calculation logic lives in a **pure TypeScript module (`src/lib/finance/`)**
 Replays `transactions` chronologically per asset, dispatching accounting rules by asset class:
 
 - **`LOT_FIFO` (`RENDA_FIXA`, `FUNDO`):**
-  - `BUY`: Opens a new lot with `{ date, quantity, unitCost, costBasis, contractedRate, brokerId, taxAlreadyPaid: 0 }`.
+  - `BUY`: Opens a new lot with `{ date, quantity, unitCost, costBasis, contractedRate, taxAlreadyPaid: 0 }`.
   - `SELL` / `MATURITY`: Consumes open lots in **FIFO** order, computing realized capital gain/loss (`proceeds - allocatedCostBasis - fees - tax`).
   - `AMORTIZATION`: Records realized cash returned (`gross_amount - tax_amount`) and reduces remaining cost basis / principal proportionally across open lots (floored at 0; excess treated as realized gain).
   - `COME_COTAS` (Fundos): Reduces open lot quota `quantity` (FIFO) without generating cash flow, keeps `costBasis` intact (so true invested principal isn't distorted), and increments `lot.taxAlreadyPaid` by `tax_amount`.

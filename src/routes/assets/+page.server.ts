@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
-import { assets } from '#lib/server/db/schema';
+import { assets, brokers } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
 import { listFixedIncomeAssets } from '#lib/server/portfolio/fixed-income';
 import { createFixedIncomeAssetFromForm } from '#lib/server/portfolio/mutations';
@@ -10,7 +10,8 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async () => {
 	const db = getDb();
 	return {
-		assets: listFixedIncomeAssets(db)
+		assets: listFixedIncomeAssets(db),
+		brokers: db.select().from(brokers).orderBy(asc(brokers.name)).all()
 	};
 };
 

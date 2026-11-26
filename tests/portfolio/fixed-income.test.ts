@@ -70,6 +70,7 @@ describe('Fixed income vertical slice integration', () => {
 			conn.db,
 			makeFormData({
 				name: 'CRA JBS 2030',
+				brokerId: String(broker.id),
 				rfType: 'CRA',
 				indexer: 'IPCA_PLUS',
 				ratePercent: '6,50',
@@ -90,7 +91,6 @@ describe('Fixed income vertical slice integration', () => {
 			makeFormData({
 				type: 'BUY',
 				date: '2025-01-31',
-				brokerId: String(broker.id),
 				quantity: '10',
 				unitPrice: '1000'
 			})
@@ -158,11 +158,12 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.totalCashReceivedNetFormatted).toContain('2.100,00');
 		expect(detail!.position!.market?.totalValueFormatted).toContain('8.200,00');
 		expect(detail!.position!.totalReturnCurveSign).toBe(1);
+		expect(detail!.asset.brokerName).toBe('BTG Pactual');
 		expect(detail!.position!.lots).toHaveLength(1);
-		expect(detail!.position!.lots[0].brokerName).toBe('BTG Pactual');
 
 		const list = listFixedIncomeAssets(conn.db, '2025-02-28');
 		expect(list).toHaveLength(1);
+		expect(list[0].brokerName).toBe('BTG Pactual');
 		expect(list[0].marketValueFormatted).toContain('8.200,00');
 
 		const globalTxs = listGlobalTransactions(conn.db);

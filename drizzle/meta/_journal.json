@@ -15,6 +15,13 @@
       "when": 1795675180499,
       "tag": "0001_collapse_tesouro_rf_type",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1795706247325,
+      "tag": "0002_move_broker_id_to_assets",
+      "breakpoints": true
     }
   ]
 }

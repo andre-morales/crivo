@@ -29,7 +29,6 @@
 				action="?/addTransaction"
 				submitLabel="Registrar lançamento"
 				assets={data.assets}
-				brokers={data.brokers}
 				defaultDate={data.todayIso}
 				error={form?.txError ?? null}
 				success={form?.txSuccess ?? null}
@@ -55,7 +54,6 @@
 					<RfTransactionForm
 						action="?/updateTransaction"
 						submitLabel="Salvar alterações"
-						brokers={data.brokers}
 						defaultDate={data.todayIso}
 						initial={editingTx}
 						error={form?.txEditError ?? null}
@@ -76,7 +74,6 @@
 							<th>Data</th>
 							<th>Ativo</th>
 							<th>Tipo</th>
-							<th>Corretora</th>
 							<th class="num-right">Qtd</th>
 							<th class="num-right">Valor Bruto</th>
 							<th class="num-right">IR</th>
@@ -103,7 +100,6 @@
 										{TRANSACTION_TYPE_LABELS[tx.type]}
 									</span>
 								</td>
-								<td class="muted">{tx.brokerName ?? '—'}</td>
 								<td class="num num-right">{tx.quantity ?? '—'}</td>
 								<td class="num num-right">{tx.grossAmountFormatted}</td>
 								<td class="num num-right muted">{tx.taxAmountFormatted}</td>

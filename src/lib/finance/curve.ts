@@ -30,7 +30,6 @@ export type ProjectionAssumptionsInput = Partial<Record<IndexName, DecimalInput>
 export interface CurveLotValuation {
 	txId: number;
 	date: string;
-	brokerId: number | null;
 	quantity: Decimal;
 	rate: Decimal;
 	curveValue: Decimal;
@@ -184,7 +183,6 @@ function applyCurveDayEvents(
 				openLots.push({
 					txId: tx.id,
 					date: tx.date,
-					brokerId: tx.brokerId ?? null,
 					quantity: qty,
 					rate:
 						tx.contractedRate !== null && tx.contractedRate !== undefined

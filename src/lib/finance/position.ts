@@ -19,7 +19,6 @@ export interface MarketValuationSnapshot {
 export interface EvaluatedLot {
 	txId: number;
 	date: string;
-	brokerId: number | null;
 	quantity: Decimal;
 	costBasis: Decimal;
 	unitCost: Decimal;
@@ -282,7 +281,6 @@ function mergeEvaluatedLots(
 		return {
 			txId: lot.txId,
 			date: lot.date,
-			brokerId: lot.brokerId,
 			quantity: lot.quantity,
 			costBasis: lot.costBasis,
 			unitCost: lot.unitCost,

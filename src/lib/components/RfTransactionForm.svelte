@@ -11,7 +11,6 @@
 	let {
 		action,
 		submitLabel,
-		brokers,
 		defaultDate,
 		assets = null,
 		initial = null,
@@ -22,7 +21,6 @@
 	}: {
 		action: string;
 		submitLabel: string;
-		brokers: ReadonlyArray<{ id: number; name: string }>;
 		defaultDate: string;
 		assets?: ReadonlyArray<{ id: number; name: string }> | null;
 		initial?: SerializedTransactionRow | null;
@@ -90,20 +88,6 @@
 		<label class="field">
 			<span>Data *</span>
 			<DateInput name="date" value={initial?.date ?? defaultDate} required />
-		</label>
-
-		<label class="field">
-			<span>Corretora (opcional)</span>
-			<select
-				class="input"
-				name="brokerId"
-				value={initial?.brokerId ? String(initial.brokerId) : ''}
-			>
-				<option value="">Sem corretora</option>
-				{#each brokers as broker (broker.id)}
-					<option value={String(broker.id)}>{broker.name}</option>
-				{/each}
-			</select>
 		</label>
 
 		{#if showQuantityFields}

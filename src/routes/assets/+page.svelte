@@ -49,6 +49,7 @@
 			<FixedIncomeAssetForm
 				action="?/createAsset"
 				submitLabel="Criar ativo"
+				brokers={data.brokers}
 				error={form?.createError ?? null}
 			/>
 		</section>
@@ -76,9 +77,9 @@
 									<a href="/assets/{item.id}" class="asset-link">
 										<strong>{item.name}</strong>
 									</a>
-									{#if item.ticker || item.issuer}
+									{#if item.brokerName || item.ticker || item.issuer}
 										<div class="sub muted">
-											{[item.ticker, item.issuer].filter(Boolean).join(' · ')}
+											{[item.brokerName, item.ticker, item.issuer].filter(Boolean).join(' · ')}
 										</div>
 									{/if}
 								</td>

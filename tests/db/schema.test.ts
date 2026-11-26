@@ -31,6 +31,7 @@ describe('sqlite schema & migrations', () => {
 			.values({
 				name: 'CRA Exemplo 2030',
 				ticker: 'CRA02300ABC',
+				brokerId: broker.id,
 				assetClass: 'RENDA_FIXA',
 				rfType: 'CRA',
 				taxRegime: 'EXEMPT',
@@ -56,7 +57,6 @@ describe('sqlite schema & migrations', () => {
 			.values([
 				{
 					assetId: cra.id,
-					brokerId: broker.id,
 					type: 'BUY',
 					date: '2024-01-10',
 					quantity: '10',
@@ -65,7 +65,6 @@ describe('sqlite schema & migrations', () => {
 				},
 				{
 					assetId: cra.id,
-					brokerId: broker.id,
 					type: 'AMORTIZATION',
 					date: '2025-01-15',
 					grossAmount: '2000.00'
@@ -108,15 +107,11 @@ describe('sqlite schema & migrations', () => {
 			.all();
 		expect(assetTx).toHaveLength(2);
 
-		// Deleting broker sets transaction.brokerId to null without deleting transactions
+		// Deleting broker sets asset.brokerId to null without deleting the asset or its transactions
 		conn.db.delete(brokers).where(eq(brokers.id, broker.id)).run();
-		const afterBrokerDelete = conn.db
-			.select()
-			.from(transactions)
-			.where(eq(transactions.assetId, cra.id))
-			.all();
-		expect(afterBrokerDelete).toHaveLength(2);
-		expect(afterBrokerDelete[0].brokerId).toBeNull();
+		const afterBrokerDelete = conn.db.select().from(assets).where(eq(assets.id, cra.id)).get();
+		expect(afterBrokerDelete).toBeDefined();
+		expect(afterBrokerDelete!.brokerId).toBeNull();
 
 		// Deleting asset cascades to fixed_income_terms, transactions, and market_valuations
 		conn.db.delete(assets).where(eq(assets.id, cra.id)).run();
