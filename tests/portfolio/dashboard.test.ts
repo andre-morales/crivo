@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
+import { indexRates } from '#lib/server/db/schema';
+import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
+import {
+	createFixedIncomeAssetFromForm,
+	createMarketValuationFromForm,
+	createRfTransactionFromForm
+} from '#lib/server/portfolio/mutations';
+
+/**
+ * Helper to build FormData from a plain key/value object in integration tests.
+ */
+function makeFormData(entries: Record<string, string>): FormData {
+	const fd = new FormData();
+	for (const [key, value] of Object.entries(entries)) {
+		fd.set(key, value);
+	}
+	return fd;
+}
+
+describe('getPortfolioDashboard integration', () => {
+	let conn: DbConnection;
+
+	beforeEach(() => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+	});
+
+	afterEach(() => {
+		conn.sqlite.close();
+	});
+
+	it('returns an empty dashboard cleanly when no assets exist', () => {
+		const dashboard = getPortfolioDashboard(conn.db, '2026-01-01');
+		expect(dashboard.totalAssetCount).toBe(0);
+		expect(dashboard.openPositionCount).toBe(0);
+		expect(dashboard.curveGrossFormatted).toContain('0,00');
+		expect(dashboard.market).toBeNull();
+		expect(dashboard.openPositions).toEqual([]);
+	});
+
+	it('aggregates open and matured assets with partial mark-to-market, Bruto vs. Líquido, XIRR, and breakdowns', () => {
+		conn.db
+			.insert(indexRates)
+			.values([
+				{
+					indexName: 'IPCA',
+					date: '2024-12-01',
+					value: '0.005',
+					periodType: 'MONTHLY',
+					source: 'BCB_SGS'
+				},
+				{
+					indexName: 'IPCA',
+					date: '2025-01-01',
+					value: '0.005',
+					periodType: 'MONTHLY',
+					source: 'BCB_SGS'
+				}
+			])
+			.run();
+
+		// 1. Open CRA IPCA+ (EXEMPT) with coupon & amortization, no market valuation
+		const cra = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CRA JBS 2030',
+				rfType: 'CRA',
+				indexer: 'IPCA_PLUS',
+				ratePercent: '6,50',
+				indexLagMonths: '1',
+				maturityDate: '2030-05-15'
+			})
+		);
+		expect(cra.ok).toBe(true);
+		if (!cra.ok) return;
+
+		createRfTransactionFromForm(
+			conn.db,
+			cra.data.id,
+			makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '20', grossAmount: '20000' })
+		);
+		createRfTransactionFromForm(
+			conn.db,
+			cra.data.id,
+			makeFormData({ type: 'AMORTIZATION', date: '2025-02-14', grossAmount: '2000' })
+		);
+		createRfTransactionFromForm(
+			conn.db,
+			cra.data.id,
+			makeFormData({ type: 'COUPON', date: '2025-02-14', grossAmount: '200' })
+		);
+
+		// 2. Open CDB PRE (REGRESSIVE_RF) with market valuation
+		const cdb = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CDB Pré 12%',
+				rfType: 'CDB',
+				taxRegime: 'REGRESSIVE_RF',
+				indexer: 'PRE',
+				ratePercent: '12,00',
+				maturityDate: '2026-10-01'
+			})
+		);
+		expect(cdb.ok).toBe(true);
+		if (!cdb.ok) return;
+
+		createRfTransactionFromForm(
+			conn.db,
+			cdb.data.id,
+			makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' })
+		);
+		createMarketValuationFromForm(
+			conn.db,
+			cdb.data.id,
+			makeFormData({ date: '2025-06-01', unitPrice: '1100' })
+		);
+
+		// 3. Matured CDB PRE (should contribute to totals/XIRR, but NOT openPositions)
+		const matured = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CDB Vencido',
+				rfType: 'CDB',
+				taxRegime: 'EXEMPT',
+				indexer: 'PRE',
+				ratePercent: '10,00',
+				maturityDate: '2025-04-01'
+			})
+		);
+		expect(matured.ok).toBe(true);
+		if (!matured.ok) return;
+
+		createRfTransactionFromForm(
+			conn.db,
+			matured.data.id,
+			makeFormData({ type: 'BUY', date: '2024-04-01', quantity: '5', grossAmount: '5000' })
+		);
+		createRfTransactionFromForm(
+			conn.db,
+			matured.data.id,
+			makeFormData({ type: 'MATURITY', date: '2025-04-01', grossAmount: '5500' })
+		);
+
+		const dashboard = getPortfolioDashboard(conn.db, '2025-06-01');
+		expect(dashboard.evaluationErrors).toEqual([]);
+		expect(dashboard.totalAssetCount).toBe(3);
+		expect(dashboard.openPositionCount).toBe(2);
+		expect(dashboard.totalInvestedFormatted).toContain('35.000,00');
+		expect(dashboard.remainingCostBasisFormatted).toContain('28.000,00');
+		expect(dashboard.hasSalesNet).toBe(true);
+		expect(dashboard.totalSalesNetFormatted).toContain('5.500,00');
+		expect(dashboard.totalCashReceivedNetFormatted).toContain('2.200,00');
+		expect(dashboard.xirrCurveGrossFormatted).not.toBeNull();
+		expect(dashboard.xirrCurveNetFormatted).not.toBeNull();
+
+		// Partial mark-to-market: 1 of 2 open positions marked
+		expect(dashboard.market).not.toBeNull();
+		expect(dashboard.market!.markedToMarketCount).toBe(1);
+		expect(dashboard.market!.openPositionCount).toBe(2);
+		expect(dashboard.market!.deltaVsCurveGrossSign).toBe(1);
+
+		// Open positions sorted descending by curve value (CRA ~18k > CDB ~10.4k; matured excluded)
+		expect(dashboard.openPositions).toHaveLength(2);
+		expect(dashboard.openPositions[0].name).toBe('CRA JBS 2030');
+		expect(dashboard.openPositions[1].name).toBe('CDB Pré 12%');
+
+		// Breakdowns
+		expect(dashboard.byAssetClass).toHaveLength(1);
+		expect(dashboard.byIndexer).toHaveLength(2);
+		expect(dashboard.byMaturity).toHaveLength(2);
+	});
+});

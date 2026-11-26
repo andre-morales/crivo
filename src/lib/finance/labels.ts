@@ -1,4 +1,10 @@
-import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/server/db/schema';
+import type {
+	AssetClass,
+	Indexer,
+	RfType,
+	TaxRegime,
+	TransactionType
+} from '#lib/server/db/schema';
 import { parseIsoDate } from '#lib/utils/date';
 import { type DecimalInput, formatPercent } from './decimal';
 
@@ -56,6 +62,33 @@ export const TAX_REGIME_LABELS: Record<TaxRegime, string> = {
 	FII: 'FII',
 	FUND_LONG: 'Fundo Longo Prazo',
 	FUND_SHORT: 'Fundo Curto Prazo'
+};
+
+export const ASSET_CLASS_LABELS: Record<AssetClass, string> = {
+	RENDA_FIXA: 'Renda Fixa',
+	FII: 'FIIs',
+	ACAO: 'Ações',
+	ETF: 'ETFs',
+	FUNDO: 'Fundos'
+};
+
+export const MATURITY_BUCKETS = [
+	'OVERDUE',
+	'UP_TO_1Y',
+	'1Y_TO_3Y',
+	'3Y_TO_5Y',
+	'OVER_5Y',
+	'NO_MATURITY'
+] as const;
+export type MaturityBucket = (typeof MATURITY_BUCKETS)[number];
+
+export const MATURITY_BUCKET_LABELS: Record<MaturityBucket, string> = {
+	OVERDUE: 'Vencidos',
+	UP_TO_1Y: 'Até 1 ano',
+	'1Y_TO_3Y': '1 a 3 anos',
+	'3Y_TO_5Y': '3 a 5 anos',
+	OVER_5Y: 'Acima de 5 anos',
+	NO_MATURITY: 'Sem vencimento'
 };
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {

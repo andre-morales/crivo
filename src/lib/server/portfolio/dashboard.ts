@@ -1,0 +1,387 @@
+/**
+ * Server-side consolidated portfolio dashboard service.
+ *
+ * Loads Renda Fixa assets, transactions, valuations, and market data in flat queries,
+ * evaluates each position, and aggregates portfolio-wide KPIs and allocation breakdowns.
+ */
+import type Decimal from 'decimal.js';
+import { asc, eq } from 'drizzle-orm';
+import { formatBRL, formatPercent, HUNDRED, ZERO } from '#lib/finance/decimal';
+import {
+	ASSET_CLASS_LABELS,
+	formatIndexerRate,
+	INDEXER_LABELS,
+	MATURITY_BUCKET_LABELS,
+	resolveAnniversaryConfig
+} from '#lib/finance/labels';
+import {
+	aggregatePortfolio,
+	type AllocationSlice,
+	type ConsolidatedMarketSummary,
+	type ConsolidatedPortfolioSummary,
+	type PortfolioAssetSnapshot
+} from '#lib/finance/portfolio';
+import { evaluateFixedIncomePosition } from '#lib/finance/position';
+import type { CrivoDb } from '#lib/server/db';
+import {
+	assets,
+	brokers,
+	fixedIncomeTerms,
+	type Indexer,
+	marketValuations,
+	type RfType,
+	transactions
+} from '#lib/server/db/schema';
+import { loadMarketDataContext } from '#lib/server/portfolio/fixed-income';
+import { getTodayIsoDate } from '#lib/utils/date';
+
+export interface SerializedAllocationSlice {
+	key: string;
+	label: string;
+	grossValueFormatted: string;
+	netValueFormatted: string;
+	sharePercentFormatted: string;
+	sharePercentNumber: number;
+	assetCount: number;
+}
+
+export interface SerializedDashboardPosition {
+	id: number;
+	name: string;
+	ticker: string | null;
+	brokerName: string | null;
+	rfType: RfType | null;
+	indexer: Indexer;
+	rateFormatted: string;
+	maturityDate: string | null;
+	remainingCostBasisFormatted: string;
+	curveGrossFormatted: string;
+	curveNetFormatted: string;
+	marketGrossFormatted: string | null;
+	marketNetFormatted: string | null;
+	totalReturnCurveFormatted: string;
+	totalReturnCurveSign: number;
+	totalReturnPercentCurveFormatted: string | null;
+	netTotalReturnCurveFormatted: string;
+	portfolioShareFormatted: string;
+	isEstimated: boolean;
+}
+
+export interface SerializedDashboardMarket {
+	grossFormatted: string;
+	estimatedIrFormatted: string;
+	netFormatted: string;
+	deltaVsCurveGrossFormatted: string;
+	deltaVsCurveGrossSign: number;
+	deltaPercentVsCurveFormatted: string | null;
+	deltaVsCurveNetFormatted: string;
+	deltaVsCurveNetSign: number;
+	unrealizedGainFormatted: string;
+	unrealizedGainSign: number;
+	totalReturnGrossFormatted: string;
+	totalReturnGrossSign: number;
+	totalReturnPercentGrossFormatted: string | null;
+	totalReturnNetFormatted: string;
+	totalReturnNetSign: number;
+	totalReturnPercentNetFormatted: string | null;
+	xirrGrossFormatted: string | null;
+	xirrGrossSign: number | null;
+	xirrNetFormatted: string | null;
+	xirrNetSign: number | null;
+	markedToMarketCount: number;
+	openPositionCount: number;
+}
+
+export interface SerializedDashboardSummary {
+	asOfDate: string;
+	totalAssetCount: number;
+	openPositionCount: number;
+	estimatedPositionCount: number;
+	totalInvestedFormatted: string;
+	remainingCostBasisFormatted: string;
+	totalCouponsNetFormatted: string;
+	totalAmortizationsNetFormatted: string;
+	totalSalesNetFormatted: string;
+	hasSalesNet: boolean;
+	totalCashReceivedNetFormatted: string;
+	curveGrossFormatted: string;
+	curveEstimatedIrFormatted: string;
+	curveNetFormatted: string;
+	unrealizedGainCurveFormatted: string;
+	unrealizedGainCurveSign: number;
+	totalReturnCurveGrossFormatted: string;
+	totalReturnCurveGrossSign: number;
+	totalReturnCurvePercentGrossFormatted: string | null;
+	totalReturnCurveNetFormatted: string;
+	totalReturnCurveNetSign: number;
+	totalReturnCurvePercentNetFormatted: string | null;
+	xirrCurveGrossFormatted: string | null;
+	xirrCurveGrossSign: number | null;
+	xirrCurveNetFormatted: string | null;
+	xirrCurveNetSign: number | null;
+	market: SerializedDashboardMarket | null;
+	byAssetClass: SerializedAllocationSlice[];
+	byIndexer: SerializedAllocationSlice[];
+	byMaturity: SerializedAllocationSlice[];
+	openPositions: SerializedDashboardPosition[];
+	evaluationErrors: Array<{ assetId: number; assetName: string; error: string }>;
+}
+
+interface RawOpenPositionEntry {
+	curveGross: Decimal;
+	row: Omit<SerializedDashboardPosition, 'portfolioShareFormatted'>;
+}
+
+/**
+ * Evaluate all portfolio assets as of `asOfDate` and return consolidated KPIs,
+ * allocation breakdowns, and open position summaries for the Dashboard.
+ */
+export function getPortfolioDashboard(
+	db: CrivoDb,
+	asOfDate = getTodayIsoDate()
+): SerializedDashboardSummary {
+	const rfRows = db
+		.select({ asset: assets, terms: fixedIncomeTerms })
+		.from(assets)
+		.innerJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
+		.where(eq(assets.assetClass, 'RENDA_FIXA'))
+		.orderBy(asc(assets.name))
+		.all();
+
+	const marketData = loadMarketDataContext(db);
+	const brokerRows = db.select().from(brokers).all();
+	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
+	const allTxs = db.select().from(transactions).all();
+	const allVals = db.select().from(marketValuations).all();
+
+	const txsByAsset = groupByAssetId(allTxs);
+	const valsByAsset = groupByAssetId(allVals);
+
+	const snapshots: PortfolioAssetSnapshot[] = [];
+	const openEntries: RawOpenPositionEntry[] = [];
+	const evaluationErrors: Array<{ assetId: number; assetName: string; error: string }> = [];
+
+	for (const { asset, terms } of rfRows) {
+		const assetTxs = txsByAsset.get(asset.id) ?? [];
+		const assetVals = valsByAsset.get(asset.id) ?? [];
+		const brokerName = asset.brokerId ? (brokerNameById.get(asset.brokerId) ?? null) : null;
+
+		try {
+			const annConfig = resolveAnniversaryConfig({
+				rfType: asset.rfType,
+				indexer: terms.indexer,
+				anniversaryDayOverride: terms.anniversaryDay,
+				issueDate: terms.issueDate
+			});
+			const pos = evaluateFixedIncomePosition({
+				terms: {
+					...terms,
+					anniversaryDay: annConfig.anniversaryDay,
+					useLotDateAnniversary: annConfig.useLotDateAnniversary
+				},
+				taxRegime: asset.taxRegime,
+				transactions: assetTxs,
+				marketValuations: assetVals,
+				asOfDate,
+				indexRates: marketData.indexRates,
+				assumptions: marketData.assumptions
+			});
+
+			const isOpen = pos.ledger.openQuantity.gt(ZERO);
+			snapshots.push({
+				assetId: asset.id,
+				assetClass: asset.assetClass,
+				indexer: terms.indexer,
+				maturityDate: terms.maturityDate,
+				isOpen,
+				isEstimated: pos.curve.isEstimated,
+				totalInvested: pos.ledger.totalInvested,
+				remainingCostBasis: pos.ledger.remainingCostBasis,
+				totalCouponsNet: pos.ledger.totalCouponsNet,
+				totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
+				totalSalesNet: pos.ledger.totalSalesNet,
+				totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
+				curveGrossValue: pos.curve.totalCurveValue,
+				curveEstimatedIr: pos.estimatedIrCurve,
+				curveNetValue: pos.netCurveValue,
+				market: pos.market
+					? {
+							grossValue: pos.market.totalValue,
+							estimatedIr: pos.market.estimatedIr,
+							netValue: pos.market.netValue
+						}
+					: null,
+				transactions: assetTxs
+			});
+
+			if (isOpen) {
+				openEntries.push({
+					curveGross: pos.curve.totalCurveValue,
+					row: {
+						id: asset.id,
+						name: asset.name,
+						ticker: asset.ticker,
+						brokerName,
+						rfType: asset.rfType,
+						indexer: terms.indexer,
+						rateFormatted: formatIndexerRate(terms.indexer, terms.rate),
+						maturityDate: terms.maturityDate,
+						remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+						curveGrossFormatted: formatBRL(pos.curve.totalCurveValue),
+						curveNetFormatted: formatBRL(pos.netCurveValue),
+						marketGrossFormatted: pos.market ? formatBRL(pos.market.totalValue) : null,
+						marketNetFormatted: pos.market ? formatBRL(pos.market.netValue) : null,
+						totalReturnCurveFormatted: formatBRL(pos.totalReturnCurve),
+						totalReturnCurveSign: decimalSign(pos.totalReturnCurve),
+						totalReturnPercentCurveFormatted: pos.totalReturnPercentCurve
+							? formatPercent(pos.totalReturnPercentCurve)
+							: null,
+						netTotalReturnCurveFormatted: formatBRL(pos.netTotalReturnCurve),
+						isEstimated: pos.curve.isEstimated
+					}
+				});
+			}
+		} catch (err) {
+			evaluationErrors.push({
+				assetId: asset.id,
+				assetName: asset.name,
+				error: err instanceof Error ? err.message : 'Erro ao avaliar posição.'
+			});
+		}
+	}
+
+	const summary = aggregatePortfolio(snapshots, asOfDate);
+	const openPositions = openEntries
+		.sort((a, b) => b.curveGross.comparedTo(a.curveGross))
+		.map(({ curveGross, row }) => ({
+			...row,
+			portfolioShareFormatted: summary.curveGrossValue.gt(ZERO)
+				? formatPercent(curveGross.div(summary.curveGrossValue), 1)
+				: formatPercent(ZERO, 1)
+		}));
+
+	return serializeDashboardSummary(summary, openPositions, evaluationErrors);
+}
+
+/**
+ * Group rows by `assetId` into a Map for O(1) lookup.
+ */
+function groupByAssetId<T extends { assetId: number }>(rows: readonly T[]): Map<number, T[]> {
+	const map = new Map<number, T[]>();
+	for (const row of rows) {
+		const list = map.get(row.assetId);
+		if (list) list.push(row);
+		else map.set(row.assetId, [row]);
+	}
+	return map;
+}
+
+/**
+ * Return -1, 0, or 1 representing the sign of a Decimal for UI styling.
+ */
+function decimalSign(value: { isZero: () => boolean; isNegative: () => boolean }): number {
+	if (value.isZero()) return 0;
+	return value.isNegative() ? -1 : 1;
+}
+
+/**
+ * Serialize a pure ConsolidatedPortfolioSummary into display-ready strings for SvelteKit.
+ */
+function serializeDashboardSummary(
+	summary: ConsolidatedPortfolioSummary,
+	openPositions: SerializedDashboardPosition[],
+	evaluationErrors: Array<{ assetId: number; assetName: string; error: string }>
+): SerializedDashboardSummary {
+	return {
+		asOfDate: summary.asOfDate,
+		totalAssetCount: summary.totalAssetCount,
+		openPositionCount: summary.openPositionCount,
+		estimatedPositionCount: summary.estimatedPositionCount,
+		totalInvestedFormatted: formatBRL(summary.totalInvested),
+		remainingCostBasisFormatted: formatBRL(summary.remainingCostBasis),
+		totalCouponsNetFormatted: formatBRL(summary.totalCouponsNet),
+		totalAmortizationsNetFormatted: formatBRL(summary.totalAmortizationsNet),
+		totalSalesNetFormatted: formatBRL(summary.totalSalesNet),
+		hasSalesNet: summary.totalSalesNet.gt(ZERO),
+		totalCashReceivedNetFormatted: formatBRL(summary.totalCashReceivedNet),
+		curveGrossFormatted: formatBRL(summary.curveGrossValue),
+		curveEstimatedIrFormatted: formatBRL(summary.curveEstimatedIr),
+		curveNetFormatted: formatBRL(summary.curveNetValue),
+		unrealizedGainCurveFormatted: formatBRL(summary.unrealizedGainCurve),
+		unrealizedGainCurveSign: decimalSign(summary.unrealizedGainCurve),
+		totalReturnCurveGrossFormatted: formatBRL(summary.totalReturnCurveGross),
+		totalReturnCurveGrossSign: decimalSign(summary.totalReturnCurveGross),
+		totalReturnCurvePercentGrossFormatted: summary.totalReturnCurvePercentGross
+			? formatPercent(summary.totalReturnCurvePercentGross)
+			: null,
+		totalReturnCurveNetFormatted: formatBRL(summary.totalReturnCurveNet),
+		totalReturnCurveNetSign: decimalSign(summary.totalReturnCurveNet),
+		totalReturnCurvePercentNetFormatted: summary.totalReturnCurvePercentNet
+			? formatPercent(summary.totalReturnCurvePercentNet)
+			: null,
+		xirrCurveGrossFormatted: summary.xirrCurveGross ? formatPercent(summary.xirrCurveGross) : null,
+		xirrCurveGrossSign: summary.xirrCurveGross ? decimalSign(summary.xirrCurveGross) : null,
+		xirrCurveNetFormatted: summary.xirrCurveNet ? formatPercent(summary.xirrCurveNet) : null,
+		xirrCurveNetSign: summary.xirrCurveNet ? decimalSign(summary.xirrCurveNet) : null,
+		market: summary.market ? serializeDashboardMarket(summary.market) : null,
+		byAssetClass: serializeSlices(summary.byAssetClass, ASSET_CLASS_LABELS),
+		byIndexer: serializeSlices(summary.byIndexer, INDEXER_LABELS),
+		byMaturity: serializeSlices(summary.byMaturity, MATURITY_BUCKET_LABELS),
+		openPositions,
+		evaluationErrors
+	};
+}
+
+/**
+ * Serialize consolidated Mark-to-Market metrics.
+ */
+function serializeDashboardMarket(market: ConsolidatedMarketSummary): SerializedDashboardMarket {
+	return {
+		grossFormatted: formatBRL(market.grossValue),
+		estimatedIrFormatted: formatBRL(market.estimatedIr),
+		netFormatted: formatBRL(market.netValue),
+		deltaVsCurveGrossFormatted: formatBRL(market.deltaVsCurveGross),
+		deltaVsCurveGrossSign: decimalSign(market.deltaVsCurveGross),
+		deltaPercentVsCurveFormatted: market.deltaPercentVsCurve
+			? formatPercent(market.deltaPercentVsCurve)
+			: null,
+		deltaVsCurveNetFormatted: formatBRL(market.deltaVsCurveNet),
+		deltaVsCurveNetSign: decimalSign(market.deltaVsCurveNet),
+		unrealizedGainFormatted: formatBRL(market.unrealizedGain),
+		unrealizedGainSign: decimalSign(market.unrealizedGain),
+		totalReturnGrossFormatted: formatBRL(market.totalReturnGross),
+		totalReturnGrossSign: decimalSign(market.totalReturnGross),
+		totalReturnPercentGrossFormatted: market.totalReturnPercentGross
+			? formatPercent(market.totalReturnPercentGross)
+			: null,
+		totalReturnNetFormatted: formatBRL(market.totalReturnNet),
+		totalReturnNetSign: decimalSign(market.totalReturnNet),
+		totalReturnPercentNetFormatted: market.totalReturnPercentNet
+			? formatPercent(market.totalReturnPercentNet)
+			: null,
+		xirrGrossFormatted: market.xirrGross ? formatPercent(market.xirrGross) : null,
+		xirrGrossSign: market.xirrGross ? decimalSign(market.xirrGross) : null,
+		xirrNetFormatted: market.xirrNet ? formatPercent(market.xirrNet) : null,
+		xirrNetSign: market.xirrNet ? decimalSign(market.xirrNet) : null,
+		markedToMarketCount: market.markedToMarketCount,
+		openPositionCount: market.openPositionCount
+	};
+}
+
+/**
+ * Serialize allocation slices with human-readable labels and display-boundary bar widths.
+ */
+function serializeSlices<K extends string>(
+	slices: ReadonlyArray<AllocationSlice<K>>,
+	labels: Record<K, string>
+): SerializedAllocationSlice[] {
+	return slices.map((slice) => ({
+		key: slice.key,
+		label: labels[slice.key],
+		grossValueFormatted: formatBRL(slice.grossValue),
+		netValueFormatted: formatBRL(slice.netValue),
+		sharePercentFormatted: formatPercent(slice.share, 1),
+		sharePercentNumber: slice.share.times(HUNDRED).toDecimalPlaces(2).toNumber(),
+		assetCount: slice.assetCount
+	}));
+}
