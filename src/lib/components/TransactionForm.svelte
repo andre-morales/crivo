@@ -2,9 +2,10 @@
 	import { enhance } from '$app/forms';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import { d, decimalSign, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import { TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES_BY_ASSET_CLASS } from '#lib/finance/labels';
 	import type { AssetClass, TransactionType } from '#lib/server/db/schema';
-	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
+	import type { TransactionRow } from '#lib/server/portfolio/loader';
 
 	const {
 		action,
@@ -23,7 +24,7 @@
 		defaultDate: string;
 		assetClass?: AssetClass;
 		assets?: ReadonlyArray<{ id: number; name: string; assetClass: AssetClass }> | null;
-		initial?: SerializedTransactionRow | null;
+		initial?: TransactionRow | null;
 		error?: string | null;
 		success?: string | null;
 		onCancel?: () => void;
@@ -129,7 +130,7 @@
 					name="splitRatio"
 					type="text"
 					inputmode="decimal"
-					value={initial?.splitRatioInput ?? ''}
+					value={initial?.splitRatio ? formatQuantity(initial.splitRatio) : ''}
 					placeholder="Ex: 10 ou 0,1"
 					required
 				/>
@@ -148,7 +149,7 @@
 					name="quantity"
 					type="text"
 					inputmode="decimal"
-					value={initial?.quantity ?? ''}
+					value={initial?.quantity ? formatQuantity(initial.quantity) : ''}
 					placeholder="Ex: 12,45"
 					required
 				/>
@@ -161,7 +162,9 @@
 					name="taxAmount"
 					type="text"
 					inputmode="decimal"
-					value={initial && initial.taxAmountInput !== '0' ? initial.taxAmountInput : ''}
+					value={initial && decimalSign(initial.taxAmount) !== 0
+						? formatQuantity(initial.taxAmount)
+						: ''}
 					placeholder="Ex: 150,00"
 					required
 				/>
@@ -175,7 +178,7 @@
 						name="quantity"
 						type="text"
 						inputmode="decimal"
-						value={initial?.quantity ?? ''}
+						value={initial?.quantity ? formatQuantity(initial.quantity) : ''}
 						placeholder="Ex: 100"
 						required={quantityRequired}
 					/>
@@ -188,7 +191,7 @@
 						name="unitPrice"
 						type="text"
 						inputmode="decimal"
-						value={initial?.unitPriceInput ?? ''}
+						value={initial?.unitPrice ? formatQuantity(initial.unitPrice) : ''}
 						placeholder={activeAssetClass === 'RENDA_FIXA' ? 'Ex: 1024,5132' : 'Ex: 155,40'}
 					/>
 				</label>
@@ -201,7 +204,7 @@
 					name="grossAmount"
 					type="text"
 					inputmode="decimal"
-					value={initial?.grossAmountInput ?? ''}
+					value={initial ? formatQuantity(initial.grossAmount) : ''}
 					placeholder="Ex: 10000,00"
 					required={!showQuantityFields}
 				/>
@@ -215,7 +218,9 @@
 						name="taxAmount"
 						type="text"
 						inputmode="decimal"
-						value={initial && initial.taxAmountInput !== '0' ? initial.taxAmountInput : ''}
+						value={initial && decimalSign(initial.taxAmount) !== 0
+							? formatQuantity(initial.taxAmount)
+							: ''}
 						placeholder="0,00"
 					/>
 				</label>
@@ -229,7 +234,9 @@
 						name="feeAmount"
 						type="text"
 						inputmode="decimal"
-						value={initial && initial.feeAmountInput !== '0' ? initial.feeAmountInput : ''}
+						value={initial && decimalSign(initial.feeAmount) !== 0
+							? formatQuantity(initial.feeAmount)
+							: ''}
 						placeholder="0,00"
 					/>
 				</label>
@@ -243,7 +250,9 @@
 						name="contractedRatePercent"
 						type="text"
 						inputmode="decimal"
-						value={initial?.contractedRatePercentInput ?? ''}
+						value={initial?.contractedRate
+							? formatQuantity(d(initial.contractedRate).times(HUNDRED))
+							: ''}
 						placeholder="Sobrescreve taxa padrão"
 					/>
 				</label>

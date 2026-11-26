@@ -8,6 +8,14 @@ Decimal.set({
 
 export type DecimalInput = Decimal.Value;
 
+export type Serialized<T> = T extends Decimal
+	? string
+	: T extends ReadonlyArray<infer U>
+		? Array<Serialized<U>>
+		: T extends object
+			? { [K in keyof T]: Serialized<T[K]> }
+			: T;
+
 export const ZERO = new Decimal(0);
 export const ONE = new Decimal(1);
 export const HUNDRED = new Decimal(100);
@@ -68,6 +76,44 @@ export function roundMoney(value: DecimalInput): Decimal {
  * Serialize a Decimal for SQLite TEXT storage without scientific notation.
  */
 export function toStorageString(value: DecimalInput, maxDecimals = 10): string {
+	return d(value).toDecimalPlaces(maxDecimals, Decimal.ROUND_HALF_UP).toFixed();
+}
+
+/**
+ * Recursively convert all Decimal instances in a value to exact decimal strings.
+ */
+export function serializeDecimals<T>(value: T): Serialized<T> {
+	if (value instanceof Decimal) {
+		return value.toFixed() as Serialized<T>;
+	}
+	if (Array.isArray(value)) {
+		return value.map((item: unknown) => serializeDecimals(item)) as Serialized<T>;
+	}
+	if (value !== null && typeof value === 'object') {
+		const out: Record<string, unknown> = {};
+		for (const [key, entry] of Object.entries(value)) {
+			out[key] = serializeDecimals(entry);
+		}
+		return out as Serialized<T>;
+	}
+	return value as Serialized<T>;
+}
+
+/**
+ * Return -1, 0, or 1 representing the sign of a decimal value (0 for null/undefined/blank).
+ */
+export function decimalSign(value: DecimalInput | null | undefined): -1 | 0 | 1 {
+	if (value === null || value === undefined) return 0;
+	if (typeof value === 'string' && value.trim() === '') return 0;
+	const parsed = d(value);
+	if (parsed.isZero()) return 0;
+	return parsed.isNegative() ? -1 : 1;
+}
+
+/**
+ * Format an arbitrary-precision quantity without trailing zeros or scientific notation.
+ */
+export function formatQuantity(value: DecimalInput, maxDecimals = 6): string {
 	return d(value).toDecimalPlaces(maxDecimals, Decimal.ROUND_HALF_UP).toFixed();
 }
 

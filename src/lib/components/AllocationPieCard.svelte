@@ -1,6 +1,9 @@
 <script lang="ts">
 	import type { ChartConfiguration, TooltipItem } from 'chart.js';
 	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
+	import Money from '#lib/components/Money.svelte';
+	import Percent from '#lib/components/Percent.svelte';
+	import { d, formatBRL, formatPercent, HUNDRED } from '#lib/finance/decimal';
 	import type { SerializedAllocationSlice } from '#lib/server/portfolio/dashboard';
 	import { getAllocationSliceColor } from '#lib/utils/chart';
 
@@ -16,7 +19,7 @@
 	const totalAssets = $derived(items.reduce((acc, item) => acc + item.assetCount, 0));
 
 	const chartAriaLabel = $derived(
-		`${title}: ${items.map((item) => `${item.label} ${item.sharePercentFormatted}`).join(', ')}`
+		`${title}: ${items.map((item) => `${item.label} ${formatPercent(item.share, 1)}`).join(', ')}`
 	);
 
 	const config = $derived<ChartConfiguration<'doughnut'>>({
@@ -25,7 +28,7 @@
 			labels: items.map((item) => item.label),
 			datasets: [
 				{
-					data: items.map((item) => item.sharePercentNumber),
+					data: items.map((item) => d(item.share).times(HUNDRED).toDecimalPlaces(2).toNumber()),
 					backgroundColor: items.map((item, idx) => getAllocationSliceColor(item.key, idx)),
 					borderColor: '#ffffff',
 					borderWidth: items.length > 1 ? 2 : 0,
@@ -54,11 +57,14 @@
 						title: (tooltipItems: Array<TooltipItem<'doughnut'>>) => {
 							if (tooltipItems.length === 0) return '';
 							const slice = items[tooltipItems[0].dataIndex];
-							return `${slice.label} (${slice.sharePercentFormatted})`;
+							return `${slice.label} (${formatPercent(slice.share, 1)})`;
 						},
 						label: (ctx: TooltipItem<'doughnut'>) => {
 							const slice = items[ctx.dataIndex];
-							return [` Bruto: ${slice.grossValueFormatted}`, ` Líq.: ${slice.netValueFormatted}`];
+							return [
+								` Bruto: ${formatBRL(slice.grossValue)}`,
+								` Líq.: ${formatBRL(slice.netValue)}`
+							];
 						}
 					}
 				}
@@ -97,11 +103,11 @@
 							<span class="badge">{item.assetCount}</span>
 						</div>
 						<div class="alloc-metrics num">
-							<strong>{item.sharePercentFormatted}</strong>
-							<span class="muted">· {item.grossValueFormatted}</span>
+							<strong><Percent value={item.share} decimals={1} /></strong>
+							<span class="muted">· <Money value={item.grossValue} /></span>
 						</div>
 					</div>
-					<div class="alloc-net muted num">Líq.: {item.netValueFormatted}</div>
+					<div class="alloc-net muted num">Líq.: <Money value={item.netValue} /></div>
 				</li>
 			{/each}
 		</ul>

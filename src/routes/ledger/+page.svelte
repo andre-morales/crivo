@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Money from '#lib/components/Money.svelte';
 	import TransactionForm from '#lib/components/TransactionForm.svelte';
+	import { formatQuantity } from '#lib/finance/decimal';
 	import { TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
-	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
+	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let editingTx = $state<SerializedTransactionRow | null>(null);
+	let editingTx = $state<TransactionRow | null>(null);
 </script>
 
 <section class="page-head">
@@ -109,10 +111,14 @@
 									</span>
 								</td>
 								<td class="num num-right">
-									{tx.type === 'SPLIT' ? (tx.splitRatioFormatted ?? '—') : (tx.quantity ?? '—')}
+									{#if tx.type === 'SPLIT'}
+										{tx.splitRatio ? `×${formatQuantity(tx.splitRatio).replace('.', ',')}` : '—'}
+									{:else}
+										{tx.quantity ? formatQuantity(tx.quantity) : '—'}
+									{/if}
 								</td>
-								<td class="num num-right">{tx.grossAmountFormatted}</td>
-								<td class="num num-right muted">{tx.taxAmountFormatted}</td>
+								<td class="num num-right"><Money value={tx.grossAmount} /></td>
+								<td class="num num-right muted"><Money value={tx.taxAmount} /></td>
 								<td class="muted">{tx.notes ?? '—'}</td>
 								<td>
 									<div class="row-actions">

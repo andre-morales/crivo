@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
 	d,
+	decimalSign,
 	dOrZero,
 	formatBRL,
 	formatPercent,
 	formatPU,
+	formatQuantity,
 	maxZero,
 	roundMoney,
+	serializeDecimals,
 	sum,
 	toStorageString,
 	ZERO
@@ -49,5 +52,29 @@ describe('decimal helpers', () => {
 		expect(formatPercent('0.075')).toBe('7,50%');
 		expect(formatPercent('1.10', 0)).toBe('110%');
 		expect(formatPU('1042.183942')).toBe('1.042,183942');
+	});
+
+	it('serializes nested Decimals, computes signs, and formats quantities cleanly', () => {
+		const serialized = serializeDecimals({
+			total: d('123.4500'),
+			empty: null,
+			items: [{ value: d('-0.5'), label: 'x' }]
+		});
+		expect(serialized).toEqual({
+			total: '123.45',
+			empty: null,
+			items: [{ value: '-0.5', label: 'x' }]
+		});
+
+		expect(decimalSign(null)).toBe(0);
+		expect(decimalSign(undefined)).toBe(0);
+		expect(decimalSign('  ')).toBe(0);
+		expect(decimalSign('0')).toBe(0);
+		expect(decimalSign('-0.01')).toBe(-1);
+		expect(decimalSign(d('12.34'))).toBe(1);
+
+		expect(formatQuantity('10.000000')).toBe('10');
+		expect(formatQuantity('10.500000')).toBe('10.5');
+		expect(formatQuantity('0.1234567')).toBe('0.123457');
 	});
 });

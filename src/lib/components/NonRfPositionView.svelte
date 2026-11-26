@@ -1,5 +1,8 @@
 <script lang="ts">
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import Money from '#lib/components/Money.svelte';
+	import Percent from '#lib/components/Percent.svelte';
+	import { decimalSign, formatPU, formatQuantity } from '#lib/finance/decimal';
 	import type {
 		SerializedFundPosition,
 		SerializedVariablePosition
@@ -15,6 +18,7 @@
 	} = $props();
 
 	const fundPos = $derived(kind === 'FUNDO' ? (position as SerializedFundPosition) : null);
+	const varPos = $derived(kind === 'VARIABLE' ? (position as SerializedVariablePosition) : null);
 </script>
 
 <section class="kpi-grid">
@@ -22,13 +26,13 @@
 		<span class="kpi__label">
 			{kind === 'FUNDO' ? 'Custo Restante (FIFO)' : 'Custo Restante (Preço Médio)'}
 		</span>
-		<strong class="kpi__value num">{position.remainingCostBasisFormatted}</strong>
+		<strong class="kpi__value"><Money value={position.ledger.remainingCostBasis} /></strong>
 		<span class="kpi__sub muted">
-			PM: <span class="num">{position.averageCostFormatted}</span> · Qtd:
-			<span class="num">{position.openQuantity}</span>
+			PM: <span class="num">{formatPU(position.averageCost, 4)}</span> · Qtd:
+			<span class="num">{formatQuantity(position.ledger.openQuantity)}</span>
 		</span>
 		<span class="kpi__sub muted">
-			Investido: <span class="num">{position.totalInvestedFormatted}</span>
+			Investido: <Money value={position.ledger.totalInvested} />
 		</span>
 	</article>
 
@@ -39,17 +43,19 @@
 				<span class="badge badge--warning">Custo</span>
 			{/if}
 		</span>
-		<strong class="kpi__value num">{position.currentGrossValueFormatted}</strong>
+		<strong class="kpi__value"><Money value={position.currentGrossValue} /></strong>
 		<span class="kpi__sub">
 			<span class="muted">Líquido:</span>
-			<strong class="num">{position.currentNetValueFormatted}</strong>
+			<strong><Money value={position.currentNetValue} /></strong>
 			<span class="muted">· IR est.:</span>
-			<span class="num">{position.estimatedIrFormatted}</span>
+			<Money value={position.estimatedIr} />
 		</span>
-		{#if position.hasMarketValuation && position.quoteDate && position.currentUnitPriceFormatted}
+		{#if position.hasMarketValuation && position.quoteDate && position.currentUnitPrice}
 			<span class="kpi__sub muted">
 				Cotação ({isoToBrDate(position.quoteDate)}):
-				<span class="num">{position.currentUnitPriceFormatted}</span>
+				<span class="num">
+					{formatPU(position.currentUnitPrice, kind === 'FUNDO' ? 6 : 4)}
+				</span>
 			</span>
 		{:else if position.priceSource === 'COST_BASIS'}
 			<span class="kpi__sub muted">Sem cotação registrada; avaliado a preço médio.</span>
@@ -58,46 +64,43 @@
 
 	<article class="card kpi">
 		<span class="kpi__label">Lucro em Aberto</span>
-		<strong
-			class="kpi__value num"
-			class:positive={position.unrealizedGainSign > 0}
-			class:negative={position.unrealizedGainSign < 0}
-		>
-			{position.unrealizedGainFormatted}
+		<strong class="kpi__value">
+			<Money value={position.unrealizedGain} signed />
 		</strong>
 		<span class="kpi__sub muted">
-			{#if position.unrealizedGainPercentFormatted}
-				<span
-					class="num"
-					class:positive={position.unrealizedGainSign > 0}
-					class:negative={position.unrealizedGainSign < 0}
-				>
-					{position.unrealizedGainPercentFormatted}
-				</span>
+			{#if position.unrealizedGainPercent}
+				<Percent value={position.unrealizedGainPercent} signed />
 				·
 			{/if}
-			Alíquota IR: <span class="num">{position.irRateFormatted}</span>
+			Alíquota IR:
+			{#if varPos}
+				<Percent value={varPos.irRate} decimals={1} />
+			{:else if fundPos?.lots.length === 1}
+				<Percent value={fundPos.lots[0].irRate} decimals={1} />
+			{:else}
+				<span class="num">Por lote</span>
+			{/if}
 		</span>
 		{#if fundPos}
 			<span class="kpi__sub muted">
-				Come-cotas pago: <span class="num">{fundPos.totalTaxAlreadyPaidFormatted}</span>
+				Come-cotas pago: <Money value={fundPos.totalTaxAlreadyPaid} />
 			</span>
 		{/if}
 	</article>
 
 	<article class="card kpi">
 		<span class="kpi__label">Caixa Recebido (Líquido)</span>
-		<strong class="kpi__value num">{position.totalCashReceivedNetFormatted}</strong>
+		<strong class="kpi__value"><Money value={position.ledger.totalCashReceivedNet} /></strong>
 		<span class="kpi__sub muted">
-			Proventos: <span class="num">{position.totalDividendsNetFormatted}</span>
-			{#if position.totalJcpNetFormatted !== 'R$ 0,00'}
-				· JCP: <span class="num">{position.totalJcpNetFormatted}</span>
+			Proventos: <Money value={position.ledger.totalDividendsNet} />
+			{#if decimalSign(position.ledger.totalJcpNet) > 0}
+				· JCP: <Money value={position.ledger.totalJcpNet} />
 			{/if}
 		</span>
 		<span class="kpi__sub muted">
-			Amortiz.: <span class="num">{position.totalAmortizationsNetFormatted}</span>
-			{#if position.totalSalesNetFormatted !== 'R$ 0,00'}
-				· Vendas: <span class="num">{position.totalSalesNetFormatted}</span>
+			Amortiz.: <Money value={position.ledger.totalAmortizationsNet} />
+			{#if decimalSign(position.ledger.totalSalesNet) > 0}
+				· Vendas: <Money value={position.ledger.totalSalesNet} />
 			{/if}
 		</span>
 	</article>
@@ -110,52 +113,24 @@
 				(incluindo taxas de corretagem). A TIR (XIRR) anualiza os fluxos em base 365 dias corridos.
 			</HelpTooltip>
 		</span>
-		<strong
-			class="kpi__value num"
-			class:positive={position.totalReturnGrossSign > 0}
-			class:negative={position.totalReturnGrossSign < 0}
-		>
-			{position.totalReturnGrossFormatted}
+		<strong class="kpi__value">
+			<Money value={position.totalReturnGross} signed />
 		</strong>
 		<span class="kpi__sub">
-			{#if position.totalReturnPercentGrossFormatted}
-				<span
-					class="num"
-					class:positive={position.totalReturnGrossSign > 0}
-					class:negative={position.totalReturnGrossSign < 0}
-				>
-					{position.totalReturnPercentGrossFormatted}
-				</span>
+			{#if position.totalReturnPercentGross}
+				<Percent value={position.totalReturnPercentGross} signed />
 				<span class="muted">bruto · Líq.:</span>
 			{:else}
 				<span class="muted">Líquido:</span>
 			{/if}
-			<span
-				class="num"
-				class:positive={position.totalReturnNetSign > 0}
-				class:negative={position.totalReturnNetSign < 0}
-			>
-				{position.totalReturnNetFormatted}
-			</span>
+			<Money value={position.totalReturnNet} signed />
 		</span>
-		{#if position.xirrGrossFormatted}
+		{#if position.xirrGross}
 			<span class="kpi__sub">
 				<span class="muted">TIR:</span>
-				<span
-					class="num"
-					class:positive={(position.xirrGrossSign ?? 0) > 0}
-					class:negative={(position.xirrGrossSign ?? 0) < 0}
-				>
-					{position.xirrGrossFormatted} a.a.
-				</span>
+				<Percent value={position.xirrGross} signed suffix=" a.a." />
 				<span class="muted">· Líq.:</span>
-				<span
-					class="num"
-					class:positive={(position.xirrNetSign ?? 0) > 0}
-					class:negative={(position.xirrNetSign ?? 0) < 0}
-				>
-					{position.xirrNetFormatted}
-				</span>
+				<Percent value={position.xirrNet} signed />
 			</span>
 		{/if}
 	</article>
@@ -182,24 +157,20 @@
 					{#each fundPos.lots as lot (lot.txId)}
 						<tr>
 							<td class="num">{isoToBrDate(lot.date)}</td>
-							<td class="num num-right">{lot.quantity}</td>
+							<td class="num num-right">{formatQuantity(lot.quantity)}</td>
 							<td class="num num-right">
-								<div>{lot.irRateFormatted}</div>
+								<div><Percent value={lot.irRate} decimals={1} /></div>
 								<div class="sub muted">{lot.daysHeld}d</div>
 							</td>
-							<td class="num num-right">{lot.costBasisFormatted}</td>
-							<td class="num num-right">{lot.unitCostFormatted}</td>
-							<td class="num num-right muted">{lot.taxAlreadyPaidFormatted}</td>
+							<td class="num num-right"><Money value={lot.costBasis} /></td>
+							<td class="num num-right">{formatPU(lot.unitCost, 6)}</td>
+							<td class="num num-right muted"><Money value={lot.taxAlreadyPaid} /></td>
 							<td class="num num-right">
-								<div>{lot.currentValueFormatted}</div>
-								<div class="sub muted">Líq.: {lot.netValueFormatted}</div>
+								<div><Money value={lot.currentValue} /></div>
+								<div class="sub muted">Líq.: <Money value={lot.netValue} /></div>
 							</td>
-							<td
-								class="num num-right"
-								class:positive={lot.unrealizedGainSign > 0}
-								class:negative={lot.unrealizedGainSign < 0}
-							>
-								{lot.unrealizedGainFormatted}
+							<td class="num num-right">
+								<Money value={lot.unrealizedGain} signed />
 							</td>
 						</tr>
 					{/each}

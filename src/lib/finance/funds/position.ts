@@ -33,6 +33,7 @@ export interface FundPositionSummary {
 	asOfDate: string;
 	taxRegime: TaxRegime;
 	ledger: LotFifoResult;
+	averageCost: Decimal;
 	priceSource: PriceSource;
 	hasMarketValuation: boolean;
 	quoteDate: string | null;
@@ -135,6 +136,9 @@ export function evaluateFundPosition(params: {
 	const returnedCash = ledger.totalCashReceivedNet.plus(ledger.totalSalesNet);
 	const totalReturnGross = currentGrossValue.plus(returnedCash).minus(ledger.totalInvested);
 	const totalReturnNet = currentNetValue.plus(returnedCash).minus(ledger.totalInvested);
+	const averageCost = ledger.openQuantity.gt(ZERO)
+		? ledger.remainingCostBasis.div(ledger.openQuantity)
+		: ZERO;
 	const { xirrGross, xirrNet } = computeFundXirr(
 		transactions,
 		asOfDate,
@@ -147,6 +151,7 @@ export function evaluateFundPosition(params: {
 		asOfDate,
 		taxRegime,
 		ledger,
+		averageCost,
 		priceSource,
 		hasMarketValuation,
 		quoteDate,

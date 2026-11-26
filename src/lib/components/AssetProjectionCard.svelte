@@ -1,10 +1,16 @@
 <script lang="ts">
 	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import Money from '#lib/components/Money.svelte';
+	import Percent from '#lib/components/Percent.svelte';
+	import { formatPU } from '#lib/finance/decimal';
+	import { formatIndexerRate } from '#lib/finance/labels';
+	import type { Indexer } from '#lib/server/db/schema';
 	import type { SerializedProjectionSummary } from '#lib/server/portfolio/fixed-income';
 	import { isoToBrDate } from '#lib/utils/date';
 
 	interface Props {
+		indexer: Indexer;
 		projection: SerializedProjectionSummary | null;
 		asOfDate: string;
 		hasCustomAsOf: boolean;
@@ -14,6 +20,7 @@
 	}
 
 	const {
+		indexer,
 		projection,
 		asOfDate,
 		hasCustomAsOf,
@@ -42,8 +49,12 @@
 				<p class="muted proj-sub">
 					Horizonte: <span class="num">{projection.businessDays} d.u.</span>
 					(<span class="num">{projection.calendarDays}</span> dias corridos) ·
-					{#if projection.assumedIndexLabel}
-						Premissa: <strong class="num">{projection.assumedIndexLabel}</strong>
+					{#if projection.assumedIndex}
+						Premissa:
+						<strong class="num">
+							{projection.assumedIndex.indexName}
+							<Percent value={projection.assumedIndex.annualRate} /> a.a.
+						</strong>
 						<a href="/settings" class="inline-link">Editar premissas →</a>
 					{:else}
 						Taxa prefixada contratada (independe de premissas macro).
@@ -75,29 +86,33 @@
 		<div class="proj-grid">
 			<article class="proj-kpi">
 				<span class="proj-kpi__label">Valor Projetado (Bruto)</span>
-				<strong class="proj-kpi__value num">{projection.projectedGrossValueFormatted}</strong>
+				<strong class="proj-kpi__value">
+					<Money value={projection.projectedGrossValue} />
+				</strong>
 				<span class="proj-kpi__sub muted">
-					{#if projection.projectedUnitPriceFormatted}
-						PU proj.: <span class="num">{projection.projectedUnitPriceFormatted}</span>
+					{#if projection.projectedUnitPrice}
+						PU proj.: <span class="num">{formatPU(projection.projectedUnitPrice)}</span>
 					{/if}
-					{#if projection.projectedUnitPriceFormatted && projection.effectiveAnnualRateFormatted}
+					{#if projection.projectedUnitPrice && projection.effectiveAnnualRate}
 						·
 					{/if}
-					{#if projection.effectiveAnnualRateFormatted}
-						Taxa ef.: <span class="num">{projection.effectiveAnnualRateFormatted} a.a.</span>
+					{#if projection.effectiveAnnualRate}
+						Taxa ef.: <Percent value={projection.effectiveAnnualRate} suffix=" a.a." />
 					{/if}
 				</span>
 			</article>
 
 			<article class="proj-kpi">
 				<span class="proj-kpi__label">Valor Projetado (Líquido)</span>
-				<strong class="proj-kpi__value num">{projection.projectedNetValueFormatted}</strong>
+				<strong class="proj-kpi__value">
+					<Money value={projection.projectedNetValue} />
+				</strong>
 				<span class="proj-kpi__sub muted">
-					IR est.: <span class="num">{projection.projectedEstimatedIrFormatted}</span>
+					IR est.: <Money value={projection.projectedEstimatedIr} />
 					{#if projection.lots.length === 1}
 						<span class="num">
-							({projection.lots[0].irRateAtTargetFormatted} · {projection.lots[0]
-								.daysHeldAtTarget}d)
+							(<Percent value={projection.lots[0].irRateAtTarget} decimals={1} /> · {projection
+								.lots[0].daysHeldAtTarget}d)
 						</span>
 					{/if}
 				</span>
@@ -105,12 +120,8 @@
 
 			<article class="proj-kpi">
 				<span class="proj-kpi__label">Crescimento até a Data-alvo</span>
-				<strong
-					class="proj-kpi__value num"
-					class:positive={projection.projectedAdditionalGrossGainSign > 0}
-					class:negative={projection.projectedAdditionalGrossGainSign < 0}
-				>
-					{projection.projectedAdditionalGrossGainFormatted}
+				<strong class="proj-kpi__value">
+					<Money value={projection.projectedAdditionalGrossGain} signed />
 				</strong>
 				<span class="proj-kpi__sub muted num">
 					{isoToBrDate(projection.asOfDate)} → {isoToBrDate(projection.targetDate)}
@@ -119,36 +130,20 @@
 
 			<article class="proj-kpi">
 				<span class="proj-kpi__label">Lucro Total Projetado</span>
-				<strong
-					class="proj-kpi__value num"
-					class:positive={projection.projectedTotalReturnGrossSign > 0}
-					class:negative={projection.projectedTotalReturnGrossSign < 0}
-				>
-					{projection.projectedTotalReturnGrossFormatted}
+				<strong class="proj-kpi__value">
+					<Money value={projection.projectedTotalReturnGross} signed />
 				</strong>
 				<span class="proj-kpi__sub">
-					{#if projection.projectedTotalReturnPercentGrossFormatted}
-						<span
-							class="num"
-							class:positive={projection.projectedTotalReturnGrossSign > 0}
-							class:negative={projection.projectedTotalReturnGrossSign < 0}
-						>
-							{projection.projectedTotalReturnPercentGrossFormatted}
-						</span>
+					{#if projection.projectedTotalReturnPercentGross}
+						<Percent value={projection.projectedTotalReturnPercentGross} signed />
 						<span class="muted">bruto · Líq.:</span>
 					{:else}
 						<span class="muted">Líquido:</span>
 					{/if}
-					<span
-						class="num"
-						class:positive={projection.projectedTotalReturnNetSign > 0}
-						class:negative={projection.projectedTotalReturnNetSign < 0}
-					>
-						{projection.projectedTotalReturnNetFormatted}
-						{#if projection.projectedTotalReturnPercentNetFormatted}
-							({projection.projectedTotalReturnPercentNetFormatted})
-						{/if}
-					</span>
+					<Money value={projection.projectedTotalReturnNet} signed />
+					{#if projection.projectedTotalReturnPercentNet}
+						(<Percent value={projection.projectedTotalReturnPercentNet} signed />)
+					{/if}
 				</span>
 			</article>
 		</div>
@@ -173,15 +168,17 @@
 							{#each projection.lots as lot (lot.txId)}
 								<tr>
 									<td class="num">{isoToBrDate(lot.date)}</td>
-									<td class="num">{lot.rateFormatted}</td>
-									<td class="num num-right">{lot.effectiveAnnualRateFormatted} a.a.</td>
+									<td class="num">{formatIndexerRate(indexer, lot.rate)}</td>
 									<td class="num num-right">
-										<div>{lot.irRateAtTargetFormatted}</div>
+										<Percent value={lot.effectiveAnnualRate} suffix=" a.a." />
+									</td>
+									<td class="num num-right">
+										<div><Percent value={lot.irRateAtTarget} decimals={1} /></div>
 										<div class="sub muted">{lot.daysHeldAtTarget}d</div>
 									</td>
-									<td class="num num-right">{lot.projectedGrossValueFormatted}</td>
-									<td class="num num-right muted">{lot.projectedEstimatedIrFormatted}</td>
-									<td class="num num-right">{lot.projectedNetValueFormatted}</td>
+									<td class="num num-right"><Money value={lot.projectedGrossValue} /></td>
+									<td class="num num-right muted"><Money value={lot.projectedEstimatedIr} /></td>
+									<td class="num num-right"><Money value={lot.projectedNetValue} /></td>
 								</tr>
 							{/each}
 						</tbody>

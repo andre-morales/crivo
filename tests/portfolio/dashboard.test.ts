@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { d, decimalSign } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { indexRates } from '#lib/server/db/schema';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
@@ -35,9 +36,9 @@ describe('getPortfolioDashboard integration', () => {
 		const dashboard = getPortfolioDashboard(conn.db, '2026-01-01');
 		expect(dashboard.totalAssetCount).toBe(0);
 		expect(dashboard.openPositionCount).toBe(0);
-		expect(dashboard.curveGrossFormatted).toContain('0,00');
+		expect(d(dashboard.curveGrossValue).eq(0)).toBe(true);
 		expect(dashboard.market).toBeNull();
-		expect(dashboard.safety.protectedShareFormatted).toBeNull();
+		expect(dashboard.safety.protectedShare).toBeNull();
 		expect(dashboard.openPositions).toEqual([]);
 	});
 
@@ -149,19 +150,18 @@ describe('getPortfolioDashboard integration', () => {
 		expect(dashboard.evaluationErrors).toEqual([]);
 		expect(dashboard.totalAssetCount).toBe(3);
 		expect(dashboard.openPositionCount).toBe(2);
-		expect(dashboard.totalInvestedFormatted).toContain('35.000,00');
-		expect(dashboard.remainingCostBasisFormatted).toContain('28.000,00');
-		expect(dashboard.hasSalesNet).toBe(true);
-		expect(dashboard.totalSalesNetFormatted).toContain('5.500,00');
-		expect(dashboard.totalCashReceivedNetFormatted).toContain('2.200,00');
-		expect(dashboard.xirrCurveGrossFormatted).not.toBeNull();
-		expect(dashboard.xirrCurveNetFormatted).not.toBeNull();
+		expect(d(dashboard.totalInvested).eq('35000')).toBe(true);
+		expect(d(dashboard.remainingCostBasis).eq('28000')).toBe(true);
+		expect(d(dashboard.totalSalesNet).eq('5500')).toBe(true);
+		expect(d(dashboard.totalCashReceivedNet).eq('2200')).toBe(true);
+		expect(dashboard.xirrCurveGross).not.toBeNull();
+		expect(dashboard.xirrCurveNet).not.toBeNull();
 
 		// Partial mark-to-market: 1 of 2 open positions marked
 		expect(dashboard.market).not.toBeNull();
 		expect(dashboard.market!.markedToMarketCount).toBe(1);
 		expect(dashboard.market!.openPositionCount).toBe(2);
-		expect(dashboard.market!.deltaVsCurveGrossSign).toBe(1);
+		expect(decimalSign(dashboard.market!.deltaVsCurveGross)).toBe(1);
 
 		// Open positions sorted descending by curve value (CRA ~18k > CDB ~10.4k; matured excluded)
 		expect(dashboard.openPositions).toHaveLength(2);
@@ -175,7 +175,7 @@ describe('getPortfolioDashboard integration', () => {
 		// Breakdowns & safety
 		expect(dashboard.safety.protectedAssetCount).toBe(1);
 		expect(dashboard.safety.unprotectedAssetCount).toBe(1);
-		expect(dashboard.safety.protectedShareFormatted).not.toBeNull();
+		expect(dashboard.safety.protectedShare).not.toBeNull();
 		expect(dashboard.byAssetClass).toHaveLength(1);
 		expect(dashboard.byIndexer).toHaveLength(2);
 		expect(dashboard.byMaturity).toHaveLength(2);

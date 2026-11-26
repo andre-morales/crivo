@@ -1,10 +1,13 @@
 <script lang="ts">
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
+	import Money from '#lib/components/Money.svelte';
 	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
+	import Percent from '#lib/components/Percent.svelte';
 	import SortableTh from '#lib/components/SortableTh.svelte';
 	import {
 		ASSET_CLASS_LABELS,
 		ASSET_CLASS_OPTIONS,
+		formatIndexerRate,
 		RF_TYPE_SHORT_LABELS
 	} from '#lib/finance/labels';
 	import type { AssetClass } from '#lib/server/db/schema';
@@ -20,7 +23,10 @@
 	function formatAssetTypeSortValue(item: AssetListRow): string {
 		if (item.assetClass === 'RENDA_FIXA') {
 			const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
-			return item.rateFormatted ? `${typeLabel} ${item.rateFormatted}` : typeLabel;
+			if (item.indexer && item.rate) {
+				return `${typeLabel} ${formatIndexerRate(item.indexer, item.rate)}`;
+			}
+			return typeLabel;
 		}
 		return ASSET_CLASS_LABELS[item.assetClass];
 	}
@@ -208,8 +214,10 @@
 											{#if item.rfType}
 												<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
 											{/if}
-											{#if item.rateFormatted}
-												<span class="badge badge--accent">{item.rateFormatted}</span>
+											{#if item.indexer && item.rate}
+												<span class="badge badge--accent">
+													{formatIndexerRate(item.indexer, item.rate)}
+												</span>
 											{/if}
 										{:else}
 											<span class="badge badge--accent">{ASSET_CLASS_LABELS[item.assetClass]}</span>
@@ -219,43 +227,35 @@
 								<td class="num muted">
 									{item.maturityDate ? isoToBrDate(item.maturityDate) : '—'}
 								</td>
-								<td class="num num-right">{item.remainingCostBasisFormatted}</td>
+								<td class="num num-right"><Money value={item.remainingCostBasis} /></td>
 								<td class="num num-right">
 									<div class:estimated-value={item.isEstimated}>
-										{#if item.isEstimated}~{/if}{item.currentValueFormatted}
+										<Money value={item.currentValue} prefix={item.isEstimated ? '~' : ''} />
 									</div>
 									<div class="sub muted">
-										Líq.: {item.netCurrentValueFormatted}
+										Líq.: <Money value={item.netCurrentValue} />
 										{#if item.priceSource === 'COST_BASIS'}
 											· Custo
 										{/if}
 									</div>
 								</td>
 								<td class="num num-right">
-									{#if item.marketValueFormatted}
-										<div>{item.marketValueFormatted}</div>
-										<div class="sub muted">Líq.: {item.netMarketValueFormatted}</div>
+									{#if item.marketValue}
+										<div><Money value={item.marketValue} /></div>
+										<div class="sub muted">Líq.: <Money value={item.netMarketValue} /></div>
 									{:else}
 										<span class="muted">—</span>
 									{/if}
 								</td>
 								<td class="num num-right">
-									<span
-										class:positive={item.totalReturnSign > 0}
-										class:negative={item.totalReturnSign < 0}
-									>
-										{item.totalReturnFormatted}
-									</span>
-									{#if item.totalReturnPercentFormatted}
-										<div
-											class="sub"
-											class:positive={item.totalReturnSign > 0}
-											class:negative={item.totalReturnSign < 0}
-										>
-											{item.totalReturnPercentFormatted} bruto
+									<Money value={item.totalReturn} signed />
+									{#if item.totalReturnPercent}
+										<div class="sub">
+											<Percent value={item.totalReturnPercent} signed />
+											<span class="muted">bruto</span>
 										</div>
 									{/if}
-									<div class="sub muted">Líq.: {item.netTotalReturnFormatted}</div>
+									<div class="sub muted">Líq.: <Money value={item.netTotalReturn} /></div>
 								</td>
 								<td class="muted">{item.brokerName ?? '—'}</td>
 							</tr>

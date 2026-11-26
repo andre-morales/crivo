@@ -1,4 +1,7 @@
 <script lang="ts">
+	import Money from '#lib/components/Money.svelte';
+	import Percent from '#lib/components/Percent.svelte';
+	import { d, HUNDRED } from '#lib/finance/decimal';
 	import type { SerializedAllocationSlice } from '#lib/server/portfolio/dashboard';
 
 	interface Props {
@@ -31,17 +34,20 @@
 							<span class="badge">{item.assetCount}</span>
 						</div>
 						<div class="alloc-metrics num">
-							<strong>{item.sharePercentFormatted}</strong>
-							<span class="muted">· {item.grossValueFormatted}</span>
+							<strong><Percent value={item.share} decimals={1} /></strong>
+							<span class="muted">· <Money value={item.grossValue} /></span>
 						</div>
 					</div>
 					<progress
 						class="alloc-bar"
 						max="100"
-						value={Math.min(100, Math.max(2, item.sharePercentNumber))}
+						value={Math.min(
+							100,
+							Math.max(2, d(item.share).times(HUNDRED).toDecimalPlaces(2).toNumber())
+						)}
 						aria-hidden="true"
 					></progress>
-					<div class="alloc-net muted num">Líq.: {item.netValueFormatted}</div>
+					<div class="alloc-net muted num">Líq.: <Money value={item.netValue} /></div>
 				</li>
 			{/each}
 		</ul>

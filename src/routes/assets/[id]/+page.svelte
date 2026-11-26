@@ -5,16 +5,20 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import Money from '#lib/components/Money.svelte';
 	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
 	import NonRfPositionView from '#lib/components/NonRfPositionView.svelte';
+	import Percent from '#lib/components/Percent.svelte';
 	import TransactionForm from '#lib/components/TransactionForm.svelte';
+	import { d, formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import {
 		ASSET_CLASS_LABELS,
+		formatIndexerRate,
 		RF_TYPE_LABELS,
 		TAX_REGIME_LABELS,
 		TRANSACTION_TYPE_LABELS
 	} from '#lib/finance/labels';
-	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
+	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
@@ -22,7 +26,7 @@
 
 	let showEditAsset = $state(false);
 	const isEditOpen = $derived(showEditAsset || Boolean(form?.editError));
-	let editingTx = $state<SerializedTransactionRow | null>(null);
+	let editingTx = $state<TransactionRow | null>(null);
 	let showDeleteDialog = $state(false);
 	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
 
@@ -37,7 +41,7 @@
 					issuer: data.asset.issuer,
 					notes: data.asset.notes,
 					indexer: data.terms.indexer,
-					ratePercentInput: data.terms.ratePercentInput,
+					ratePercentInput: formatQuantity(d(data.terms.rate).times(HUNDRED)),
 					indexLagMonths: data.terms.indexLagMonths,
 					anniversaryDay: data.terms.anniversaryDay,
 					issueDate: data.terms.issueDate,
@@ -94,7 +98,9 @@
 				{#if data.asset.rfType}
 					<span class="badge">{RF_TYPE_LABELS[data.asset.rfType]}</span>
 				{/if}
-				<span class="badge badge--accent">{data.terms.rateFormatted}</span>
+				<span class="badge badge--accent">
+					{formatIndexerRate(data.terms.indexer, data.terms.rate)}
+				</span>
 				{#if data.terms.maturityDate}
 					<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
 				{/if}
@@ -186,12 +192,12 @@
 {/if}
 
 {#if data.kind === 'RENDA_FIXA'}
-	{#if data.position?.isEstimated}
+	{#if data.position?.curve.isEstimated}
 		<p class="alert alert--warning">
 			<strong>Curva estimada:</strong> o cache do BCB está disponível até
 			<span class="num">
-				{data.position.dataAvailableUntil
-					? isoToBrDate(data.position.dataAvailableUntil)
+				{data.position.curve.dataAvailableUntil
+					? isoToBrDate(data.position.curve.dataAvailableUntil)
 					: 'sem histórico'}
 			</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
 			<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
@@ -203,10 +209,12 @@
 		<section class="kpi-grid">
 			<article class="card kpi">
 				<span class="kpi__label">Principal Restante</span>
-				<strong class="kpi__value num">{data.position.remainingCostBasisFormatted}</strong>
+				<strong class="kpi__value">
+					<Money value={data.position.ledger.remainingCostBasis} />
+				</strong>
 				<span class="kpi__sub muted">
-					Investido: <span class="num">{data.position.totalInvestedFormatted}</span> · Qtd:
-					<span class="num">{data.position.openQuantity}</span>
+					Investido: <Money value={data.position.ledger.totalInvested} /> · Qtd:
+					<span class="num">{formatQuantity(data.position.ledger.openQuantity)}</span>
 				</span>
 			</article>
 
@@ -221,59 +229,47 @@
 						Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem
 						o saldo proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
 					</HelpTooltip>
-					{#if data.position.isEstimated}
+					{#if data.position.curve.isEstimated}
 						<span class="badge badge--warning">Estimado</span>
 					{/if}
 				</span>
-				<strong class="kpi__value num">{data.position.curveValueFormatted}</strong>
+				<strong class="kpi__value"><Money value={data.position.curve.totalCurveValue} /></strong>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<strong class="num">{data.position.netCurveValueFormatted}</strong>
+					<strong><Money value={data.position.netCurveValue} /></strong>
 					<span class="muted">· IR est.:</span>
-					<span class="num">{data.position.estimatedIrCurveFormatted}</span>
+					<Money value={data.position.estimatedIrCurve} />
 				</span>
 				<span class="kpi__sub">
-					{#if data.position.curveUnitPriceFormatted}
+					{#if data.position.curveUnitPrice}
 						<span class="muted">PU:</span>
-						<span class="num">{data.position.curveUnitPriceFormatted}</span> ·
+						<span class="num">{formatPU(data.position.curveUnitPrice)}</span> ·
 					{/if}
 					<span class="muted">Em aberto:</span>
-					<span
-						class="num"
-						class:positive={data.position.unrealizedGainCurveSign > 0}
-						class:negative={data.position.unrealizedGainCurveSign < 0}
-					>
-						{data.position.unrealizedGainCurveFormatted}
-					</span>
+					<Money value={data.position.unrealizedGainCurve} signed />
 				</span>
 			</article>
 
 			<article class="card kpi">
 				<span class="kpi__label">Marcação a Mercado (Bruto)</span>
 				{#if data.position.market}
-					<strong class="kpi__value num">{data.position.market.totalValueFormatted}</strong>
+					<strong class="kpi__value"><Money value={data.position.market.totalValue} /></strong>
 					<span class="kpi__sub">
 						<span class="muted">Líquido:</span>
-						<strong class="num">{data.position.market.netValueFormatted}</strong>
+						<strong><Money value={data.position.market.netValue} /></strong>
 						<span class="muted">· IR est.:</span>
-						<span class="num">{data.position.market.estimatedIrFormatted}</span>
+						<Money value={data.position.market.estimatedIr} />
 					</span>
 					<span class="kpi__sub">
 						<span class="muted">PU ({isoToBrDate(data.position.market.date)}):</span>
-						<span class="num">{data.position.market.unitPriceFormatted}</span>
+						<span class="num">{formatPU(data.position.market.unitPrice)}</span>
 					</span>
 					<span class="kpi__sub">
 						<span class="muted">vs. Curva:</span>
-						<span
-							class="num"
-							class:positive={data.position.market.deltaVsCurveSign > 0}
-							class:negative={data.position.market.deltaVsCurveSign < 0}
-						>
-							{data.position.market.deltaVsCurveFormatted}
-							{#if data.position.market.deltaPercentVsCurveFormatted}
-								({data.position.market.deltaPercentVsCurveFormatted})
-							{/if}
-						</span>
+						<Money value={data.position.market.deltaVsCurve} signed />
+						{#if data.position.market.deltaPercentVsCurve}
+							(<Percent value={data.position.market.deltaPercentVsCurve} signed />)
+						{/if}
 					</span>
 				{:else}
 					<strong class="kpi__value muted">—</strong>
@@ -285,64 +281,38 @@
 
 			<article class="card kpi">
 				<span class="kpi__label">Caixa Recebido (Líquido)</span>
-				<strong class="kpi__value num">{data.position.totalCashReceivedNetFormatted}</strong>
+				<strong class="kpi__value">
+					<Money value={data.position.ledger.totalCashReceivedNet} />
+				</strong>
 				<span class="kpi__sub muted">
-					Cupons: <span class="num">{data.position.totalCouponsNetFormatted}</span> · Amortiz.:
-					<span class="num">{data.position.totalAmortizationsNetFormatted}</span>
+					Cupons: <Money value={data.position.ledger.totalCouponsNet} /> · Amortiz.:
+					<Money value={data.position.ledger.totalAmortizationsNet} />
 				</span>
 			</article>
 
 			<article class="card kpi">
 				<span class="kpi__label">Lucro Total (Curva)</span>
-				<strong
-					class="kpi__value num"
-					class:positive={data.position.totalReturnCurveSign > 0}
-					class:negative={data.position.totalReturnCurveSign < 0}
-				>
-					{data.position.totalReturnCurveFormatted}
+				<strong class="kpi__value">
+					<Money value={data.position.totalReturnCurve} signed />
 				</strong>
 				<span class="kpi__sub">
-					{#if data.position.totalReturnPercentCurveFormatted}
-						<span
-							class="num"
-							class:positive={data.position.totalReturnCurveSign > 0}
-							class:negative={data.position.totalReturnCurveSign < 0}
-						>
-							{data.position.totalReturnPercentCurveFormatted}
-						</span>
+					{#if data.position.totalReturnPercentCurve}
+						<Percent value={data.position.totalReturnPercentCurve} signed />
 						<span class="muted">bruto · Líq.:</span>
 					{:else}
 						<span class="muted">Líquido:</span>
 					{/if}
-					<span
-						class="num"
-						class:positive={data.position.netTotalReturnCurveSign > 0}
-						class:negative={data.position.netTotalReturnCurveSign < 0}
-					>
-						{data.position.netTotalReturnCurveFormatted}
-						{#if data.position.netTotalReturnPercentCurveFormatted}
-							({data.position.netTotalReturnPercentCurveFormatted})
-						{/if}
-					</span>
+					<Money value={data.position.netTotalReturnCurve} signed />
+					{#if data.position.netTotalReturnPercentCurve}
+						(<Percent value={data.position.netTotalReturnPercentCurve} signed />)
+					{/if}
 				</span>
 				{#if data.position.market}
 					<span class="kpi__sub">
 						<span class="muted">A Mercado:</span>
-						<span
-							class="num"
-							class:positive={data.position.market.totalReturnSign > 0}
-							class:negative={data.position.market.totalReturnSign < 0}
-						>
-							{data.position.market.totalReturnFormatted}
-						</span>
+						<Money value={data.position.market.totalReturn} signed />
 						<span class="muted">· Líq.:</span>
-						<span
-							class="num"
-							class:positive={data.position.market.netTotalReturnSign > 0}
-							class:negative={data.position.market.netTotalReturnSign < 0}
-						>
-							{data.position.market.netTotalReturnFormatted}
-						</span>
+						<Money value={data.position.market.netTotalReturn} signed />
 					</span>
 				{/if}
 			</article>
@@ -355,42 +325,20 @@
 						valores exatos de cada compra, cupom, amortização, venda e saldo atual.
 					</HelpTooltip>
 				</span>
-				{#if data.position.xirrCurveGrossFormatted}
-					<strong
-						class="kpi__value num"
-						class:positive={(data.position.xirrCurveGrossSign ?? 0) > 0}
-						class:negative={(data.position.xirrCurveGrossSign ?? 0) < 0}
-					>
-						{data.position.xirrCurveGrossFormatted} a.a.
+				{#if data.position.xirrCurveGross}
+					<strong class="kpi__value">
+						<Percent value={data.position.xirrCurveGross} signed suffix=" a.a." />
 					</strong>
 					<span class="kpi__sub">
 						<span class="muted">Líquido:</span>
-						<span
-							class="num"
-							class:positive={(data.position.xirrCurveNetSign ?? 0) > 0}
-							class:negative={(data.position.xirrCurveNetSign ?? 0) < 0}
-						>
-							{data.position.xirrCurveNetFormatted} a.a.
-						</span>
+						<Percent value={data.position.xirrCurveNet} signed suffix=" a.a." />
 					</span>
-					{#if data.position.market?.xirrGrossFormatted}
+					{#if data.position.market?.xirrGross}
 						<span class="kpi__sub">
 							<span class="muted">A Mercado:</span>
-							<span
-								class="num"
-								class:positive={(data.position.market.xirrGrossSign ?? 0) > 0}
-								class:negative={(data.position.market.xirrGrossSign ?? 0) < 0}
-							>
-								{data.position.market.xirrGrossFormatted}
-							</span>
+							<Percent value={data.position.market.xirrGross} signed />
 							<span class="muted">· Líq.:</span>
-							<span
-								class="num"
-								class:positive={(data.position.market.xirrNetSign ?? 0) > 0}
-								class:negative={(data.position.market.xirrNetSign ?? 0) < 0}
-							>
-								{data.position.market.xirrNetFormatted}
-							</span>
+							<Percent value={data.position.market.xirrNet} signed />
 						</span>
 					{/if}
 				{:else}
@@ -430,39 +378,31 @@
 						{#each data.position.lots as lot (lot.txId)}
 							<tr>
 								<td class="num">{isoToBrDate(lot.date)}</td>
-								<td class="num num-right">{lot.quantity}</td>
-								<td class="num">{lot.rateFormatted}</td>
+								<td class="num num-right">{formatQuantity(lot.quantity)}</td>
+								<td class="num">{formatIndexerRate(data.terms.indexer, lot.rate)}</td>
 								<td class="num num-right">
-									<div>{lot.irRateFormatted}</div>
+									<div><Percent value={lot.irRate} decimals={1} /></div>
 									<div class="sub muted">{lot.daysHeld}d</div>
 								</td>
-								<td class="num num-right">{lot.costBasisFormatted}</td>
-								<td class="num num-right">{lot.unitCostFormatted}</td>
+								<td class="num num-right"><Money value={lot.costBasis} /></td>
+								<td class="num num-right">{formatPU(lot.unitCost)}</td>
 								<td class="num num-right">
-									<div>{lot.curveValueFormatted}</div>
-									<div class="sub muted">Líq.: {lot.netCurveValueFormatted}</div>
-								</td>
-								<td
-									class="num num-right"
-									class:positive={lot.unrealizedGainCurveSign > 0}
-									class:negative={lot.unrealizedGainCurveSign < 0}
-								>
-									{lot.unrealizedGainCurveFormatted}
+									<div><Money value={lot.curveValue} /></div>
+									<div class="sub muted">Líq.: <Money value={lot.netCurveValue} /></div>
 								</td>
 								<td class="num num-right">
-									{#if lot.marketValueFormatted}
-										<div>{lot.marketValueFormatted}</div>
-										<div class="sub muted">Líq.: {lot.netMarketValueFormatted}</div>
+									<Money value={lot.unrealizedGainCurve} signed />
+								</td>
+								<td class="num num-right">
+									{#if lot.marketValue}
+										<div><Money value={lot.marketValue} /></div>
+										<div class="sub muted">Líq.: <Money value={lot.netMarketValue} /></div>
 									{:else}
 										—
 									{/if}
 								</td>
-								<td
-									class="num num-right"
-									class:positive={(lot.marketDeltaSign ?? 0) > 0}
-									class:negative={(lot.marketDeltaSign ?? 0) < 0}
-								>
-									{lot.marketDeltaFormatted ?? '—'}
+								<td class="num num-right">
+									<Money value={lot.marketDeltaVsCurve} signed />
 								</td>
 							</tr>
 						{/each}
@@ -472,6 +412,7 @@
 		</section>
 
 		<AssetProjectionCard
+			indexer={data.terms.indexer}
 			projection={data.projection}
 			asOfDate={data.asOfDate}
 			hasCustomAsOf={data.hasCustomAsOf}
@@ -573,7 +514,7 @@
 								{#each data.valuations as val (val.id)}
 									<tr>
 										<td class="num">{isoToBrDate(val.date)}</td>
-										<td class="num num-right">{val.unitPriceFormatted}</td>
+										<td class="num num-right">{formatPU(val.unitPrice)}</td>
 										<td class="muted">{val.notes ?? '—'}</td>
 										<td>
 											<form method="POST" action="?/deleteValuation" use:enhance>
@@ -663,14 +604,22 @@
 									</span>
 								</td>
 								<td class="num num-right">
-									{tx.type === 'SPLIT' ? (tx.splitRatioFormatted ?? '—') : (tx.quantity ?? '—')}
+									{#if tx.type === 'SPLIT'}
+										{tx.splitRatio ? `×${formatQuantity(tx.splitRatio).replace('.', ',')}` : '—'}
+									{:else}
+										{tx.quantity ? formatQuantity(tx.quantity) : '—'}
+									{/if}
 								</td>
-								<td class="num num-right">{tx.unitPriceFormatted ?? '—'}</td>
-								<td class="num num-right">{tx.grossAmountFormatted}</td>
-								<td class="num num-right muted">{tx.taxAmountFormatted}</td>
-								<td class="num num-right muted">{tx.feeAmountFormatted}</td>
+								<td class="num num-right">{tx.unitPrice ? formatPU(tx.unitPrice) : '—'}</td>
+								<td class="num num-right"><Money value={tx.grossAmount} /></td>
+								<td class="num num-right muted"><Money value={tx.taxAmount} /></td>
+								<td class="num num-right muted"><Money value={tx.feeAmount} /></td>
 								{#if data.kind === 'RENDA_FIXA'}
-									<td class="num muted">{tx.contractedRateFormatted ?? '—'}</td>
+									<td class="num muted">
+										{tx.contractedRate && tx.indexer
+											? formatIndexerRate(tx.indexer, tx.contractedRate)
+											: '—'}
+									</td>
 								{/if}
 								<td class="muted">{tx.notes ?? '—'}</td>
 								<td>

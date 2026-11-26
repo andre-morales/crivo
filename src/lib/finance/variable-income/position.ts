@@ -22,6 +22,7 @@ export interface VariableIncomePositionSummary {
 	asOfDate: string;
 	taxRegime: TaxRegime;
 	ledger: WeightedAverageResult;
+	averageCost: Decimal;
 	priceSource: PriceSource;
 	hasMarketValuation: boolean;
 	quoteDate: string | null;
@@ -117,6 +118,7 @@ export function evaluateVariableIncomePosition(params: {
 		asOfDate,
 		taxRegime,
 		ledger,
+		averageCost: ledger.averageCost,
 		priceSource,
 		hasMarketValuation,
 		quoteDate,

@@ -3,8 +3,11 @@
 	import AllocationPieCard from '#lib/components/AllocationPieCard.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import Money from '#lib/components/Money.svelte';
+	import Percent from '#lib/components/Percent.svelte';
 	import SortableTh from '#lib/components/SortableTh.svelte';
-	import { ASSET_CLASS_LABELS, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
+	import { decimalSign } from '#lib/finance/decimal';
+	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { PageData } from './$types';
@@ -17,7 +20,10 @@
 	function formatPositionTypeSortValue(item: DashboardPositionRow): string {
 		if (item.assetClass === 'RENDA_FIXA') {
 			const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
-			return item.rateFormatted ? `${typeLabel} ${item.rateFormatted}` : typeLabel;
+			if (item.indexer && item.rate) {
+				return `${typeLabel} ${formatIndexerRate(item.indexer, item.rate)}`;
+			}
+			return typeLabel;
 		}
 		return ASSET_CLASS_LABELS[item.assetClass];
 	}
@@ -99,9 +105,9 @@
 	<section class="kpi-grid">
 		<article class="card kpi">
 			<span class="kpi__label">Principal Restante</span>
-			<strong class="kpi__value num">{d.remainingCostBasisFormatted}</strong>
+			<strong class="kpi__value"><Money value={d.remainingCostBasis} /></strong>
 			<span class="kpi__sub muted">
-				Investido: <span class="num">{d.totalInvestedFormatted}</span> ·
+				Investido: <Money value={d.totalInvested} /> ·
 				<span class="num">{d.openPositionCount}</span> ativo(s) em aberto
 			</span>
 		</article>
@@ -118,22 +124,16 @@
 					<span class="badge badge--warning">Estimado</span>
 				{/if}
 			</span>
-			<strong class="kpi__value num">{d.curveGrossFormatted}</strong>
+			<strong class="kpi__value"><Money value={d.curveGrossValue} /></strong>
 			<span class="kpi__sub">
 				<span class="muted">Líquido:</span>
-				<strong class="num">{d.curveNetFormatted}</strong>
+				<strong><Money value={d.curveNetValue} /></strong>
 				<span class="muted">· IR est.:</span>
-				<span class="num">{d.curveEstimatedIrFormatted}</span>
+				<Money value={d.curveEstimatedIr} />
 			</span>
 			<span class="kpi__sub">
 				<span class="muted">Em aberto:</span>
-				<span
-					class="num"
-					class:positive={d.unrealizedGainCurveSign > 0}
-					class:negative={d.unrealizedGainCurveSign < 0}
-				>
-					{d.unrealizedGainCurveFormatted}
-				</span>
+				<Money value={d.unrealizedGainCurve} signed />
 			</span>
 		</article>
 
@@ -146,25 +146,19 @@
 				</HelpTooltip>
 			</span>
 			{#if d.market}
-				<strong class="kpi__value num">{d.market.grossFormatted}</strong>
+				<strong class="kpi__value"><Money value={d.market.grossValue} /></strong>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<strong class="num">{d.market.netFormatted}</strong>
+					<strong><Money value={d.market.netValue} /></strong>
 					<span class="muted">· IR est.:</span>
-					<span class="num">{d.market.estimatedIrFormatted}</span>
+					<Money value={d.market.estimatedIr} />
 				</span>
 				<span class="kpi__sub">
 					<span class="muted">vs. Curva:</span>
-					<span
-						class="num"
-						class:positive={d.market.deltaVsCurveGrossSign > 0}
-						class:negative={d.market.deltaVsCurveGrossSign < 0}
-					>
-						{d.market.deltaVsCurveGrossFormatted}
-						{#if d.market.deltaPercentVsCurveFormatted}
-							({d.market.deltaPercentVsCurveFormatted})
-						{/if}
-					</span>
+					<Money value={d.market.deltaVsCurveGross} signed />
+					{#if d.market.deltaPercentVsCurve}
+						(<Percent value={d.market.deltaPercentVsCurve} signed />)
+					{/if}
 				</span>
 				<span class="kpi__sub muted">
 					{d.market.markedToMarketCount} de {d.market.openPositionCount} marcado(s) a mercado
@@ -179,69 +173,41 @@
 
 		<article class="card kpi">
 			<span class="kpi__label">Caixa Recebido (Líquido)</span>
-			<strong class="kpi__value num">{d.totalCashReceivedNetFormatted}</strong>
+			<strong class="kpi__value"><Money value={d.totalCashReceivedNet} /></strong>
 			<span class="kpi__sub muted">
-				Cupons: <span class="num">{d.totalCouponsNetFormatted}</span> · Amortiz.:
-				<span class="num">{d.totalAmortizationsNetFormatted}</span>
+				Cupons: <Money value={d.totalCouponsNet} /> · Amortiz.:
+				<Money value={d.totalAmortizationsNet} />
 			</span>
-			{#if d.hasSalesNet}
+			{#if decimalSign(d.totalSalesNet) > 0}
 				<span class="kpi__sub muted">
-					Vendas / Venc.: <span class="num">{d.totalSalesNetFormatted}</span>
+					Vendas / Venc.: <Money value={d.totalSalesNet} />
 				</span>
 			{/if}
 		</article>
 
 		<article class="card kpi">
 			<span class="kpi__label">Lucro Total (Curva)</span>
-			<strong
-				class="kpi__value num"
-				class:positive={d.totalReturnCurveGrossSign > 0}
-				class:negative={d.totalReturnCurveGrossSign < 0}
-			>
-				{d.totalReturnCurveGrossFormatted}
+			<strong class="kpi__value">
+				<Money value={d.totalReturnCurveGross} signed />
 			</strong>
 			<span class="kpi__sub">
-				{#if d.totalReturnCurvePercentGrossFormatted}
-					<span
-						class="num"
-						class:positive={d.totalReturnCurveGrossSign > 0}
-						class:negative={d.totalReturnCurveGrossSign < 0}
-					>
-						{d.totalReturnCurvePercentGrossFormatted}
-					</span>
+				{#if d.totalReturnCurvePercentGross}
+					<Percent value={d.totalReturnCurvePercentGross} signed />
 					<span class="muted">bruto · Líq.:</span>
 				{:else}
 					<span class="muted">Líquido:</span>
 				{/if}
-				<span
-					class="num"
-					class:positive={d.totalReturnCurveNetSign > 0}
-					class:negative={d.totalReturnCurveNetSign < 0}
-				>
-					{d.totalReturnCurveNetFormatted}
-					{#if d.totalReturnCurvePercentNetFormatted}
-						({d.totalReturnCurvePercentNetFormatted})
-					{/if}
-				</span>
+				<Money value={d.totalReturnCurveNet} signed />
+				{#if d.totalReturnCurvePercentNet}
+					(<Percent value={d.totalReturnCurvePercentNet} signed />)
+				{/if}
 			</span>
 			{#if d.market}
 				<span class="kpi__sub">
 					<span class="muted">A Mercado:</span>
-					<span
-						class="num"
-						class:positive={d.market.totalReturnGrossSign > 0}
-						class:negative={d.market.totalReturnGrossSign < 0}
-					>
-						{d.market.totalReturnGrossFormatted}
-					</span>
+					<Money value={d.market.totalReturnGross} signed />
 					<span class="muted">· Líq.:</span>
-					<span
-						class="num"
-						class:positive={d.market.totalReturnNetSign > 0}
-						class:negative={d.market.totalReturnNetSign < 0}
-					>
-						{d.market.totalReturnNetFormatted}
-					</span>
+					<Money value={d.market.totalReturnNet} signed />
 				</span>
 			{/if}
 		</article>
@@ -254,42 +220,20 @@
 					cupons, amortizações, vendas e o saldo atual de toda a carteira.
 				</HelpTooltip>
 			</span>
-			{#if d.xirrCurveGrossFormatted}
-				<strong
-					class="kpi__value num"
-					class:positive={(d.xirrCurveGrossSign ?? 0) > 0}
-					class:negative={(d.xirrCurveGrossSign ?? 0) < 0}
-				>
-					{d.xirrCurveGrossFormatted} a.a.
+			{#if d.xirrCurveGross}
+				<strong class="kpi__value">
+					<Percent value={d.xirrCurveGross} signed suffix=" a.a." />
 				</strong>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<span
-						class="num"
-						class:positive={(d.xirrCurveNetSign ?? 0) > 0}
-						class:negative={(d.xirrCurveNetSign ?? 0) < 0}
-					>
-						{d.xirrCurveNetFormatted} a.a.
-					</span>
+					<Percent value={d.xirrCurveNet} signed suffix=" a.a." />
 				</span>
-				{#if d.market?.xirrGrossFormatted}
+				{#if d.market?.xirrGross}
 					<span class="kpi__sub">
 						<span class="muted">A Mercado:</span>
-						<span
-							class="num"
-							class:positive={(d.market.xirrGrossSign ?? 0) > 0}
-							class:negative={(d.market.xirrGrossSign ?? 0) < 0}
-						>
-							{d.market.xirrGrossFormatted}
-						</span>
+						<Percent value={d.market.xirrGross} signed />
 						<span class="muted">· Líq.:</span>
-						<span
-							class="num"
-							class:positive={(d.market.xirrNetSign ?? 0) > 0}
-							class:negative={(d.market.xirrNetSign ?? 0) < 0}
-						>
-							{d.market.xirrNetFormatted}
-						</span>
+						<Percent value={d.market.xirrNet} signed />
 					</span>
 				{/if}
 			{:else}
@@ -311,14 +255,16 @@
 					Cálculo simplificado por tipo de ativo (não verifica o teto por emissor do FGC).
 				</HelpTooltip>
 			</span>
-			{#if d.safety.protectedShareFormatted}
-				<strong class="kpi__value num">{d.safety.protectedShareFormatted}</strong>
+			{#if d.safety.protectedShare}
+				<strong class="kpi__value">
+					<Percent value={d.safety.protectedShare} decimals={1} />
+				</strong>
 				<span class="kpi__sub muted">
-					Protegido: <span class="num">{d.safety.protectedGrossFormatted}</span>
+					Protegido: <Money value={d.safety.protectedGrossValue} />
 					({d.safety.protectedAssetCount})
 				</span>
 				<span class="kpi__sub muted">
-					Outros: <span class="num">{d.safety.unprotectedGrossFormatted}</span>
+					Outros: <Money value={d.safety.unprotectedGrossValue} />
 					({d.safety.unprotectedAssetCount})
 				</span>
 			{:else}
@@ -384,8 +330,10 @@
 											{#if item.rfType}
 												<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
 											{/if}
-											{#if item.rateFormatted}
-												<span class="badge badge--accent">{item.rateFormatted}</span>
+											{#if item.indexer && item.rate}
+												<span class="badge badge--accent">
+													{formatIndexerRate(item.indexer, item.rate)}
+												</span>
 											{/if}
 										{:else}
 											<span class="badge badge--accent">{ASSET_CLASS_LABELS[item.assetClass]}</span>
@@ -397,37 +345,31 @@
 								</td>
 								<td class="num num-right">
 									<div class:estimated-value={item.isEstimated}>
-										{#if item.isEstimated}~{/if}{item.curveGrossFormatted}
+										<Money value={item.curveGross} prefix={item.isEstimated ? '~' : ''} />
 									</div>
-									<div class="sub muted">Líq.: {item.curveNetFormatted}</div>
+									<div class="sub muted">Líq.: <Money value={item.curveNet} /></div>
 								</td>
 								<td class="num num-right">
-									{#if item.marketGrossFormatted}
-										<div>{item.marketGrossFormatted}</div>
-										<div class="sub muted">Líq.: {item.marketNetFormatted}</div>
+									{#if item.marketGross}
+										<div><Money value={item.marketGross} /></div>
+										<div class="sub muted">Líq.: <Money value={item.marketNet} /></div>
 									{:else}
 										<span class="muted">—</span>
 									{/if}
 								</td>
 								<td class="num num-right">
-									<span
-										class:positive={item.totalReturnCurveSign > 0}
-										class:negative={item.totalReturnCurveSign < 0}
-									>
-										{item.totalReturnCurveFormatted}
-									</span>
-									{#if item.totalReturnPercentCurveFormatted}
-										<div
-											class="sub"
-											class:positive={item.totalReturnCurveSign > 0}
-											class:negative={item.totalReturnCurveSign < 0}
-										>
-											{item.totalReturnPercentCurveFormatted} bruto
+									<Money value={item.totalReturnCurve} signed />
+									{#if item.totalReturnPercentCurve}
+										<div class="sub">
+											<Percent value={item.totalReturnPercentCurve} signed />
+											<span class="muted">bruto</span>
 										</div>
 									{/if}
-									<div class="sub muted">Líq.: {item.netTotalReturnCurveFormatted}</div>
+									<div class="sub muted">Líq.: <Money value={item.netTotalReturnCurve} /></div>
 								</td>
-								<td class="num num-right"><strong>{item.portfolioShareFormatted}</strong></td>
+								<td class="num num-right">
+									<strong><Percent value={item.portfolioShare} decimals={1} /></strong>
+								</td>
 							</tr>
 						{/each}
 					</tbody>

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { getAssetDetail, listAllAssets } from '#lib/server/portfolio/assets';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
@@ -167,22 +168,22 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		expect(fiiDetail?.kind).toBe('VARIABLE');
 		if (fiiDetail?.kind === 'VARIABLE') {
 			expect(fiiDetail.asset.ticker).toBe('HGLG11');
-			expect(fiiDetail.position?.currentGrossValueFormatted).toContain('16.000,00');
-			expect(fiiDetail.position?.estimatedIrFormatted).toContain('200,00'); // 20% of 1000
+			expect(d(fiiDetail.position!.currentGrossValue).eq('16000')).toBe(true);
+			expect(d(fiiDetail.position!.estimatedIr).eq('200')).toBe(true); // 20% of 1000
 		}
 
 		const fundoDetail = getAssetDetail(conn.db, fundo.data.id, '2025-06-01');
 		expect(fundoDetail?.kind).toBe('FUNDO');
 		if (fundoDetail?.kind === 'FUNDO') {
-			expect(fundoDetail.position?.openQuantity).toBe('980');
-			expect(fundoDetail.position?.totalTaxAlreadyPaidFormatted).toContain('220,00');
+			expect(fundoDetail.position?.ledger.openQuantity).toBe('980');
+			expect(d(fundoDetail.position!.totalTaxAlreadyPaid).eq('220')).toBe(true);
 		}
 
 		const acaoDetail = getAssetDetail(conn.db, acao.data.id, '2025-06-01');
 		expect(acaoDetail?.kind).toBe('VARIABLE');
 		if (acaoDetail?.kind === 'VARIABLE') {
-			expect(acaoDetail.position?.openQuantity).toBe('200'); // 100 * 2 split
-			expect(acaoDetail.position?.totalJcpNetFormatted).toContain('85,00');
+			expect(acaoDetail.position?.ledger.openQuantity).toBe('200'); // 100 * 2 split
+			expect(d(acaoDetail.position!.ledger.totalJcpNet).eq('85')).toBe(true);
 		}
 
 		// Update asset preserves class and transactions
