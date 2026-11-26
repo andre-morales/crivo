@@ -15,17 +15,16 @@ import {
 } from '#lib/finance/portfolio';
 import type { CrivoDb } from '#lib/server/db';
 import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
-import { type EvaluatedAssetResult, evaluatePortfolioAssets } from '#lib/server/portfolio/loader';
+import {
+	evaluatePortfolioAssets,
+	type LoadedPortfolioAsset,
+	type NormalizedPositionMetrics
+} from '#lib/server/portfolio/loader';
 import { getTodayIsoDate } from '#lib/utils/date';
 
-export interface DashboardAllocationSlice<K extends string = string> {
-	key: K;
+export type DashboardAllocationSlice<K extends string = string> = AllocationSlice<K> & {
 	label: string;
-	grossValue: Decimal;
-	netValue: Decimal;
-	share: Decimal;
-	assetCount: number;
-}
+};
 
 export interface DashboardPositionRow {
 	id: number;
@@ -37,7 +36,6 @@ export interface DashboardPositionRow {
 	indexer: Indexer | null;
 	rate: string | null;
 	maturityDate: string | null;
-	remainingCostBasis: Decimal;
 	curveGross: Decimal;
 	curveNet: Decimal;
 	marketGross: Decimal | null;
@@ -47,7 +45,6 @@ export interface DashboardPositionRow {
 	netTotalReturnCurve: Decimal;
 	portfolioShare: Decimal;
 	isEstimated: boolean;
-	hasMarketValuation: boolean;
 }
 
 export interface DashboardSummary extends Omit<
@@ -61,11 +58,6 @@ export interface DashboardSummary extends Omit<
 	evaluationErrors: Array<{ assetId: number; assetName: string; error: string }>;
 }
 
-interface RawOpenPositionEntry {
-	curveGross: Decimal;
-	row: Omit<DashboardPositionRow, 'portfolioShare'>;
-}
-
 /**
  * Evaluate all portfolio assets as of `asOfDate` and return consolidated KPIs,
  * allocation breakdowns, and open position summaries for the Dashboard.
@@ -73,7 +65,7 @@ interface RawOpenPositionEntry {
 export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate()): DashboardSummary {
 	const results = evaluatePortfolioAssets(db, asOfDate);
 	const snapshots: PortfolioAssetSnapshot[] = [];
-	const openEntries: RawOpenPositionEntry[] = [];
+	const openRows: Array<Omit<DashboardPositionRow, 'portfolioShare'>> = [];
 	const evaluationErrors: Array<{ assetId: number; assetName: string; error: string }> = [];
 
 	for (const result of results) {
@@ -85,20 +77,20 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 			});
 			continue;
 		}
-		const mapped = toDashboardEntry(result);
+		const mapped = toDashboardEntry(result.loaded, result.metrics);
 		snapshots.push(mapped.snapshot);
-		if (mapped.openEntry) {
-			openEntries.push(mapped.openEntry);
+		if (mapped.openRow) {
+			openRows.push(mapped.openRow);
 		}
 	}
 
 	const summary = aggregatePortfolio(snapshots, asOfDate);
-	const openPositions = openEntries
+	const openPositions = openRows
 		.sort((a, b) => b.curveGross.comparedTo(a.curveGross))
-		.map(({ curveGross, row }) => ({
+		.map((row) => ({
 			...row,
 			portfolioShare: summary.curveGrossValue.gt(ZERO)
-				? curveGross.div(summary.curveGrossValue)
+				? row.curveGross.div(summary.curveGrossValue)
 				: ZERO
 		}));
 
@@ -113,126 +105,57 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 }
 
 /**
- * Map a successfully evaluated asset result into a portfolio snapshot and optional open-position row.
+ * Map normalized asset metrics into a portfolio snapshot and optional open-position row.
  */
-function toDashboardEntry(result: Extract<EvaluatedAssetResult, { ok: true }>): {
+function toDashboardEntry(
+	loaded: LoadedPortfolioAsset,
+	metrics: NormalizedPositionMetrics
+): {
 	snapshot: PortfolioAssetSnapshot;
-	openEntry: RawOpenPositionEntry | null;
+	openRow: Omit<DashboardPositionRow, 'portfolioShare'> | null;
 } {
-	const { asset, brokerName, transactions: assetTxs } = result.loaded;
+	const { asset, terms, brokerName, transactions: assetTxs } = loaded;
 
-	if (result.kind === 'RENDA_FIXA') {
-		const { terms, position: pos } = result;
-		const isOpen = pos.ledger.openQuantity.gt(ZERO);
-		return {
-			snapshot: {
-				assetId: asset.id,
-				assetClass: asset.assetClass,
-				rfType: asset.rfType,
-				indexer: terms.indexer,
-				maturityDate: terms.maturityDate,
-				isOpen,
-				isEstimated: pos.curve.isEstimated,
-				totalInvested: pos.ledger.totalInvested,
-				remainingCostBasis: pos.ledger.remainingCostBasis,
-				totalCouponsNet: pos.ledger.totalCouponsNet,
-				totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
-				totalSalesNet: pos.ledger.totalSalesNet,
-				totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-				curveGrossValue: pos.curve.totalCurveValue,
-				curveEstimatedIr: pos.estimatedIrCurve,
-				curveNetValue: pos.netCurveValue,
-				market: pos.market
-					? {
-							grossValue: pos.market.totalValue,
-							estimatedIr: pos.market.estimatedIr,
-							netValue: pos.market.netValue
-						}
-					: null,
-				transactions: assetTxs
-			},
-			openEntry: isOpen
-				? {
-						curveGross: pos.curve.totalCurveValue,
-						row: {
-							id: asset.id,
-							name: asset.name,
-							ticker: asset.ticker,
-							brokerName,
-							assetClass: asset.assetClass,
-							rfType: asset.rfType,
-							indexer: terms.indexer,
-							rate: terms.rate,
-							maturityDate: terms.maturityDate,
-							remainingCostBasis: pos.ledger.remainingCostBasis,
-							curveGross: pos.curve.totalCurveValue,
-							curveNet: pos.netCurveValue,
-							marketGross: pos.market ? pos.market.totalValue : null,
-							marketNet: pos.market ? pos.market.netValue : null,
-							totalReturnCurve: pos.totalReturnCurve,
-							totalReturnPercentCurve: pos.totalReturnPercentCurve,
-							netTotalReturnCurve: pos.netTotalReturnCurve,
-							isEstimated: pos.curve.isEstimated,
-							hasMarketValuation: pos.market !== null
-						}
-					}
-				: null
-		};
-	}
-
-	const { position: pos } = result;
-	const isOpen = pos.ledger.openQuantity.gt(ZERO);
 	return {
 		snapshot: {
 			assetId: asset.id,
 			assetClass: asset.assetClass,
-			rfType: null,
-			indexer: null,
-			maturityDate: null,
-			isOpen,
-			isEstimated: false,
-			totalInvested: pos.ledger.totalInvested,
-			remainingCostBasis: pos.ledger.remainingCostBasis,
-			totalCouponsNet: pos.ledger.totalDividendsNet.plus(pos.ledger.totalJcpNet),
-			totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
-			totalSalesNet: pos.ledger.totalSalesNet,
-			totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-			curveGrossValue: pos.currentGrossValue,
-			curveEstimatedIr: pos.estimatedIr,
-			curveNetValue: pos.currentNetValue,
-			market: pos.hasMarketValuation
-				? {
-						grossValue: pos.currentGrossValue,
-						estimatedIr: pos.estimatedIr,
-						netValue: pos.currentNetValue
-					}
-				: null,
+			rfType: asset.rfType,
+			indexer: terms?.indexer ?? null,
+			maturityDate: terms?.maturityDate ?? null,
+			isOpen: metrics.isOpen,
+			isEstimated: metrics.isEstimated,
+			totalInvested: metrics.totalInvested,
+			remainingCostBasis: metrics.remainingCostBasis,
+			totalCouponsNet: metrics.totalIncomeNet,
+			totalAmortizationsNet: metrics.totalAmortizationsNet,
+			totalSalesNet: metrics.totalSalesNet,
+			totalCashReceivedNet: metrics.totalCashReceivedNet,
+			curveGrossValue: metrics.grossValue,
+			curveEstimatedIr: metrics.estimatedIr,
+			curveNetValue: metrics.netValue,
+			market: metrics.market,
 			transactions: assetTxs
 		},
-		openEntry: isOpen
+		openRow: metrics.isOpen
 			? {
-					curveGross: pos.currentGrossValue,
-					row: {
-						id: asset.id,
-						name: asset.name,
-						ticker: asset.ticker,
-						brokerName,
-						assetClass: asset.assetClass,
-						rfType: null,
-						indexer: null,
-						rate: null,
-						maturityDate: null,
-						remainingCostBasis: pos.ledger.remainingCostBasis,
-						curveGross: pos.currentGrossValue,
-						curveNet: pos.currentNetValue,
-						marketGross: pos.hasMarketValuation ? pos.currentGrossValue : null,
-						marketNet: pos.hasMarketValuation ? pos.currentNetValue : null,
-						totalReturnCurve: pos.totalReturnGross,
-						totalReturnPercentCurve: pos.totalReturnPercentGross,
-						netTotalReturnCurve: pos.totalReturnNet,
-						isEstimated: false,
-						hasMarketValuation: pos.hasMarketValuation
-					}
+					id: asset.id,
+					name: asset.name,
+					ticker: asset.ticker,
+					brokerName,
+					assetClass: asset.assetClass,
+					rfType: asset.rfType,
+					indexer: terms?.indexer ?? null,
+					rate: terms?.rate ?? null,
+					maturityDate: terms?.maturityDate ?? null,
+					curveGross: metrics.grossValue,
+					curveNet: metrics.netValue,
+					marketGross: metrics.market?.grossValue ?? null,
+					marketNet: metrics.market?.netValue ?? null,
+					totalReturnCurve: metrics.totalReturnGross,
+					totalReturnPercentCurve: metrics.totalReturnPercentGross,
+					netTotalReturnCurve: metrics.totalReturnNet,
+					isEstimated: metrics.isEstimated
 				}
 			: null
 	};
@@ -245,12 +168,5 @@ function labelSlices<K extends string>(
 	slices: ReadonlyArray<AllocationSlice<K>>,
 	labels: Record<K, string>
 ): DashboardAllocationSlice[] {
-	return slices.map((slice) => ({
-		key: slice.key,
-		label: labels[slice.key],
-		grossValue: slice.grossValue,
-		netValue: slice.netValue,
-		share: slice.share,
-		assetCount: slice.assetCount
-	}));
+	return slices.map((slice) => ({ ...slice, label: labels[slice.key] }));
 }

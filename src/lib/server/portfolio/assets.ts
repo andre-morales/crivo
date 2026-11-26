@@ -212,39 +212,20 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 		};
 	}
 
-	if (result.kind === 'RENDA_FIXA') {
-		const { position: pos } = result;
-		return {
-			...meta,
-			openQuantity: pos.ledger.openQuantity,
-			remainingCostBasis: pos.ledger.remainingCostBasis,
-			currentValue: pos.curve.totalCurveValue,
-			netCurrentValue: pos.netCurveValue,
-			marketValue: pos.market ? pos.market.totalValue : null,
-			netMarketValue: pos.market ? pos.market.netValue : null,
-			totalReturn: pos.totalReturnCurve,
-			totalReturnPercent: pos.totalReturnPercentCurve,
-			netTotalReturn: pos.netTotalReturnCurve,
-			isEstimated: pos.curve.isEstimated,
-			priceSource: 'CURVE',
-			evaluationError: null
-		};
-	}
-
-	const { position: pos } = result;
+	const { metrics } = result;
 	return {
 		...meta,
-		openQuantity: pos.ledger.openQuantity,
-		remainingCostBasis: pos.ledger.remainingCostBasis,
-		currentValue: pos.currentGrossValue,
-		netCurrentValue: pos.currentNetValue,
-		marketValue: pos.hasMarketValuation ? pos.currentGrossValue : null,
-		netMarketValue: pos.hasMarketValuation ? pos.currentNetValue : null,
-		totalReturn: pos.totalReturnGross,
-		totalReturnPercent: pos.totalReturnPercentGross,
-		netTotalReturn: pos.totalReturnNet,
-		isEstimated: false,
-		priceSource: pos.priceSource,
+		openQuantity: metrics.openQuantity,
+		remainingCostBasis: metrics.remainingCostBasis,
+		currentValue: metrics.grossValue,
+		netCurrentValue: metrics.netValue,
+		marketValue: metrics.market?.grossValue ?? null,
+		netMarketValue: metrics.market?.netValue ?? null,
+		totalReturn: metrics.totalReturnGross,
+		totalReturnPercent: metrics.totalReturnPercentGross,
+		netTotalReturn: metrics.totalReturnNet,
+		isEstimated: metrics.isEstimated,
+		priceSource: metrics.priceSource,
 		evaluationError: null
 	};
 }

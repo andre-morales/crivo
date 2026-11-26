@@ -2,10 +2,12 @@
  * Shared server-side portfolio data loader and per-asset evaluator.
  *
  * Centralizes flat SQLite loading, market data context, row mapping, and
- * dispatching each asset to its pure finance engine so listing, detail,
- * dashboard, and batch valuation routes share one code path.
+ * normalizing each asset's pure finance engine output into a uniform shape
+ * shared by listing, detail, dashboard, and batch valuation routes.
  */
+import type Decimal from 'decimal.js';
 import { asc, eq } from 'drizzle-orm';
+import { ZERO } from '#lib/finance/decimal';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/fixed-income/curve';
 import {
 	evaluateFixedIncomePosition,
@@ -13,6 +15,7 @@ import {
 } from '#lib/finance/fixed-income/position';
 import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
 import { resolveAnniversaryConfig } from '#lib/finance/labels';
+import type { PriceSource } from '#lib/finance/valuation';
 import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
@@ -77,25 +80,35 @@ export interface LoadedPortfolioAsset {
 	valuations: Array<typeof marketValuations.$inferSelect>;
 }
 
+export interface NormalizedPositionMetrics {
+	isOpen: boolean;
+	openQuantity: Decimal;
+	totalInvested: Decimal;
+	remainingCostBasis: Decimal;
+	totalIncomeNet: Decimal;
+	totalAmortizationsNet: Decimal;
+	totalSalesNet: Decimal;
+	totalCashReceivedNet: Decimal;
+	grossValue: Decimal;
+	estimatedIr: Decimal;
+	netValue: Decimal;
+	market: {
+		grossValue: Decimal;
+		estimatedIr: Decimal;
+		netValue: Decimal;
+	} | null;
+	totalReturnGross: Decimal;
+	totalReturnPercentGross: Decimal | null;
+	totalReturnNet: Decimal;
+	isEstimated: boolean;
+	priceSource: PriceSource | 'CURVE';
+}
+
 export type EvaluatedAssetResult =
 	| {
 			ok: true;
-			kind: 'RENDA_FIXA';
 			loaded: LoadedPortfolioAsset;
-			terms: typeof fixedIncomeTerms.$inferSelect;
-			position: FixedIncomePositionSummary;
-	  }
-	| {
-			ok: true;
-			kind: 'FUNDO';
-			loaded: LoadedPortfolioAsset;
-			position: FundPositionSummary;
-	  }
-	| {
-			ok: true;
-			kind: 'VARIABLE';
-			loaded: LoadedPortfolioAsset;
-			position: VariableIncomePositionSummary;
+			metrics: NormalizedPositionMetrics;
 	  }
 	| {
 			ok: false;
@@ -133,7 +146,11 @@ export function evaluatePortfolioAssets(db: CrivoDb, asOfDate: string): Evaluate
 		};
 
 		try {
-			return evaluateSingleAsset(loaded, asOfDate, marketData);
+			return {
+				ok: true,
+				loaded,
+				metrics: evaluateSingleAsset(loaded, asOfDate, marketData)
+			};
 		} catch (err) {
 			return {
 				ok: false,
@@ -215,13 +232,13 @@ export function toValuationRow(val: typeof marketValuations.$inferSelect): Valua
 }
 
 /**
- * Dispatch a loaded portfolio asset to its class-specific pure finance engine.
+ * Dispatch a loaded portfolio asset to its pure finance engine and normalize the result.
  */
 function evaluateSingleAsset(
 	loaded: LoadedPortfolioAsset,
 	asOfDate: string,
 	marketData: MarketDataContext
-): EvaluatedAssetResult {
+): NormalizedPositionMetrics {
 	const { asset, terms, transactions: assetTxs, valuations: assetVals } = loaded;
 
 	if (asset.assetClass === 'RENDA_FIXA' && terms) {
@@ -231,7 +248,7 @@ function evaluateSingleAsset(
 			anniversaryDayOverride: terms.anniversaryDay,
 			issueDate: terms.issueDate
 		});
-		const position = evaluateFixedIncomePosition({
+		const pos = evaluateFixedIncomePosition({
 			terms: {
 				...terms,
 				anniversaryDay: annConfig.anniversaryDay,
@@ -244,26 +261,89 @@ function evaluateSingleAsset(
 			indexRates: marketData.indexRates,
 			assumptions: marketData.assumptions
 		});
-		return { ok: true, kind: 'RENDA_FIXA', loaded, terms, position };
+		return normalizeRfPosition(pos);
 	}
 
-	if (asset.assetClass === 'FUNDO') {
-		const position = evaluateFundPosition({
-			taxRegime: asset.taxRegime,
-			transactions: assetTxs,
-			marketValuations: assetVals,
-			asOfDate
-		});
-		return { ok: true, kind: 'FUNDO', loaded, position };
-	}
+	const pos =
+		asset.assetClass === 'FUNDO'
+			? evaluateFundPosition({
+					taxRegime: asset.taxRegime,
+					transactions: assetTxs,
+					marketValuations: assetVals,
+					asOfDate
+				})
+			: evaluateVariableIncomePosition({
+					taxRegime: asset.taxRegime,
+					transactions: assetTxs,
+					marketValuations: assetVals,
+					asOfDate
+				});
 
-	const position = evaluateVariableIncomePosition({
-		taxRegime: asset.taxRegime,
-		transactions: assetTxs,
-		marketValuations: assetVals,
-		asOfDate
-	});
-	return { ok: true, kind: 'VARIABLE', loaded, position };
+	return normalizeNonRfPosition(pos);
+}
+
+/**
+ * Normalize a Renda Fixa position summary into uniform portfolio metrics.
+ */
+function normalizeRfPosition(pos: FixedIncomePositionSummary): NormalizedPositionMetrics {
+	return {
+		isOpen: pos.ledger.openQuantity.gt(ZERO),
+		openQuantity: pos.ledger.openQuantity,
+		totalInvested: pos.ledger.totalInvested,
+		remainingCostBasis: pos.ledger.remainingCostBasis,
+		totalIncomeNet: pos.ledger.totalCouponsNet,
+		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
+		totalSalesNet: pos.ledger.totalSalesNet,
+		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
+		grossValue: pos.curve.totalCurveValue,
+		estimatedIr: pos.estimatedIrCurve,
+		netValue: pos.netCurveValue,
+		market: pos.market
+			? {
+					grossValue: pos.market.totalValue,
+					estimatedIr: pos.market.estimatedIr,
+					netValue: pos.market.netValue
+				}
+			: null,
+		totalReturnGross: pos.totalReturnCurve,
+		totalReturnPercentGross: pos.totalReturnPercentCurve,
+		totalReturnNet: pos.netTotalReturnCurve,
+		isEstimated: pos.curve.isEstimated,
+		priceSource: 'CURVE'
+	};
+}
+
+/**
+ * Normalize a Fundo or Variable Income position summary into uniform portfolio metrics.
+ */
+function normalizeNonRfPosition(
+	pos: FundPositionSummary | VariableIncomePositionSummary
+): NormalizedPositionMetrics {
+	return {
+		isOpen: pos.ledger.openQuantity.gt(ZERO),
+		openQuantity: pos.ledger.openQuantity,
+		totalInvested: pos.ledger.totalInvested,
+		remainingCostBasis: pos.ledger.remainingCostBasis,
+		totalIncomeNet: pos.ledger.totalDividendsNet.plus(pos.ledger.totalJcpNet),
+		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
+		totalSalesNet: pos.ledger.totalSalesNet,
+		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
+		grossValue: pos.currentGrossValue,
+		estimatedIr: pos.estimatedIr,
+		netValue: pos.currentNetValue,
+		market: pos.hasMarketValuation
+			? {
+					grossValue: pos.currentGrossValue,
+					estimatedIr: pos.estimatedIr,
+					netValue: pos.currentNetValue
+				}
+			: null,
+		totalReturnGross: pos.totalReturnGross,
+		totalReturnPercentGross: pos.totalReturnPercentGross,
+		totalReturnNet: pos.totalReturnNet,
+		isEstimated: false,
+		priceSource: pos.priceSource
+	};
 }
 
 /**
