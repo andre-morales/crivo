@@ -1,0 +1,447 @@
+import Decimal from 'decimal.js';
+import type { Indexer, IndexName } from '#lib/server/db/schema';
+import { businessDaysInMonth, formatIsoDate, listBusinessDays, parseIsoDate } from './calendar';
+import { d, dOrZero, maxZero, ONE, ZERO, type DecimalInput } from './decimal';
+import {
+	resolveDisposalQuantity,
+	sortTransactionsChronologically,
+	type LedgerTransaction
+} from './ledger';
+
+const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
+const MONTHS_PER_YEAR = new Decimal(12);
+
+export interface FixedIncomeTermsInput {
+	indexer: Indexer;
+	rate: DecimalInput;
+	indexLagMonths?: number;
+}
+
+export interface IndexRateLookup {
+	dailyRates?: Partial<Record<'CDI' | 'SELIC', ReadonlyMap<string, DecimalInput>>>;
+	monthlyRates?: Partial<Record<'IPCA', ReadonlyMap<string, DecimalInput>>>;
+}
+
+export type ProjectionAssumptionsInput = Partial<Record<IndexName, DecimalInput>>;
+
+export interface CurveLotValuation {
+	txId: number;
+	date: string;
+	brokerId: number | null;
+	quantity: Decimal;
+	rate: Decimal;
+	curveValue: Decimal;
+}
+
+export interface CurveValuationResult {
+	asOfDate: string;
+	totalCurveValue: Decimal;
+	lots: CurveLotValuation[];
+	isEstimated: boolean;
+	dataAvailableUntil: string | null;
+}
+
+export interface CalculateFixedIncomeCurveParams {
+	terms: FixedIncomeTermsInput;
+	transactions: readonly LedgerTransaction[];
+	asOfDate: string;
+	indexRates?: IndexRateLookup;
+	assumptions?: ProjectionAssumptionsInput;
+}
+
+interface PreparedSeries {
+	rates: Map<string, Decimal>;
+	sortedDates: string[];
+	latestDate: string | null;
+}
+
+interface CurveContext {
+	indexer: Indexer;
+	defaultRate: Decimal;
+	indexLagMonths: number;
+	cdiSeries: PreparedSeries;
+	ipcaSeries: PreparedSeries;
+	assumptions: ProjectionAssumptionsInput;
+	monthBusinessDaysCache: Map<string, number>;
+}
+
+/**
+ * Normalize an optional ReadonlyMap of raw rate strings/numbers into a Decimal map
+ * paired with its ascending sorted date keys for fast fallback lookups.
+ */
+function prepareSeries(raw?: ReadonlyMap<string, DecimalInput>): PreparedSeries {
+	const rates = new Map<string, Decimal>();
+	if (!raw) {
+		return { rates, sortedDates: [], latestDate: null };
+	}
+
+	for (const [date, value] of raw.entries()) {
+		rates.set(date, d(value));
+	}
+
+	const sortedDates = [...rates.keys()].sort();
+	const latestDate = sortedDates.length > 0 ? sortedDates[sortedDates.length - 1] : null;
+	return { rates, sortedDates, latestDate };
+}
+
+/**
+ * Find the most recent rate on or before targetDate using binary search on sortedDates.
+ * Returns null if no historical observation exists on or before targetDate.
+ */
+function findLatestRateOnOrBefore(series: PreparedSeries, targetDate: string): Decimal | null {
+	const { sortedDates, rates } = series;
+	if (sortedDates.length === 0) return null;
+
+	let low = 0;
+	let high = sortedDates.length - 1;
+	let bestIdx = -1;
+
+	while (low <= high) {
+		const mid = (low + high) >> 1;
+		if (sortedDates[mid] <= targetDate) {
+			bestIdx = mid;
+			low = mid + 1;
+		} else {
+			high = mid - 1;
+		}
+	}
+
+	return bestIdx >= 0 ? (rates.get(sortedDates[bestIdx]) ?? null) : null;
+}
+
+/**
+ * Shift (year, month) backwards by lagMonths and return the first-of-month ISO key (YYYY-MM-01)
+ * matching how monthly IPCA observations are stored in index_rates.
+ */
+function laggedMonthKey(year: number, month: number, lagMonths: number): string {
+	const totalMonths = year * 12 + (month - 1) - lagMonths;
+	const refYear = Math.floor(totalMonths / 12);
+	const refMonth = (totalMonths % 12) + 1;
+	return formatIsoDate(refYear, refMonth, 1);
+}
+
+/**
+ * Convert an annual rate fraction (e.g. 0.115) into its ANBIMA 252-day daily equivalent:
+ * (1 + R)^(1/252) - 1.
+ */
+function annualToDailyRate(annualRate: Decimal): Decimal {
+	return ONE.plus(annualRate).pow(ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR)).minus(ONE);
+}
+
+/**
+ * Convert an annual rate fraction (e.g. 0.045) into its monthly equivalent:
+ * (1 + R)^(1/12) - 1.
+ */
+function annualToMonthlyRate(annualRate: Decimal): Decimal {
+	return ONE.plus(annualRate).pow(ONE.div(MONTHS_PER_YEAR)).minus(ONE);
+}
+
+/**
+ * Return cached ANBIMA business day count for a given (year, month) to avoid
+ * recomputing holiday calendars on every business day of the same month.
+ */
+function getCachedBusinessDaysInMonth(
+	cache: Map<string, number>,
+	year: number,
+	month: number
+): number {
+	const key = `${year}-${month}`;
+	const cached = cache.get(key);
+	if (cached !== undefined) return cached;
+
+	const count = businessDaysInMonth(year, month);
+	cache.set(key, count);
+	return count;
+}
+
+/**
+ * Accrue fixed-rate (PRE) lots over a given count of ANBIMA business days:
+ * balance * (1 + rate)^(du / 252).
+ */
+function accruePre(openLots: CurveLotValuation[], businessDayCount: number): boolean {
+	const duExponent = new Decimal(businessDayCount).div(ANBIMA_BUSINESS_DAYS_PER_YEAR);
+	for (const lot of openLots) {
+		lot.curveValue = lot.curveValue.times(ONE.plus(lot.rate).pow(duExponent));
+	}
+	return false;
+}
+
+/**
+ * Accrue CDI_PCT lots across business days by compounding (1 + dailyCdi * rate).
+ * Falls back to the latest known CDI or global CDI assumption when data is missing.
+ */
+function accrueCdiPct(
+	openLots: CurveLotValuation[],
+	businessDays: readonly string[],
+	ctx: CurveContext
+): boolean {
+	let usedFallback = false;
+	const fallbackDaily =
+		ctx.assumptions.CDI !== undefined ? annualToDailyRate(d(ctx.assumptions.CDI)) : ZERO;
+
+	for (const dayIso of businessDays) {
+		let dailyCdi = ctx.cdiSeries.rates.get(dayIso);
+		if (dailyCdi === undefined) {
+			usedFallback = true;
+			dailyCdi = findLatestRateOnOrBefore(ctx.cdiSeries, dayIso) ?? fallbackDaily;
+		}
+
+		for (const lot of openLots) {
+			lot.curveValue = lot.curveValue.times(ONE.plus(dailyCdi.times(lot.rate)));
+		}
+	}
+
+	return usedFallback;
+}
+
+/**
+ * Accrue IPCA_PLUS lots across business days using lagged monthly IPCA pro-rated
+ * by business days in each calendar month, multiplied by (1 + spread)^(1 / 252).
+ */
+function accrueIpcaPlus(
+	openLots: CurveLotValuation[],
+	businessDays: readonly string[],
+	ctx: CurveContext
+): boolean {
+	let usedFallback = false;
+	const fallbackMonthly =
+		ctx.assumptions.IPCA !== undefined ? annualToMonthlyRate(d(ctx.assumptions.IPCA)) : ZERO;
+
+	const dailySpreadExponent = ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR);
+	const lotDailySpreadFactors = openLots.map((lot) => ONE.plus(lot.rate).pow(dailySpreadExponent));
+
+	for (const dayIso of businessDays) {
+		const { year, month } = parseIsoDate(dayIso);
+		const duInMonth = getCachedBusinessDaysInMonth(ctx.monthBusinessDaysCache, year, month);
+		const refMonthKey = laggedMonthKey(year, month, ctx.indexLagMonths);
+
+		let monthlyIpca = ctx.ipcaSeries.rates.get(refMonthKey);
+		if (monthlyIpca === undefined) {
+			usedFallback = true;
+			monthlyIpca = findLatestRateOnOrBefore(ctx.ipcaSeries, refMonthKey) ?? fallbackMonthly;
+		}
+
+		const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInMonth));
+		for (let i = 0; i < openLots.length; i++) {
+			openLots[i].curveValue = openLots[i].curveValue.times(
+				dailyInflationFactor.times(lotDailySpreadFactors[i])
+			);
+		}
+	}
+
+	return usedFallback;
+}
+
+/**
+ * Accrue all currently open lots across ANBIMA business days in (fromDate, toDate].
+ * Returns true if any fallback/estimated rate was used during this segment.
+ */
+function accrueSegment(
+	openLots: CurveLotValuation[],
+	fromDate: string,
+	toDate: string,
+	ctx: CurveContext
+): boolean {
+	if (openLots.length === 0 || toDate <= fromDate) return false;
+
+	const businessDays = listBusinessDays(fromDate, toDate);
+	if (businessDays.length === 0) return false;
+
+	switch (ctx.indexer) {
+		case 'PRE':
+			return accruePre(openLots, businessDays.length);
+		case 'CDI_PCT':
+			return accrueCdiPct(openLots, businessDays, ctx);
+		case 'IPCA_PLUS':
+			return accrueIpcaPlus(openLots, businessDays, ctx);
+		case 'CDI_PLUS':
+		case 'SELIC_PLUS':
+			throw new Error(`Indexer "${ctx.indexer}" is not implemented yet (planned for Phase 6)`);
+	}
+}
+
+/**
+ * Deduct a gross COUPON or AMORTIZATION payout proportionally from the accruing
+ * curve balances of all lots open on the payout date, floored at zero.
+ */
+function deductPayoutFromOpenLots(openLots: CurveLotValuation[], grossPayout: Decimal): void {
+	if (openLots.length === 0 || grossPayout.lte(ZERO)) return;
+
+	const totalBalance = openLots.reduce((acc, lot) => acc.plus(lot.curveValue), ZERO);
+	if (totalBalance.lte(ZERO)) return;
+
+	if (grossPayout.gte(totalBalance)) {
+		for (const lot of openLots) {
+			lot.curveValue = ZERO;
+		}
+		return;
+	}
+
+	for (const lot of openLots) {
+		if (lot.curveValue.gt(ZERO)) {
+			const share = lot.curveValue.div(totalBalance);
+			lot.curveValue = maxZero(lot.curveValue.minus(grossPayout.times(share)));
+		}
+	}
+}
+
+/**
+ * Consume open curve lots in FIFO order on a SELL or MATURITY event,
+ * scaling down the surviving lot's curve balance proportionally to remaining quantity.
+ */
+function disposeCurveLotsFifo(openLots: CurveLotValuation[], quantityToDispose: Decimal): void {
+	let remaining = quantityToDispose;
+
+	while (remaining.gt(ZERO)) {
+		const lot = openLots[0];
+		if (!lot) {
+			throw new Error(
+				`Insufficient open quantity for curve disposal: short by ${remaining.toFixed()}`
+			);
+		}
+
+		if (remaining.gte(lot.quantity)) {
+			remaining = remaining.minus(lot.quantity);
+			openLots.shift();
+		} else {
+			const remainingRatio = lot.quantity.minus(remaining).div(lot.quantity);
+			lot.quantity = lot.quantity.minus(remaining);
+			lot.curveValue = lot.curveValue.times(remainingRatio);
+			remaining = ZERO;
+		}
+	}
+}
+
+/**
+ * Group chronologically sorted transactions by date and build the ordered list
+ * of unique checkpoint dates ending at asOfDate.
+ */
+function buildTimelineCheckpoints(
+	sorted: readonly LedgerTransaction[],
+	asOfDate: string
+): { eventsByDate: Map<string, LedgerTransaction[]>; checkpoints: string[] } {
+	const eventsByDate = new Map<string, LedgerTransaction[]>();
+	for (const tx of sorted) {
+		const list = eventsByDate.get(tx.date);
+		if (list) {
+			list.push(tx);
+		} else {
+			eventsByDate.set(tx.date, [tx]);
+		}
+	}
+
+	const checkpoints = [...eventsByDate.keys()];
+	if (checkpoints.length === 0 || checkpoints[checkpoints.length - 1] < asOfDate) {
+		checkpoints.push(asOfDate);
+	}
+
+	return { eventsByDate, checkpoints };
+}
+
+/**
+ * Apply all ledger events occurring on a single checkpoint date to the open curve lots.
+ */
+function applyCurveDayEvents(
+	openLots: CurveLotValuation[],
+	dayEvents: readonly LedgerTransaction[],
+	defaultRate: Decimal
+): void {
+	for (const tx of dayEvents) {
+		const gross = d(tx.grossAmount);
+		switch (tx.type) {
+			case 'BUY': {
+				const qty = dOrZero(tx.quantity);
+				if (qty.lte(ZERO)) {
+					throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
+				}
+				openLots.push({
+					txId: tx.id,
+					date: tx.date,
+					brokerId: tx.brokerId ?? null,
+					quantity: qty,
+					rate:
+						tx.contractedRate !== null && tx.contractedRate !== undefined
+							? d(tx.contractedRate)
+							: defaultRate,
+					curveValue: gross
+				});
+				break;
+			}
+
+			case 'COUPON':
+			case 'AMORTIZATION':
+				deductPayoutFromOpenLots(openLots, gross);
+				break;
+
+			case 'SELL':
+			case 'MATURITY': {
+				const qty = resolveDisposalQuantity(tx, openLots);
+				disposeCurveLotsFifo(openLots, qty);
+				break;
+			}
+
+			default:
+				throw new Error(`Unsupported transaction type for curve valuation: ${tx.type}`);
+		}
+	}
+}
+
+/**
+ * Calculate Marcação na Curva for a Renda Fixa asset as of `asOfDate`.
+ *
+ * Replays the ledger timeline segment-by-segment across ANBIMA 252 business days
+ * so that per-lot contracted rates, partial FIFO sales, and COUPON/AMORTIZATION
+ * deductions only affect the exact lots open on each event date.
+ */
+export function calculateFixedIncomeCurve(
+	params: CalculateFixedIncomeCurveParams
+): CurveValuationResult {
+	const { terms, transactions, asOfDate, indexRates, assumptions = {} } = params;
+	const ctx: CurveContext = {
+		indexer: terms.indexer,
+		defaultRate: d(terms.rate),
+		indexLagMonths: terms.indexLagMonths ?? 0,
+		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
+		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
+		assumptions,
+		monthBusinessDaysCache: new Map<string, number>()
+	};
+
+	const dataAvailableUntil =
+		ctx.indexer === 'CDI_PCT'
+			? ctx.cdiSeries.latestDate
+			: ctx.indexer === 'IPCA_PLUS'
+				? ctx.ipcaSeries.latestDate
+				: null;
+
+	const sorted = sortTransactionsChronologically(transactions, asOfDate);
+	const { eventsByDate, checkpoints } = buildTimelineCheckpoints(sorted, asOfDate);
+
+	const openLots: CurveLotValuation[] = [];
+	let isEstimated = false;
+	let prevDate: string | null = null;
+
+	for (const checkpointDate of checkpoints) {
+		if (prevDate !== null && openLots.length > 0) {
+			if (accrueSegment(openLots, prevDate, checkpointDate, ctx)) {
+				isEstimated = true;
+			}
+		}
+
+		const dayEvents = eventsByDate.get(checkpointDate);
+		if (dayEvents) {
+			applyCurveDayEvents(openLots, dayEvents, ctx.defaultRate);
+		}
+		prevDate = checkpointDate;
+	}
+
+	const totalCurveValue = openLots.reduce((acc, lot) => acc.plus(lot.curveValue), ZERO);
+
+	return {
+		asOfDate,
+		totalCurveValue,
+		lots: openLots,
+		isEstimated,
+		dataAvailableUntil
+	};
+}
