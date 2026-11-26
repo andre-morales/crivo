@@ -62,6 +62,8 @@ a {
 	border-radius: 999px;
 	font-size: 0.78rem;
 	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
 	background: var(--surface-muted);
 	color: var(--text-muted);
 }

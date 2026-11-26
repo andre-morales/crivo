@@ -31,6 +31,22 @@
 		issueDate: data.terms.issueDate,
 		maturityDate: data.terms.maturityDate
 	});
+	let metaDetails = $derived(
+		[
+			TAX_REGIME_LABELS[data.asset.taxRegime],
+			...(data.terms.indexer === 'IPCA_PLUS'
+				? [
+						data.terms.anniversaryDay
+							? `Aniversário: dia ${data.terms.anniversaryDay}`
+							: 'Ciclo: mês civil',
+						`Defasagem: ${data.terms.indexLagMonths} mês(es)`
+					]
+				: []),
+			data.asset.ticker,
+			data.asset.issuer,
+			data.asset.notes
+		].filter(Boolean)
+	);
 </script>
 
 <div class="breadcrumb">
@@ -44,23 +60,14 @@
 			{#if data.asset.rfType}
 				<span class="badge">{RF_TYPE_LABELS[data.asset.rfType]}</span>
 			{/if}
-			<span class="badge badge--accent num">{data.terms.rateFormatted}</span>
-			<span class="badge">{TAX_REGIME_LABELS[data.asset.taxRegime]}</span>
-			{#if data.terms.indexer === 'IPCA_PLUS'}
-				<span class="badge">
-					{data.terms.anniversaryDay
-						? `Aniversário: dia ${data.terms.anniversaryDay}`
-						: 'Ciclo: mês civil'}
-				</span>
-				<span class="badge">Defasagem: {data.terms.indexLagMonths} mês(es)</span>
-			{/if}
+			<span class="badge badge--accent">{data.terms.rateFormatted}</span>
 			{#if data.terms.maturityDate}
-				<span class="badge num">Venc.: {data.terms.maturityDate}</span>
+				<span class="badge">Venc.: {data.terms.maturityDate}</span>
 			{/if}
 		</div>
-		{#if data.asset.ticker || data.asset.issuer || data.asset.notes}
+		{#if metaDetails.length > 0}
 			<p class="muted meta-line">
-				{[data.asset.ticker, data.asset.issuer, data.asset.notes].filter(Boolean).join(' · ')}
+				{metaDetails.join(' · ')}
 			</p>
 		{/if}
 	</div>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
-	import { RF_TYPE_LABELS } from '#lib/finance/labels';
+	import { RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -84,9 +84,9 @@
 								<td>
 									<div class="badges">
 										{#if item.rfType}
-											<span class="badge">{RF_TYPE_LABELS[item.rfType]}</span>
+											<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
 										{/if}
-										<span class="badge badge--accent num">{item.rateFormatted}</span>
+										<span class="badge badge--accent">{item.rateFormatted}</span>
 									</div>
 								</td>
 								<td class="num muted">{item.maturityDate ?? '—'}</td>
@@ -180,7 +180,9 @@
 
 	.badges {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
+		align-items: center;
 		gap: 0.35rem;
+		white-space: nowrap;
 	}
 </style>

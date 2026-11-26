@@ -22,6 +22,22 @@ export const RF_TYPE_LABELS: Record<RfType, string> = {
 
 export const RF_TYPE_OPTIONS = Object.keys(RF_TYPE_LABELS) as RfType[];
 
+/**
+ * Compact labels for tight table badges (renames Tesouro -> NTN to keep Tipo/Taxa on one line).
+ */
+export const RF_TYPE_SHORT_LABELS: Record<RfType, string> = {
+	CDB: 'CDB',
+	LCI: 'LCI',
+	LCA: 'LCA',
+	CRI: 'CRI',
+	CRA: 'CRA',
+	TESOURO_SELIC: 'NTN',
+	TESOURO_PREFIXADO: 'NTN',
+	TESOURO_IPCA: 'NTN',
+	DEBENTURE: 'DEB',
+	DEBENTURE_INCENTIVADA: 'DEB'
+};
+
 export const INDEXER_LABELS: Record<Indexer, string> = {
 	PRE: 'Prefixado',
 	CDI_PCT: '% do CDI',
