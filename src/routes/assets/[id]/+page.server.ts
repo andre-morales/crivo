@@ -25,25 +25,27 @@ function parseAssetIdParam(rawId: string): number {
 }
 
 /**
- * Resolve optional ?asOf=YYYY-MM-DD query parameter, falling back to today.
+ * Parse an optional ?name=YYYY-MM-DD query parameter, returning null if absent or invalid.
  */
-function resolveAsOfDate(url: URL): string {
-	const raw = url.searchParams.get('asOf')?.trim();
-	if (!raw) return getTodayIsoDate();
+function parseOptionalIsoParam(url: URL, name: string): string | null {
+	const raw = url.searchParams.get(name)?.trim();
+	if (!raw) return null;
 	try {
 		parseIsoDate(raw);
 		return raw;
 	} catch {
-		return getTodayIsoDate();
+		return null;
 	}
 }
 
 export const load: PageServerLoad = async ({ params, url }) => {
 	const assetId = parseAssetIdParam(params.id);
-	const asOfDate = resolveAsOfDate(url);
+	const asOfParam = parseOptionalIsoParam(url, 'asOf');
+	const asOfDate = asOfParam ?? getTodayIsoDate();
+	const projectToDate = parseOptionalIsoParam(url, 'projectTo');
 	const db = getDb();
 
-	const detail = getFixedIncomeAssetDetail(db, assetId, asOfDate);
+	const detail = getFixedIncomeAssetDetail(db, assetId, asOfDate, projectToDate);
 	if (!detail) {
 		throw error(404, 'Ativo de Renda Fixa não encontrado.');
 	}
@@ -53,6 +55,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	return {
 		...detail,
 		asOfDate,
+		hasCustomAsOf: asOfParam !== null,
 		todayIso: getTodayIsoDate(),
 		brokers: brokerList
 	};

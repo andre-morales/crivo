@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import AssetProjectionCard from '#lib/components/AssetProjectionCard.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
@@ -84,6 +85,9 @@
 
 	<div class="head-controls">
 		<form method="GET" class="asof-form">
+			{#if data.isCustomProjectionTarget && data.projectionTargetDate}
+				<input type="hidden" name="projectTo" value={data.projectionTargetDate} />
+			{/if}
 			<label class="field">
 				<span>Data-base</span>
 				<div class="asof-row">
@@ -290,6 +294,60 @@
 				</span>
 			{/if}
 		</article>
+
+		<article class="card kpi">
+			<span class="kpi__label">
+				TIR (XIRR) — Curva
+				<HelpTooltip label="O que é a TIR (XIRR)">
+					Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e
+					valores exatos de cada compra, cupom, amortização, venda e saldo atual.
+				</HelpTooltip>
+			</span>
+			{#if data.position.xirrCurveGrossFormatted}
+				<strong
+					class="kpi__value num"
+					class:positive={(data.position.xirrCurveGrossSign ?? 0) > 0}
+					class:negative={(data.position.xirrCurveGrossSign ?? 0) < 0}
+				>
+					{data.position.xirrCurveGrossFormatted} a.a.
+				</strong>
+				<span class="kpi__sub">
+					<span class="muted">Líquido:</span>
+					<span
+						class="num"
+						class:positive={(data.position.xirrCurveNetSign ?? 0) > 0}
+						class:negative={(data.position.xirrCurveNetSign ?? 0) < 0}
+					>
+						{data.position.xirrCurveNetFormatted} a.a.
+					</span>
+				</span>
+				{#if data.position.market?.xirrGrossFormatted}
+					<span class="kpi__sub">
+						<span class="muted">A Mercado:</span>
+						<span
+							class="num"
+							class:positive={(data.position.market.xirrGrossSign ?? 0) > 0}
+							class:negative={(data.position.market.xirrGrossSign ?? 0) < 0}
+						>
+							{data.position.market.xirrGrossFormatted}
+						</span>
+						<span class="muted">· Líq.:</span>
+						<span
+							class="num"
+							class:positive={(data.position.market.xirrNetSign ?? 0) > 0}
+							class:negative={(data.position.market.xirrNetSign ?? 0) < 0}
+						>
+							{data.position.market.xirrNetFormatted}
+						</span>
+					</span>
+				{/if}
+			{:else}
+				<strong class="kpi__value muted">—</strong>
+				<span class="kpi__sub muted">
+					Necessário ao menos 1 dia corrido entre os fluxos de caixa.
+				</span>
+			{/if}
+		</article>
 	</section>
 {/if}
 
@@ -358,6 +416,18 @@
 				</table>
 			</div>
 		</section>
+	{/if}
+
+	<!-- Forward Projection -->
+	{#if data.position && data.position.lots.length > 0}
+		<AssetProjectionCard
+			projection={data.projection}
+			asOfDate={data.asOfDate}
+			hasCustomAsOf={data.hasCustomAsOf}
+			projectionTargetDate={data.projectionTargetDate}
+			maturityDate={data.terms.maturityDate}
+			isCustomProjectionTarget={data.isCustomProjectionTarget}
+		/>
 	{/if}
 
 	<!-- Quick Entry Forms -->
@@ -676,7 +746,7 @@
 
 	.kpi-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
 		gap: 0.9rem;
 		margin-bottom: 1.25rem;
 	}

@@ -10,6 +10,7 @@ import {
 import { d, type DecimalInput, ZERO } from './decimal';
 import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from './ledger';
 import { estimatePositionTax, type PositionTaxSummary } from './tax';
+import { buildLedgerCashFlows, calculateXirr } from './xirr';
 
 export interface MarketValuationSnapshot {
 	date: string; // YYYY-MM-DD
@@ -50,6 +51,8 @@ export interface MarketPositionSummary {
 	totalReturnPercent: Decimal | null;
 	netTotalReturn: Decimal;
 	netTotalReturnPercent: Decimal | null;
+	xirrGross: Decimal | null;
+	xirrNet: Decimal | null;
 }
 
 export interface FixedIncomePositionSummary {
@@ -65,6 +68,8 @@ export interface FixedIncomePositionSummary {
 	totalReturnPercentCurve: Decimal | null;
 	netTotalReturnCurve: Decimal;
 	netTotalReturnPercentCurve: Decimal | null;
+	xirrCurveGross: Decimal | null;
+	xirrCurveNet: Decimal | null;
 	market: MarketPositionSummary | null;
 	lots: EvaluatedLot[];
 }
@@ -147,8 +152,23 @@ export function evaluateFixedIncomePosition(
 		curveTax.totalNetValue,
 		ledger
 	);
+	const xirrCurveGross = calculateXirr(
+		buildLedgerCashFlows(transactions, asOfDate, curve.totalCurveValue)
+	);
+	const xirrCurveNet = curveTax.totalEstimatedIr.isZero()
+		? xirrCurveGross
+		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, curveTax.totalNetValue));
+
 	const market = latestSnapshot
-		? buildMarketSummary(latestSnapshot, ledger, curve, curveTax.totalNetValue, marketTax!)
+		? buildMarketSummary(
+				latestSnapshot,
+				ledger,
+				curve,
+				curveTax.totalNetValue,
+				marketTax!,
+				transactions,
+				asOfDate
+			)
 		: null;
 	const lots = mergeEvaluatedLots(ledger, curveByTxId, marketUnitPrice, curveTax, marketTax);
 
@@ -165,6 +185,8 @@ export function evaluateFixedIncomePosition(
 		totalReturnPercentCurve: curveReturns.totalReturnPercent,
 		netTotalReturnCurve: curveReturns.netTotalReturn,
 		netTotalReturnPercentCurve: curveReturns.netTotalReturnPercent,
+		xirrCurveGross,
+		xirrCurveNet,
 		market,
 		lots
 	};
@@ -226,7 +248,9 @@ function buildMarketSummary(
 	ledger: LotFifoResult,
 	curve: CurveValuationResult,
 	netCurveValue: Decimal,
-	marketTax: PositionTaxSummary
+	marketTax: PositionTaxSummary,
+	transactions: readonly LedgerTransaction[],
+	asOfDate: string
 ): MarketPositionSummary {
 	const unitPrice = d(snapshot.unitPrice);
 	const totalValue = ledger.openQuantity.times(unitPrice);
@@ -235,6 +259,10 @@ function buildMarketSummary(
 		? deltaVsCurve.div(curve.totalCurveValue)
 		: null;
 	const returns = computePositionReturns(totalValue, marketTax.totalNetValue, ledger);
+	const xirrGross = calculateXirr(buildLedgerCashFlows(transactions, asOfDate, totalValue));
+	const xirrNet = marketTax.totalEstimatedIr.isZero()
+		? xirrGross
+		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, marketTax.totalNetValue));
 
 	return {
 		date: snapshot.date,
@@ -249,7 +277,9 @@ function buildMarketSummary(
 		totalReturn: returns.totalReturn,
 		totalReturnPercent: returns.totalReturnPercent,
 		netTotalReturn: returns.netTotalReturn,
-		netTotalReturnPercent: returns.netTotalReturnPercent
+		netTotalReturnPercent: returns.netTotalReturnPercent,
+		xirrGross,
+		xirrNet
 	};
 }
 

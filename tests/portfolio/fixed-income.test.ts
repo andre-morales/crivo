@@ -160,6 +160,10 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.totalReturnCurveSign).toBe(1);
 		expect(detail!.asset.brokerName).toBe('BTG Pactual');
 		expect(detail!.position!.lots).toHaveLength(1);
+		expect(detail!.position!.xirrCurveGrossFormatted).not.toBeNull();
+		expect(detail!.projection).not.toBeNull();
+		expect(detail!.projection!.targetDate).toBe('2030-05-15');
+		expect(detail!.projection!.assumedIndexLabel).toContain('IPCA');
 
 		const list = listFixedIncomeAssets(conn.db, '2025-02-28');
 		expect(list).toHaveLength(1);
@@ -339,5 +343,61 @@ describe('Fixed income vertical slice integration', () => {
 
 		const list = listFixedIncomeAssets(conn.db, '2025-06-01');
 		expect(list[0].netMarketValueFormatted).toContain('10.775,00');
+	});
+
+	it('projects forward to maturity with regressive IR step-down and supports custom target dates', () => {
+		const created = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CDB Pré 12% 2028',
+				rfType: 'CDB',
+				taxRegime: 'REGRESSIVE_RF',
+				indexer: 'PRE',
+				ratePercent: '12,00',
+				maturityDate: '2028-01-03'
+			})
+		);
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+
+		const buyRes = createRfTransactionFromForm(
+			conn.db,
+			created.data.id,
+			makeFormData({
+				type: 'BUY',
+				date: '2025-01-02',
+				quantity: '10',
+				grossAmount: '10000'
+			})
+		);
+		expect(buyRes.ok).toBe(true);
+
+		// Held 150 days on 2025-06-01 (22.5% today), but > 720 days at maturity (15.0%)
+		const detail = getFixedIncomeAssetDetail(conn.db, created.data.id, '2025-06-01');
+		expect(detail!.position!.lots[0].irRateFormatted).toContain('22,5%');
+		expect(detail!.isCustomProjectionTarget).toBe(false);
+		expect(detail!.projection).not.toBeNull();
+		expect(detail!.projection!.lots[0].irRateAtTargetFormatted).toContain('15,0%');
+		expect(detail!.projection!.projectedNetValueFormatted).not.toBe(
+			detail!.projection!.projectedGrossValueFormatted
+		);
+
+		const customDetail = getFixedIncomeAssetDetail(
+			conn.db,
+			created.data.id,
+			'2025-06-01',
+			'2026-06-01'
+		);
+		expect(customDetail!.isCustomProjectionTarget).toBe(true);
+		expect(customDetail!.projection!.targetDate).toBe('2026-06-01');
+		expect(customDetail!.projection!.lots[0].irRateAtTargetFormatted).toContain('17,5%');
+
+		const pastTarget = getFixedIncomeAssetDetail(
+			conn.db,
+			created.data.id,
+			'2025-06-01',
+			'2025-06-01'
+		);
+		expect(pastTarget!.projection).toBeNull();
 	});
 });

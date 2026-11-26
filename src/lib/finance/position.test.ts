@@ -93,5 +93,36 @@ describe('evaluateFixedIncomePosition', () => {
 		expect(pos.netCurveValue.toFixed(2)).toBe(
 			pos.curve.totalCurveValue.minus(pos.estimatedIrCurve).toFixed(2)
 		);
+		expect(pos.xirrCurveGross).not.toBeNull();
+		expect(pos.xirrCurveNet).not.toBeNull();
+		expect(pos.xirrCurveNet!.lt(pos.xirrCurveGross!)).toBe(true);
+		expect(pos.market?.xirrGross).not.toBeNull();
+		expect(pos.market?.xirrNet).not.toBeNull();
+		expect(pos.market!.xirrNet!.lt(pos.market!.xirrGross!)).toBe(true);
+	});
+
+	it('computes realized XIRR for matured positions and returns null on same-day BUY', () => {
+		const sameDay = evaluateFixedIncomePosition({
+			terms: { indexer: 'PRE', rate: '0.12' },
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' }
+			],
+			asOfDate: '2025-01-02'
+		});
+		expect(sameDay.xirrCurveGross).toBeNull();
+		expect(sameDay.xirrCurveNet).toBeNull();
+
+		const matured = evaluateFixedIncomePosition({
+			terms: { indexer: 'PRE', rate: '0.12' },
+			taxRegime: 'EXEMPT',
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-01', quantity: '10', grossAmount: '10000' },
+				{ id: 2, type: 'MATURITY', date: '2026-01-01', grossAmount: '11200' }
+			],
+			asOfDate: '2026-01-15'
+		});
+		expect(matured.ledger.openQuantity.isZero()).toBe(true);
+		expect(matured.xirrCurveGross?.toFixed(6)).toBe('0.120000');
+		expect(matured.xirrCurveNet?.toFixed(6)).toBe('0.120000');
 	});
 });

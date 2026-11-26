@@ -1,7 +1,7 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/curve';
-import { d, formatBRL, formatPercent, formatPU, HUNDRED } from '#lib/finance/decimal';
+import { d, formatBRL, formatPercent, formatPU, HUNDRED, ZERO } from '#lib/finance/decimal';
 import {
 	formatIndexerRate,
 	resolveAnniversaryConfig,
@@ -11,6 +11,10 @@ import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
 } from '#lib/finance/position';
+import {
+	type FixedIncomeProjectionResult,
+	projectFixedIncomePosition
+} from '#lib/finance/projection';
 import type { CrivoDb } from '#lib/server/db';
 import {
 	assets,
@@ -83,6 +87,10 @@ export interface SerializedPositionSummary {
 	netTotalReturnCurveFormatted: string;
 	netTotalReturnCurveSign: number;
 	netTotalReturnPercentCurveFormatted: string | null;
+	xirrCurveGrossFormatted: string | null;
+	xirrCurveGrossSign: number | null;
+	xirrCurveNetFormatted: string | null;
+	xirrCurveNetSign: number | null;
 	isEstimated: boolean;
 	dataAvailableUntil: string | null;
 	market: {
@@ -104,8 +112,46 @@ export interface SerializedPositionSummary {
 		netTotalReturnFormatted: string;
 		netTotalReturnSign: number;
 		netTotalReturnPercentFormatted: string | null;
+		xirrGrossFormatted: string | null;
+		xirrGrossSign: number | null;
+		xirrNetFormatted: string | null;
+		xirrNetSign: number | null;
 	} | null;
 	lots: SerializedEvaluatedLot[];
+}
+
+export interface SerializedProjectedLot {
+	txId: number;
+	date: string;
+	rateFormatted: string;
+	effectiveAnnualRateFormatted: string;
+	daysHeldAtTarget: number;
+	irRateAtTargetFormatted: string;
+	projectedGrossValueFormatted: string;
+	projectedEstimatedIrFormatted: string;
+	projectedNetValueFormatted: string;
+}
+
+export interface SerializedProjectionSummary {
+	asOfDate: string;
+	targetDate: string;
+	businessDays: number;
+	calendarDays: number;
+	assumedIndexLabel: string | null;
+	effectiveAnnualRateFormatted: string | null;
+	projectedGrossValueFormatted: string;
+	projectedUnitPriceFormatted: string | null;
+	projectedEstimatedIrFormatted: string;
+	projectedNetValueFormatted: string;
+	projectedAdditionalGrossGainFormatted: string;
+	projectedAdditionalGrossGainSign: number;
+	projectedTotalReturnGrossFormatted: string;
+	projectedTotalReturnGrossSign: number;
+	projectedTotalReturnPercentGrossFormatted: string | null;
+	projectedTotalReturnNetFormatted: string;
+	projectedTotalReturnNetSign: number;
+	projectedTotalReturnPercentNetFormatted: string | null;
+	lots: SerializedProjectedLot[];
 }
 
 export interface FixedIncomeAssetListItem {
@@ -188,6 +234,9 @@ export interface FixedIncomeAssetDetail {
 		maturityDate: string | null;
 	};
 	position: SerializedPositionSummary | null;
+	projectionTargetDate: string | null;
+	isCustomProjectionTarget: boolean;
+	projection: SerializedProjectionSummary | null;
 	evaluationError: string | null;
 	transactions: SerializedTransactionRow[];
 	valuations: SerializedValuationRow[];
@@ -273,6 +322,10 @@ function serializePositionSummary(
 		netTotalReturnPercentCurveFormatted: pos.netTotalReturnPercentCurve
 			? formatPercent(pos.netTotalReturnPercentCurve)
 			: null,
+		xirrCurveGrossFormatted: pos.xirrCurveGross ? formatPercent(pos.xirrCurveGross) : null,
+		xirrCurveGrossSign: pos.xirrCurveGross ? decimalSign(pos.xirrCurveGross) : null,
+		xirrCurveNetFormatted: pos.xirrCurveNet ? formatPercent(pos.xirrCurveNet) : null,
+		xirrCurveNetSign: pos.xirrCurveNet ? decimalSign(pos.xirrCurveNet) : null,
 		isEstimated: pos.curve.isEstimated,
 		dataAvailableUntil: pos.curve.dataAvailableUntil,
 		market: pos.market
@@ -300,7 +353,11 @@ function serializePositionSummary(
 					netTotalReturnSign: decimalSign(pos.market.netTotalReturn),
 					netTotalReturnPercentFormatted: pos.market.netTotalReturnPercent
 						? formatPercent(pos.market.netTotalReturnPercent)
-						: null
+						: null,
+					xirrGrossFormatted: pos.market.xirrGross ? formatPercent(pos.market.xirrGross) : null,
+					xirrGrossSign: pos.market.xirrGross ? decimalSign(pos.market.xirrGross) : null,
+					xirrNetFormatted: pos.market.xirrNet ? formatPercent(pos.market.xirrNet) : null,
+					xirrNetSign: pos.market.xirrNet ? decimalSign(pos.market.xirrNet) : null
 				}
 			: null,
 		lots: pos.lots.map((lot) => ({
@@ -323,6 +380,54 @@ function serializePositionSummary(
 			marketDeltaSign: lot.marketDeltaVsCurve ? decimalSign(lot.marketDeltaVsCurve) : null,
 			estimatedIrMarketFormatted: lot.estimatedIrMarket ? formatBRL(lot.estimatedIrMarket) : null,
 			netMarketValueFormatted: lot.netMarketValue ? formatBRL(lot.netMarketValue) : null
+		}))
+	};
+}
+
+/**
+ * Convert a pure FixedIncomeProjectionResult into plain serializable objects for SvelteKit.
+ */
+function serializeProjectionSummary(
+	proj: FixedIncomeProjectionResult,
+	indexer: Indexer
+): SerializedProjectionSummary {
+	return {
+		asOfDate: proj.asOfDate,
+		targetDate: proj.targetDate,
+		businessDays: proj.businessDays,
+		calendarDays: proj.calendarDays,
+		assumedIndexLabel: proj.assumedIndex
+			? `${proj.assumedIndex.indexName} ${formatPercent(proj.assumedIndex.annualRate)} a.a.`
+			: null,
+		effectiveAnnualRateFormatted: proj.effectiveAnnualRate
+			? formatPercent(proj.effectiveAnnualRate)
+			: null,
+		projectedGrossValueFormatted: formatBRL(proj.projectedGrossValue),
+		projectedUnitPriceFormatted: proj.projectedUnitPrice ? formatPU(proj.projectedUnitPrice) : null,
+		projectedEstimatedIrFormatted: formatBRL(proj.projectedEstimatedIr),
+		projectedNetValueFormatted: formatBRL(proj.projectedNetValue),
+		projectedAdditionalGrossGainFormatted: formatBRL(proj.projectedAdditionalGrossGain),
+		projectedAdditionalGrossGainSign: decimalSign(proj.projectedAdditionalGrossGain),
+		projectedTotalReturnGrossFormatted: formatBRL(proj.projectedTotalReturnGross),
+		projectedTotalReturnGrossSign: decimalSign(proj.projectedTotalReturnGross),
+		projectedTotalReturnPercentGrossFormatted: proj.projectedTotalReturnPercentGross
+			? formatPercent(proj.projectedTotalReturnPercentGross)
+			: null,
+		projectedTotalReturnNetFormatted: formatBRL(proj.projectedTotalReturnNet),
+		projectedTotalReturnNetSign: decimalSign(proj.projectedTotalReturnNet),
+		projectedTotalReturnPercentNetFormatted: proj.projectedTotalReturnPercentNet
+			? formatPercent(proj.projectedTotalReturnPercentNet)
+			: null,
+		lots: proj.lots.map((lot) => ({
+			txId: lot.txId,
+			date: lot.date,
+			rateFormatted: formatIndexerRate(indexer, lot.rate),
+			effectiveAnnualRateFormatted: formatPercent(lot.effectiveAnnualRate),
+			daysHeldAtTarget: lot.daysHeldAtTarget,
+			irRateAtTargetFormatted: formatPercent(lot.irRateAtTarget, 1),
+			projectedGrossValueFormatted: formatBRL(lot.projectedGrossValue),
+			projectedEstimatedIrFormatted: formatBRL(lot.projectedEstimatedIr),
+			projectedNetValueFormatted: formatBRL(lot.projectedNetValue)
 		}))
 	};
 }
@@ -526,7 +631,8 @@ function serializeTransactionRow(
 export function getFixedIncomeAssetDetail(
 	db: CrivoDb,
 	assetId: number,
-	asOfDate = getTodayIsoDate()
+	asOfDate = getTodayIsoDate(),
+	projectToDate?: string | null
 ): FixedIncomeAssetDetail | null {
 	const row = db
 		.select({ asset: assets, terms: fixedIncomeTerms })
@@ -567,7 +673,13 @@ export function getFixedIncomeAssetDetail(
 		issueDate: row.terms.issueDate
 	});
 
+	const projectionTargetDate = projectToDate ?? row.terms.maturityDate ?? null;
+	const isCustomProjectionTarget = Boolean(
+		projectToDate && projectToDate !== row.terms.maturityDate
+	);
+
 	let position: SerializedPositionSummary | null = null;
+	let projection: SerializedProjectionSummary | null = null;
 	let evaluationError: string | null = null;
 	try {
 		const evaluated = evaluateFixedIncomePosition({
@@ -584,6 +696,35 @@ export function getFixedIncomeAssetDetail(
 			assumptions: marketData.assumptions
 		});
 		position = serializePositionSummary(evaluated, row.terms.indexer);
+
+		if (
+			evaluated.ledger.openQuantity.gt(ZERO) &&
+			projectionTargetDate &&
+			projectionTargetDate > asOfDate
+		) {
+			const taxPaidByTxId = new Map(
+				evaluated.ledger.openLots.map((lot) => [lot.txId, lot.taxAlreadyPaid])
+			);
+			const rawProjection = projectFixedIncomePosition({
+				indexer: row.terms.indexer,
+				taxRegime: row.asset.taxRegime,
+				asOfDate,
+				targetDate: projectionTargetDate,
+				lots: evaluated.lots.map((lot) => ({
+					txId: lot.txId,
+					date: lot.date,
+					quantity: lot.quantity,
+					costBasis: lot.costBasis,
+					rate: lot.rate,
+					curveValue: lot.curveValue,
+					taxAlreadyPaid: taxPaidByTxId.get(lot.txId) ?? ZERO
+				})),
+				assumptions: marketData.assumptions,
+				totalInvested: evaluated.ledger.totalInvested,
+				returnedCashNet: evaluated.ledger.totalCashReceivedNet.plus(evaluated.ledger.totalSalesNet)
+			});
+			projection = serializeProjectionSummary(rawProjection, row.terms.indexer);
+		}
 	} catch (err) {
 		evaluationError = err instanceof Error ? err.message : 'Erro ao avaliar posição.';
 	}
@@ -615,6 +756,9 @@ export function getFixedIncomeAssetDetail(
 			maturityDate: row.terms.maturityDate
 		},
 		position,
+		projectionTargetDate,
+		isCustomProjectionTarget,
+		projection,
 		evaluationError,
 		transactions: assetTxs.map((tx) => serializeTransactionRow(tx, row.terms.indexer)),
 		valuations: assetVals.map((val) => ({
