@@ -1,0 +1,72 @@
+:root {
+	--bg: #f6f7f9;
+	--surface: #ffffff;
+	--surface-muted: #f0f2f5;
+	--border: #dfe3ea;
+	--text: #151922;
+	--text-muted: #5b6475;
+	--accent: #1d4ed8;
+	--accent-soft: #eff4ff;
+	--positive: #15803d;
+	--negative: #b91c1c;
+	--warning: #b45309;
+	--radius: 8px;
+	--font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 15px;
+	line-height: 1.5;
+	-webkit-font-smoothing: antialiased;
+}
+
+a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.num {
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.card {
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	padding: 1.25rem;
+}
+
+.muted {
+	color: var(--text-muted);
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.2rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.78rem;
+	font-weight: 600;
+	background: var(--surface-muted);
+	color: var(--text-muted);
+}
+
+.badge--accent {
+	background: var(--accent-soft);
+	color: var(--accent);
+}

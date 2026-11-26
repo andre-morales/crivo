@@ -242,7 +242,6 @@ crivo/
 │   │   ├── settings/+page.svelte # Brokers, BCB Sync, Projection Assumptions
 │   │   └── api/sync/bcb/+server.ts
 │   └── app.css                   # Design tokens & base plain CSS
-├── tests/                        # Vitest suites mirroring src/lib/finance/
 ├── drizzle.config.ts
 ├── package.json
 └── vitest.config.ts

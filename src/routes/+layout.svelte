@@ -1,0 +1,116 @@
+<script lang="ts">
+	import '../app.css';
+	import { page } from '$app/state';
+
+	let { children } = $props();
+
+	const navItems = [
+		{ href: '/', label: 'Dashboard' },
+		{ href: '/assets', label: 'Ativos' },
+		{ href: '/ledger', label: 'Lançamentos' },
+		{ href: '/valuations', label: 'Marcações' },
+		{ href: '/settings', label: 'Configurações' }
+	];
+
+	function isActive(href: string): boolean {
+		if (href === '/') return page.url.pathname === '/';
+		return page.url.pathname.startsWith(href);
+	}
+</script>
+
+<div class="shell">
+	<header class="topbar">
+		<div class="topbar__inner">
+			<a href="/" class="brand">
+				<span class="brand__mark">Crivo</span>
+				<span class="badge badge--accent">Protótipo</span>
+			</a>
+
+			<nav class="nav" aria-label="Navegação principal">
+				{#each navItems as item (item.href)}
+					<a
+						href={item.href}
+						class="nav__link"
+						class:nav__link--active={isActive(item.href)}
+					>
+						{item.label}
+					</a>
+				{/each}
+			</nav>
+		</div>
+	</header>
+
+	<main class="container">
+		{@render children()}
+	</main>
+</div>
+
+<style>
+	.shell {
+		min-height: 100vh;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.topbar {
+		background: var(--surface);
+		border-bottom: 1px solid var(--border);
+	}
+
+	.topbar__inner {
+		max-width: 1120px;
+		margin: 0 auto;
+		padding: 0.75rem 1.25rem;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.5rem;
+		flex-wrap: wrap;
+	}
+
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+
+	.brand__mark {
+		font-size: 1.15rem;
+		font-weight: 700;
+		letter-spacing: -0.02em;
+	}
+
+	.nav {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex-wrap: wrap;
+	}
+
+	.nav__link {
+		padding: 0.4rem 0.75rem;
+		border-radius: 6px;
+		font-size: 0.9rem;
+		font-weight: 500;
+		color: var(--text-muted);
+		transition: background-color 0.12s ease, color 0.12s ease;
+	}
+
+	.nav__link:hover {
+		background: var(--surface-muted);
+		color: var(--text);
+	}
+
+	.nav__link--active {
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
+	.container {
+		width: 100%;
+		max-width: 1120px;
+		margin: 0 auto;
+		padding: 1.5rem 1.25rem 3rem;
+		flex: 1;
+	}
+</style>
