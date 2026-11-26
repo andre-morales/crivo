@@ -3,6 +3,7 @@
 	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
 	import { TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
 	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
+	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -46,7 +47,9 @@
 		{#if editingTx}
 			<div class="tx-edit-box">
 				<h3>
-					Editando lançamento #{editingTx.id} — {editingTx.assetName ?? ''} ({editingTx.date})
+					Editando lançamento #{editingTx.id} — {editingTx.assetName ?? ''} ({isoToBrDate(
+						editingTx.date
+					)})
 				</h3>
 				{#key editingTx.id}
 					<RfTransactionForm
@@ -84,7 +87,7 @@
 					<tbody>
 						{#each data.transactions as tx (tx.id)}
 							<tr>
-								<td class="num">{tx.date}</td>
+								<td class="num">{isoToBrDate(tx.date)}</td>
 								<td>
 									<a href="/assets/{tx.assetId}" class="asset-link">
 										<strong>{tx.assetName}</strong>

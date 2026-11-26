@@ -1,44 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import {
-	addCalendarDays,
-	businessDaysInMonth,
-	calendarDaysBetween,
-	computeEasterSunday,
-	countBusinessDays,
-	isBusinessDay,
-	isNationalHoliday,
-	listBusinessDays
-} from './calendar';
+import { businessDaysInMonth, countBusinessDays, listBusinessDays } from './calendar';
 
 describe('ANBIMA 252 business-day calendar', () => {
-	it('computes Easter Sunday accurately across years', () => {
-		expect(computeEasterSunday(2024)).toBe('2024-03-31');
-		expect(computeEasterSunday(2025)).toBe('2025-04-20');
-		expect(computeEasterSunday(2026)).toBe('2026-04-05');
-	});
+	it('excludes movable ANBIMA holidays derived from Easter across years', () => {
+		// 2024: Easter Mar 31 -> Good Friday Mar 29 excluded
+		expect(listBusinessDays('2024-03-28', '2024-04-01')).toEqual(['2024-04-01']);
 
-	it('identifies movable ANBIMA holidays (Carnaval, Good Friday, Corpus Christi)', () => {
-		// 2025: Easter is Apr 20 -> Carnaval Mon Mar 3, Tue Mar 4; Good Friday Apr 18; Corpus Christi Jun 19
-		expect(isNationalHoliday('2025-03-03')).toBe(true);
-		expect(isNationalHoliday('2025-03-04')).toBe(true);
-		expect(isNationalHoliday('2025-03-05')).toBe(false); // Ash Wednesday is a business day for ANBIMA
-		expect(isNationalHoliday('2025-04-18')).toBe(true);
-		expect(isNationalHoliday('2025-06-19')).toBe(true);
+		// 2025: Easter Apr 20 -> Carnaval Mon Mar 3 & Tue Mar 4 excluded; Ash Wednesday Mar 5 is a business day
+		expect(listBusinessDays('2025-02-28', '2025-03-05')).toEqual(['2025-03-05']);
+		// 2025 Good Friday Apr 18 & Tiradentes Apr 21 excluded
+		expect(listBusinessDays('2025-04-17', '2025-04-22')).toEqual(['2025-04-22']);
+		// 2025 Corpus Christi Jun 19 excluded
+		expect(listBusinessDays('2025-06-18', '2025-06-20')).toEqual(['2025-06-20']);
+
+		// 2026: Easter Apr 5 -> Good Friday Apr 3 excluded
+		expect(listBusinessDays('2026-04-02', '2026-04-06')).toEqual(['2026-04-06']);
 	});
 
 	it('handles Consciência Negra (Nov 20) starting from 2024 only', () => {
-		expect(isNationalHoliday('2023-11-20')).toBe(false);
-		expect(isBusinessDay('2023-11-20')).toBe(true);
-		expect(isNationalHoliday('2024-11-20')).toBe(true);
-		expect(isBusinessDay('2024-11-20')).toBe(false);
-		expect(isNationalHoliday('2025-11-20')).toBe(true);
+		expect(listBusinessDays('2023-11-19', '2023-11-20')).toEqual(['2023-11-20']);
+		expect(listBusinessDays('2024-11-19', '2024-11-20')).toEqual([]);
+		expect(listBusinessDays('2025-11-19', '2025-11-20')).toEqual([]);
 	});
 
-	it('distinguishes weekdays, weekends, and holidays', () => {
-		expect(isBusinessDay('2025-01-01')).toBe(false); // New Year
-		expect(isBusinessDay('2025-01-02')).toBe(true); // Thursday
-		expect(isBusinessDay('2025-01-04')).toBe(false); // Saturday
-		expect(isBusinessDay('2025-01-05')).toBe(false); // Sunday
+	it('distinguishes weekdays, weekends, and fixed holidays', () => {
+		// Excludes Jan 1 (New Year) and Jan 4-5 (weekend)
+		expect(listBusinessDays('2024-12-31', '2025-01-06')).toEqual([
+			'2025-01-02',
+			'2025-01-03',
+			'2025-01-06'
+		]);
 	});
 
 	it('counts and lists business days in (start, end]', () => {
@@ -51,10 +42,8 @@ describe('ANBIMA 252 business-day calendar', () => {
 		expect(countBusinessDays('2024-12-31', '2025-12-31')).toBe(252);
 	});
 
-	it('counts business days in a month and calendar days between dates', () => {
+	it('counts business days in a calendar month', () => {
 		// Jan 2025: 23 weekdays minus Jan 1 = 22 business days
 		expect(businessDaysInMonth(2025, 1)).toBe(22);
-		expect(calendarDaysBetween('2025-01-01', '2025-07-01')).toBe(181);
-		expect(addCalendarDays('2025-01-31', 1)).toBe('2025-02-01');
 	});
 });

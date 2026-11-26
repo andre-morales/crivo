@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import {
 		defaultTaxRegimeForRfType,
@@ -155,8 +156,8 @@
 				<span>
 					Dia de aniversário (1-31)
 					<HelpTooltip label="Como funciona o dia de aniversário">
-						Dia do mês em que vira o ciclo do IPCA para esse título.
-						Preencha caso o contrato do título declare um dia incomum.
+						Dia do mês em que vira o ciclo do IPCA para esse título. Preencha caso o contrato do
+						título declare um dia incomum.
 						<br /><br />
 						Deixe vazio para inferir automaticamente (recomendado).
 					</HelpTooltip>
@@ -217,17 +218,12 @@
 
 		<label class="field">
 			<span>Data de emissão (opcional)</span>
-			<input class="input num" name="issueDate" type="date" value={initial?.issueDate ?? ''} />
+			<DateInput name="issueDate" value={initial?.issueDate ?? ''} />
 		</label>
 
 		<label class="field">
 			<span>Vencimento (opcional)</span>
-			<input
-				class="input num"
-				name="maturityDate"
-				type="date"
-				value={initial?.maturityDate ?? ''}
-			/>
+			<DateInput name="maturityDate" value={initial?.maturityDate ?? ''} />
 		</label>
 
 		<label class="field span-2">

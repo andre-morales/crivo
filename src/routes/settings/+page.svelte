@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { IndexSyncResult, IndexSyncStatus } from '#lib/server/bcb/sync';
+	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -74,7 +75,9 @@
 						<strong>{res.indexName}:</strong>
 						{#if res.ok}
 							<span class="positive">
-								{res.insertedOrUpdated} registro(s) sincronizado(s) ({res.fromDate} → {res.toDate})
+								{res.insertedOrUpdated} registro(s) sincronizado(s) ({isoToBrDate(res.fromDate)} → {isoToBrDate(
+									res.toDate
+								)})
 							</span>
 						{:else}
 							<span class="negative">Falha ({res.error})</span>
@@ -103,7 +106,7 @@
 							<td class="num">{item.count}</td>
 							<td class="num">
 								{#if item.earliestDate && item.latestDate}
-									{item.earliestDate} → {item.latestDate}
+									{isoToBrDate(item.earliestDate)} → {isoToBrDate(item.latestDate)}
 								{:else}
 									<span class="muted">Sem dados</span>
 								{/if}

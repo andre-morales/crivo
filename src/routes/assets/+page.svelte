@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import { RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
+	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -89,7 +90,9 @@
 										<span class="badge badge--accent">{item.rateFormatted}</span>
 									</div>
 								</td>
-								<td class="num muted">{item.maturityDate ?? '—'}</td>
+								<td class="num muted">
+									{item.maturityDate ? isoToBrDate(item.maturityDate) : '—'}
+								</td>
 								<td class="num num-right">{item.remainingCostBasisFormatted}</td>
 								<td class="num num-right">
 									<div>{item.curveValueFormatted}</div>

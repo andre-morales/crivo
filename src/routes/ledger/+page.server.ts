@@ -3,7 +3,8 @@ import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, brokers, transactions } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
-import { getTodayIsoDate, listGlobalTransactions } from '#lib/server/portfolio/fixed-income';
+import { getTodayIsoDate } from '#lib/utils/date';
+import { listGlobalTransactions } from '#lib/server/portfolio/fixed-income';
 import {
 	createRfTransactionFromForm,
 	updateRfTransactionFromForm

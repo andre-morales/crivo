@@ -1,5 +1,5 @@
 import { asc, desc, eq } from 'drizzle-orm';
-import { formatIsoDate, parseIsoDate } from '#lib/finance/calendar';
+import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/curve';
 import { d, formatBRL, formatPercent, formatPU, HUNDRED } from '#lib/finance/decimal';
 import {
@@ -167,14 +167,6 @@ export interface FixedIncomeAssetDetail {
 	evaluationError: string | null;
 	transactions: SerializedTransactionRow[];
 	valuations: SerializedValuationRow[];
-}
-
-/**
- * Return today's local calendar date formatted as YYYY-MM-DD.
- */
-export function getTodayIsoDate(): string {
-	const now = new Date();
-	return formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
 /**

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import DateInput from '#lib/components/DateInput.svelte';
 	import {
 		RF_TRANSACTION_TYPES,
 		TRANSACTION_TYPE_LABELS,
@@ -88,13 +89,7 @@
 
 		<label class="field">
 			<span>Data *</span>
-			<input
-				class="input num"
-				name="date"
-				type="date"
-				value={initial?.date ?? defaultDate}
-				required
-			/>
+			<DateInput name="date" value={initial?.date ?? defaultDate} required />
 		</label>
 
 		<label class="field">

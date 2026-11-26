@@ -1,12 +1,7 @@
 import Decimal from 'decimal.js';
 import type { Indexer, IndexName } from '#lib/server/db/schema';
-import {
-	businessDaysInMonth,
-	countBusinessDays,
-	formatIsoDate,
-	listBusinessDays,
-	parseIsoDate
-} from './calendar';
+import { addMonths, formatIsoDate, parseIsoDate } from '#lib/utils/date';
+import { businessDaysInMonth, countBusinessDays, listBusinessDays } from './calendar';
 import { d, dOrZero, maxZero, ONE, ZERO, type DecimalInput } from './decimal';
 import {
 	resolveDisposalQuantity,
@@ -291,21 +286,6 @@ function annualToMonthlyRate(annualRate: Decimal): Decimal {
 function resolveAnniversaryDate(year: number, month: number, anniversaryDay: number): string {
 	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	return formatIsoDate(year, month, Math.min(anniversaryDay, lastDay));
-}
-
-/**
- * Shift (year, month) by a signed month delta and return normalized { year, month }.
- */
-function addMonths(
-	year: number,
-	month: number,
-	deltaMonths: number
-): { year: number; month: number } {
-	const totalMonths = year * 12 + (month - 1) + deltaMonths;
-	return {
-		year: Math.floor(totalMonths / 12),
-		month: (((totalMonths % 12) + 12) % 12) + 1
-	};
 }
 
 /**

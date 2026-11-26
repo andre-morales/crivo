@@ -3,6 +3,7 @@
 Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
 
 ## Code Structure & Style
+- **Refactor freely for clarity:** This is an active local prototype — prefer clean, direct changes across backend, schema, and frontend over workarounds or unnecessary backwards-compatibility shims.
 - **Top-down function ordering (stepdown rule):** Place the flagship / public exported functions at the **top** of each file, followed by internal helpers ordered downward from highest-level to lowest-level utilities at the bottom.
 - **Small, focused functions:** Avoid large monolithic functions; split distinct responsibilities into small, readable helpers.
 - **JSDoc on all functions:** Document both exported and non-exported functions with concise JSDoc comments, and explain non-obvious algorithms inline.

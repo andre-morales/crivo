@@ -1,23 +1,4 @@
-import { addCalendarDays, parseIsoDate } from '#lib/finance/calendar';
-
-/**
- * Convert ISO YYYY-MM-DD to BCB query format DD/MM/YYYY.
- */
-export function isoToBrDate(iso: string): string {
-	const { year, month, day } = parseIsoDate(iso);
-	return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${String(year).padStart(4, '0')}`;
-}
-
-/**
- * Convert BCB response date DD/MM/YYYY to ISO YYYY-MM-DD.
- */
-export function brDateToIso(br: string): string {
-	const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br.trim());
-	if (!match) {
-		throw new Error(`Invalid BCB date format: "${br}"`);
-	}
-	return `${match[3]}-${match[2]}-${match[1]}`;
-}
+import { addCalendarDays } from '#lib/utils/date';
 
 /**
  * Split [startIso, endIso] into inclusive chunks of at most maxDays calendar days.

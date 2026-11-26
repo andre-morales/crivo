@@ -1,5 +1,11 @@
 import { asc, desc, eq, sql } from 'drizzle-orm';
-import { addCalendarDays, parseIsoDate, utcDateToIso } from '#lib/finance/calendar';
+import {
+	addCalendarDays,
+	brDateToIso,
+	isoToBrDate,
+	parseIsoDate,
+	utcDateToIso
+} from '#lib/utils/date';
 import { d, HUNDRED, toStorageString } from '#lib/finance/decimal';
 import type { CrivoDb } from '#lib/server/db';
 import {
@@ -9,7 +15,7 @@ import {
 	type IndexName,
 	type IndexPeriodType
 } from '#lib/server/db/schema';
-import { brDateToIso, buildDateChunks, isoToBrDate } from './format';
+import { buildDateChunks } from './format';
 
 export interface BcbSeriesConfig {
 	indexName: IndexName;

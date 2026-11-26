@@ -1,0 +1,201 @@
+<script lang="ts">
+	import { brDateToIso, isoToBrDate, parseIsoDate } from '#lib/utils/date';
+
+	let {
+		name,
+		value = '',
+		required = false,
+		placeholder = 'DD/MM/AAAA'
+	}: {
+		name: string;
+		value?: string;
+		required?: boolean;
+		placeholder?: string;
+	} = $props();
+
+	/**
+	 * Convert an ISO date string to DD/MM/AAAA if valid, otherwise empty string.
+	 */
+	function safeIsoToBr(iso: string): string {
+		if (!iso) return '';
+		try {
+			return isoToBrDate(iso);
+		} catch {
+			return '';
+		}
+	}
+
+	/**
+	 * Format user-typed input into DD/MM/AAAA, also accepting pasted YYYY-MM-DD strings.
+	 */
+	function formatTypedDate(raw: string): string {
+		const trimmed = raw.trim();
+		if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+			try {
+				return isoToBrDate(trimmed);
+			} catch {
+				return raw;
+			}
+		}
+
+		const digits = raw.replace(/\D/g, '').slice(0, 8);
+		if (digits.length <= 2) return digits;
+		if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+		return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+	}
+
+	/**
+	 * Parse a DD/MM/AAAA (or YYYY-MM-DD) display string into ISO YYYY-MM-DD, or '' if invalid/empty.
+	 */
+	function parseDisplayToIso(text: string): string {
+		const trimmed = text.trim();
+		if (!trimmed) return '';
+		try {
+			if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+				parseIsoDate(trimmed);
+				return trimmed;
+			}
+			return brDateToIso(trimmed);
+		} catch {
+			return '';
+		}
+	}
+
+	let displayValue = $derived(safeIsoToBr(value));
+	let isoValue = $derived(parseDisplayToIso(displayValue));
+	let textEl = $state<HTMLInputElement | null>(null);
+	let pickerEl = $state<HTMLInputElement | null>(null);
+
+	$effect(() => {
+		if (!textEl) return;
+		const trimmed = displayValue.trim();
+		if (trimmed.length > 0 && !isoValue) {
+			textEl.setCustomValidity('Informe uma data válida no formato DD/MM/AAAA.');
+		} else {
+			textEl.setCustomValidity('');
+		}
+	});
+
+	$effect(() => {
+		const form = textEl?.form;
+		if (!form) return;
+		const handleReset = () => {
+			displayValue = safeIsoToBr(value);
+		};
+		form.addEventListener('reset', handleReset);
+		return () => form.removeEventListener('reset', handleReset);
+	});
+
+	/**
+	 * Handle typing/pasting in the visible DD/MM/AAAA input.
+	 */
+	function handleTextInput(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		displayValue = formatTypedDate(input.value);
+	}
+
+	/**
+	 * Open the native calendar popup when clicking the calendar icon button.
+	 */
+	function openCalendarPicker() {
+		if (!pickerEl) return;
+		if (typeof pickerEl.showPicker === 'function') {
+			pickerEl.showPicker();
+		} else {
+			pickerEl.focus();
+			pickerEl.click();
+		}
+	}
+
+	/**
+	 * Sync a date selected in the native calendar popup back into DD/MM/AAAA display format.
+	 */
+	function handlePickerChange(event: Event) {
+		const input = event.currentTarget as HTMLInputElement;
+		displayValue = safeIsoToBr(input.value);
+	}
+</script>
+
+<span class="date-input">
+	<input type="hidden" {name} value={isoValue} />
+	<input
+		bind:this={textEl}
+		class="input num date-input__text"
+		type="text"
+		inputmode="numeric"
+		maxlength="10"
+		autocomplete="off"
+		{placeholder}
+		{required}
+		value={displayValue}
+		oninput={handleTextInput}
+	/>
+	<button
+		type="button"
+		class="date-input__btn"
+		aria-label="Abrir calendário"
+		title="Selecionar no calendário"
+		onclick={openCalendarPicker}
+	>
+		<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+			<path
+				fill="currentColor"
+				d="M4.5 1a.5.5 0 0 1 .5.5V2h6v-.5a.5.5 0 0 1 1 0V2h1a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3 2h1v-.5a.5.5 0 0 1 .5-.5M3 5.5v7a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-7z"
+			/>
+		</svg>
+	</button>
+	<input
+		bind:this={pickerEl}
+		class="date-input__picker"
+		type="date"
+		tabindex="-1"
+		aria-hidden="true"
+		value={isoValue}
+		onchange={handlePickerChange}
+	/>
+</span>
+
+<style>
+	.date-input {
+		position: relative;
+		display: flex;
+		align-items: center;
+		width: 100%;
+	}
+
+	.date-input__text {
+		width: 100%;
+		padding-right: 2.15rem;
+	}
+
+	.date-input__btn {
+		position: absolute;
+		right: 0.35rem;
+		top: 50%;
+		transform: translateY(-50%);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.6rem;
+		height: 1.6rem;
+		padding: 0;
+		border: none;
+		border-radius: 4px;
+		background: transparent;
+		color: var(--text-muted);
+		cursor: pointer;
+	}
+
+	.date-input__btn:hover {
+		background: var(--surface-muted);
+		color: var(--text);
+	}
+
+	.date-input__picker {
+		position: absolute;
+		width: 0;
+		height: 0;
+		opacity: 0;
+		pointer-events: none;
+	}
+</style>

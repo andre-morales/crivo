@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
 	import {
@@ -9,6 +10,7 @@
 		type SupportedCurveIndexer
 	} from '#lib/finance/labels';
 	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
+	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -62,7 +64,7 @@
 			{/if}
 			<span class="badge badge--accent">{data.terms.rateFormatted}</span>
 			{#if data.terms.maturityDate}
-				<span class="badge">Venc.: {data.terms.maturityDate}</span>
+				<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
 			{/if}
 		</div>
 		{#if metaDetails.length > 0}
@@ -77,7 +79,9 @@
 			<label class="field">
 				<span>Data-base</span>
 				<div class="asof-row">
-					<input class="input num" type="date" name="asOf" value={data.asOfDate} />
+					<div class="asof-input">
+						<DateInput name="asOf" value={data.asOfDate} required />
+					</div>
 					<button class="btn" type="submit">Calcular</button>
 				</div>
 			</label>
@@ -117,8 +121,11 @@
 {#if data.position?.isEstimated}
 	<p class="alert alert--warning">
 		<strong>Curva estimada:</strong> o cache do BCB está disponível até
-		<span class="num">{data.position.dataAvailableUntil ?? 'sem histórico'}</span>. Os dias
-		faltantes usaram a última taxa conhecida ou premissas globais.
+		<span class="num">
+			{data.position.dataAvailableUntil
+				? isoToBrDate(data.position.dataAvailableUntil)
+				: 'sem histórico'}
+		</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
 		<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
 	</p>
 {/if}
@@ -164,7 +171,7 @@
 			{#if data.position.market}
 				<strong class="kpi__value num">{data.position.market.totalValueFormatted}</strong>
 				<span class="kpi__sub">
-					<span class="muted">PU ({data.position.market.date}):</span>
+					<span class="muted">PU ({isoToBrDate(data.position.market.date)}):</span>
 					<span class="num">{data.position.market.unitPriceFormatted}</span>
 				</span>
 				<span class="kpi__sub">
@@ -182,7 +189,9 @@
 				</span>
 			{:else}
 				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">Nenhuma marcação registrada até {data.asOfDate}.</span>
+				<span class="kpi__sub muted">
+					Nenhuma marcação registrada até {isoToBrDate(data.asOfDate)}.
+				</span>
 			{/if}
 		</article>
 
@@ -259,7 +268,7 @@
 					<tbody>
 						{#each data.position.lots as lot (lot.txId)}
 							<tr>
-								<td class="num">{lot.date}</td>
+								<td class="num">{isoToBrDate(lot.date)}</td>
 								<td class="muted">{lot.brokerName ?? '—'}</td>
 								<td class="num num-right">{lot.quantity}</td>
 								<td class="num">{lot.rateFormatted}</td>
@@ -327,7 +336,7 @@
 				<div class="form-grid">
 					<label class="field">
 						<span>Data *</span>
-						<input class="input num" name="date" type="date" value={data.todayIso} required />
+						<DateInput name="date" value={data.todayIso} required />
 					</label>
 
 					<label class="field">
@@ -367,7 +376,7 @@
 							<tbody>
 								{#each data.valuations as val (val.id)}
 									<tr>
-										<td class="num">{val.date}</td>
+										<td class="num">{isoToBrDate(val.date)}</td>
 										<td class="num num-right">{val.unitPriceFormatted}</td>
 										<td class="muted">{val.notes ?? '—'}</td>
 										<td>
@@ -396,7 +405,7 @@
 
 		{#if editingTx}
 			<div class="tx-edit-box">
-				<h3>Editando lançamento #{editingTx.id} ({editingTx.date})</h3>
+				<h3>Editando lançamento #{editingTx.id} ({isoToBrDate(editingTx.date)})</h3>
 				{#key editingTx.id}
 					<RfTransactionForm
 						action="?/updateTransaction"
@@ -438,7 +447,7 @@
 					<tbody>
 						{#each data.transactions as tx (tx.id)}
 							<tr>
-								<td class="num">{tx.date}</td>
+								<td class="num">{isoToBrDate(tx.date)}</td>
 								<td>
 									<span
 										class="badge"
@@ -545,6 +554,10 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
+	}
+
+	.asof-input {
+		width: 145px;
 	}
 
 	.edit-card {
