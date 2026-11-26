@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createDb, runMigrations, type DbConnection } from '#lib/server/db';
+import { brokers, indexRates } from '#lib/server/db/schema';
+import {
+	getFixedIncomeAssetDetail,
+	listFixedIncomeAssets,
+	listGlobalTransactions
+} from '#lib/server/portfolio/fixed-income';
+import {
+	createFixedIncomeAssetFromForm,
+	createMarketValuationFromForm,
+	createRfTransactionFromForm
+} from '#lib/server/portfolio/mutations';
+
+/**
+ * Helper to build FormData from a plain key/value object in integration tests.
+ */
+function makeFormData(entries: Record<string, string>): FormData {
+	const fd = new FormData();
+	for (const [key, value] of Object.entries(entries)) {
+		fd.set(key, value);
+	}
+	return fd;
+}
+
+describe('Fixed income vertical slice integration', () => {
+	let conn: DbConnection;
+
+	beforeEach(() => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+	});
+
+	afterEach(() => {
+		conn.sqlite.close();
+	});
+
+	it('creates a CRA IPCA+ asset, logs BUY/AMORTIZATION/COUPON/valuation, and computes Curva vs Mercado', () => {
+		const broker = conn.db
+			.insert(brokers)
+			.values({ name: 'BTG Pactual' })
+			.returning({ id: brokers.id })
+			.get();
+
+		// Seed monthly IPCA for January 2025 (used by February 2025 with indexLagMonths = 1)
+		conn.db
+			.insert(indexRates)
+			.values({
+				indexName: 'IPCA',
+				date: '2025-01-01',
+				value: '0.005',
+				periodType: 'MONTHLY',
+				source: 'BCB_SGS'
+			})
+			.run();
+
+		const created = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CRA JBS 2030',
+				rfType: 'CRA',
+				indexer: 'IPCA_PLUS',
+				ratePercent: '6,50',
+				indexLagMonths: '1',
+				issuer: 'JBS',
+				maturityDate: '2030-05-15'
+			})
+		);
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+
+		const assetId = created.data.id;
+
+		// BUY 10 units @ 1000 = 10,000 (derived grossAmount from qty * PU)
+		const buyRes = createRfTransactionFromForm(
+			conn.db,
+			assetId,
+			makeFormData({
+				type: 'BUY',
+				date: '2025-01-31',
+				brokerId: String(broker.id),
+				quantity: '10',
+				unitPrice: '1000'
+			})
+		);
+		expect(buyRes.ok).toBe(true);
+
+		// AMORTIZATION of R$ 2,000 and COUPON of R$ 100 mid-month
+		const amortRes = createRfTransactionFromForm(
+			conn.db,
+			assetId,
+			makeFormData({
+				type: 'AMORTIZATION',
+				date: '2025-02-14',
+				grossAmount: '2000'
+			})
+		);
+		expect(amortRes.ok).toBe(true);
+
+		const couponRes = createRfTransactionFromForm(
+			conn.db,
+			assetId,
+			makeFormData({
+				type: 'COUPON',
+				date: '2025-02-14',
+				grossAmount: '100'
+			})
+		);
+		expect(couponRes.ok).toBe(true);
+
+		// Oversell must be rejected before insert
+		const badSell = createRfTransactionFromForm(
+			conn.db,
+			assetId,
+			makeFormData({
+				type: 'SELL',
+				date: '2025-02-20',
+				quantity: '15',
+				grossAmount: '15000'
+			})
+		);
+		expect(badSell.ok).toBe(false);
+
+		// Market PU on 2025-02-28: R$ 820 -> market value = R$ 8,200
+		const valRes = createMarketValuationFromForm(
+			conn.db,
+			assetId,
+			makeFormData({
+				date: '2025-02-28',
+				unitPrice: '820',
+				notes: 'Extrato BTG'
+			})
+		);
+		expect(valRes.ok).toBe(true);
+
+		const detail = getFixedIncomeAssetDetail(conn.db, assetId, '2025-02-28');
+		expect(detail).not.toBeNull();
+		expect(detail!.asset.taxRegime).toBe('EXEMPT');
+		expect(detail!.terms.rateFormatted).toBe('IPCA + 6,50% a.a.');
+		expect(detail!.position).not.toBeNull();
+		expect(detail!.position!.isEstimated).toBe(false);
+		expect(detail!.position!.openQuantity).toBe('10');
+		expect(detail!.position!.remainingCostBasisFormatted).toContain('8.000,00');
+		expect(detail!.position!.totalCashReceivedNetFormatted).toContain('2.100,00');
+		expect(detail!.position!.market?.totalValueFormatted).toContain('8.200,00');
+		expect(detail!.position!.totalReturnCurveSign).toBe(1);
+		expect(detail!.position!.lots).toHaveLength(1);
+		expect(detail!.position!.lots[0].brokerName).toBe('BTG Pactual');
+
+		const list = listFixedIncomeAssets(conn.db, '2025-02-28');
+		expect(list).toHaveLength(1);
+		expect(list[0].marketValueFormatted).toContain('8.200,00');
+
+		const globalTxs = listGlobalTransactions(conn.db);
+		expect(globalTxs).toHaveLength(3);
+		expect(globalTxs[0].assetName).toBe('CRA JBS 2030');
+	});
+});

@@ -1,0 +1,88 @@
+import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/server/db/schema';
+import { formatPercent, type DecimalInput } from './decimal';
+
+export const SUPPORTED_CURVE_INDEXERS = ['PRE', 'CDI_PCT', 'IPCA_PLUS'] as const;
+export type SupportedCurveIndexer = (typeof SUPPORTED_CURVE_INDEXERS)[number];
+
+export const RF_TRANSACTION_TYPES = ['BUY', 'COUPON', 'AMORTIZATION', 'SELL', 'MATURITY'] as const;
+export type RfTransactionType = (typeof RF_TRANSACTION_TYPES)[number];
+
+export const RF_TYPE_LABELS: Record<RfType, string> = {
+	CDB: 'CDB',
+	LCI: 'LCI',
+	LCA: 'LCA',
+	CRI: 'CRI',
+	CRA: 'CRA',
+	TESOURO_SELIC: 'Tesouro Selic',
+	TESOURO_PREFIXADO: 'Tesouro Prefixado',
+	TESOURO_IPCA: 'Tesouro IPCA+',
+	DEBENTURE: 'Debênture',
+	DEBENTURE_INCENTIVADA: 'Debênture Incentivada'
+};
+
+export const RF_TYPE_OPTIONS = Object.keys(RF_TYPE_LABELS) as RfType[];
+
+export const INDEXER_LABELS: Record<Indexer, string> = {
+	PRE: 'Prefixado',
+	CDI_PCT: '% do CDI',
+	CDI_PLUS: 'CDI +',
+	IPCA_PLUS: 'IPCA +',
+	SELIC_PLUS: 'Selic +'
+};
+
+export const TAX_REGIME_LABELS: Record<TaxRegime, string> = {
+	EXEMPT: 'Isento de IR',
+	REGRESSIVE_RF: 'IR Regressivo (RF)',
+	EQUITY: 'Renda Variável',
+	FII: 'FII',
+	FUND_LONG: 'Fundo Longo Prazo',
+	FUND_SHORT: 'Fundo Curto Prazo'
+};
+
+export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+	BUY: 'Compra',
+	SELL: 'Venda',
+	AMORTIZATION: 'Amortização',
+	COUPON: 'Cupom',
+	DIVIDEND: 'Dividendo',
+	JCP: 'JCP',
+	MATURITY: 'Vencimento',
+	SPLIT: 'Desdobramento',
+	COME_COTAS: 'Come-Cotas'
+};
+
+const EXEMPT_RF_TYPES = new Set<RfType>(['LCI', 'LCA', 'CRI', 'CRA', 'DEBENTURE_INCENTIVADA']);
+
+/**
+ * Return the default Brazilian tax regime for a given Renda Fixa instrument type.
+ */
+export function defaultTaxRegimeForRfType(rfType: RfType): TaxRegime {
+	return EXEMPT_RF_TYPES.has(rfType) ? 'EXEMPT' : 'REGRESSIVE_RF';
+}
+
+/**
+ * Return the default inflation index lag (in months) for a given indexer.
+ */
+export function defaultIndexLagForIndexer(indexer: Indexer): number {
+	return indexer === 'IPCA_PLUS' ? 1 : 0;
+}
+
+/**
+ * Format a fixed-income indexer and decimal-fraction rate into human-readable pt-BR notation
+ * (e.g. PRE 0.125 -> "12,50% a.a.", CDI_PCT 1.1 -> "110,00% CDI", IPCA_PLUS 0.065 -> "IPCA + 6,50% a.a.").
+ */
+export function formatIndexerRate(indexer: Indexer, rateFraction: DecimalInput): string {
+	const pct = formatPercent(rateFraction, 2);
+	switch (indexer) {
+		case 'PRE':
+			return `${pct} a.a.`;
+		case 'CDI_PCT':
+			return `${pct} CDI`;
+		case 'CDI_PLUS':
+			return `CDI + ${pct} a.a.`;
+		case 'IPCA_PLUS':
+			return `IPCA + ${pct} a.a.`;
+		case 'SELIC_PLUS':
+			return `Selic + ${pct} a.a.`;
+	}
+}

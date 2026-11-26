@@ -71,6 +71,25 @@ a {
 	color: var(--accent);
 }
 
+.badge--warning {
+	background: #fffbeb;
+	color: var(--warning);
+}
+
+.badge--positive {
+	background: #f0fdf4;
+	color: var(--positive);
+}
+
+.badge--negative {
+	background: #fef2f2;
+	color: var(--negative);
+}
+
+.num-right {
+	text-align: right;
+}
+
 .positive {
 	color: var(--positive);
 }
