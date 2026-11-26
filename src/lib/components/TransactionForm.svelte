@@ -63,6 +63,12 @@
 	const showFeeField = $derived(!isSplit && !isComeCotas);
 	const showContractedRateField = $derived(activeAssetClass === 'RENDA_FIXA' && txType === 'BUY');
 	const quantityRequired = $derived(txType === 'BUY' || txType === 'SELL');
+	const defaultQuantity = $derived.by(() => {
+		if (initial) {
+			return initial.quantity ? formatQuantity(initial.quantity) : '';
+		}
+		return quantityRequired ? '1' : '';
+	});
 </script>
 
 {#if error}
@@ -178,7 +184,7 @@
 						name="quantity"
 						type="text"
 						inputmode="decimal"
-						value={initial?.quantity ? formatQuantity(initial.quantity) : ''}
+						value={defaultQuantity}
 						placeholder="Ex: 100"
 						required={quantityRequired}
 					/>

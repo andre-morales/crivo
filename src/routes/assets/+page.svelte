@@ -57,6 +57,7 @@
 			currentValue: { kind: 'decimal', value: (r) => r.currentValue },
 			marketValue: { kind: 'decimal', value: (r) => r.marketValue },
 			totalReturn: { kind: 'decimal', value: (r) => r.totalReturn },
+			totalReturnPercent: { kind: 'decimal', value: (r) => r.totalReturnPercent },
 			brokerName: { kind: 'text', value: (r) => r.brokerName }
 		},
 		{ key: 'name', dir: 'asc' }
@@ -190,7 +191,10 @@
 							</SortableTh>
 							<SortableTh sort={assetsSort} column="marketValue" align="right">Mercado</SortableTh>
 							<SortableTh sort={assetsSort} column="totalReturn" align="right">
-								Lucro Total
+								Lucro (R$)
+							</SortableTh>
+							<SortableTh sort={assetsSort} column="totalReturnPercent" align="right">
+								Lucro (%)
 							</SortableTh>
 							<SortableTh sort={assetsSort} column="brokerName">Corretora</SortableTh>
 						</tr>
@@ -220,7 +224,7 @@
 												</span>
 											{/if}
 										{:else}
-											<span class="badge badge--accent">{ASSET_CLASS_LABELS[item.assetClass]}</span>
+											<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
 										{/if}
 									</div>
 								</td>
@@ -248,14 +252,18 @@
 									{/if}
 								</td>
 								<td class="num num-right">
-									<Money value={item.totalReturn} signed />
+									<div><Money value={item.totalReturn} signed /></div>
+									<div class="sub muted">Líq.: <Money value={item.netTotalReturn} signed /></div>
+								</td>
+								<td class="num num-right">
 									{#if item.totalReturnPercent}
-										<div class="sub">
-											<Percent value={item.totalReturnPercent} signed />
-											<span class="muted">bruto</span>
+										<div><Percent value={item.totalReturnPercent} signed /></div>
+										<div class="sub muted">
+											Líq.: <Percent value={item.netTotalReturnPercent} signed />
 										</div>
+									{:else}
+										<span class="muted">—</span>
 									{/if}
-									<div class="sub muted">Líq.: <Money value={item.netTotalReturn} /></div>
 								</td>
 								<td class="muted">{item.brokerName ?? '—'}</td>
 							</tr>
@@ -315,6 +323,7 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 		color: var(--text-muted);
+		font: inherit;
 		font-size: 0.84rem;
 		font-weight: 600;
 		cursor: pointer;

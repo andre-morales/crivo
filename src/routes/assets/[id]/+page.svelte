@@ -105,10 +105,7 @@
 					<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
 				{/if}
 			{:else}
-				<span class="badge badge--accent">{ASSET_CLASS_LABELS[data.asset.assetClass]}</span>
-				{#if data.asset.ticker}
-					<span class="badge">{data.asset.ticker}</span>
-				{/if}
+				<span class="badge">{ASSET_CLASS_LABELS[data.asset.assetClass]}</span>
 			{/if}
 		</div>
 		{#if metaItems.length > 0}

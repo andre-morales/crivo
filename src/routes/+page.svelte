@@ -31,6 +31,38 @@
 	const { data }: { data: PageData } = $props();
 	const d = $derived(data.dashboard);
 
+	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
+
+	const activeValuation = $derived.by(() => {
+		if (valuationMode === 'CURVE') {
+			return {
+				grossValue: d.curveGrossValue,
+				netValue: d.curveNetValue,
+				estimatedIr: d.curveEstimatedIr,
+				unrealizedGain: d.unrealizedGainCurve,
+				totalReturnGross: d.totalReturnCurveGross,
+				totalReturnPercentGross: d.totalReturnCurvePercentGross,
+				totalReturnNet: d.totalReturnCurveNet,
+				totalReturnPercentNet: d.totalReturnCurvePercentNet,
+				xirrGross: d.xirrCurveGross,
+				xirrNet: d.xirrCurveNet
+			};
+		}
+		if (!d.market) return null;
+		return {
+			grossValue: d.market.grossValue,
+			netValue: d.market.netValue,
+			estimatedIr: d.market.estimatedIr,
+			unrealizedGain: d.market.unrealizedGain,
+			totalReturnGross: d.market.totalReturnGross,
+			totalReturnPercentGross: d.market.totalReturnPercentGross,
+			totalReturnNet: d.market.totalReturnNet,
+			totalReturnPercentNet: d.market.totalReturnPercentNet,
+			xirrGross: d.market.xirrGross,
+			xirrNet: d.market.xirrNet
+		};
+	});
+
 	const openPositionsSort = createTableSort(
 		() => d.openPositions,
 		{
@@ -101,8 +133,144 @@
 		</div>
 	</section>
 {:else}
-	<!-- 6-card Consolidated KPI Grid -->
+	<!-- Valuation Mode Toolbar & 6-card Consolidated KPI Grid -->
+	<div class="kpi-toolbar">
+		<div class="mode-toggle" role="group" aria-label="Base de avaliação dos indicadores">
+			<button
+				type="button"
+				class="mode-toggle__btn"
+				class:mode-toggle__btn--active={valuationMode === 'CURVE'}
+				aria-pressed={valuationMode === 'CURVE'}
+				onclick={() => (valuationMode = 'CURVE')}
+			>
+				Na Curva
+			</button>
+			<button
+				type="button"
+				class="mode-toggle__btn"
+				class:mode-toggle__btn--active={valuationMode === 'MARKET'}
+				aria-pressed={valuationMode === 'MARKET'}
+				onclick={() => (valuationMode = 'MARKET')}
+			>
+				A Mercado
+			</button>
+		</div>
+
+		<p class="mode-note muted">
+			{#if valuationMode === 'CURVE'}
+				Indicadores na curva ANBIMA (RF) e última cotação (RV/Fundos).
+			{:else if d.market}
+				Marcação a mercado em {d.market.markedToMarketCount} de {d.market.openPositionCount} posição(ões)
+				em aberto; demais usam Curva como fallback.
+			{:else}
+				Nenhuma marcação a mercado registrada até {isoToBrDate(data.asOfDate)}.
+			{/if}
+		</p>
+	</div>
+
 	<section class="kpi-grid">
+		<article class="card kpi">
+			<span class="kpi__label">
+				Patrimônio (Bruto)
+				<HelpTooltip
+					label={valuationMode === 'CURVE'
+						? 'Como é calculado o Patrimônio na Curva'
+						: 'Como funciona a marcação parcial a mercado'}
+				>
+					{#if valuationMode === 'CURVE'}
+						Soma o valor acumulado na curva ANBIMA (252 d.u./ano) dos títulos de Renda Fixa e a
+						última cotação registrada (ou custo médio quando sem cotação) de FIIs, ETFs, Fundos e
+						Ações, com IR estimado por ativo/lote.
+					{:else}
+						Soma os valores de mercado dos ativos com PU registrado até a data-base e utiliza o
+						valor na curva como fallback para os demais ativos em aberto.
+					{/if}
+				</HelpTooltip>
+				{#if valuationMode === 'CURVE' && d.estimatedPositionCount > 0}
+					<span class="badge badge--warning">Estimado</span>
+				{/if}
+			</span>
+			{#if activeValuation}
+				<strong class="kpi__value"><Money value={activeValuation.grossValue} /></strong>
+				<span class="kpi__sub">
+					<span class="muted">Líquido:</span>
+					<strong><Money value={activeValuation.netValue} /></strong>
+					<span class="muted">· IR est.:</span>
+					<Money value={activeValuation.estimatedIr} />
+				</span>
+				<span class="kpi__sub">
+					{#if valuationMode === 'MARKET' && d.market}
+						<span class="muted">vs. Curva:</span>
+						<Money value={d.market.deltaVsCurveGross} signed />
+						{#if d.market.deltaPercentVsCurve}
+							(<Percent value={d.market.deltaPercentVsCurve} signed />)
+						{/if}
+					{:else}
+						<span class="muted">Em aberto:</span>
+						<Money value={activeValuation.unrealizedGain} signed />
+					{/if}
+				</span>
+			{:else}
+				<strong class="kpi__value muted">—</strong>
+				<span class="kpi__sub muted">
+					Nenhuma marcação registrada até {isoToBrDate(data.asOfDate)}.
+				</span>
+			{/if}
+		</article>
+
+		<article class="card kpi">
+			<span class="kpi__label">Lucro Total (Bruto)</span>
+			{#if activeValuation}
+				<div class="kpi__value-row">
+					<strong class="kpi__value">
+						<Money value={activeValuation.totalReturnGross} signed />
+					</strong>
+					{#if activeValuation.totalReturnPercentGross}
+						<span class="kpi__value-pct">
+							(<Percent value={activeValuation.totalReturnPercentGross} signed />)
+						</span>
+					{/if}
+				</div>
+				<span class="kpi__sub">
+					<span class="muted">Líquido:</span>
+					<strong><Money value={activeValuation.totalReturnNet} signed /></strong>
+					{#if activeValuation.totalReturnPercentNet}
+						(<Percent value={activeValuation.totalReturnPercentNet} signed />)
+					{/if}
+				</span>
+			{:else}
+				<strong class="kpi__value muted">—</strong>
+				<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
+			{/if}
+		</article>
+
+		<article class="card kpi">
+			<span class="kpi__label">
+				TIR (XIRR) (Bruto)
+				<HelpTooltip label="Como é calculada a TIR consolidada">
+					Taxa Interna de Retorno anualizada (base 365 dias corridos) consolidando todos os aportes,
+					cupons, proventos, amortizações, vendas e o saldo atual de toda a carteira.
+				</HelpTooltip>
+			</span>
+			{#if activeValuation?.xirrGross}
+				<strong class="kpi__value">
+					<Percent value={activeValuation.xirrGross} signed suffix=" a.a." />
+				</strong>
+				<span class="kpi__sub">
+					<span class="muted">Líquido:</span>
+					<strong><Percent value={activeValuation.xirrNet} signed suffix=" a.a." /></strong>
+				</span>
+			{:else if !activeValuation}
+				<strong class="kpi__value muted">—</strong>
+				<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
+			{:else}
+				<strong class="kpi__value muted">—</strong>
+				<span class="kpi__sub muted">
+					Necessário ao menos 1 dia corrido entre os fluxos de caixa.
+				</span>
+			{/if}
+		</article>
+
 		<article class="card kpi">
 			<span class="kpi__label">Principal Restante</span>
 			<strong class="kpi__value"><Money value={d.remainingCostBasis} /></strong>
@@ -113,133 +281,15 @@
 		</article>
 
 		<article class="card kpi">
-			<span class="kpi__label">
-				Patrimônio na Curva (Bruto)
-				<HelpTooltip label="Como é calculado o Patrimônio na Curva">
-					Soma o valor acumulado na curva ANBIMA (252 d.u./ano) dos títulos de Renda Fixa e a última
-					cotação registrada (ou custo médio quando sem cotação) de FIIs, ETFs, Fundos e Ações, com
-					IR estimado por ativo/lote.
-				</HelpTooltip>
-				{#if d.estimatedPositionCount > 0}
-					<span class="badge badge--warning">Estimado</span>
-				{/if}
-			</span>
-			<strong class="kpi__value"><Money value={d.curveGrossValue} /></strong>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<strong><Money value={d.curveNetValue} /></strong>
-				<span class="muted">· IR est.:</span>
-				<Money value={d.curveEstimatedIr} />
-			</span>
-			<span class="kpi__sub">
-				<span class="muted">Em aberto:</span>
-				<Money value={d.unrealizedGainCurve} signed />
-			</span>
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">
-				Patrimônio a Mercado (Bruto)
-				<HelpTooltip label="Como funciona a marcação parcial a mercado">
-					Soma os valores de mercado dos ativos com PU registrado até a data-base e utiliza o valor
-					na curva como fallback para os demais ativos em aberto.
-				</HelpTooltip>
-			</span>
-			{#if d.market}
-				<strong class="kpi__value"><Money value={d.market.grossValue} /></strong>
-				<span class="kpi__sub">
-					<span class="muted">Líquido:</span>
-					<strong><Money value={d.market.netValue} /></strong>
-					<span class="muted">· IR est.:</span>
-					<Money value={d.market.estimatedIr} />
-				</span>
-				<span class="kpi__sub">
-					<span class="muted">vs. Curva:</span>
-					<Money value={d.market.deltaVsCurveGross} signed />
-					{#if d.market.deltaPercentVsCurve}
-						(<Percent value={d.market.deltaPercentVsCurve} signed />)
-					{/if}
-				</span>
-				<span class="kpi__sub muted">
-					{d.market.markedToMarketCount} de {d.market.openPositionCount} marcado(s) a mercado
-				</span>
-			{:else}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">
-					Nenhuma marcação a mercado registrada até {isoToBrDate(data.asOfDate)}.
-				</span>
-			{/if}
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">Caixa Recebido (Líquido)</span>
+			<span class="kpi__label">Caixa Recebido</span>
 			<strong class="kpi__value"><Money value={d.totalCashReceivedNet} /></strong>
 			<span class="kpi__sub muted">
-				Cupons: <Money value={d.totalCouponsNet} /> · Amortiz.:
+				Rendimentos: <Money value={d.totalCouponsNet} /> · Amortiz.:
 				<Money value={d.totalAmortizationsNet} />
 			</span>
 			{#if d.totalSalesNet.gt(ZERO)}
 				<span class="kpi__sub muted">
 					Vendas / Venc.: <Money value={d.totalSalesNet} />
-				</span>
-			{/if}
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">Lucro Total (Curva)</span>
-			<strong class="kpi__value">
-				<Money value={d.totalReturnCurveGross} signed />
-			</strong>
-			<span class="kpi__sub">
-				{#if d.totalReturnCurvePercentGross}
-					<Percent value={d.totalReturnCurvePercentGross} signed />
-					<span class="muted">bruto · Líq.:</span>
-				{:else}
-					<span class="muted">Líquido:</span>
-				{/if}
-				<Money value={d.totalReturnCurveNet} signed />
-				{#if d.totalReturnCurvePercentNet}
-					(<Percent value={d.totalReturnCurvePercentNet} signed />)
-				{/if}
-			</span>
-			{#if d.market}
-				<span class="kpi__sub">
-					<span class="muted">A Mercado:</span>
-					<Money value={d.market.totalReturnGross} signed />
-					<span class="muted">· Líq.:</span>
-					<Money value={d.market.totalReturnNet} signed />
-				</span>
-			{/if}
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">
-				TIR (XIRR) da Carteira
-				<HelpTooltip label="Como é calculada a TIR consolidada">
-					Taxa Interna de Retorno anualizada (base 365 dias corridos) consolidando todos os aportes,
-					cupons, amortizações, vendas e o saldo atual de toda a carteira.
-				</HelpTooltip>
-			</span>
-			{#if d.xirrCurveGross}
-				<strong class="kpi__value">
-					<Percent value={d.xirrCurveGross} signed suffix=" a.a." />
-				</strong>
-				<span class="kpi__sub">
-					<span class="muted">Líquido:</span>
-					<Percent value={d.xirrCurveNet} signed suffix=" a.a." />
-				</span>
-				{#if d.market?.xirrGross}
-					<span class="kpi__sub">
-						<span class="muted">A Mercado:</span>
-						<Percent value={d.market.xirrGross} signed />
-						<span class="muted">· Líq.:</span>
-						<Percent value={d.market.xirrNet} signed />
-					</span>
-				{/if}
-			{:else}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">
-					Necessário ao menos 1 dia corrido entre os fluxos de caixa.
 				</span>
 			{/if}
 		</article>
@@ -336,7 +386,7 @@
 												</span>
 											{/if}
 										{:else}
-											<span class="badge badge--accent">{ASSET_CLASS_LABELS[item.assetClass]}</span>
+											<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
 										{/if}
 									</div>
 								</td>
@@ -441,9 +491,56 @@
 		margin-top: 0.35rem;
 	}
 
+	.kpi-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+		flex-wrap: wrap;
+		margin-bottom: 0.85rem;
+	}
+
+	.mode-toggle {
+		display: inline-flex;
+		padding: 0.2rem;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface-muted);
+		gap: 0.2rem;
+	}
+
+	.mode-toggle__btn {
+		padding: 0.35rem 0.8rem;
+		border: none;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--text-muted);
+		font-size: 0.84rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background-color 0.12s ease,
+			color 0.12s ease;
+	}
+
+	.mode-toggle__btn:hover {
+		color: var(--text);
+	}
+
+	.mode-toggle__btn--active {
+		background: var(--surface);
+		color: var(--accent);
+		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+	}
+
+	.mode-note {
+		margin: 0;
+		font-size: 0.84rem;
+	}
+
 	.kpi-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
 		gap: 0.9rem;
 		margin-bottom: 1.25rem;
 	}
@@ -470,6 +567,18 @@
 	.kpi__value {
 		font-size: 1.3rem;
 		line-height: 1.25;
+	}
+
+	.kpi__value-row {
+		display: flex;
+		align-items: baseline;
+		gap: 0.4rem;
+		flex-wrap: wrap;
+	}
+
+	.kpi__value-pct {
+		font-size: 0.9rem;
+		font-weight: 600;
 	}
 
 	.kpi__sub {
