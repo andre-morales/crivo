@@ -3,6 +3,7 @@
 Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
 
 ## Code Structure & Style
+
 - **Refactor freely for clarity:** This is an active local prototype — prefer clean, direct changes across backend, schema, and frontend over workarounds or unnecessary backwards-compatibility shims.
 - **Top-down function ordering (stepdown rule):** Place the flagship / public exported functions at the **top** of each file, followed by internal helpers ordered downward from highest-level to lowest-level utilities at the bottom.
 - **Small, focused functions:** Avoid large monolithic functions; split distinct responsibilities into small, readable helpers.
@@ -11,11 +12,13 @@ Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
 - **UI copy in templates, not TS constants:** Keep tooltip explanations and prose directly in `.svelte` HTML templates (using Svelte 5 snippets/children), not in `.ts` constant files.
 
 ## Testing & Design Hygiene
+
 - **Test layout:** Keep unit tests co-located next to pure modules (`src/**/*.test.ts`) and integration tests (SQLite, BCB sync, server workflows) in `tests/**/*.test.ts`.
 - **Minimal exports:** Do not `export` functions, constants, or types unless actually consumed by another production module — never export internal helpers solely so tests can call them directly; test them through the module's public API instead.
 - **No test leakage into production signatures:** Do not add test-only DI parameters (e.g., `fetchFn`, `todayIso`, `timeoutMs`) to production functions; use Vitest spies (`vi.spyOn`) and fake timers (`vi.useFakeTimers`) instead.
 
 ## Stack & Domain Rules
+
 - **Svelte 5 (pure runes):** Use `$props()`, `$state()`, `$derived()`, and `{@render children()}` snippets only — no legacy Svelte 4 syntax.
 - **SvelteKit 3 conventions:** Use `#lib/*` subpath imports (not `$lib`), `Response.json()` (not deprecated `json()`), and configure adapters in `vite.config.ts`. Never import `#lib/server/*` runtime values into browser components (`import type` only).
 - **Styling:** Plain CSS using tokens and utility classes from `src/app.css`.
@@ -23,7 +26,9 @@ Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
 - **Pure calculation engine:** Keep `src/lib/finance/` strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 ## Verification
+
 Before finishing code changes, verify formatting, linting, tests, types, and production build:
+
 - Prettier (`./node_modules/.bin/prettier --write ...`)
 - ESLint (`./node_modules/.bin/eslint .`)
 - Vitest (`./node_modules/.bin/vitest run`)
