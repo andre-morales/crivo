@@ -60,14 +60,18 @@ export interface SerializedDashboardPosition {
 	rateFormatted: string | null;
 	maturityDate: string | null;
 	remainingCostBasisFormatted: string;
+	curveGross: string;
 	curveGrossFormatted: string;
 	curveNetFormatted: string;
+	marketGross: string | null;
 	marketGrossFormatted: string | null;
 	marketNetFormatted: string | null;
+	totalReturnCurve: string;
 	totalReturnCurveFormatted: string;
 	totalReturnCurveSign: number;
 	totalReturnPercentCurveFormatted: string | null;
 	netTotalReturnCurveFormatted: string;
+	portfolioShare: string;
 	portfolioShareFormatted: string;
 	isEstimated: boolean;
 	hasMarketValuation: boolean;
@@ -142,7 +146,7 @@ export interface SerializedDashboardSummary {
 
 interface RawOpenPositionEntry {
 	curveGross: Decimal;
-	row: Omit<SerializedDashboardPosition, 'portfolioShareFormatted'>;
+	row: Omit<SerializedDashboardPosition, 'portfolioShare' | 'portfolioShareFormatted'>;
 }
 
 /**
@@ -204,12 +208,16 @@ export function getPortfolioDashboard(
 	const summary = aggregatePortfolio(snapshots, asOfDate);
 	const openPositions = openEntries
 		.sort((a, b) => b.curveGross.comparedTo(a.curveGross))
-		.map(({ curveGross, row }) => ({
-			...row,
-			portfolioShareFormatted: summary.curveGrossValue.gt(ZERO)
-				? formatPercent(curveGross.div(summary.curveGrossValue), 1)
-				: formatPercent(ZERO, 1)
-		}));
+		.map(({ curveGross, row }) => {
+			const share = summary.curveGrossValue.gt(ZERO)
+				? curveGross.div(summary.curveGrossValue)
+				: ZERO;
+			return {
+				...row,
+				portfolioShare: share.toFixed(),
+				portfolioShareFormatted: formatPercent(share, 1)
+			};
+		});
 
 	return serializeDashboardSummary(summary, openPositions, evaluationErrors);
 }
@@ -291,10 +299,13 @@ function evaluateAssetForDashboard(params: {
 							rateFormatted: formatIndexerRate(terms.indexer, terms.rate),
 							maturityDate: terms.maturityDate,
 							remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+							curveGross: pos.curve.totalCurveValue.toFixed(),
 							curveGrossFormatted: formatBRL(pos.curve.totalCurveValue),
 							curveNetFormatted: formatBRL(pos.netCurveValue),
+							marketGross: pos.market ? pos.market.totalValue.toFixed() : null,
 							marketGrossFormatted: pos.market ? formatBRL(pos.market.totalValue) : null,
 							marketNetFormatted: pos.market ? formatBRL(pos.market.netValue) : null,
+							totalReturnCurve: pos.totalReturnCurve.toFixed(),
 							totalReturnCurveFormatted: formatBRL(pos.totalReturnCurve),
 							totalReturnCurveSign: decimalSign(pos.totalReturnCurve),
 							totalReturnPercentCurveFormatted: pos.totalReturnPercentCurve
@@ -366,10 +377,13 @@ function evaluateAssetForDashboard(params: {
 						rateFormatted: null,
 						maturityDate: null,
 						remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+						curveGross: pos.currentGrossValue.toFixed(),
 						curveGrossFormatted: formatBRL(pos.currentGrossValue),
 						curveNetFormatted: formatBRL(pos.currentNetValue),
+						marketGross: pos.hasMarketValuation ? pos.currentGrossValue.toFixed() : null,
 						marketGrossFormatted: pos.hasMarketValuation ? formatBRL(pos.currentGrossValue) : null,
 						marketNetFormatted: pos.hasMarketValuation ? formatBRL(pos.currentNetValue) : null,
+						totalReturnCurve: pos.totalReturnGross.toFixed(),
 						totalReturnCurveFormatted: formatBRL(pos.totalReturnGross),
 						totalReturnCurveSign: decimalSign(pos.totalReturnGross),
 						totalReturnPercentCurveFormatted: pos.totalReturnPercentGross

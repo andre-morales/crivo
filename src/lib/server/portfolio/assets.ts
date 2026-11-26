@@ -50,11 +50,15 @@ export interface PortfolioAssetListItem {
 	rateFormatted: string | null;
 	maturityDate: string | null;
 	openQuantity: string;
+	remainingCostBasis: string | null;
 	remainingCostBasisFormatted: string;
+	currentValue: string | null;
 	currentValueFormatted: string;
 	netCurrentValueFormatted: string;
+	marketValue: string | null;
 	marketValueFormatted: string | null;
 	netMarketValueFormatted: string | null;
+	totalReturn: string | null;
 	totalReturnFormatted: string;
 	totalReturnSign: number;
 	totalReturnPercentFormatted: string | null;
@@ -215,11 +219,15 @@ export function listAllAssets(db: CrivoDb, asOfDate = getTodayIsoDate()): Portfo
 					rateFormatted: formatIndexerRate(terms.indexer, terms.rate),
 					maturityDate: terms.maturityDate,
 					openQuantity: formatQuantity(pos.ledger.openQuantity.toFixed(6)),
+					remainingCostBasis: pos.ledger.remainingCostBasis.toFixed(),
 					remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+					currentValue: pos.curve.totalCurveValue.toFixed(),
 					currentValueFormatted: formatBRL(pos.curve.totalCurveValue),
 					netCurrentValueFormatted: formatBRL(pos.netCurveValue),
+					marketValue: pos.market ? pos.market.totalValue.toFixed() : null,
 					marketValueFormatted: pos.market ? formatBRL(pos.market.totalValue) : null,
 					netMarketValueFormatted: pos.market ? formatBRL(pos.market.netValue) : null,
+					totalReturn: pos.totalReturnCurve.toFixed(),
 					totalReturnFormatted: formatBRL(pos.totalReturnCurve),
 					totalReturnSign: decimalSign(pos.totalReturnCurve),
 					totalReturnPercentFormatted: pos.totalReturnPercentCurve
@@ -264,11 +272,15 @@ export function listAllAssets(db: CrivoDb, asOfDate = getTodayIsoDate()): Portfo
 				rateFormatted: terms ? formatIndexerRate(terms.indexer, terms.rate) : null,
 				maturityDate: terms?.maturityDate ?? null,
 				openQuantity: '0',
+				remainingCostBasis: null,
 				remainingCostBasisFormatted: '—',
+				currentValue: null,
 				currentValueFormatted: '—',
 				netCurrentValueFormatted: '—',
+				marketValue: null,
 				marketValueFormatted: null,
 				netMarketValueFormatted: null,
+				totalReturn: null,
 				totalReturnFormatted: '—',
 				totalReturnSign: 0,
 				totalReturnPercentFormatted: null,
@@ -420,11 +432,15 @@ function buildNonRfListItem(
 		rateFormatted: null,
 		maturityDate: null,
 		openQuantity: formatQuantity(pos.ledger.openQuantity.toFixed(6)),
+		remainingCostBasis: pos.ledger.remainingCostBasis.toFixed(),
 		remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+		currentValue: pos.currentGrossValue.toFixed(),
 		currentValueFormatted: formatBRL(pos.currentGrossValue),
 		netCurrentValueFormatted: formatBRL(pos.currentNetValue),
+		marketValue: pos.hasMarketValuation ? pos.currentGrossValue.toFixed() : null,
 		marketValueFormatted: pos.hasMarketValuation ? formatBRL(pos.currentGrossValue) : null,
 		netMarketValueFormatted: pos.hasMarketValuation ? formatBRL(pos.currentNetValue) : null,
+		totalReturn: pos.totalReturnGross.toFixed(),
 		totalReturnFormatted: formatBRL(pos.totalReturnGross),
 		totalReturnSign: decimalSign(pos.totalReturnGross),
 		totalReturnPercentFormatted: pos.totalReturnPercentGross

@@ -3,12 +3,41 @@
 	import AllocationPieCard from '#lib/components/AllocationPieCard.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import SortableTh from '#lib/components/SortableTh.svelte';
 	import { ASSET_CLASS_LABELS, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
+	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { PageData } from './$types';
+
+	type DashboardPositionRow = PageData['dashboard']['openPositions'][number];
+
+	/**
+	 * Format a position's class/type and rate into a single sortable label.
+	 */
+	function formatPositionTypeSortValue(item: DashboardPositionRow): string {
+		if (item.assetClass === 'RENDA_FIXA') {
+			const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
+			return item.rateFormatted ? `${typeLabel} ${item.rateFormatted}` : typeLabel;
+		}
+		return ASSET_CLASS_LABELS[item.assetClass];
+	}
 
 	const { data }: { data: PageData } = $props();
 	const d = $derived(data.dashboard);
+
+	const openPositionsSort = createTableSort(
+		() => d.openPositions,
+		{
+			name: { kind: 'text', value: (r) => r.name },
+			type: { kind: 'text', value: formatPositionTypeSortValue },
+			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
+			curveGross: { kind: 'decimal', value: (r) => r.curveGross },
+			marketGross: { kind: 'decimal', value: (r) => r.marketGross },
+			totalReturnCurve: { kind: 'decimal', value: (r) => r.totalReturnCurve },
+			portfolioShare: { kind: 'decimal', value: (r) => r.portfolioShare }
+		},
+		{ key: 'portfolioShare', dir: 'desc' }
+	);
 </script>
 
 <section class="page-head">
@@ -319,17 +348,25 @@
 				<table class="table">
 					<thead>
 						<tr>
-							<th>Ativo</th>
-							<th>Tipo / Taxa</th>
-							<th>Vencimento</th>
-							<th class="num-right">Curva (Bruto / Líq.)</th>
-							<th class="num-right">Mercado (Bruto / Líq.)</th>
-							<th class="num-right">Lucro na Curva</th>
-							<th class="num-right">% Carteira</th>
+							<SortableTh sort={openPositionsSort} column="name">Ativo</SortableTh>
+							<SortableTh sort={openPositionsSort} column="type">Tipo / Taxa</SortableTh>
+							<SortableTh sort={openPositionsSort} column="maturityDate">Vencimento</SortableTh>
+							<SortableTh sort={openPositionsSort} column="curveGross" align="right">
+								Curva (Bruto / Líq.)
+							</SortableTh>
+							<SortableTh sort={openPositionsSort} column="marketGross" align="right">
+								Mercado (Bruto / Líq.)
+							</SortableTh>
+							<SortableTh sort={openPositionsSort} column="totalReturnCurve" align="right">
+								Lucro na Curva
+							</SortableTh>
+							<SortableTh sort={openPositionsSort} column="portfolioShare" align="right">
+								% Carteira
+							</SortableTh>
 						</tr>
 					</thead>
 					<tbody>
-						{#each d.openPositions as item (item.id)}
+						{#each openPositionsSort.rows as item (item.id)}
 							<tr>
 								<td>
 									<a href="/assets/{item.id}" class="asset-link">

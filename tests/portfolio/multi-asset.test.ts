@@ -196,6 +196,12 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		const all = listAllAssets(conn.db, '2025-06-01');
 		expect(all).toHaveLength(4);
+		const fiiItem = all.find((item) => item.assetClass === 'FII');
+		const etfItem = all.find((item) => item.assetClass === 'ETF');
+		expect(fiiItem?.marketValue).toBe('16000');
+		expect(fiiItem?.totalReturn).toBe('1110');
+		expect(etfItem?.marketValue).toBeNull();
+		expect(etfItem?.remainingCostBasis).toBe('15000');
 
 		const dashboard = getPortfolioDashboard(conn.db, '2025-06-01');
 		expect(dashboard.evaluationErrors).toEqual([]);

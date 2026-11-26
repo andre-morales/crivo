@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
+	import SortableTh from '#lib/components/SortableTh.svelte';
 	import {
 		ASSET_CLASS_LABELS,
 		ASSET_CLASS_OPTIONS,
@@ -8,7 +9,21 @@
 	} from '#lib/finance/labels';
 	import type { AssetClass } from '#lib/server/db/schema';
 	import { isoToBrDate } from '#lib/utils/date';
+	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { ActionData, PageData } from './$types';
+
+	type AssetListRow = PageData['assets'][number];
+
+	/**
+	 * Format an asset's class/type and rate into a single sortable label.
+	 */
+	function formatAssetTypeSortValue(item: AssetListRow): string {
+		if (item.assetClass === 'RENDA_FIXA') {
+			const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
+			return item.rateFormatted ? `${typeLabel} ${item.rateFormatted}` : typeLabel;
+		}
+		return ASSET_CLASS_LABELS[item.assetClass];
+	}
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -24,6 +39,21 @@
 		selectedFilterClass === 'ALL'
 			? data.assets
 			: data.assets.filter((item) => item.assetClass === selectedFilterClass)
+	);
+
+	const assetsSort = createTableSort(
+		() => filteredAssets,
+		{
+			name: { kind: 'text', value: (r) => r.name },
+			type: { kind: 'text', value: formatAssetTypeSortValue },
+			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
+			remainingCostBasis: { kind: 'decimal', value: (r) => r.remainingCostBasis },
+			currentValue: { kind: 'decimal', value: (r) => r.currentValue },
+			marketValue: { kind: 'decimal', value: (r) => r.marketValue },
+			totalReturn: { kind: 'decimal', value: (r) => r.totalReturn },
+			brokerName: { kind: 'text', value: (r) => r.brokerName }
+		},
+		{ key: 'name', dir: 'asc' }
 	);
 
 	const classCounts = $derived.by(() => {
@@ -143,18 +173,24 @@
 				<table class="table">
 					<thead>
 						<tr>
-							<th>Ativo</th>
-							<th>Classe / Taxa</th>
-							<th>Vencimento</th>
-							<th class="num-right">Custo Restante</th>
-							<th class="num-right">Valor Atual (Curva / Cota)</th>
-							<th class="num-right">Mercado</th>
-							<th class="num-right">Lucro Total</th>
-							<th>Corretora</th>
+							<SortableTh sort={assetsSort} column="name">Ativo</SortableTh>
+							<SortableTh sort={assetsSort} column="type">Classe / Taxa</SortableTh>
+							<SortableTh sort={assetsSort} column="maturityDate">Vencimento</SortableTh>
+							<SortableTh sort={assetsSort} column="remainingCostBasis" align="right">
+								Custo Restante
+							</SortableTh>
+							<SortableTh sort={assetsSort} column="currentValue" align="right">
+								Valor Atual (Curva / Cota)
+							</SortableTh>
+							<SortableTh sort={assetsSort} column="marketValue" align="right">Mercado</SortableTh>
+							<SortableTh sort={assetsSort} column="totalReturn" align="right">
+								Lucro Total
+							</SortableTh>
+							<SortableTh sort={assetsSort} column="brokerName">Corretora</SortableTh>
 						</tr>
 					</thead>
 					<tbody>
-						{#each filteredAssets as item (item.id)}
+						{#each assetsSort.rows as item (item.id)}
 							<tr>
 								<td>
 									<a href="/assets/{item.id}" class="asset-link">

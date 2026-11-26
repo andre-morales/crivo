@@ -166,7 +166,11 @@ describe('getPortfolioDashboard integration', () => {
 		// Open positions sorted descending by curve value (CRA ~18k > CDB ~10.4k; matured excluded)
 		expect(dashboard.openPositions).toHaveLength(2);
 		expect(dashboard.openPositions[0].name).toBe('CRA JBS 2030');
+		expect(dashboard.openPositions[0].marketGross).toBeNull();
+		expect(Number(dashboard.openPositions[0].curveGross)).toBeGreaterThan(18000);
+		expect(Number(dashboard.openPositions[0].portfolioShare)).toBeGreaterThan(0.5);
 		expect(dashboard.openPositions[1].name).toBe('CDB Pré 12%');
+		expect(dashboard.openPositions[1].marketGross).toBe('11000');
 
 		// Breakdowns & safety
 		expect(dashboard.safety.protectedAssetCount).toBe(1);
