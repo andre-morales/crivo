@@ -8,7 +8,6 @@
 		{ href: '/', label: 'Dashboard' },
 		{ href: '/assets', label: 'Ativos' },
 		{ href: '/ledger', label: 'Lançamentos' },
-		{ href: '/valuations', label: 'Marcações' },
 		{ href: '/settings', label: 'Configurações' }
 	];
 

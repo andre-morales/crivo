@@ -273,7 +273,7 @@ crivo/
 
 ---
 
-## 8. Phased Implementation Roadmap (10 Vertical Phases)
+## 8. Phased Implementation Roadmap (9 Vertical Phases)
 
 1. **Phase 1 — Project Scaffold & Tooling**
    - Initialize SvelteKit v2 (Svelte 5 pure runes) + TypeScript + `pnpm` + `git` + Vitest + `decimal.js`.
@@ -304,7 +304,8 @@ crivo/
    - Implement & unit-test `WEIGHTED_AVERAGE` cost basis (Preço Médio Ponderado) for Ações, FIIs, and ETFs (`BUY`, `SELL`, `AMORTIZATION`, `DIVIDEND`, `JCP`, `SPLIT`).
    - Implement `COME_COTAS` handling for Fundos (`LOT_FIFO`).
    - Extend Asset creation, Ledger entry, Asset Detail, and Dashboard views to cover all asset classes.
-10. **Phase 10 — Batch Valuations & Polish**
-    - Build `/valuations` for fast batch updating of Market PUs / prices across all open positions.
-    - Polish stale-data warnings, empty states, form validation, and UX rough edges.
-    - _(Post-v1 backlog: bank statement / nota de corretagem parsers, CSV import/export, Tesouro Direto PU sync, predictive payment schedules.)_
+
+Future ideas:
+  - Build `/valuations` for fast batch updating of Market PUs / prices across all open positions.
+  - Polish stale-data warnings, empty states, form validation, and UX rough edges.
+  - Bank statement / nota de corretagem parsers, CSV import/export, Tesouro Direto PU sync, predictive payment schedules.
