@@ -67,6 +67,13 @@ export interface WeightedAverageResult {
 	realizedGainGross: Decimal;
 }
 
+export interface WeightedAverageSnapshot {
+	openQuantity: Decimal;
+	remainingCostBasis: Decimal;
+	averageCost: Decimal;
+	firstBuyDate: string | null;
+}
+
 interface LedgerAccumulator {
 	openLots: OpenLot[];
 	totalInvested: Decimal;
@@ -128,55 +135,10 @@ export function replayLotFifoLedger(
 	asOfDate?: string
 ): LotFifoResult {
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
-	const acc: LedgerAccumulator = {
-		openLots: [],
-		totalInvested: ZERO,
-		totalSalesGross: ZERO,
-		totalSalesNet: ZERO,
-		totalCouponsGross: ZERO,
-		totalCouponsNet: ZERO,
-		totalDividendsGross: ZERO,
-		totalDividendsNet: ZERO,
-		totalJcpGross: ZERO,
-		totalJcpNet: ZERO,
-		totalAmortizationsGross: ZERO,
-		totalAmortizationsNet: ZERO,
-		totalTaxPaid: ZERO,
-		totalFees: ZERO,
-		realizedGainGross: ZERO
-	};
+	const acc = createLotFifoAccumulator();
 
 	for (const tx of sorted) {
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
-
-		switch (tx.type) {
-			case 'BUY':
-				applyBuy(acc, tx, gross, fee);
-				break;
-			case 'SELL':
-			case 'MATURITY':
-				applyDisposal(acc, tx, gross, tax, fee);
-				break;
-			case 'AMORTIZATION':
-				applyAmortization(acc, gross, tax, fee);
-				break;
-			case 'COUPON':
-				applyCoupon(acc, gross, tax, fee);
-				break;
-			case 'DIVIDEND':
-				applyDividendFifo(acc, gross, tax, fee);
-				break;
-			case 'JCP':
-				applyJcpFifo(acc, gross, tax, fee);
-				break;
-			case 'COME_COTAS':
-				applyComeCotas(acc, tx, tax);
-				break;
-			default:
-				throw new Error(`Unsupported transaction type for LOT_FIFO ledger: ${tx.type}`);
-		}
+		applyLotFifoTransaction(acc, tx);
 	}
 
 	const openQuantity = acc.openLots.reduce((total, lot) => total.plus(lot.quantity), ZERO);
@@ -203,7 +165,107 @@ export function replayWeightedAverageLedger(
 	asOfDate?: string
 ): WeightedAverageResult {
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
-	const acc: WeightedAccumulator = {
+	const acc = createWeightedAccumulator();
+
+	for (const tx of sorted) {
+		applyWeightedTransaction(acc, tx);
+	}
+
+	return {
+		...acc,
+		totalCashReceivedNet: acc.totalDividendsNet
+			.plus(acc.totalJcpNet)
+			.plus(acc.totalAmortizationsNet)
+	};
+}
+
+/**
+ * Sample open FIFO lots across an ascending array of ISO dates in a single pass.
+ */
+export function sampleLotFifoOpenLots(
+	transactions: readonly LedgerTransaction[],
+	dates: readonly string[]
+): OpenLot[][] {
+	if (dates.length === 0) return [];
+	const sorted = sortTransactionsChronologically(transactions, dates[dates.length - 1]);
+	const acc = createLotFifoAccumulator();
+	const snapshots: OpenLot[][] = [];
+	let txIdx = 0;
+
+	for (const targetDate of dates) {
+		while (txIdx < sorted.length && sorted[txIdx].date <= targetDate) {
+			applyLotFifoTransaction(acc, sorted[txIdx]);
+			txIdx += 1;
+		}
+		snapshots.push(acc.openLots.map((lot) => ({ ...lot })));
+	}
+
+	return snapshots;
+}
+
+/**
+ * Sample weighted-average position state across an ascending array of ISO dates
+ * in a single pass.
+ */
+export function sampleWeightedAverageStates(
+	transactions: readonly LedgerTransaction[],
+	dates: readonly string[]
+): WeightedAverageSnapshot[] {
+	if (dates.length === 0) return [];
+	const sorted = sortTransactionsChronologically(transactions, dates[dates.length - 1]);
+	const acc = createWeightedAccumulator();
+	const snapshots: WeightedAverageSnapshot[] = [];
+	let txIdx = 0;
+	let firstBuyDate: string | null = null;
+
+	for (const targetDate of dates) {
+		while (txIdx < sorted.length && sorted[txIdx].date <= targetDate) {
+			const tx = sorted[txIdx];
+			if (tx.type === 'BUY' && firstBuyDate === null) {
+				firstBuyDate = tx.date;
+			}
+			applyWeightedTransaction(acc, tx);
+			txIdx += 1;
+		}
+		snapshots.push({
+			openQuantity: acc.openQuantity,
+			remainingCostBasis: acc.remainingCostBasis,
+			averageCost: acc.averageCost,
+			firstBuyDate
+		});
+	}
+
+	return snapshots;
+}
+
+/**
+ * Create a fresh LOT_FIFO ledger accumulator.
+ */
+function createLotFifoAccumulator(): LedgerAccumulator {
+	return {
+		openLots: [],
+		totalInvested: ZERO,
+		totalSalesGross: ZERO,
+		totalSalesNet: ZERO,
+		totalCouponsGross: ZERO,
+		totalCouponsNet: ZERO,
+		totalDividendsGross: ZERO,
+		totalDividendsNet: ZERO,
+		totalJcpGross: ZERO,
+		totalJcpNet: ZERO,
+		totalAmortizationsGross: ZERO,
+		totalAmortizationsNet: ZERO,
+		totalTaxPaid: ZERO,
+		totalFees: ZERO,
+		realizedGainGross: ZERO
+	};
+}
+
+/**
+ * Create a fresh WEIGHTED_AVERAGE ledger accumulator.
+ */
+function createWeightedAccumulator(): WeightedAccumulator {
+	return {
 		openQuantity: ZERO,
 		remainingCostBasis: ZERO,
 		averageCost: ZERO,
@@ -220,42 +282,74 @@ export function replayWeightedAverageLedger(
 		totalFees: ZERO,
 		realizedGainGross: ZERO
 	};
+}
 
-	for (const tx of sorted) {
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
+/**
+ * Dispatch a single transaction into a LOT_FIFO ledger accumulator.
+ */
+function applyLotFifoTransaction(acc: LedgerAccumulator, tx: LedgerTransaction): void {
+	const gross = d(tx.grossAmount);
+	const tax = dOrZero(tx.taxAmount);
+	const fee = dOrZero(tx.feeAmount);
 
-		switch (tx.type) {
-			case 'BUY':
-				applyWeightedBuy(acc, tx, gross, fee);
-				break;
-			case 'SELL':
-				applyWeightedSell(acc, tx, gross, tax, fee);
-				break;
-			case 'AMORTIZATION':
-				applyWeightedAmortization(acc, gross, tax, fee);
-				break;
-			case 'DIVIDEND':
-				applyWeightedDividend(acc, gross, tax, fee);
-				break;
-			case 'JCP':
-				applyWeightedJcp(acc, gross, tax, fee);
-				break;
-			case 'SPLIT':
-				applyWeightedSplit(acc, tx);
-				break;
-			default:
-				throw new Error(`Unsupported transaction type for WEIGHTED_AVERAGE ledger: ${tx.type}`);
-		}
+	switch (tx.type) {
+		case 'BUY':
+			applyBuy(acc, tx, gross, fee);
+			break;
+		case 'SELL':
+		case 'MATURITY':
+			applyDisposal(acc, tx, gross, tax, fee);
+			break;
+		case 'AMORTIZATION':
+			applyAmortization(acc, gross, tax, fee);
+			break;
+		case 'COUPON':
+			applyCoupon(acc, gross, tax, fee);
+			break;
+		case 'DIVIDEND':
+			applyDividendFifo(acc, gross, tax, fee);
+			break;
+		case 'JCP':
+			applyJcpFifo(acc, gross, tax, fee);
+			break;
+		case 'COME_COTAS':
+			applyComeCotas(acc, tx, tax);
+			break;
+		default:
+			throw new Error(`Unsupported transaction type for LOT_FIFO ledger: ${tx.type}`);
 	}
+}
 
-	return {
-		...acc,
-		totalCashReceivedNet: acc.totalDividendsNet
-			.plus(acc.totalJcpNet)
-			.plus(acc.totalAmortizationsNet)
-	};
+/**
+ * Dispatch a single transaction into a WEIGHTED_AVERAGE ledger accumulator.
+ */
+function applyWeightedTransaction(acc: WeightedAccumulator, tx: LedgerTransaction): void {
+	const gross = d(tx.grossAmount);
+	const tax = dOrZero(tx.taxAmount);
+	const fee = dOrZero(tx.feeAmount);
+
+	switch (tx.type) {
+		case 'BUY':
+			applyWeightedBuy(acc, tx, gross, fee);
+			break;
+		case 'SELL':
+			applyWeightedSell(acc, tx, gross, tax, fee);
+			break;
+		case 'AMORTIZATION':
+			applyWeightedAmortization(acc, gross, tax, fee);
+			break;
+		case 'DIVIDEND':
+			applyWeightedDividend(acc, gross, tax, fee);
+			break;
+		case 'JCP':
+			applyWeightedJcp(acc, gross, tax, fee);
+			break;
+		case 'SPLIT':
+			applyWeightedSplit(acc, tx);
+			break;
+		default:
+			throw new Error(`Unsupported transaction type for WEIGHTED_AVERAGE ledger: ${tx.type}`);
+	}
 }
 
 /**

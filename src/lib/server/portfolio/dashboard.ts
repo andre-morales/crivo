@@ -6,7 +6,17 @@
  */
 import type Decimal from 'decimal.js';
 import { ZERO } from '#lib/finance/decimal';
-import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
+import {
+	ASSET_CLASS_LABELS,
+	INDEXER_LABELS,
+	MATURITY_BUCKET_LABELS,
+	resolveAnniversaryConfig
+} from '#lib/finance/labels';
+import {
+	calculatePortfolioPerformance,
+	type PerformanceAssetInput,
+	type PortfolioPerformanceSeries
+} from '#lib/finance/performance';
 import {
 	aggregatePortfolio,
 	type AllocationSlice,
@@ -18,6 +28,7 @@ import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
 	evaluatePortfolioAssets,
 	type LoadedPortfolioAsset,
+	loadMarketDataContext,
 	type NormalizedPositionMetrics
 } from '#lib/server/portfolio/loader';
 import { getTodayIsoDate } from '#lib/utils/date';
@@ -55,6 +66,7 @@ export interface DashboardSummary extends Omit<
 	byIndexer: DashboardAllocationSlice[];
 	byMaturity: DashboardAllocationSlice[];
 	openPositions: DashboardPositionRow[];
+	performance: PortfolioPerformanceSeries | null;
 	evaluationErrors: Array<{ assetId: number; assetName: string; error: string }>;
 }
 
@@ -65,6 +77,7 @@ export interface DashboardSummary extends Omit<
 export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate()): DashboardSummary {
 	const results = evaluatePortfolioAssets(db, asOfDate);
 	const snapshots: PortfolioAssetSnapshot[] = [];
+	const perfAssets: PerformanceAssetInput[] = [];
 	const openRows: Array<Omit<DashboardPositionRow, 'portfolioShare'>> = [];
 	const evaluationErrors: Array<{ assetId: number; assetName: string; error: string }> = [];
 
@@ -79,12 +92,23 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 		}
 		const mapped = toDashboardEntry(result.loaded, result.metrics);
 		snapshots.push(mapped.snapshot);
+		perfAssets.push(toPerformanceAssetInput(result.loaded));
 		if (mapped.openRow) {
 			openRows.push(mapped.openRow);
 		}
 	}
 
 	const summary = aggregatePortfolio(snapshots, asOfDate);
+	const marketData = loadMarketDataContext(db);
+	const performance =
+		perfAssets.length > 0
+			? calculatePortfolioPerformance({
+					assets: perfAssets,
+					asOfDate,
+					indexRates: marketData.indexRates,
+					assumptions: marketData.assumptions
+				})
+			: null;
 	const openPositions = openRows
 		.sort((a, b) => b.curveGross.comparedTo(a.curveGross))
 		.map((row) => ({
@@ -100,7 +124,42 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 		byIndexer: labelSlices(summary.byIndexer, INDEXER_LABELS),
 		byMaturity: labelSlices(summary.byMaturity, MATURITY_BUCKET_LABELS),
 		openPositions,
+		performance,
 		evaluationErrors
+	};
+}
+
+/**
+ * Map a loaded portfolio asset into the pure PerformanceAssetInput structure.
+ */
+function toPerformanceAssetInput(loaded: LoadedPortfolioAsset): PerformanceAssetInput {
+	const { asset, terms, transactions, valuations } = loaded;
+	const resolvedTerms =
+		asset.assetClass === 'RENDA_FIXA' && terms
+			? (() => {
+					const ann = resolveAnniversaryConfig({
+						rfType: asset.rfType,
+						indexer: terms.indexer,
+						anniversaryDayOverride: terms.anniversaryDay,
+						issueDate: terms.issueDate
+					});
+					return {
+						indexer: terms.indexer,
+						rate: terms.rate,
+						indexLagMonths: terms.indexLagMonths,
+						anniversaryDay: ann.anniversaryDay,
+						useLotDateAnniversary: ann.useLotDateAnniversary
+					};
+				})()
+			: null;
+
+	return {
+		assetId: asset.id,
+		assetClass: asset.assetClass,
+		taxRegime: asset.taxRegime,
+		terms: resolvedTerms,
+		transactions,
+		marketValuations: valuations
 	};
 }
 

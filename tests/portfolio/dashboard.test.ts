@@ -178,5 +178,14 @@ describe('getPortfolioDashboard integration', () => {
 		expect(dashboard.byAssetClass).toHaveLength(1);
 		expect(dashboard.byIndexer).toHaveLength(2);
 		expect(dashboard.byMaturity).toHaveLength(2);
+
+		// Performance series
+		expect(dashboard.performance).not.toBeNull();
+		expect(dashboard.performance!.dates.length).toBeGreaterThan(2);
+		expect(dashboard.performance!.curveGrossLevels).toHaveLength(
+			dashboard.performance!.dates.length
+		);
+		expect(dashboard.performance!.curveNetLevels).toHaveLength(dashboard.performance!.dates.length);
+		expect(dashboard.performance!.benchmarks.map((b) => b.id)).toEqual(['CDI', 'IPCA', 'SELIC']);
 	});
 });

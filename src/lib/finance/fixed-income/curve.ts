@@ -43,6 +43,12 @@ export interface CurveValuationResult {
 	dataAvailableUntil: string | null;
 }
 
+export interface FixedIncomeCurveSample {
+	totalCurveValue: Decimal;
+	lots: CurveLotValuation[];
+	isEstimated: boolean;
+}
+
 export interface CalculateFixedIncomeCurveParams {
 	terms: FixedIncomeTermsInput;
 	transactions: readonly LedgerTransaction[];
@@ -81,19 +87,7 @@ export function calculateFixedIncomeCurve(
 	params: CalculateFixedIncomeCurveParams
 ): CurveValuationResult {
 	const { terms, transactions, asOfDate, indexRates, assumptions = {} } = params;
-	const ctx: CurveContext = {
-		indexer: terms.indexer,
-		defaultRate: d(terms.rate),
-		indexLagMonths: terms.indexLagMonths ?? 0,
-		anniversaryDay: terms.anniversaryDay ?? null,
-		useLotDateAnniversary: terms.useLotDateAnniversary ?? false,
-		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
-		selicSeries: prepareSeries(indexRates?.dailyRates?.SELIC),
-		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
-		assumptions,
-		periodBusinessDaysCache: new Map<string, number>()
-	};
-
+	const ctx = createCurveContext(terms, indexRates, assumptions);
 	const dataAvailableUntil = resolveDataAvailableUntil(ctx);
 
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
@@ -125,6 +119,87 @@ export function calculateFixedIncomeCurve(
 		lots: openLots,
 		isEstimated,
 		dataAvailableUntil
+	};
+}
+
+/**
+ * Sample Marcação na Curva across an ascending array of ISO dates in a single
+ * forward pass, reusing the exact ANBIMA 252-day curve engine.
+ */
+export function sampleFixedIncomeCurve(params: {
+	terms: FixedIncomeTermsInput;
+	transactions: readonly LedgerTransaction[];
+	dates: readonly string[];
+	indexRates?: IndexRateLookup;
+	assumptions?: ProjectionAssumptionsInput;
+}): FixedIncomeCurveSample[] {
+	const { terms, transactions, dates, indexRates, assumptions = {} } = params;
+	if (dates.length === 0) return [];
+
+	const ctx = createCurveContext(terms, indexRates, assumptions);
+	const sorted = sortTransactionsChronologically(transactions, dates[dates.length - 1]);
+	const { eventsByDate } = buildTimelineCheckpoints(sorted, dates[dates.length - 1]);
+	const eventDates = [...eventsByDate.keys()];
+
+	const openLots: CurveLotValuation[] = [];
+	let isEstimated = false;
+	let prevDate: string | null = null;
+	let eventIdx = 0;
+
+	// Apply any events strictly before dates[0]
+	while (eventIdx < eventDates.length && eventDates[eventIdx] < dates[0]) {
+		const evDate = eventDates[eventIdx];
+		if (prevDate !== null && openLots.length > 0) {
+			if (accrueSegment(openLots, prevDate, evDate, ctx)) isEstimated = true;
+		}
+		applyCurveDayEvents(openLots, eventsByDate.get(evDate)!, ctx.defaultRate);
+		prevDate = evDate;
+		eventIdx += 1;
+	}
+
+	const samples: FixedIncomeCurveSample[] = [];
+	for (const targetDate of dates) {
+		if (prevDate !== null && openLots.length > 0) {
+			if (accrueSegment(openLots, prevDate, targetDate, ctx)) {
+				isEstimated = true;
+			}
+		}
+		const dayEvents = eventsByDate.get(targetDate);
+		if (dayEvents) {
+			applyCurveDayEvents(openLots, dayEvents, ctx.defaultRate);
+		}
+		prevDate = targetDate;
+
+		const totalCurveValue = openLots.reduce((acc, lot) => acc.plus(lot.curveValue), ZERO);
+		samples.push({
+			totalCurveValue,
+			lots: openLots.map((lot) => ({ ...lot })),
+			isEstimated
+		});
+	}
+
+	return samples;
+}
+
+/**
+ * Build normalized CurveContext from terms, index rates, and assumptions.
+ */
+function createCurveContext(
+	terms: FixedIncomeTermsInput,
+	indexRates: IndexRateLookup | undefined,
+	assumptions: ProjectionAssumptionsInput
+): CurveContext {
+	return {
+		indexer: terms.indexer,
+		defaultRate: d(terms.rate),
+		indexLagMonths: terms.indexLagMonths ?? 0,
+		anniversaryDay: terms.anniversaryDay ?? null,
+		useLotDateAnniversary: terms.useLotDateAnniversary ?? false,
+		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
+		selicSeries: prepareSeries(indexRates?.dailyRates?.SELIC),
+		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
+		assumptions,
+		periodBusinessDaysCache: new Map<string, number>()
 	};
 }
 

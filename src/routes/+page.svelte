@@ -5,6 +5,7 @@
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
+	import PerformanceChartCard from '#lib/components/PerformanceChartCard.svelte';
 	import SortableTh from '#lib/components/SortableTh.svelte';
 	import { ZERO } from '#lib/finance/decimal';
 	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
@@ -323,6 +324,9 @@
 			{/if}
 		</article>
 	</section>
+
+	<!-- Performance vs. Benchmarks -->
+	<PerformanceChartCard performance={d.performance} {valuationMode} asOfDate={data.asOfDate} />
 
 	<!-- Allocation Breakdowns -->
 	{#if d.openPositionCount > 0}
