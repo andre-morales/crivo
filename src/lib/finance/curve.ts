@@ -76,6 +76,144 @@ interface CurveContext {
 }
 
 /**
+ * Calculate Marcação na Curva for a Renda Fixa asset as of `asOfDate`.
+ *
+ * Replays the ledger timeline segment-by-segment across ANBIMA 252 business days
+ * so that per-lot contracted rates, partial FIFO sales, and COUPON/AMORTIZATION
+ * deductions only affect the exact lots open on each event date.
+ */
+export function calculateFixedIncomeCurve(
+	params: CalculateFixedIncomeCurveParams
+): CurveValuationResult {
+	const { terms, transactions, asOfDate, indexRates, assumptions = {} } = params;
+	const ctx: CurveContext = {
+		indexer: terms.indexer,
+		defaultRate: d(terms.rate),
+		indexLagMonths: terms.indexLagMonths ?? 0,
+		anniversaryDay: terms.anniversaryDay ?? null,
+		useLotDateAnniversary: terms.useLotDateAnniversary ?? false,
+		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
+		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
+		assumptions,
+		periodBusinessDaysCache: new Map<string, number>()
+	};
+
+	const dataAvailableUntil =
+		ctx.indexer === 'CDI_PCT'
+			? ctx.cdiSeries.latestDate
+			: ctx.indexer === 'IPCA_PLUS'
+				? ctx.ipcaSeries.latestDate
+				: null;
+
+	const sorted = sortTransactionsChronologically(transactions, asOfDate);
+	const { eventsByDate, checkpoints } = buildTimelineCheckpoints(sorted, asOfDate);
+
+	const openLots: CurveLotValuation[] = [];
+	let isEstimated = false;
+	let prevDate: string | null = null;
+
+	for (const checkpointDate of checkpoints) {
+		if (prevDate !== null && openLots.length > 0) {
+			if (accrueSegment(openLots, prevDate, checkpointDate, ctx)) {
+				isEstimated = true;
+			}
+		}
+
+		const dayEvents = eventsByDate.get(checkpointDate);
+		if (dayEvents) {
+			applyCurveDayEvents(openLots, dayEvents, ctx.defaultRate);
+		}
+		prevDate = checkpointDate;
+	}
+
+	const totalCurveValue = openLots.reduce((acc, lot) => acc.plus(lot.curveValue), ZERO);
+
+	return {
+		asOfDate,
+		totalCurveValue,
+		lots: openLots,
+		isEstimated,
+		dataAvailableUntil
+	};
+}
+
+/**
+ * Accrue all currently open lots across ANBIMA business days in (fromDate, toDate].
+ * Returns true if any fallback/estimated rate was used during this segment.
+ */
+function accrueSegment(
+	openLots: CurveLotValuation[],
+	fromDate: string,
+	toDate: string,
+	ctx: CurveContext
+): boolean {
+	if (openLots.length === 0 || toDate <= fromDate) return false;
+
+	const businessDays = listBusinessDays(fromDate, toDate);
+	if (businessDays.length === 0) return false;
+
+	switch (ctx.indexer) {
+		case 'PRE':
+			return accruePre(openLots, businessDays.length);
+		case 'CDI_PCT':
+			return accrueCdiPct(openLots, businessDays, ctx);
+		case 'IPCA_PLUS':
+			return accrueIpcaPlus(openLots, businessDays, ctx);
+		case 'CDI_PLUS':
+		case 'SELIC_PLUS':
+			throw new Error(`Indexer "${ctx.indexer}" is not implemented yet (planned for Phase 6)`);
+	}
+}
+
+/**
+ * Apply all ledger events occurring on a single checkpoint date to the open curve lots.
+ */
+function applyCurveDayEvents(
+	openLots: CurveLotValuation[],
+	dayEvents: readonly LedgerTransaction[],
+	defaultRate: Decimal
+): void {
+	for (const tx of dayEvents) {
+		const gross = d(tx.grossAmount);
+		switch (tx.type) {
+			case 'BUY': {
+				const qty = dOrZero(tx.quantity);
+				if (qty.lte(ZERO)) {
+					throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
+				}
+				openLots.push({
+					txId: tx.id,
+					date: tx.date,
+					brokerId: tx.brokerId ?? null,
+					quantity: qty,
+					rate:
+						tx.contractedRate !== null && tx.contractedRate !== undefined
+							? d(tx.contractedRate)
+							: defaultRate,
+					curveValue: gross
+				});
+				break;
+			}
+
+			case 'COUPON':
+			case 'AMORTIZATION':
+				deductPayoutFromOpenLots(openLots, gross);
+				break;
+
+			case 'SELL':
+			case 'MATURITY': {
+				const qty = resolveDisposalQuantity(tx, openLots);
+				disposeCurveLotsFifo(openLots, qty);
+				break;
+			}
+
+			default:
+				throw new Error(`Unsupported transaction type for curve valuation: ${tx.type}`);
+		}
+	}
+}
+
+/**
  * Normalize an optional ReadonlyMap of raw rate strings/numbers into a Decimal map
  * paired with its ascending sorted date keys for fast fallback lookups.
  */
@@ -312,34 +450,6 @@ function accrueIpcaPlus(
 }
 
 /**
- * Accrue all currently open lots across ANBIMA business days in (fromDate, toDate].
- * Returns true if any fallback/estimated rate was used during this segment.
- */
-function accrueSegment(
-	openLots: CurveLotValuation[],
-	fromDate: string,
-	toDate: string,
-	ctx: CurveContext
-): boolean {
-	if (openLots.length === 0 || toDate <= fromDate) return false;
-
-	const businessDays = listBusinessDays(fromDate, toDate);
-	if (businessDays.length === 0) return false;
-
-	switch (ctx.indexer) {
-		case 'PRE':
-			return accruePre(openLots, businessDays.length);
-		case 'CDI_PCT':
-			return accrueCdiPct(openLots, businessDays, ctx);
-		case 'IPCA_PLUS':
-			return accrueIpcaPlus(openLots, businessDays, ctx);
-		case 'CDI_PLUS':
-		case 'SELIC_PLUS':
-			throw new Error(`Indexer "${ctx.indexer}" is not implemented yet (planned for Phase 6)`);
-	}
-}
-
-/**
  * Deduct a gross COUPON or AMORTIZATION payout proportionally from the accruing
  * curve balances of all lots open on the payout date, floored at zero.
  */
@@ -415,114 +525,4 @@ function buildTimelineCheckpoints(
 	}
 
 	return { eventsByDate, checkpoints };
-}
-
-/**
- * Apply all ledger events occurring on a single checkpoint date to the open curve lots.
- */
-function applyCurveDayEvents(
-	openLots: CurveLotValuation[],
-	dayEvents: readonly LedgerTransaction[],
-	defaultRate: Decimal
-): void {
-	for (const tx of dayEvents) {
-		const gross = d(tx.grossAmount);
-		switch (tx.type) {
-			case 'BUY': {
-				const qty = dOrZero(tx.quantity);
-				if (qty.lte(ZERO)) {
-					throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
-				}
-				openLots.push({
-					txId: tx.id,
-					date: tx.date,
-					brokerId: tx.brokerId ?? null,
-					quantity: qty,
-					rate:
-						tx.contractedRate !== null && tx.contractedRate !== undefined
-							? d(tx.contractedRate)
-							: defaultRate,
-					curveValue: gross
-				});
-				break;
-			}
-
-			case 'COUPON':
-			case 'AMORTIZATION':
-				deductPayoutFromOpenLots(openLots, gross);
-				break;
-
-			case 'SELL':
-			case 'MATURITY': {
-				const qty = resolveDisposalQuantity(tx, openLots);
-				disposeCurveLotsFifo(openLots, qty);
-				break;
-			}
-
-			default:
-				throw new Error(`Unsupported transaction type for curve valuation: ${tx.type}`);
-		}
-	}
-}
-
-/**
- * Calculate Marcação na Curva for a Renda Fixa asset as of `asOfDate`.
- *
- * Replays the ledger timeline segment-by-segment across ANBIMA 252 business days
- * so that per-lot contracted rates, partial FIFO sales, and COUPON/AMORTIZATION
- * deductions only affect the exact lots open on each event date.
- */
-export function calculateFixedIncomeCurve(
-	params: CalculateFixedIncomeCurveParams
-): CurveValuationResult {
-	const { terms, transactions, asOfDate, indexRates, assumptions = {} } = params;
-	const ctx: CurveContext = {
-		indexer: terms.indexer,
-		defaultRate: d(terms.rate),
-		indexLagMonths: terms.indexLagMonths ?? 0,
-		anniversaryDay: terms.anniversaryDay ?? null,
-		useLotDateAnniversary: terms.useLotDateAnniversary ?? false,
-		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
-		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
-		assumptions,
-		periodBusinessDaysCache: new Map<string, number>()
-	};
-
-	const dataAvailableUntil =
-		ctx.indexer === 'CDI_PCT'
-			? ctx.cdiSeries.latestDate
-			: ctx.indexer === 'IPCA_PLUS'
-				? ctx.ipcaSeries.latestDate
-				: null;
-
-	const sorted = sortTransactionsChronologically(transactions, asOfDate);
-	const { eventsByDate, checkpoints } = buildTimelineCheckpoints(sorted, asOfDate);
-
-	const openLots: CurveLotValuation[] = [];
-	let isEstimated = false;
-	let prevDate: string | null = null;
-
-	for (const checkpointDate of checkpoints) {
-		if (prevDate !== null && openLots.length > 0) {
-			if (accrueSegment(openLots, prevDate, checkpointDate, ctx)) {
-				isEstimated = true;
-			}
-		}
-
-		const dayEvents = eventsByDate.get(checkpointDate);
-		if (dayEvents) {
-			applyCurveDayEvents(openLots, dayEvents, ctx.defaultRate);
-		}
-		prevDate = checkpointDate;
-	}
-
-	const totalCurveValue = openLots.reduce((acc, lot) => acc.plus(lot.curveValue), ZERO);
-
-	return {
-		asOfDate,
-		totalCurveValue,
-		lots: openLots,
-		isEstimated,
-		dataAvailableUntil
-	};
 }

@@ -1,0 +1,30 @@
+# Crivo — Project Conventions & Agent Guidelines
+
+Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
+
+## Code Structure & Style
+- **Top-down function ordering (stepdown rule):** Place the flagship / public exported functions at the **top** of each file, followed by internal helpers ordered downward from highest-level to lowest-level utilities at the bottom.
+- **Small, focused functions:** Avoid large monolithic functions; split distinct responsibilities into small, readable helpers.
+- **JSDoc on all functions:** Document both exported and non-exported functions with concise JSDoc comments, and explain non-obvious algorithms inline.
+- **Narrow module scope:** Keep files tightly scoped (e.g., date/formatting helpers separate from sync or business logic).
+- **UI copy in templates, not TS constants:** Keep tooltip explanations and prose directly in `.svelte` HTML templates (using Svelte 5 snippets/children), not in `.ts` constant files.
+
+## Testing & Design Hygiene
+- **Test layout:** Keep unit tests co-located next to pure modules (`src/**/*.test.ts`) and integration tests (SQLite, BCB sync, server workflows) in `tests/**/*.test.ts`.
+- **Minimal exports:** Do not `export` functions, constants, or types unless actually consumed by another production module — never export internal helpers solely so tests can call them directly; test them through the module's public API instead.
+- **No test leakage into production signatures:** Do not add test-only DI parameters (e.g., `fetchFn`, `todayIso`, `timeoutMs`) to production functions; use Vitest spies (`vi.spyOn`) and fake timers (`vi.useFakeTimers`) instead.
+
+## Stack & Domain Rules
+- **Svelte 5 (pure runes):** Use `$props()`, `$state()`, `$derived()`, and `{@render children()}` snippets only — no legacy Svelte 4 syntax.
+- **SvelteKit 3 conventions:** Use `#lib/*` subpath imports (not `$lib`), `Response.json()` (not deprecated `json()`), and configure adapters in `vite.config.ts`. Never import `#lib/server/*` runtime values into browser components (`import type` only).
+- **Styling:** Plain CSS using tokens and utility classes from `src/app.css`.
+- **Exact decimal math:** Zero IEEE-754 floats for money, quantities, PUs, or rates. Use `decimal.js` helpers in `src/lib/finance/decimal.ts`, store exact decimal strings (`TEXT`) in SQLite, and store all rates as decimal fractions (`7.5%` → `"0.075"`, `110% CDI` → `"1.10"`).
+- **Pure calculation engine:** Keep `src/lib/finance/` strictly pure TypeScript with zero database or Svelte runtime dependencies.
+
+## Verification
+Before finishing code changes, verify formatting, linting, tests, types, and production build:
+- Prettier (`./node_modules/.bin/prettier --write ...`)
+- ESLint (`./node_modules/.bin/eslint .`)
+- Vitest (`./node_modules/.bin/vitest run`)
+- Typecheck (`./node_modules/.bin/svelte-check --tsconfig ./tsconfig.json`)
+- Build (`./node_modules/.bin/vite build`)
