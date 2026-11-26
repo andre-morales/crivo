@@ -44,15 +44,21 @@ export interface SerializedEvaluatedLot {
 	brokerName: string | null;
 	quantity: string;
 	rateFormatted: string;
+	daysHeld: number;
+	irRateFormatted: string;
 	costBasisFormatted: string;
 	unitCostFormatted: string;
 	curveValueFormatted: string;
 	curveUnitPriceFormatted: string;
 	unrealizedGainCurveFormatted: string;
 	unrealizedGainCurveSign: number;
+	estimatedIrCurveFormatted: string;
+	netCurveValueFormatted: string;
 	marketValueFormatted: string | null;
 	marketDeltaFormatted: string | null;
 	marketDeltaSign: number | null;
+	estimatedIrMarketFormatted: string | null;
+	netMarketValueFormatted: string | null;
 }
 
 export interface SerializedPositionSummary {
@@ -70,23 +76,35 @@ export interface SerializedPositionSummary {
 	curveUnitPriceFormatted: string | null;
 	unrealizedGainCurveFormatted: string;
 	unrealizedGainCurveSign: number;
+	estimatedIrCurveFormatted: string;
+	netCurveValueFormatted: string;
 	totalReturnCurveFormatted: string;
 	totalReturnCurveSign: number;
 	totalReturnPercentCurveFormatted: string | null;
+	netTotalReturnCurveFormatted: string;
+	netTotalReturnCurveSign: number;
+	netTotalReturnPercentCurveFormatted: string | null;
 	isEstimated: boolean;
 	dataAvailableUntil: string | null;
 	market: {
 		date: string;
 		unitPriceFormatted: string;
 		totalValueFormatted: string;
+		estimatedIrFormatted: string;
+		netValueFormatted: string;
 		deltaVsCurveFormatted: string;
 		deltaVsCurveSign: number;
 		deltaPercentVsCurveFormatted: string | null;
+		netDeltaVsCurveFormatted: string;
+		netDeltaVsCurveSign: number;
 		unrealizedGainFormatted: string;
 		unrealizedGainSign: number;
 		totalReturnFormatted: string;
 		totalReturnSign: number;
 		totalReturnPercentFormatted: string | null;
+		netTotalReturnFormatted: string;
+		netTotalReturnSign: number;
+		netTotalReturnPercentFormatted: string | null;
 	} | null;
 	lots: SerializedEvaluatedLot[];
 }
@@ -104,10 +122,15 @@ export interface FixedIncomeAssetListItem {
 	openQuantity: string;
 	remainingCostBasisFormatted: string;
 	curveValueFormatted: string;
+	netCurveValueFormatted: string;
 	marketValueFormatted: string | null;
+	netMarketValueFormatted: string | null;
 	totalReturnCurveFormatted: string;
 	totalReturnCurveSign: number;
 	totalReturnPercentCurveFormatted: string | null;
+	netTotalReturnCurveFormatted: string;
+	netTotalReturnCurveSign: number;
+	netTotalReturnPercentCurveFormatted: string | null;
 	isEstimated: boolean;
 	evaluationError: string | null;
 }
@@ -238,10 +261,17 @@ function serializePositionSummary(
 		curveUnitPriceFormatted: pos.curveUnitPrice ? formatPU(pos.curveUnitPrice) : null,
 		unrealizedGainCurveFormatted: formatBRL(pos.unrealizedGainCurve),
 		unrealizedGainCurveSign: decimalSign(pos.unrealizedGainCurve),
+		estimatedIrCurveFormatted: formatBRL(pos.estimatedIrCurve),
+		netCurveValueFormatted: formatBRL(pos.netCurveValue),
 		totalReturnCurveFormatted: formatBRL(pos.totalReturnCurve),
 		totalReturnCurveSign: decimalSign(pos.totalReturnCurve),
 		totalReturnPercentCurveFormatted: pos.totalReturnPercentCurve
 			? formatPercent(pos.totalReturnPercentCurve)
+			: null,
+		netTotalReturnCurveFormatted: formatBRL(pos.netTotalReturnCurve),
+		netTotalReturnCurveSign: decimalSign(pos.netTotalReturnCurve),
+		netTotalReturnPercentCurveFormatted: pos.netTotalReturnPercentCurve
+			? formatPercent(pos.netTotalReturnPercentCurve)
 			: null,
 		isEstimated: pos.curve.isEstimated,
 		dataAvailableUntil: pos.curve.dataAvailableUntil,
@@ -250,17 +280,26 @@ function serializePositionSummary(
 					date: pos.market.date,
 					unitPriceFormatted: formatPU(pos.market.unitPrice),
 					totalValueFormatted: formatBRL(pos.market.totalValue),
+					estimatedIrFormatted: formatBRL(pos.market.estimatedIr),
+					netValueFormatted: formatBRL(pos.market.netValue),
 					deltaVsCurveFormatted: formatBRL(pos.market.deltaVsCurve),
 					deltaVsCurveSign: decimalSign(pos.market.deltaVsCurve),
 					deltaPercentVsCurveFormatted: pos.market.deltaPercentVsCurve
 						? formatPercent(pos.market.deltaPercentVsCurve)
 						: null,
+					netDeltaVsCurveFormatted: formatBRL(pos.market.netDeltaVsCurve),
+					netDeltaVsCurveSign: decimalSign(pos.market.netDeltaVsCurve),
 					unrealizedGainFormatted: formatBRL(pos.market.unrealizedGain),
 					unrealizedGainSign: decimalSign(pos.market.unrealizedGain),
 					totalReturnFormatted: formatBRL(pos.market.totalReturn),
 					totalReturnSign: decimalSign(pos.market.totalReturn),
 					totalReturnPercentFormatted: pos.market.totalReturnPercent
 						? formatPercent(pos.market.totalReturnPercent)
+						: null,
+					netTotalReturnFormatted: formatBRL(pos.market.netTotalReturn),
+					netTotalReturnSign: decimalSign(pos.market.netTotalReturn),
+					netTotalReturnPercentFormatted: pos.market.netTotalReturnPercent
+						? formatPercent(pos.market.netTotalReturnPercent)
 						: null
 				}
 			: null,
@@ -270,15 +309,21 @@ function serializePositionSummary(
 			brokerName: lot.brokerId ? (brokerNameById.get(lot.brokerId) ?? null) : null,
 			quantity: formatQuantity(lot.quantity.toFixed(6)),
 			rateFormatted: formatIndexerRate(indexer, lot.rate),
+			daysHeld: lot.daysHeld,
+			irRateFormatted: formatPercent(lot.irRate, 1),
 			costBasisFormatted: formatBRL(lot.costBasis),
 			unitCostFormatted: formatPU(lot.unitCost),
 			curveValueFormatted: formatBRL(lot.curveValue),
 			curveUnitPriceFormatted: formatPU(lot.curveUnitPrice),
 			unrealizedGainCurveFormatted: formatBRL(lot.unrealizedGainCurve),
 			unrealizedGainCurveSign: decimalSign(lot.unrealizedGainCurve),
+			estimatedIrCurveFormatted: formatBRL(lot.estimatedIrCurve),
+			netCurveValueFormatted: formatBRL(lot.netCurveValue),
 			marketValueFormatted: lot.marketValue ? formatBRL(lot.marketValue) : null,
 			marketDeltaFormatted: lot.marketDeltaVsCurve ? formatBRL(lot.marketDeltaVsCurve) : null,
-			marketDeltaSign: lot.marketDeltaVsCurve ? decimalSign(lot.marketDeltaVsCurve) : null
+			marketDeltaSign: lot.marketDeltaVsCurve ? decimalSign(lot.marketDeltaVsCurve) : null,
+			estimatedIrMarketFormatted: lot.estimatedIrMarket ? formatBRL(lot.estimatedIrMarket) : null,
+			netMarketValueFormatted: lot.netMarketValue ? formatBRL(lot.netMarketValue) : null
 		}))
 	};
 }
@@ -368,6 +413,7 @@ export function listFixedIncomeAssets(
 					anniversaryDay: annConfig.anniversaryDay,
 					useLotDateAnniversary: annConfig.useLotDateAnniversary
 				},
+				taxRegime: asset.taxRegime,
 				transactions: assetTxs,
 				marketValuations: assetVals,
 				asOfDate,
@@ -388,11 +434,18 @@ export function listFixedIncomeAssets(
 				openQuantity: formatQuantity(pos.ledger.openQuantity.toFixed(6)),
 				remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
 				curveValueFormatted: formatBRL(pos.curve.totalCurveValue),
+				netCurveValueFormatted: formatBRL(pos.netCurveValue),
 				marketValueFormatted: pos.market ? formatBRL(pos.market.totalValue) : null,
+				netMarketValueFormatted: pos.market ? formatBRL(pos.market.netValue) : null,
 				totalReturnCurveFormatted: formatBRL(pos.totalReturnCurve),
 				totalReturnCurveSign: decimalSign(pos.totalReturnCurve),
 				totalReturnPercentCurveFormatted: pos.totalReturnPercentCurve
 					? formatPercent(pos.totalReturnPercentCurve)
+					: null,
+				netTotalReturnCurveFormatted: formatBRL(pos.netTotalReturnCurve),
+				netTotalReturnCurveSign: decimalSign(pos.netTotalReturnCurve),
+				netTotalReturnPercentCurveFormatted: pos.netTotalReturnPercentCurve
+					? formatPercent(pos.netTotalReturnPercentCurve)
 					: null,
 				isEstimated: pos.curve.isEstimated,
 				evaluationError: null
@@ -411,10 +464,15 @@ export function listFixedIncomeAssets(
 				openQuantity: '0',
 				remainingCostBasisFormatted: '—',
 				curveValueFormatted: '—',
+				netCurveValueFormatted: '—',
 				marketValueFormatted: null,
+				netMarketValueFormatted: null,
 				totalReturnCurveFormatted: '—',
 				totalReturnCurveSign: 0,
 				totalReturnPercentCurveFormatted: null,
+				netTotalReturnCurveFormatted: '—',
+				netTotalReturnCurveSign: 0,
+				netTotalReturnPercentCurveFormatted: null,
 				isEstimated: false,
 				evaluationError: err instanceof Error ? err.message : 'Erro ao calcular posição.'
 			};
@@ -510,6 +568,7 @@ export function getFixedIncomeAssetDetail(
 				anniversaryDay: annConfig.anniversaryDay,
 				useLotDateAnniversary: annConfig.useLotDateAnniversary
 			},
+			taxRegime: row.asset.taxRegime,
 			transactions: assetTxs,
 			marketValuations: assetVals,
 			asOfDate,

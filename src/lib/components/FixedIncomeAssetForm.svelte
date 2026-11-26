@@ -59,11 +59,21 @@
 			? 'Taxa (% do CDI)'
 			: indexer === 'IPCA_PLUS'
 				? 'Spread real (% a.a.)'
-				: 'Taxa prefixada (% a.a.)'
+				: indexer === 'CDI_PLUS' || indexer === 'SELIC_PLUS'
+					? 'Spread (% a.a.)'
+					: 'Taxa prefixada (% a.a.)'
 	);
 
 	let ratePlaceholder = $derived(
-		indexer === 'CDI_PCT' ? 'Ex: 110' : indexer === 'IPCA_PLUS' ? 'Ex: 6,50' : 'Ex: 12,50'
+		indexer === 'CDI_PCT'
+			? 'Ex: 110'
+			: indexer === 'IPCA_PLUS'
+				? 'Ex: 6,50'
+				: indexer === 'CDI_PLUS'
+					? 'Ex: 2,00'
+					: indexer === 'SELIC_PLUS'
+						? 'Ex: 0,15'
+						: 'Ex: 12,50'
 	);
 
 	/**

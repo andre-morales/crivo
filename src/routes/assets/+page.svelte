@@ -64,8 +64,8 @@
 							<th>Tipo / Taxa</th>
 							<th>Vencimento</th>
 							<th class="num-right">Principal Restante</th>
-							<th class="num-right">Curva (Bruto)</th>
-							<th class="num-right">Mercado (Bruto)</th>
+							<th class="num-right">Curva (Bruto / Líq.)</th>
+							<th class="num-right">Mercado (Bruto / Líq.)</th>
 							<th class="num-right">Lucro Total (Curva)</th>
 						</tr>
 					</thead>
@@ -96,13 +96,15 @@
 								<td class="num num-right">{item.remainingCostBasisFormatted}</td>
 								<td class="num num-right">
 									<div>{item.curveValueFormatted}</div>
+									<div class="sub muted">Líq.: {item.netCurveValueFormatted}</div>
 									{#if item.isEstimated}
 										<span class="badge badge--warning">Estimado</span>
 									{/if}
 								</td>
 								<td class="num num-right">
 									{#if item.marketValueFormatted}
-										{item.marketValueFormatted}
+										<div>{item.marketValueFormatted}</div>
+										<div class="sub muted">Líq.: {item.netMarketValueFormatted}</div>
 									{:else}
 										<span class="muted">—</span>
 									{/if}
@@ -120,9 +122,12 @@
 											class:positive={item.totalReturnCurveSign > 0}
 											class:negative={item.totalReturnCurveSign < 0}
 										>
-											{item.totalReturnPercentCurveFormatted}
+											{item.totalReturnPercentCurveFormatted} bruto
 										</div>
 									{/if}
+									<div class="sub muted">
+										Líq.: {item.netTotalReturnCurveFormatted}
+									</div>
 								</td>
 							</tr>
 						{/each}

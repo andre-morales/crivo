@@ -70,4 +70,28 @@ describe('evaluateFixedIncomePosition', () => {
 		expect(pos.lots[0].marketDeltaVsCurve).toBeNull();
 		expect(pos.curveUnitPrice?.gt('1000')).toBe(true);
 	});
+
+	it('computes Líquido na Curva and Líquido a Mercado using regressive IR per lot', () => {
+		const txs: LedgerTransaction[] = [
+			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' }
+		];
+
+		// Held 150 days (<= 180 -> 22.5% IR), Market PU = 1100 (Market = 11,000, gain = 1,000 -> IR = 225, Net = 10,775)
+		const pos = evaluateFixedIncomePosition({
+			terms: { indexer: 'PRE', rate: '0.10' },
+			taxRegime: 'REGRESSIVE_RF',
+			transactions: txs,
+			marketValuations: [{ date: '2025-06-01', unitPrice: '1100' }],
+			asOfDate: '2025-06-01'
+		});
+
+		expect(pos.lots[0].daysHeld).toBe(150);
+		expect(pos.lots[0].irRate.toFixed(3)).toBe('0.225');
+		expect(pos.market?.estimatedIr.toFixed(2)).toBe('225.00');
+		expect(pos.market?.netValue.toFixed(2)).toBe('10775.00');
+		expect(pos.market?.netTotalReturn.toFixed(2)).toBe('775.00');
+		expect(pos.netCurveValue.toFixed(2)).toBe(
+			pos.curve.totalCurveValue.minus(pos.estimatedIrCurve).toFixed(2)
+		);
+	});
 });

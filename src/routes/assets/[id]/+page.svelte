@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
+	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
 	import {
 		RF_TYPE_LABELS,
@@ -149,11 +150,25 @@
 		<article class="card kpi">
 			<span class="kpi__label">
 				Marcação na Curva (Bruto)
+				<HelpTooltip label="Como é calculada a Marcação na Curva">
+					Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o valor
+					integral de cupons e amortizações na data do pagamento (método TIR/fluxo descontado).
+					<br /><br />
+					Em títulos com amortização, e que foram comprados no secundário, algumas
+					corretoras abatem o saldo proporcionalmente ou pelo % do PU Par, gerando pequenas
+					diferenças no cálculo.
+				</HelpTooltip>
 				{#if data.position.isEstimated}
 					<span class="badge badge--warning">Estimado</span>
 				{/if}
 			</span>
 			<strong class="kpi__value num">{data.position.curveValueFormatted}</strong>
+			<span class="kpi__sub">
+				<span class="muted">Líquido:</span>
+				<strong class="num">{data.position.netCurveValueFormatted}</strong>
+				<span class="muted">· IR est.:</span>
+				<span class="num">{data.position.estimatedIrCurveFormatted}</span>
+			</span>
 			<span class="kpi__sub">
 				{#if data.position.curveUnitPriceFormatted}
 					<span class="muted">PU:</span>
@@ -174,6 +189,12 @@
 			<span class="kpi__label">Marcação a Mercado (Bruto)</span>
 			{#if data.position.market}
 				<strong class="kpi__value num">{data.position.market.totalValueFormatted}</strong>
+				<span class="kpi__sub">
+					<span class="muted">Líquido:</span>
+					<strong class="num">{data.position.market.netValueFormatted}</strong>
+					<span class="muted">· IR est.:</span>
+					<span class="num">{data.position.market.estimatedIrFormatted}</span>
+				</span>
 				<span class="kpi__sub">
 					<span class="muted">PU ({isoToBrDate(data.position.market.date)}):</span>
 					<span class="num">{data.position.market.unitPriceFormatted}</span>
@@ -226,8 +247,20 @@
 					>
 						{data.position.totalReturnPercentCurveFormatted}
 					</span>
-					<span class="muted">sobre investido</span>
+					<span class="muted">bruto · Líq.:</span>
+				{:else}
+					<span class="muted">Líquido:</span>
 				{/if}
+				<span
+					class="num"
+					class:positive={data.position.netTotalReturnCurveSign > 0}
+					class:negative={data.position.netTotalReturnCurveSign < 0}
+				>
+					{data.position.netTotalReturnCurveFormatted}
+					{#if data.position.netTotalReturnPercentCurveFormatted}
+						({data.position.netTotalReturnPercentCurveFormatted})
+					{/if}
+				</span>
 			</span>
 			{#if data.position.market}
 				<span class="kpi__sub">
@@ -238,9 +271,14 @@
 						class:negative={data.position.market.totalReturnSign < 0}
 					>
 						{data.position.market.totalReturnFormatted}
-						{#if data.position.market.totalReturnPercentFormatted}
-							({data.position.market.totalReturnPercentFormatted})
-						{/if}
+					</span>
+					<span class="muted">· Líq.:</span>
+					<span
+						class="num"
+						class:positive={data.position.market.netTotalReturnSign > 0}
+						class:negative={data.position.market.netTotalReturnSign < 0}
+					>
+						{data.position.market.netTotalReturnFormatted}
 					</span>
 				</span>
 			{/if}
@@ -261,11 +299,12 @@
 							<th>Corretora</th>
 							<th class="num-right">Qtd</th>
 							<th>Taxa do Lote</th>
+							<th class="num-right">IR (Prazo)</th>
 							<th class="num-right">Custo Restante</th>
 							<th class="num-right">PU Custo</th>
-							<th class="num-right">Curva</th>
+							<th class="num-right">Curva (Bruto / Líq.)</th>
 							<th class="num-right">Em Aberto (Curva)</th>
-							<th class="num-right">Mercado</th>
+							<th class="num-right">Mercado (Bruto / Líq.)</th>
 							<th class="num-right">Δ Mercado</th>
 						</tr>
 					</thead>
@@ -276,9 +315,16 @@
 								<td class="muted">{lot.brokerName ?? '—'}</td>
 								<td class="num num-right">{lot.quantity}</td>
 								<td class="num">{lot.rateFormatted}</td>
+								<td class="num num-right">
+									<div>{lot.irRateFormatted}</div>
+									<div class="sub muted">{lot.daysHeld}d</div>
+								</td>
 								<td class="num num-right">{lot.costBasisFormatted}</td>
 								<td class="num num-right">{lot.unitCostFormatted}</td>
-								<td class="num num-right">{lot.curveValueFormatted}</td>
+								<td class="num num-right">
+									<div>{lot.curveValueFormatted}</div>
+									<div class="sub muted">Líq.: {lot.netCurveValueFormatted}</div>
+								</td>
 								<td
 									class="num num-right"
 									class:positive={lot.unrealizedGainCurveSign > 0}
@@ -286,7 +332,14 @@
 								>
 									{lot.unrealizedGainCurveFormatted}
 								</td>
-								<td class="num num-right">{lot.marketValueFormatted ?? '—'}</td>
+								<td class="num num-right">
+									{#if lot.marketValueFormatted}
+										<div>{lot.marketValueFormatted}</div>
+										<div class="sub muted">Líq.: {lot.netMarketValueFormatted}</div>
+									{:else}
+										—
+									{/if}
+								</td>
 								<td
 									class="num num-right"
 									class:positive={(lot.marketDeltaSign ?? 0) > 0}

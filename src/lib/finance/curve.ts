@@ -65,6 +65,7 @@ interface CurveContext {
 	anniversaryDay: number | null;
 	useLotDateAnniversary: boolean;
 	cdiSeries: PreparedSeries;
+	selicSeries: PreparedSeries;
 	ipcaSeries: PreparedSeries;
 	assumptions: ProjectionAssumptionsInput;
 	periodBusinessDaysCache: Map<string, number>;
@@ -88,17 +89,20 @@ export function calculateFixedIncomeCurve(
 		anniversaryDay: terms.anniversaryDay ?? null,
 		useLotDateAnniversary: terms.useLotDateAnniversary ?? false,
 		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
+		selicSeries: prepareSeries(indexRates?.dailyRates?.SELIC),
 		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
 		assumptions,
 		periodBusinessDaysCache: new Map<string, number>()
 	};
 
 	const dataAvailableUntil =
-		ctx.indexer === 'CDI_PCT'
+		ctx.indexer === 'CDI_PCT' || ctx.indexer === 'CDI_PLUS'
 			? ctx.cdiSeries.latestDate
-			: ctx.indexer === 'IPCA_PLUS'
-				? ctx.ipcaSeries.latestDate
-				: null;
+			: ctx.indexer === 'SELIC_PLUS'
+				? ctx.selicSeries.latestDate
+				: ctx.indexer === 'IPCA_PLUS'
+					? ctx.ipcaSeries.latestDate
+					: null;
 
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
 	const { eventsByDate, checkpoints } = buildTimelineCheckpoints(sorted, asOfDate);
@@ -155,8 +159,9 @@ function accrueSegment(
 		case 'IPCA_PLUS':
 			return accrueIpcaPlus(openLots, businessDays, ctx);
 		case 'CDI_PLUS':
+			return accrueIndexPlusSpread(openLots, businessDays, ctx.cdiSeries, ctx.assumptions.CDI);
 		case 'SELIC_PLUS':
-			throw new Error(`Indexer "${ctx.indexer}" is not implemented yet (planned for Phase 6)`);
+			return accrueIndexPlusSpread(openLots, businessDays, ctx.selicSeries, ctx.assumptions.SELIC);
 	}
 }
 
@@ -423,6 +428,41 @@ function accrueIpcaPlus(
 			openLots[i].curveValue = openLots[i].curveValue.times(
 				dailyInflationFactor.times(lotDailySpreadFactors[i])
 			);
+		}
+	}
+
+	return usedFallback;
+}
+
+/**
+ * Accrue CDI_PLUS or SELIC_PLUS lots across business days by compounding
+ * (1 + dailyIndex) * (1 + spread)^(1 / 252).
+ * Falls back to the latest known daily index rate or global assumption when data is missing.
+ */
+function accrueIndexPlusSpread(
+	openLots: CurveLotValuation[],
+	businessDays: readonly string[],
+	series: PreparedSeries,
+	assumptionAnnual?: DecimalInput
+): boolean {
+	let usedFallback = false;
+	const fallbackDaily =
+		assumptionAnnual !== undefined ? annualToDailyRate(d(assumptionAnnual)) : ZERO;
+	const dailySpreadExponent = ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR);
+	const lotDailySpreadFactors = openLots.map((lot) => ONE.plus(lot.rate).pow(dailySpreadExponent));
+
+	for (const dayIso of businessDays) {
+		let dailyIndex = series.rates.get(dayIso);
+		if (dailyIndex === undefined) {
+			usedFallback = true;
+			dailyIndex = findLatestRateOnOrBefore(series, dayIso) ?? fallbackDaily;
+		}
+
+		const indexFactor = ONE.plus(dailyIndex);
+		for (let i = 0; i < openLots.length; i++) {
+			openLots[i].curveValue = openLots[i].curveValue
+				.times(indexFactor)
+				.times(lotDailySpreadFactors[i]);
 		}
 	}
 

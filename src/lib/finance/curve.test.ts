@@ -297,4 +297,55 @@ describe('calculateFixedIncomeCurve', () => {
 		expect(res.lots[0].quantity.toFixed()).toBe('6');
 		expect(res.totalCurveValue.toFixed(10)).toBe(expected.toFixed(10));
 	});
+
+	it('accrues CDI_PLUS by (1 + daily_cdi) * (1 + spread)^(1/252) with fallback', () => {
+		// Business days in (2025-01-02, 2025-01-07]: Fri Jan 3, Mon Jan 6, Tue Jan 7 (3 business days)
+		const cdiRates = new Map<string, string>([
+			['2025-01-03', '0.0005'],
+			['2025-01-06', '0.0005']
+		]);
+
+		const res = calculateFixedIncomeCurve({
+			terms: { indexer: 'CDI_PLUS', rate: '0.02' },
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '1', grossAmount: '10000' }
+			],
+			asOfDate: '2025-01-07',
+			indexRates: { dailyRates: { CDI: cdiRates } }
+		});
+
+		const spreadDaily = d('1.02').pow(d('1').div(252));
+		const expected = d('10000')
+			.times(d('1.0005').times(spreadDaily))
+			.times(d('1.0005').times(spreadDaily))
+			.times(d('1.0005').times(spreadDaily));
+
+		expect(res.isEstimated).toBe(true);
+		expect(res.dataAvailableUntil).toBe('2025-01-06');
+		expect(res.totalCurveValue.toFixed(8)).toBe(expected.toFixed(8));
+	});
+
+	it('accrues SELIC_PLUS by (1 + daily_selic) * (1 + spread)^(1/252) and tracks SELIC availability', () => {
+		const selicRates = new Map<string, string>([
+			['2025-01-03', '0.00045'],
+			['2025-01-06', '0.00045'],
+			['2025-01-07', '0.00045']
+		]);
+
+		const res = calculateFixedIncomeCurve({
+			terms: { indexer: 'SELIC_PLUS', rate: '0.0015' },
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '1', grossAmount: '5000' }
+			],
+			asOfDate: '2025-01-07',
+			indexRates: { dailyRates: { SELIC: selicRates } }
+		});
+
+		const spreadDaily = d('1.0015').pow(d('1').div(252));
+		const expected = d('5000').times(d('1.00045').times(spreadDaily).pow(3));
+
+		expect(res.isEstimated).toBe(false);
+		expect(res.dataAvailableUntil).toBe('2025-01-07');
+		expect(res.totalCurveValue.toFixed(8)).toBe(expected.toFixed(8));
+	});
 });

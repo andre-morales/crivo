@@ -3,6 +3,7 @@ import {
 	addCalendarDays,
 	addMonths,
 	brDateToIso,
+	calendarDaysBetween,
 	formatIsoDate,
 	getTodayIsoDate,
 	isoToBrDate,
@@ -40,6 +41,8 @@ describe('ISO & Brazilian date utilities', () => {
 		expect(addCalendarDays('2024-02-28', 1)).toBe('2024-02-29');
 		expect(addMonths(2025, 1, -1)).toEqual({ year: 2024, month: 12 });
 		expect(addMonths(2025, 12, 2)).toEqual({ year: 2026, month: 2 });
+		expect(calendarDaysBetween('2025-01-01', '2025-07-01')).toBe(181);
+		expect(calendarDaysBetween('2024-02-28', '2024-03-01')).toBe(2);
 	});
 
 	it('returns local today date as YYYY-MM-DD', () => {

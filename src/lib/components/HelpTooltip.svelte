@@ -58,6 +58,8 @@
 		font-size: 0.78rem;
 		font-weight: 400;
 		line-height: 1.4;
+		text-transform: none;
+		letter-spacing: normal;
 		white-space: normal;
 		box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18);
 		opacity: 0;

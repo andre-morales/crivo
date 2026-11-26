@@ -43,6 +43,14 @@ export function addCalendarDays(iso: string, days: number): string {
 }
 
 /**
+ * Count signed calendar days between two ISO date strings (endIso - startIso).
+ */
+export function calendarDaysBetween(startIso: string, endIso: string): number {
+	const msPerDay = 86_400_000;
+	return Math.round((isoToUtcDate(endIso).getTime() - isoToUtcDate(startIso).getTime()) / msPerDay);
+}
+
+/**
  * Shift (year, month) by a signed month delta and return normalized { year, month }.
  */
 export function addMonths(

@@ -2,7 +2,13 @@ import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/server/db
 import { parseIsoDate } from '#lib/utils/date';
 import { formatPercent, type DecimalInput } from './decimal';
 
-export const SUPPORTED_CURVE_INDEXERS = ['PRE', 'CDI_PCT', 'IPCA_PLUS'] as const;
+export const SUPPORTED_CURVE_INDEXERS = [
+	'PRE',
+	'CDI_PCT',
+	'CDI_PLUS',
+	'SELIC_PLUS',
+	'IPCA_PLUS'
+] as const;
 export type SupportedCurveIndexer = (typeof SUPPORTED_CURVE_INDEXERS)[number];
 
 export const RF_TRANSACTION_TYPES = ['BUY', 'COUPON', 'AMORTIZATION', 'SELL', 'MATURITY'] as const;

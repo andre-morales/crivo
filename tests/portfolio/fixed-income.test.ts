@@ -276,4 +276,67 @@ describe('Fixed income vertical slice integration', () => {
 		expect(afterEdit!.terms.effectiveAnniversaryLabel).toBe('dia 12 (auto — compra)');
 		expect(afterEdit!.transactions.find((t) => t.id === buyTxId)?.notes).toBe('Valor ajustado');
 	});
+
+	it('evaluates CDI_PLUS with REGRESSIVE_RF and serializes Bruto vs. Líquido metrics', () => {
+		conn.db
+			.insert(indexRates)
+			.values([
+				{
+					indexName: 'CDI',
+					date: '2025-01-03',
+					value: '0.0005',
+					periodType: 'DAILY',
+					source: 'BCB_SGS'
+				}
+			])
+			.run();
+
+		const created = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CDB Banco Inter CDI+2%',
+				rfType: 'CDB',
+				taxRegime: 'REGRESSIVE_RF',
+				indexer: 'CDI_PLUS',
+				ratePercent: '2,00'
+			})
+		);
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+
+		const buyRes = createRfTransactionFromForm(
+			conn.db,
+			created.data.id,
+			makeFormData({
+				type: 'BUY',
+				date: '2025-01-02',
+				quantity: '10',
+				grossAmount: '10000'
+			})
+		);
+		expect(buyRes.ok).toBe(true);
+
+		const valRes = createMarketValuationFromForm(
+			conn.db,
+			created.data.id,
+			makeFormData({
+				date: '2025-06-01',
+				unitPrice: '1100'
+			})
+		);
+		expect(valRes.ok).toBe(true);
+
+		const detail = getFixedIncomeAssetDetail(conn.db, created.data.id, '2025-06-01');
+		expect(detail?.position).not.toBeNull();
+		// 150 days -> 22.5% IR; Market = 11,000, IR = 225, Net = 10,775
+		expect(detail!.position!.lots[0].irRateFormatted).toContain('22,5%');
+		expect(detail!.position!.market!.estimatedIrFormatted).toContain('225,00');
+		expect(detail!.position!.market!.netValueFormatted).toContain('10.775,00');
+		expect(detail!.position!.netCurveValueFormatted).not.toBe(
+			detail!.position!.curveValueFormatted
+		);
+
+		const list = listFixedIncomeAssets(conn.db, '2025-06-01');
+		expect(list[0].netMarketValueFormatted).toContain('10.775,00');
+	});
 });
