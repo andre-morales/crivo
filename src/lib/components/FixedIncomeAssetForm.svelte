@@ -6,8 +6,6 @@
 		defaultIndexLagForIndexer,
 		defaultTaxRegimeForRfType,
 		INDEXER_LABELS,
-		IPCA_ANNIVERSARY_HELP,
-		IPCA_LAG_HELP,
 		RF_TYPE_LABELS,
 		RF_TYPE_OPTIONS,
 		SUPPORTED_CURVE_INDEXERS,
@@ -200,7 +198,13 @@
 			<label class="field">
 				<span>
 					Dia de aniversário (1–31)
-					<HelpTooltip text={IPCA_ANNIVERSARY_HELP} label="Como funciona o dia de aniversário" />
+					<HelpTooltip label="Como funciona o dia de aniversário">
+						Dia do mês em que o ciclo do IPCA vira. O IPCA mensal é calculado pro-rata nos dias
+						úteis entre (aniversário M, aniversário M+1].<br />
+						Tesouro/CRA/CRI/Debêntures: Sempre dia 15.<br/>
+						CDBs: Dia da compra.<br />
+						Deixe vazio para usar mês-calendário.
+					</HelpTooltip>
 				</span>
 				<input
 					class="input num"
@@ -216,7 +220,12 @@
 			<label class="field">
 				<span>
 					Defasagem IPCA (meses)
-					<HelpTooltip text={IPCA_LAG_HELP} label="Como funciona a defasagem de IPCA" />
+					<HelpTooltip label="Como funciona a defasagem de IPCA">
+						Quantos meses voltar ao consultar o IPCA do período.<br /><br />
+						Tesouro: Sempre 0.<br />
+						CDB/LCx: 0 ou 1.<br />
+						CRx/Debênture: Geralmente 0, mas pode ser 1 ou 2 (vide contrato).
+					</HelpTooltip>
 				</span>
 				<input
 					class="input num"

@@ -63,12 +63,6 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
 	COME_COTAS: 'Come-Cotas'
 };
 
-export const IPCA_ANNIVERSARY_HELP =
-	'Dia do mês em que vira o ciclo do IPCA. O IPCA mensal é apropriado pro-rata nos dias úteis entre (aniversário M, aniversário M+1]. Padrão: dia 15 para Tesouro IPCA+/CRA/CRI/Debêntures; dia da compra para CDBs IPCA+. Deixe vazio para usar mês-calendário.';
-
-export const IPCA_LAG_HELP =
-	'Quantos meses voltar ao consultar o IPCA do período. Com dia de aniversário preenchido, o padrão é 0 (período iniciado no mês M usa o IPCA de M). Sem aniversário (mês-calendário), o padrão é 1. Alguns CRIs/CRAs têm defasagem contratual de 1 ou 2 meses.';
-
 const EXEMPT_RF_TYPES = new Set<RfType>(['LCI', 'LCA', 'CRI', 'CRA', 'DEBENTURE_INCENTIVADA']);
 const DAY_15_ANNIVERSARY_RF_TYPES = new Set<RfType>([
 	'TESOURO',
