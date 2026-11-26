@@ -7,15 +7,11 @@ import {
 	type IndexRateLookup,
 	type ProjectionAssumptionsInput
 } from './curve';
-import { d, type DecimalInput, ZERO } from './decimal';
-import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from './ledger';
-import { estimatePositionTax, type PositionTaxSummary } from './tax';
-import { buildLedgerCashFlows, calculateXirr } from './xirr';
-
-export interface MarketValuationSnapshot {
-	date: string; // YYYY-MM-DD
-	unitPrice: DecimalInput;
-}
+import { d, ZERO } from '../decimal';
+import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from '../ledger';
+import { estimatePositionTax, type PositionTaxSummary } from '../tax';
+import { findLatestValuationOnOrBefore, type MarketValuationSnapshot } from '../valuation';
+import { buildLedgerCashFlows, calculateXirr } from '../xirr';
 
 export interface EvaluatedLot {
 	txId: number;
@@ -219,24 +215,6 @@ function computePositionReturns(
 			? netTotalReturn.div(ledger.totalInvested)
 			: null
 	};
-}
-
-/**
- * Find the most recent market valuation on or before asOfDate.
- * If multiple snapshots share the same latest date, the last one wins.
- */
-function findLatestValuationOnOrBefore(
-	valuations: readonly MarketValuationSnapshot[],
-	asOfDate: string
-): MarketValuationSnapshot | null {
-	let latest: MarketValuationSnapshot | null = null;
-	for (const val of valuations) {
-		if (val.date > asOfDate) continue;
-		if (!latest || val.date >= latest.date) {
-			latest = val;
-		}
-	}
-	return latest;
 }
 
 /**

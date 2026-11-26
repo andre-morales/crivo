@@ -3,8 +3,8 @@ import type { Indexer, IndexName, TaxRegime } from '#lib/server/db/schema';
 import { calendarDaysBetween } from '#lib/utils/date';
 import { countBusinessDays } from './calendar';
 import type { ProjectionAssumptionsInput } from './curve';
-import { d, type DecimalInput, dOrZero, ONE, sum, ZERO } from './decimal';
-import { estimatePositionTax } from './tax';
+import { d, type DecimalInput, dOrZero, ONE, sum, ZERO } from '../decimal';
+import { estimatePositionTax } from '../tax';
 
 const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 

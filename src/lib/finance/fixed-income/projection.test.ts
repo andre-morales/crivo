@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { listBusinessDays } from './calendar';
-import { d } from './decimal';
+import { d } from '../decimal';
 import { projectFixedIncomePosition } from './projection';
 
 describe('projectFixedIncomePosition', () => {

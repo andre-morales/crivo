@@ -5,14 +5,13 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { formatBRL, formatPercent, formatPU } from '#lib/finance/decimal';
 import { formatIndexerRate, resolveAnniversaryConfig } from '#lib/finance/labels';
-import { evaluateFixedIncomePosition } from '#lib/finance/position';
+import { evaluateFixedIncomePosition } from '#lib/finance/fixed-income/position';
+import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
+import type { PriceSource } from '#lib/finance/valuation';
 import {
-	evaluateFundPosition,
 	evaluateVariableIncomePosition,
-	type FundPositionSummary,
-	type PriceSource,
 	type VariableIncomePositionSummary
-} from '#lib/finance/variable-position';
+} from '#lib/finance/variable-income/position';
 import type { CrivoDb } from '#lib/server/db';
 import {
 	type AssetClass,

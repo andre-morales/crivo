@@ -22,11 +22,9 @@ import {
 	type ConsolidatedPortfolioSummary,
 	type PortfolioAssetSnapshot
 } from '#lib/finance/portfolio';
-import { evaluateFixedIncomePosition } from '#lib/finance/position';
-import {
-	evaluateFundPosition,
-	evaluateVariableIncomePosition
-} from '#lib/finance/variable-position';
+import { evaluateFixedIncomePosition } from '#lib/finance/fixed-income/position';
+import { evaluateFundPosition } from '#lib/finance/funds/position';
+import { evaluateVariableIncomePosition } from '#lib/finance/variable-income/position';
 import type { CrivoDb } from '#lib/server/db';
 import {
 	type AssetClass,

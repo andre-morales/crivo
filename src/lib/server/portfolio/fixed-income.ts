@@ -1,6 +1,6 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
-import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/curve';
+import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/fixed-income/curve';
 import { d, formatBRL, formatPercent, formatPU, HUNDRED, ZERO } from '#lib/finance/decimal';
 import {
 	formatIndexerRate,
@@ -10,11 +10,11 @@ import {
 import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
-} from '#lib/finance/position';
+} from '#lib/finance/fixed-income/position';
 import {
 	type FixedIncomeProjectionResult,
 	projectFixedIncomePosition
-} from '#lib/finance/projection';
+} from '#lib/finance/fixed-income/projection';
 import type { CrivoDb } from '#lib/server/db';
 import {
 	type AssetClass,
