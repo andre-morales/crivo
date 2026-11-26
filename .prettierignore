@@ -1,0 +1,9 @@
+node_modules/
+.svelte-kit/
+build/
+dist/
+drizzle/
+pnpm-lock.yaml
+*.db
+*.db-wal
+*.db-shm

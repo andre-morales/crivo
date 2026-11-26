@@ -11,7 +11,7 @@ A local-first, single-user Brazilian portfolio tracker built with a lean stack a
   - `AMORTIZATION` reduces remaining principal/cost basis and records returned cash — never misreported as a price drop.
   - `COUPON` records realized cash flow and deducts accrued interest from the curve balance.
   - Side-by-side **Marcação na Curva** (ANBIMA 252 business days, supporting inflation index lag) and **Marcação a Mercado** (user-entered market PU).
-  - Forward projections to maturity using editable macro assumptions (IPCA, CDI, SELIC). *(IGP-M is intentionally out of scope for now.)*
+  - Forward projections to maturity using editable macro assumptions (IPCA, CDI, SELIC). _(IGP-M is intentionally out of scope for now.)_
 - **Tax-accurate cost basis:** Respects Receita Federal accounting rules by asset class — **LOT FIFO** for Renda Fixa & Fundos, and **Preço Médio Ponderado** (weighted average cost across all brokers) for Ações, FIIs, and ETFs.
 - **Exact decimal math:** Zero IEEE-754 floating-point arithmetic in financial calculations. Floats are only used at the display/formatting boundary.
 - **Offline-resilient:** SQLite is the source of truth. Free BCB SGS index data is synced on demand in safe chunks and cached locally; if offline or stale, calculations gracefully fall back to the last known rate or user assumptions with a visible warning.
@@ -21,14 +21,14 @@ A local-first, single-user Brazilian portfolio tracker built with a lean stack a
 
 ## 2. Tech Stack
 
-| Layer | Choice | Notes |
-| --- | --- | --- |
-| Framework | **Svelte 5** (pure runes) + **SvelteKit v2** | Node adapter (`adapter-node`) for local server execution |
-| Styling | **Plain CSS** | CSS custom properties (tokens), scoped component styles |
-| Database | **SQLite** (`better-sqlite3`) + **Drizzle ORM** | Single local `.db` file, migrations via `drizzle-kit` |
-| Math | **`decimal.js`** | Exact arbitrary-precision math for money, PUs, quotas, and rates |
-| Testing | **Vitest** | Heavy unit coverage for the pure financial calculation engine |
-| Tooling | **pnpm** + **git** + **TypeScript** | Strict TS throughout |
+| Layer     | Choice                                          | Notes                                                            |
+| --------- | ----------------------------------------------- | ---------------------------------------------------------------- |
+| Framework | **Svelte 5** (pure runes) + **SvelteKit v2**    | Node adapter (`adapter-node`) for local server execution         |
+| Styling   | **Plain CSS**                                   | CSS custom properties (tokens), scoped component styles          |
+| Database  | **SQLite** (`better-sqlite3`) + **Drizzle ORM** | Single local `.db` file, migrations via `drizzle-kit`            |
+| Math      | **`decimal.js`**                                | Exact arbitrary-precision math for money, PUs, quotas, and rates |
+| Testing   | **Vitest**                                      | Heavy unit coverage for the pure financial calculation engine    |
+| Tooling   | **pnpm** + **git** + **TypeScript**             | Strict TS throughout                                             |
 
 ---
 
@@ -46,14 +46,18 @@ A local-first, single-user Brazilian portfolio tracker built with a lean stack a
 ## 4. Data Model (SQLite + Drizzle)
 
 ### 4.1 `brokers` (Corretoras)
+
 Tracks where each purchase/lot is custodied (metadata for organization; no heavy per-broker analytics required in v1).
+
 - `id` (PK)
 - `name` (TEXT, unique — e.g., `"BTG Pactual"`, `"XP"`, `"NuInvest"`)
 - `notes` (TEXT, nullable)
 - `created_at` (TEXT, ISO timestamp)
 
 ### 4.2 `assets` (Ativos)
+
 Represents the security itself, independent of how many times or at which broker you bought it.
+
 - `id` (PK)
 - `name` (TEXT — e.g., `"CRA JBS 2030"`, `"Tesouro IPCA+ 2035"`, `"HGLG11"`)
 - `ticker` (TEXT, nullable — e.g., `"HGLG11"`, `"ITUB4"`, CETIP code `"CRA02300..."`)
@@ -65,17 +69,21 @@ Represents the security itself, independent of how many times or at which broker
 - `created_at` (TEXT)
 
 ### 4.3 `fixed_income_terms` (1:1 optional extension for `RENDA_FIXA` assets)
+
 Holds the default contract terms for a Renda Fixa security.
+
 - `asset_id` (PK, FK → `assets.id`)
-- `indexer` (TEXT enum: `PRE` | `CDI_PCT` | `CDI_PLUS` | `IPCA_PLUS` | `SELIC_PLUS`) — *IGP-M intentionally omitted for now*
+- `indexer` (TEXT enum: `PRE` | `CDI_PCT` | `CDI_PLUS` | `IPCA_PLUS` | `SELIC_PLUS`) — _IGP-M intentionally omitted for now_
 - `rate` (TEXT decimal — default annual spread or % of CDI, e.g. `"0.075"` or `"1.10"`)
-- `index_lag_months` (INTEGER, default `1` for inflation-linked titles, `0` otherwise — models the 1–2 month *defasagem* of IPCA titles and handles IBGE publication delay)
+- `index_lag_months` (INTEGER, default `1` for inflation-linked titles, `0` otherwise — models the 1–2 month _defasagem_ of IPCA titles and handles IBGE publication delay)
 - `anniversary_day` (INTEGER, nullable, 1–31 — optional schema field reserved for future exact anniversary-date accrual, e.g., day 15 for NTN-B)
 - `issue_date` (TEXT `YYYY-MM-DD`, nullable)
 - `maturity_date` (TEXT `YYYY-MM-DD`, nullable)
 
 ### 4.4 `transactions` (Ledger)
+
 Immutable log of all portfolio events. Multiple `BUY` entries for the same asset create distinct **lots** (preserving purchase date for IR brackets, broker, and per-lot contracted rate).
+
 - `id` (PK)
 - `asset_id` (FK → `assets.id`)
 - `broker_id` (FK → `brokers.id`, nullable)
@@ -92,7 +100,9 @@ Immutable log of all portfolio events. Multiple `BUY` entries for the same asset
 - `created_at` (TEXT)
 
 ### 4.5 `market_valuations` (Marcações a Mercado / Cotações)
+
 Historical snapshots of market price/PU for any asset.
+
 - `id` (PK)
 - `asset_id` (FK → `assets.id`)
 - `date` (TEXT `YYYY-MM-DD`)
@@ -102,7 +112,9 @@ Historical snapshots of market price/PU for any asset.
 - `created_at` (TEXT)
 
 ### 4.6 `index_rates` (Séries Históricas BCB / Manual)
+
 Cached historical rates for curve accrual.
+
 - `id` (PK)
 - `index_name` (TEXT enum: `CDI` | `SELIC` | `IPCA`)
 - `date` (TEXT `YYYY-MM-DD`)
@@ -110,10 +122,12 @@ Cached historical rates for curve accrual.
 - `period_type` (TEXT enum: `DAILY` | `MONTHLY`)
 - `source` (TEXT enum: `BCB_SGS` | `MANUAL`)
 - `fetched_at` (TEXT)
-- *Unique index on `(index_name, date)`*
+- _Unique index on `(index_name, date)`_
 
 ### 4.7 `projection_assumptions` (Premissas Globais)
+
 Simple editable forward rates for projections and offline fallback.
+
 - `index_name` (PK: `CDI` | `SELIC` | `IPCA`)
 - `annual_rate` (TEXT decimal — e.g., `"0.045"` for 4.5% a.a. IPCA, `"0.115"` for 11.5% a.a. CDI)
 - `updated_at` (TEXT)
@@ -125,12 +139,14 @@ Simple editable forward rates for projections and offline fallback.
 All calculation logic lives in a **pure TypeScript module (`src/lib/finance/`)** with zero database or Svelte dependencies, making every edge case directly testable in Vitest.
 
 ### 5.1 ANBIMA Business Day Calendar (252 dias úteis)
+
 - Computes Brazilian national holidays algorithmically for any year:
   - Fixed: Confraternização Universal (01/01), Tiradentes (21/04), Dia do Trabalho (01/05), Independência (07/09), Nossa Sra. Aparecida (12/10), Finados (02/11), Proclamação da República (15/11), Consciência Negra (20/11, national from 2024+), Natal (25/12).
   - Movable (derived from Easter): Segunda e Terça de Carnaval, Sexta-feira Santa, Corpus Christi.
 - Exposes `isBusinessDay(date)`, `countBusinessDays(start, end)`, and `businessDaysInMonth(year, month)`.
 
 ### 5.2 Ledger Replay & Cost Basis Accounting
+
 Replays `transactions` chronologically per asset, dispatching accounting rules by asset class:
 
 - **`LOT_FIFO` (`RENDA_FIXA`, `FUNDO`):**
@@ -141,7 +157,7 @@ Replays `transactions` chronologically per asset, dispatching accounting rules b
   - `COUPON`: Records realized income (`gross_amount`, `tax_amount`, net cash received).
 
 - **`WEIGHTED_AVERAGE` (`ACAO`, `FII`, `ETF` — Receita Federal IRPF):**
-  - Pools all brokers for the same asset into a single weighted average cost (*preço médio ponderado*).
+  - Pools all brokers for the same asset into a single weighted average cost (_preço médio ponderado_).
   - `BUY`: Adds `gross_amount + fee_amount` to total cost basis and updates average cost.
   - `SELL`: Reduces quantity while keeping average cost per unit unchanged; realized gain = `gross_amount - fee_amount - (soldQty * avgCost)`.
   - `AMORTIZATION` (e.g., FII): Reduces total cost basis (and average cost per unit) by the amortized amount (floored at 0).
@@ -149,7 +165,9 @@ Replays `transactions` chronologically per asset, dispatching accounting rules b
   - `SPLIT`: Multiplies quantity by `split_ratio` and divides average cost by `split_ratio` (total cost basis unchanged).
 
 ### 5.3 Marcação na Curva (Curve Valuation)
+
 For each open Renda Fixa lot, accrues value across ANBIMA business days from `lot.date` to `asOfDate`:
+
 - **`PRE`**: `balance * (1 + rate)^(du / 252)`
 - **`CDI_PCT`**: compounds daily by `(1 + daily_cdi * pct)`
 - **`CDI_PLUS` / `SELIC_PLUS`**: compounds daily by `(1 + daily_index) * (1 + spread)^(1 / 252)`
@@ -158,25 +176,28 @@ For each open Renda Fixa lot, accrues value across ANBIMA business days from `lo
 - **Stale / Offline Fallback:** If `index_rates` does not extend to `asOfDate`, the engine uses the last available rate (or `projection_assumptions`) for the missing tail and returns `{ isEstimated: true, dataAvailableUntil }`.
 
 ### 5.4 Marcação a Mercado (Market Valuation)
+
 - Uses the most recent `market_valuations` snapshot on or before `asOfDate`:
   - `marketValue = openQuantity * latestMarketUnitPrice`
 - For Renda Fixa, displays **Curva vs. Mercado** side-by-side (including the mark-to-market delta / ágio-deságio).
 
 ### 5.5 Tax Estimation (Bruto vs. Líquido)
+
 - **`EXEMPT`** (CRI, CRA, LCI, LCA, Debênture Incentivada): `0%` IR.
 - **`REGRESSIVE_RF` / `FUND_LONG` / `FUND_SHORT`** (CDB, Tesouro/NTNs, Debênture comum, Fundos): Applied per open lot based on calendar days held (`asOfDate - lot.date`):
   - `<= 180 days`: `22.5%`
   - `181 – 360 days`: `20.0%`
   - `361 – 720 days`: `17.5%` (`20.0%` floor for `FUND_SHORT`)
   - `> 720 days`: `15.0%` (`20.0%` floor for `FUND_SHORT`)
-  - *(Note: Regressive `< 30 days` IOF is intentionally out of scope for now.)*
+  - _(Note: Regressive `< 30 days` IOF is intentionally out of scope for now.)_
 - **Formula per lot:**
   - `taxableGain = max(0, currentValue + lot.taxAlreadyPaid - remainingCostBasis)`
   - `estimatedIr = max(0, taxableGain * irRate - lot.taxAlreadyPaid)`
-  - For regular Renda Fixa (`taxAlreadyPaid = 0`), this reduces to `max(0, currentValue - remainingCostBasis) * irRate`. For Fundos with `COME_COTAS`, it avoids double-taxing already-paid come-cotas *and* still computes the exact regressive bracket differential (e.g., 22.5% vs. 15%) if redeemed early.
+  - For regular Renda Fixa (`taxAlreadyPaid = 0`), this reduces to `max(0, currentValue - remainingCostBasis) * irRate`. For Fundos with `COME_COTAS`, it avoids double-taxing already-paid come-cotas _and_ still computes the exact regressive bracket differential (e.g., 22.5% vs. 15%) if redeemed early.
 - Yields both **Líquido na Curva** and **Líquido a Mercado**.
 
 ### 5.6 Projections & Return Metrics
+
 - **Projection to Maturity:** Projects current curve balance forward from today to `maturity_date` (or a user-selected target date) using `projection_assumptions` and ANBIMA business days, showing both projected gross and net values.
 - **Key Metrics (per asset & consolidated portfolio):**
   - **Total Investido** (initial capital & remaining principal after amortizations)
@@ -192,15 +213,16 @@ For each open Renda Fixa lot, accrues value across ANBIMA business days from `lo
 
 Free, unauthenticated JSON API from Banco Central do Brasil (`api.bcb.gov.br/dados/serie/bcdata.sgs.{code}/dados?formato=json&dataInicial=DD/MM/YYYY&dataFinal=DD/MM/YYYY`):
 
-| Index | BCB SGS Series | Frequency | Raw BCB Unit | Normalized Stored Unit |
-| --- | --- | --- | --- | --- |
-| **CDI** | `12` | Daily | `%` per day (e.g. `"0.043739"`) | Decimal fraction (`value / 100`) |
-| **SELIC** | `11` | Daily | `%` per day | Decimal fraction (`value / 100`) |
-| **IPCA** | `433` | Monthly | `%` per month (e.g. `"0.56"`) | Decimal fraction (`value / 100`) |
+| Index     | BCB SGS Series | Frequency | Raw BCB Unit                    | Normalized Stored Unit           |
+| --------- | -------------- | --------- | ------------------------------- | -------------------------------- |
+| **CDI**   | `12`           | Daily     | `%` per day (e.g. `"0.043739"`) | Decimal fraction (`value / 100`) |
+| **SELIC** | `11`           | Daily     | `%` per day                     | Decimal fraction (`value / 100`) |
+| **IPCA**  | `433`          | Monthly   | `%` per month (e.g. `"0.56"`)   | Decimal fraction (`value / 100`) |
 
-*(Note: IGP-M is not planned for now.)*
+_(Note: IGP-M is not planned for now.)_
 
 **Implementation requirements (handling BCB quirks):**
+
 - **Chunked queries:** Always pass explicit `dataInicial` / `dataFinal` in `DD/MM/YYYY` format and split ranges into **2-year windows** to avoid BCB timeouts and 10-year window rejections on daily series.
 - **Normalization on ingest:** Parse `DD/MM/YYYY` → `YYYY-MM-DD` and divide `valor` by `100` using `Decimal` before inserting into `index_rates`.
 - **Delta sync & offline resilience:** Triggered manually via UI ("Sincronizar Índices BCB") or `POST /api/sync/bcb`. Fetches only from the last stored date (or earliest transaction date if empty). Network errors are caught cleanly without blocking app usage.
@@ -267,7 +289,7 @@ crivo/
 5. **Phase 5 — Renda Fixa CRUD & Asset Detail UI (First Vertical Slice)**
    - Build forms/pages to create Renda Fixa Assets, log Ledger transactions, and record Market Valuations.
    - Build the **Asset Detail page** showing **Curva vs. Mercado**, open lots, cash flows received, and amortization-safe returns.
-   - *Validation milestone:* Enter real CRAs/NTNs/CDBs and cross-check numbers against broker statements before expanding scope.
+   - _Validation milestone:_ Enter real CRAs/NTNs/CDBs and cross-check numbers against broker statements before expanding scope.
 6. **Phase 6 — Remaining Indexers & Regressive IR (Bruto vs. Líquido)**
    - Add `CDI_PLUS` and `SELIC_PLUS` to the curve engine with unit tests.
    - Implement `tax.ts` (regressive IR per lot for `REGRESSIVE_RF`, `0%` for `EXEMPT`) and display **Bruto vs. Líquido** across the Asset Detail page.
@@ -283,4 +305,4 @@ crivo/
 10. **Phase 10 — Batch Valuations & Polish**
     - Build `/valuations` for fast batch updating of Market PUs / prices across all open positions.
     - Polish stale-data warnings, empty states, form validation, and UX rough edges.
-    - *(Post-v1 backlog: bank statement / nota de corretagem parsers, CSV import/export, Tesouro Direto PU sync, predictive payment schedules.)*
+    - _(Post-v1 backlog: bank statement / nota de corretagem parsers, CSV import/export, Tesouro Direto PU sync, predictive payment schedules.)_

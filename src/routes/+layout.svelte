@@ -28,11 +28,7 @@
 
 			<nav class="nav" aria-label="Navegação principal">
 				{#each navItems as item (item.href)}
-					<a
-						href={item.href}
-						class="nav__link"
-						class:nav__link--active={isActive(item.href)}
-					>
+					<a href={item.href} class="nav__link" class:nav__link--active={isActive(item.href)}>
 						{item.label}
 					</a>
 				{/each}
@@ -93,7 +89,9 @@
 		font-size: 0.9rem;
 		font-weight: 500;
 		color: var(--text-muted);
-		transition: background-color 0.12s ease, color 0.12s ease;
+		transition:
+			background-color 0.12s ease,
+			color 0.12s ease;
 	}
 
 	.nav__link:hover {

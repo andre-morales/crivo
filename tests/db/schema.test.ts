@@ -23,11 +23,7 @@ describe('sqlite schema & migrations', () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 
-		const [broker] = conn.db
-			.insert(brokers)
-			.values({ name: 'BTG Pactual' })
-			.returning()
-			.all();
+		const [broker] = conn.db.insert(brokers).values({ name: 'BTG Pactual' }).returning().all();
 		expect(broker.id).toBeGreaterThan(0);
 
 		const [cra] = conn.db
