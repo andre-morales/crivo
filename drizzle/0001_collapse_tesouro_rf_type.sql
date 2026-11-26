@@ -1,0 +1,4 @@
+-- Collapse legacy TESOURO_SELIC / TESOURO_PREFIXADO / TESOURO_IPCA into single TESOURO rf_type
+UPDATE `assets`
+SET `rf_type` = 'TESOURO'
+WHERE `rf_type` IN ('TESOURO_SELIC', 'TESOURO_PREFIXADO', 'TESOURO_IPCA');

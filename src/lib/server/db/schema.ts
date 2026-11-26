@@ -10,9 +10,7 @@ export const RF_TYPES = [
 	'LCA',
 	'CRI',
 	'CRA',
-	'TESOURO_SELIC',
-	'TESOURO_PREFIXADO',
-	'TESOURO_IPCA',
+	'TESOURO',
 	'DEBENTURE',
 	'DEBENTURE_INCENTIVADA'
 ] as const;

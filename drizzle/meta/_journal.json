@@ -8,6 +8,13 @@
       "when": 1795661303931,
       "tag": "0000_hesitant_supernaut",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1795675180499,
+      "tag": "0001_collapse_tesouro_rf_type",
+      "breakpoints": true
     }
   ]
 }

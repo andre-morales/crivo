@@ -13,9 +13,7 @@ export const RF_TYPE_LABELS: Record<RfType, string> = {
 	LCA: 'LCA',
 	CRI: 'CRI',
 	CRA: 'CRA',
-	TESOURO_SELIC: 'Tesouro Selic',
-	TESOURO_PREFIXADO: 'Tesouro Prefixado',
-	TESOURO_IPCA: 'Tesouro IPCA+',
+	TESOURO: 'Tesouro',
 	DEBENTURE: 'Debênture',
 	DEBENTURE_INCENTIVADA: 'Debênture Incentivada'
 };
@@ -23,7 +21,7 @@ export const RF_TYPE_LABELS: Record<RfType, string> = {
 export const RF_TYPE_OPTIONS = Object.keys(RF_TYPE_LABELS) as RfType[];
 
 /**
- * Compact labels for tight table badges (renames Tesouro -> NTN to keep Tipo/Taxa on one line).
+ * Compact labels for tight table badges to keep Tipo/Taxa on one line.
  */
 export const RF_TYPE_SHORT_LABELS: Record<RfType, string> = {
 	CDB: 'CDB',
@@ -31,11 +29,9 @@ export const RF_TYPE_SHORT_LABELS: Record<RfType, string> = {
 	LCA: 'LCA',
 	CRI: 'CRI',
 	CRA: 'CRA',
-	TESOURO_SELIC: 'NTN',
-	TESOURO_PREFIXADO: 'NTN',
-	TESOURO_IPCA: 'NTN',
-	DEBENTURE: 'DEB',
-	DEBENTURE_INCENTIVADA: 'DEB'
+	TESOURO: 'Tesouro',
+	DEBENTURE: 'Deb',
+	DEBENTURE_INCENTIVADA: 'Deb'
 };
 
 export const INDEXER_LABELS: Record<Indexer, string> = {
@@ -75,7 +71,7 @@ export const IPCA_LAG_HELP =
 
 const EXEMPT_RF_TYPES = new Set<RfType>(['LCI', 'LCA', 'CRI', 'CRA', 'DEBENTURE_INCENTIVADA']);
 const DAY_15_ANNIVERSARY_RF_TYPES = new Set<RfType>([
-	'TESOURO_IPCA',
+	'TESOURO',
 	'CRI',
 	'CRA',
 	'DEBENTURE',

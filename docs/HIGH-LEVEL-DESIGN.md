@@ -62,7 +62,7 @@ Represents the security itself, independent of how many times or at which broker
 - `name` (TEXT — e.g., `"CRA JBS 2030"`, `"Tesouro IPCA+ 2035"`, `"HGLG11"`)
 - `ticker` (TEXT, nullable — e.g., `"HGLG11"`, `"ITUB4"`, CETIP code `"CRA02300..."`)
 - `asset_class` (TEXT enum: `RENDA_FIXA` | `FII` | `ACAO` | `ETF` | `FUNDO`)
-- `rf_type` (TEXT enum, nullable: `CDB` | `LCI` | `LCA` | `CRI` | `CRA` | `TESOURO_SELIC` | `TESOURO_PREFIXADO` | `TESOURO_IPCA` | `DEBENTURE` | `DEBENTURE_INCENTIVADA`)
+- `rf_type` (TEXT enum, nullable: `CDB` | `LCI` | `LCA` | `CRI` | `CRA` | `TESOURO` | `DEBENTURE` | `DEBENTURE_INCENTIVADA`)
 - `tax_regime` (TEXT enum: `EXEMPT` | `REGRESSIVE_RF` | `EQUITY` | `FII` | `FUND_LONG` | `FUND_SHORT`)
 - `issuer` (TEXT, nullable)
 - `notes` (TEXT, nullable)
