@@ -5,6 +5,7 @@ import { getDb } from '#lib/server/db';
 import { brokers, INDEX_NAMES, type IndexName, projectionAssumptions } from '#lib/server/db/schema';
 import { getIndexSyncStatus } from '#lib/server/bcb/sync';
 import { getOptionalString, getTrimmedString } from '#lib/server/forms';
+import { getYahooBenchmarkSyncStatus } from '#lib/server/yahoo/benchmarks';
 import type { Actions, PageServerLoad } from './$types';
 
 const DEFAULT_ASSUMPTIONS: Record<IndexName, string> = {
@@ -18,6 +19,7 @@ export const load: PageServerLoad = async () => {
 
 	const brokerList = db.select().from(brokers).orderBy(asc(brokers.name)).all();
 	const syncStatus = getIndexSyncStatus(db);
+	const yahooSyncStatus = getYahooBenchmarkSyncStatus(db);
 	const savedAssumptions = db.select().from(projectionAssumptions).all();
 	const byIndex = new Map(savedAssumptions.map((row) => [row.indexName, row]));
 
@@ -37,6 +39,7 @@ export const load: PageServerLoad = async () => {
 	return {
 		brokers: brokerList,
 		syncStatus,
+		yahooSyncStatus,
 		assumptions
 	};
 };

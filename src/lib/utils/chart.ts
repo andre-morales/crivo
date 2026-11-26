@@ -35,7 +35,7 @@ const PERFORMANCE_SERIES_COLORS: Record<string, string> = {
 	SELIC: '#0284c7',
 	IBOV: '#7c3aed',
 	IFIX: '#db2777',
-	SP500: '#475569'
+	IVVB11: '#475569'
 };
 
 const INDEXER_COLORS: Record<string, string> = {

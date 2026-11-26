@@ -9,12 +9,11 @@ A money-weighted counterfactual simulator complementing the Dashboard's Time-Wei
 - Replay every real portfolio cash flow (`BUY` as deposit; `SELL`, `MATURITY`, `COUPON`, `DIVIDEND`, `JCP`, `AMORTIZATION` as withdrawals) into a simulated 100% **CDI**, **Selic**, or **IPCA + X%** account.
 - Compare resulting R$ wealth, net return, and XIRR against the actual portfolio to answer _"did my timing + asset selection beat a passive CDI CDB?"_.
 
-## 2. External Market Benchmarks (`IBOV`, `IFIX`, `S&P 500`)
+## 2. External Market Quote Sync (`FII`, `ETF`, `ACAO`)
 
-Activate the `STUB` entries already registered in `src/lib/finance/benchmarks.ts`:
+The Yahoo Finance v8 driver (`src/lib/server/yahoo/`) and all three market benchmarks — `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`) — are now live. Remaining extension:
 
-- Connect an external market data provider (e.g., B3 / Yahoo Finance / brapi) to fetch daily total-return or price series for `IBOV`, `IFIX`, and `S&P 500`.
-- Cache fetched index levels in SQLite and render them as toggleable lines in `PerformanceChartCard.svelte`.
+- Optionally sync daily closing quotes for user-held `FII`, `ETF`, and `ACAO` tickers into `market_valuations` (`source: 'YAHOO'`).
 
 ## 3. Batch Valuations (`/valuations`)
 

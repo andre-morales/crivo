@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { IndexSyncResult, IndexSyncStatus } from '#lib/server/bcb/sync';
+	import type {
+		YahooBenchmarkSyncResult,
+		YahooBenchmarkSyncStatus
+	} from '#lib/server/yahoo/benchmarks';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
@@ -10,6 +14,42 @@
 	let syncing = $state(false);
 	let syncResults = $state<IndexSyncResult[] | null>(null);
 	let syncError = $state<string | null>(null);
+
+	let yahooSyncStatus = $derived(data.yahooSyncStatus);
+	let yahooSyncing = $state(false);
+	let yahooSyncResults = $state<YahooBenchmarkSyncResult[] | null>(null);
+	let yahooSyncError = $state<string | null>(null);
+
+	async function triggerYahooSync() {
+		yahooSyncing = true;
+		yahooSyncError = null;
+		yahooSyncResults = null;
+
+		try {
+			const response = await fetch('/api/sync/yahoo', { method: 'POST' });
+			if (!response.ok) {
+				throw new Error(`HTTP ${response.status}`);
+			}
+			const payload = (await response.json()) as {
+				ok: boolean;
+				results: YahooBenchmarkSyncResult[];
+				status: YahooBenchmarkSyncStatus[];
+			};
+			yahooSyncStatus = payload.status;
+			yahooSyncResults = payload.results;
+			if (!payload.ok) {
+				yahooSyncError =
+					'Alguns benchmarks falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis.';
+			}
+		} catch (err) {
+			yahooSyncError =
+				err instanceof Error
+					? `Não foi possível contactar o servidor: ${err.message}`
+					: 'Erro ao sincronizar benchmarks.';
+		} finally {
+			yahooSyncing = false;
+		}
+	}
 
 	async function triggerBcbSync() {
 		syncing = true;
@@ -54,10 +94,7 @@
 		<div class="section-head">
 			<div>
 				<h2>Índices BCB (SGS)</h2>
-				<p class="muted">
-					Cache local de CDI, SELIC e IPCA usado na Marcação na Curva. Funciona 100% offline após
-					sincronizar.
-				</p>
+				<p class="muted">Cache local de CDI, SELIC e IPCA usado na Marcação na Curva.</p>
 			</div>
 			<button class="btn btn--filled" type="button" onclick={triggerBcbSync} disabled={syncing}>
 				{syncing ? 'Sincronizando...' : 'Sincronizar Índices BCB'}
@@ -103,6 +140,87 @@
 						<tr>
 							<td><strong>{item.indexName}</strong></td>
 							<td>{item.periodType === 'DAILY' ? 'Diário' : 'Mensal'}</td>
+							<td class="num">{item.count}</td>
+							<td class="num">
+								{#if item.earliestDate && item.latestDate}
+									{isoToBrDate(item.earliestDate)} → {isoToBrDate(item.latestDate)}
+								{:else}
+									<span class="muted">Sem dados</span>
+								{/if}
+							</td>
+							<td class="num">
+								{#if item.lastFetchedAt}
+									{item.lastFetchedAt.slice(0, 16).replace('T', ' ')} UTC
+								{:else}
+									<span class="muted">Nunca</span>
+								{/if}
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<!-- Yahoo Finance Market Benchmarks -->
+	<section class="card">
+		<div class="section-head">
+			<div>
+				<h2>Benchmarks de Mercado (Yahoo Finance)</h2>
+				<p class="muted">
+					Cache local de séries de mercado (IBOV, IFIX via XFIX11, IVVB11) usado no gráfico de
+					rentabilidade do Dashboard.
+				</p>
+			</div>
+			<button
+				class="btn btn--filled"
+				type="button"
+				onclick={triggerYahooSync}
+				disabled={yahooSyncing}
+			>
+				{yahooSyncing ? 'Sincronizando...' : 'Sincronizar Benchmarks'}
+			</button>
+		</div>
+
+		{#if yahooSyncError}
+			<p class="alert alert--warning">{yahooSyncError}</p>
+		{/if}
+
+		{#if yahooSyncResults}
+			<ul class="sync-log">
+				{#each yahooSyncResults as res (res.benchmarkId)}
+					<li>
+						<strong>{res.label} ({res.symbol}):</strong>
+						{#if res.ok}
+							<span class="positive">
+								{res.insertedOrUpdated} pregão(ões) sincronizado(s) ({isoToBrDate(res.fromDate)} → {isoToBrDate(
+									res.toDate
+								)})
+							</span>
+						{:else}
+							<span class="negative">Falha ({res.error})</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+
+		<div class="table-wrap">
+			<table class="table">
+				<thead>
+					<tr>
+						<th>Benchmark</th>
+						<th>Símbolo</th>
+						<th>Registros</th>
+						<th>Período em cache</th>
+						<th>Última sincronização</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#each yahooSyncStatus as item (item.benchmarkId)}
+						<tr>
+							<td><strong>{item.label}</strong></td>
+							<td class="num muted">{item.symbol}</td>
 							<td class="num">{item.count}</td>
 							<td class="num">
 								{#if item.earliestDate && item.latestDate}

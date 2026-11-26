@@ -37,7 +37,10 @@
 	const BENCHMARK_DASHES: Record<AvailableBenchmarkId, number[]> = {
 		CDI: [],
 		IPCA: [4, 3],
-		SELIC: [6, 4]
+		SELIC: [6, 4],
+		IBOV: [],
+		IFIX: [],
+		IVVB11: []
 	};
 
 	const { performance, valuationMode, asOfDate }: Props = $props();
@@ -47,7 +50,10 @@
 	const enabledBenchmarks = $state<Record<AvailableBenchmarkId, boolean>>({
 		CDI: true,
 		IPCA: true,
-		SELIC: false
+		SELIC: false,
+		IBOV: false,
+		IFIX: false,
+		IVVB11: false
 	});
 
 	const TIMEFRAME_MONTHS: Partial<Record<Timeframe, number>> = {
@@ -130,6 +136,13 @@
 
 		const portfolioReturns = rebaseToPeriodReturns(rawLevels, startIdx);
 		const benchmarks = performance.benchmarks.map((bench) => {
+			if (!bench.hasData || bench.levels.length === 0) {
+				return {
+					...bench,
+					returns: [] as Decimal[],
+					finalReturn: null as Decimal | null
+				};
+			}
 			const returns = rebaseToPeriodReturns(bench.levels, startIdx);
 			return {
 				...bench,
@@ -140,7 +153,7 @@
 
 		const cdiBench = benchmarks.find((b) => b.id === 'CDI') ?? null;
 		const portfolioFinal = portfolioReturns[portfolioReturns.length - 1];
-		const pctOfCdi = cdiBench?.finalReturn.gt('0.0001')
+		const pctOfCdi = cdiBench?.finalReturn?.gt('0.0001')
 			? portfolioFinal.div(cdiBench.finalReturn)
 			: null;
 
@@ -150,7 +163,7 @@
 			portfolioReturns,
 			portfolioFinal,
 			benchmarks,
-			cdiReturns: cdiBench?.returns ?? null,
+			cdiReturns: cdiBench?.hasData ? cdiBench.returns : null,
 			pctOfCdi
 		};
 	});
@@ -185,7 +198,7 @@
 		];
 
 		for (const bench of w.benchmarks) {
-			if (!enabledBenchmarks[bench.id]) continue;
+			if (!bench.hasData || !enabledBenchmarks[bench.id]) continue;
 			datasets.push({
 				label: bench.label,
 				data: bench.returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
@@ -362,19 +375,26 @@
 					<button
 						type="button"
 						class="legend-chip"
-						class:legend-chip--active={enabledBenchmarks[bench.id]}
-						aria-pressed={enabledBenchmarks[bench.id]}
+						class:legend-chip--active={bench.hasData && enabledBenchmarks[bench.id]}
+						class:legend-chip--disabled={!bench.hasData}
+						disabled={!bench.hasData}
+						aria-pressed={bench.hasData && enabledBenchmarks[bench.id]}
+						title={bench.hasData ? undefined : 'Sem dados em cache — sincronize em Configurações'}
 						onclick={() => {
 							toggleBenchmark(bench.id);
 						}}
 					>
 						<span class="dot dot--{bench.id}" aria-hidden="true"></span>
 						<span class="legend-chip__label">{bench.label}</span>
-						<strong class="num"><Percent value={bench.finalReturn} signed /></strong>
-						{#if bench.isEstimated}
-							<span class="estimated-mark" title="Inclui estimativa para dias sem histórico">
-								~
-							</span>
+						{#if bench.finalReturn}
+							<strong class="num"><Percent value={bench.finalReturn} signed /></strong>
+							{#if bench.isEstimated}
+								<span class="estimated-mark" title="Inclui estimativa para dias sem histórico">
+									~
+								</span>
+							{/if}
+						{:else}
+							<span class="muted">Sem dados</span>
 						{/if}
 					</button>
 				{/each}
@@ -554,6 +574,17 @@
 		cursor: default;
 	}
 
+	.legend-chip--disabled {
+		opacity: 0.42;
+		cursor: not-allowed;
+		border-style: dashed;
+	}
+
+	.legend-chip--disabled:hover {
+		opacity: 0.42;
+		border-color: var(--border);
+	}
+
 	.legend-chip__label {
 		font-weight: 600;
 	}
@@ -579,6 +610,18 @@
 
 	.dot--SELIC {
 		background-color: #0284c7;
+	}
+
+	.dot--IBOV {
+		background-color: #7c3aed;
+	}
+
+	.dot--IFIX {
+		background-color: #db2777;
+	}
+
+	.dot--IVVB11 {
+		background-color: #475569;
 	}
 
 	.perf-chart-wrap {

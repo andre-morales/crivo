@@ -8,7 +8,11 @@
 import type Decimal from 'decimal.js';
 import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
 import { addCalendarDays } from '#lib/utils/date';
-import { type BenchmarkSeriesResult, computeBenchmarkSeries } from './benchmarks';
+import {
+	type BenchmarkPriceLookup,
+	type BenchmarkSeriesResult,
+	computeBenchmarkSeries
+} from './benchmarks';
 import { d, dOrZero, ONE, ZERO } from './decimal';
 import { listBusinessDays } from './fixed-income/calendar';
 import {
@@ -70,8 +74,9 @@ export function calculatePortfolioPerformance(params: {
 	asOfDate: string;
 	indexRates?: IndexRateLookup;
 	assumptions?: ProjectionAssumptionsInput;
+	benchmarkPrices?: BenchmarkPriceLookup;
 }): PortfolioPerformanceSeries | null {
-	const { assets, asOfDate, indexRates, assumptions } = params;
+	const { assets, asOfDate, indexRates, assumptions, benchmarkPrices } = params;
 	const dates = buildPerformanceTimeline(assets, asOfDate);
 	if (dates.length < 2) return null;
 
@@ -105,7 +110,7 @@ export function calculatePortfolioPerformance(params: {
 		marketNetLevels: computeTwrLevels(totals.marketNet, totals.cashIn, totals.cashOutNet),
 		hasMarketData: totals.hasMarketData,
 		isPortfolioEstimated: totals.isPortfolioEstimated,
-		benchmarks: computeBenchmarkSeries({ dates, indexRates, assumptions })
+		benchmarks: computeBenchmarkSeries({ dates, indexRates, assumptions, benchmarkPrices })
 	};
 
 	return downsamplePerformanceSeries(series);
@@ -453,7 +458,7 @@ function downsamplePerformanceSeries(
 		marketNetLevels: pickIndices(series.marketNetLevels, keepIndices),
 		benchmarks: series.benchmarks.map((bench) => ({
 			...bench,
-			levels: pickIndices(bench.levels, keepIndices)
+			levels: bench.hasData ? pickIndices(bench.levels, keepIndices) : []
 		}))
 	};
 }

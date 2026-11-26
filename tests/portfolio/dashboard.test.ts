@@ -186,6 +186,14 @@ describe('getPortfolioDashboard integration', () => {
 			dashboard.performance!.dates.length
 		);
 		expect(dashboard.performance!.curveNetLevels).toHaveLength(dashboard.performance!.dates.length);
-		expect(dashboard.performance!.benchmarks.map((b) => b.id)).toEqual(['CDI', 'IPCA', 'SELIC']);
+		expect(dashboard.performance!.benchmarks.map((b) => b.id)).toEqual([
+			'CDI',
+			'IPCA',
+			'SELIC',
+			'IBOV',
+			'IFIX',
+			'IVVB11'
+		]);
+		expect(dashboard.performance!.benchmarks.find((b) => b.id === 'IBOV')?.hasData).toBe(false);
 	});
 });

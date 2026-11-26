@@ -106,7 +106,8 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 					assets: perfAssets,
 					asOfDate,
 					indexRates: marketData.indexRates,
-					assumptions: marketData.assumptions
+					assumptions: marketData.assumptions,
+					benchmarkPrices: marketData.benchmarkPrices
 				})
 			: null;
 	const openPositions = openRows

@@ -12,66 +12,53 @@ import type { IndexRateLookup, ProjectionAssumptionsInput } from './fixed-income
 const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 const MONTHS_PER_YEAR = new Decimal(12);
 
-export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA';
-export type StubBenchmarkId = 'IBOV' | 'IFIX' | 'SP500';
-export type BenchmarkId = AvailableBenchmarkId | StubBenchmarkId;
+export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | 'IBOV' | 'IFIX' | 'IVVB11';
+export type BenchmarkId = AvailableBenchmarkId;
+export type BenchmarkPriceLookup = Partial<
+	Record<AvailableBenchmarkId, ReadonlyMap<string, DecimalInput>>
+>;
 
-export type BenchmarkDefinition =
-	| {
-			id: AvailableBenchmarkId;
-			label: string;
-			status: 'AVAILABLE';
-			source: 'BCB_DAILY_RATE' | 'BCB_MONTHLY_RATE';
-			defaultVisible: boolean;
-	  }
-	| {
-			id: StubBenchmarkId;
-			label: string;
-			status: 'STUB';
-			source: 'EXTERNAL_PRICE';
-			defaultVisible: boolean;
-	  };
+export interface BenchmarkDefinition {
+	id: AvailableBenchmarkId;
+	label: string;
+	source: 'BCB_DAILY_RATE' | 'BCB_MONTHLY_RATE' | 'EXTERNAL_PRICE';
+	defaultVisible: boolean;
+}
 
 export const BENCHMARK_REGISTRY: readonly BenchmarkDefinition[] = [
 	{
 		id: 'CDI',
 		label: 'CDI',
-		status: 'AVAILABLE',
 		source: 'BCB_DAILY_RATE',
 		defaultVisible: true
 	},
 	{
 		id: 'IPCA',
 		label: 'IPCA',
-		status: 'AVAILABLE',
 		source: 'BCB_MONTHLY_RATE',
 		defaultVisible: true
 	},
 	{
 		id: 'SELIC',
 		label: 'Selic',
-		status: 'AVAILABLE',
 		source: 'BCB_DAILY_RATE',
 		defaultVisible: false
 	},
 	{
 		id: 'IBOV',
 		label: 'IBOV',
-		status: 'STUB',
 		source: 'EXTERNAL_PRICE',
 		defaultVisible: false
 	},
 	{
 		id: 'IFIX',
 		label: 'IFIX',
-		status: 'STUB',
 		source: 'EXTERNAL_PRICE',
 		defaultVisible: false
 	},
 	{
-		id: 'SP500',
-		label: 'S&P 500',
-		status: 'STUB',
+		id: 'IVVB11',
+		label: 'IVVB11',
 		source: 'EXTERNAL_PRICE',
 		defaultVisible: false
 	}
@@ -81,6 +68,7 @@ export interface BenchmarkSeriesResult {
 	id: AvailableBenchmarkId;
 	label: string;
 	defaultVisible: boolean;
+	hasData: boolean;
 	levels: Decimal[];
 	isEstimated: boolean;
 	dataAvailableUntil: string | null;
@@ -100,8 +88,9 @@ export function computeBenchmarkSeries(params: {
 	dates: readonly string[];
 	indexRates?: IndexRateLookup;
 	assumptions?: ProjectionAssumptionsInput;
+	benchmarkPrices?: BenchmarkPriceLookup;
 }): BenchmarkSeriesResult[] {
-	const { dates, indexRates, assumptions = {} } = params;
+	const { dates, indexRates, assumptions = {}, benchmarkPrices = {} } = params;
 	if (dates.length === 0) return [];
 
 	const cdiSeries = prepareSeries(indexRates?.dailyRates?.CDI);
@@ -111,14 +100,15 @@ export function computeBenchmarkSeries(params: {
 
 	const results: BenchmarkSeriesResult[] = [];
 	for (const def of BENCHMARK_REGISTRY) {
-		if (def.status !== 'AVAILABLE') continue;
-
 		if (def.id === 'CDI') {
 			results.push(buildDailyRateBenchmark(def, dates, cdiSeries, assumptions.CDI));
 		} else if (def.id === 'SELIC') {
 			results.push(buildDailyRateBenchmark(def, dates, selicSeries, assumptions.SELIC));
-		} else {
+		} else if (def.id === 'IPCA') {
 			results.push(buildIpcaBenchmark(def, dates, ipcaSeries, assumptions.IPCA, monthDuCache));
+		} else {
+			const priceSeries = prepareSeries(benchmarkPrices[def.id]);
+			results.push(buildPriceLevelBenchmark(def, dates, priceSeries));
 		}
 	}
 
@@ -130,7 +120,7 @@ export function computeBenchmarkSeries(params: {
  * compounding over ANBIMA business days between consecutive sample dates.
  */
 function buildDailyRateBenchmark(
-	def: BenchmarkDefinition & { id: AvailableBenchmarkId },
+	def: BenchmarkDefinition,
 	dates: readonly string[],
 	series: PreparedSeries,
 	assumptionAnnual?: DecimalInput
@@ -158,6 +148,7 @@ function buildDailyRateBenchmark(
 		id: def.id,
 		label: def.label,
 		defaultVisible: def.defaultVisible,
+		hasData: true,
 		levels,
 		isEstimated,
 		dataAvailableUntil: series.latestDate
@@ -170,7 +161,7 @@ function buildDailyRateBenchmark(
  * using the configured annual IPCA assumption.
  */
 function buildIpcaBenchmark(
-	def: BenchmarkDefinition & { id: AvailableBenchmarkId },
+	def: BenchmarkDefinition,
 	dates: readonly string[],
 	series: PreparedSeries,
 	assumptionAnnual: DecimalInput | undefined,
@@ -205,6 +196,72 @@ function buildIpcaBenchmark(
 		id: def.id,
 		label: def.label,
 		defaultVisible: def.defaultVisible,
+		hasData: true,
+		levels,
+		isEstimated,
+		dataAvailableUntil: series.latestDate
+	};
+}
+
+/**
+ * Build cumulative wealth-index levels for an external price-level benchmark
+ * (e.g. IBOV, IVVB11) by normalizing closing prices to 1 on `dates[0]` and carrying
+ * forward the latest known close over non-trading days. Returns `hasData: false`
+ * when no prices are cached yet.
+ */
+function buildPriceLevelBenchmark(
+	def: BenchmarkDefinition,
+	dates: readonly string[],
+	series: PreparedSeries
+): BenchmarkSeriesResult {
+	if (series.sortedDates.length === 0) {
+		return {
+			id: def.id,
+			label: def.label,
+			defaultVisible: def.defaultVisible,
+			hasData: false,
+			levels: [],
+			isEstimated: false,
+			dataAvailableUntil: null
+		};
+	}
+
+	const firstAvailableDate = series.sortedDates[0];
+	const basePrice =
+		findLatestRateOnOrBefore(series, dates[0]) ?? series.rates.get(firstAvailableDate)!;
+	if (basePrice.lte(ZERO)) {
+		return {
+			id: def.id,
+			label: def.label,
+			defaultVisible: def.defaultVisible,
+			hasData: false,
+			levels: [],
+			isEstimated: false,
+			dataAvailableUntil: null
+		};
+	}
+
+	let isEstimated = dates[0] < firstAvailableDate;
+	const levels: Decimal[] = [];
+
+	for (const dateIso of dates) {
+		const price = findLatestRateOnOrBefore(series, dateIso);
+		if (!price) {
+			isEstimated = true;
+			levels.push(ONE);
+		} else {
+			if (series.latestDate && dateIso > series.latestDate) {
+				isEstimated = true;
+			}
+			levels.push(price.div(basePrice));
+		}
+	}
+
+	return {
+		id: def.id,
+		label: def.label,
+		defaultVisible: def.defaultVisible,
+		hasData: true,
 		levels,
 		isEstimated,
 		dataAvailableUntil: series.latestDate

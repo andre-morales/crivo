@@ -24,11 +24,13 @@ import type { CrivoDb } from '#lib/server/db';
 import {
 	type AssetClass,
 	assets,
+	benchmarkPrices,
 	brokers,
 	fixedIncomeTerms,
 	type Indexer,
 	type IndexName,
 	indexRates,
+	type MarketBenchmarkId,
 	marketValuations,
 	projectionAssumptions,
 	transactions,
@@ -44,6 +46,7 @@ const DEFAULT_ASSUMPTIONS: Record<IndexName, string> = {
 export interface MarketDataContext {
 	indexRates: IndexRateLookup;
 	assumptions: ProjectionAssumptionsInput;
+	benchmarkPrices: Partial<Record<MarketBenchmarkId, Map<string, string>>>;
 }
 
 export interface TransactionRow {
@@ -184,12 +187,24 @@ export function loadMarketDataContext(db: CrivoDb): MarketDataContext {
 		assumptions[row.indexName] = row.annualRate;
 	}
 
+	const priceRows = db.select().from(benchmarkPrices).all();
+	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<string, string>>> = {};
+	for (const row of priceRows) {
+		let map = pricesByBenchmark[row.benchmarkId];
+		if (!map) {
+			map = new Map<string, string>();
+			pricesByBenchmark[row.benchmarkId] = map;
+		}
+		map.set(row.date, row.closePrice);
+	}
+
 	return {
 		indexRates: {
 			dailyRates: { CDI: cdi, SELIC: selic },
 			monthlyRates: { IPCA: ipca }
 		},
-		assumptions
+		assumptions,
+		benchmarkPrices: pricesByBenchmark
 	};
 }
 

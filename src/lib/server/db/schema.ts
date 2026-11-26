@@ -54,6 +54,12 @@ export type IndexPeriodType = (typeof INDEX_PERIOD_TYPES)[number];
 export const INDEX_SOURCES = ['BCB_SGS', 'MANUAL'] as const;
 export type IndexSource = (typeof INDEX_SOURCES)[number];
 
+export const MARKET_BENCHMARK_IDS = ['IBOV', 'IFIX', 'IVVB11'] as const;
+export type MarketBenchmarkId = (typeof MARKET_BENCHMARK_IDS)[number];
+
+export const MARKET_BENCHMARK_SOURCES = ['YAHOO', 'MANUAL'] as const;
+export type MarketBenchmarkSource = (typeof MARKET_BENCHMARK_SOURCES)[number];
+
 export const brokers = sqliteTable('brokers', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
 	name: text('name').notNull().unique(),
@@ -155,3 +161,18 @@ export const projectionAssumptions = sqliteTable('projection_assumptions', {
 		.notNull()
 		.default(sql`CURRENT_TIMESTAMP`)
 });
+
+export const benchmarkPrices = sqliteTable(
+	'benchmark_prices',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		benchmarkId: text('benchmark_id', { enum: MARKET_BENCHMARK_IDS }).notNull(),
+		date: text('date').notNull(),
+		closePrice: text('close_price').notNull(),
+		source: text('source', { enum: MARKET_BENCHMARK_SOURCES }).notNull().default('YAHOO'),
+		fetchedAt: text('fetched_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [uniqueIndex('benchmark_prices_id_date_uidx').on(table.benchmarkId, table.date)]
+);
