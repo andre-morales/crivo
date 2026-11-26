@@ -1,0 +1,159 @@
+import { sql } from 'drizzle-orm';
+import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+export const ASSET_CLASSES = ['RENDA_FIXA', 'FII', 'ACAO', 'ETF', 'FUNDO'] as const;
+export type AssetClass = (typeof ASSET_CLASSES)[number];
+
+export const RF_TYPES = [
+	'CDB',
+	'LCI',
+	'LCA',
+	'CRI',
+	'CRA',
+	'TESOURO_SELIC',
+	'TESOURO_PREFIXADO',
+	'TESOURO_IPCA',
+	'DEBENTURE',
+	'DEBENTURE_INCENTIVADA'
+] as const;
+export type RfType = (typeof RF_TYPES)[number];
+
+export const TAX_REGIMES = [
+	'EXEMPT',
+	'REGRESSIVE_RF',
+	'EQUITY',
+	'FII',
+	'FUND_LONG',
+	'FUND_SHORT'
+] as const;
+export type TaxRegime = (typeof TAX_REGIMES)[number];
+
+export const INDEXERS = ['PRE', 'CDI_PCT', 'CDI_PLUS', 'IPCA_PLUS', 'SELIC_PLUS'] as const;
+export type Indexer = (typeof INDEXERS)[number];
+
+export const TRANSACTION_TYPES = [
+	'BUY',
+	'SELL',
+	'AMORTIZATION',
+	'COUPON',
+	'DIVIDEND',
+	'JCP',
+	'MATURITY',
+	'SPLIT',
+	'COME_COTAS'
+] as const;
+export type TransactionType = (typeof TRANSACTION_TYPES)[number];
+
+export const VALUATION_SOURCES = ['MANUAL', 'IMPORT'] as const;
+export type ValuationSource = (typeof VALUATION_SOURCES)[number];
+
+export const INDEX_NAMES = ['CDI', 'SELIC', 'IPCA'] as const;
+export type IndexName = (typeof INDEX_NAMES)[number];
+
+export const INDEX_PERIOD_TYPES = ['DAILY', 'MONTHLY'] as const;
+export type IndexPeriodType = (typeof INDEX_PERIOD_TYPES)[number];
+
+export const INDEX_SOURCES = ['BCB_SGS', 'MANUAL'] as const;
+export type IndexSource = (typeof INDEX_SOURCES)[number];
+
+export const brokers = sqliteTable('brokers', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	name: text('name').notNull().unique(),
+	notes: text('notes'),
+	createdAt: text('created_at')
+		.notNull()
+		.default(sql`CURRENT_TIMESTAMP`)
+});
+
+export const assets = sqliteTable('assets', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	name: text('name').notNull(),
+	ticker: text('ticker'),
+	assetClass: text('asset_class', { enum: ASSET_CLASSES }).notNull(),
+	rfType: text('rf_type', { enum: RF_TYPES }),
+	taxRegime: text('tax_regime', { enum: TAX_REGIMES }).notNull(),
+	issuer: text('issuer'),
+	notes: text('notes'),
+	createdAt: text('created_at')
+		.notNull()
+		.default(sql`CURRENT_TIMESTAMP`)
+});
+
+export const fixedIncomeTerms = sqliteTable('fixed_income_terms', {
+	assetId: integer('asset_id')
+		.primaryKey()
+		.references(() => assets.id, { onDelete: 'cascade' }),
+	indexer: text('indexer', { enum: INDEXERS }).notNull(),
+	rate: text('rate').notNull(),
+	indexLagMonths: integer('index_lag_months').notNull().default(0),
+	anniversaryDay: integer('anniversary_day'),
+	issueDate: text('issue_date'),
+	maturityDate: text('maturity_date')
+});
+
+export const transactions = sqliteTable(
+	'transactions',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		assetId: integer('asset_id')
+			.notNull()
+			.references(() => assets.id, { onDelete: 'cascade' }),
+		brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
+		type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
+		date: text('date').notNull(),
+		quantity: text('quantity'),
+		unitPrice: text('unit_price'),
+		grossAmount: text('gross_amount').notNull(),
+		taxAmount: text('tax_amount').notNull().default('0'),
+		feeAmount: text('fee_amount').notNull().default('0'),
+		contractedRate: text('contracted_rate'),
+		splitRatio: text('split_ratio'),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('transactions_asset_date_idx').on(table.assetId, table.date)]
+);
+
+export const marketValuations = sqliteTable(
+	'market_valuations',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		assetId: integer('asset_id')
+			.notNull()
+			.references(() => assets.id, { onDelete: 'cascade' }),
+		date: text('date').notNull(),
+		unitPrice: text('unit_price').notNull(),
+		source: text('source', { enum: VALUATION_SOURCES }).notNull().default('MANUAL'),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('market_valuations_asset_date_idx').on(table.assetId, table.date)]
+);
+
+export const indexRates = sqliteTable(
+	'index_rates',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		indexName: text('index_name', { enum: INDEX_NAMES }).notNull(),
+		date: text('date').notNull(),
+		value: text('value').notNull(),
+		periodType: text('period_type', { enum: INDEX_PERIOD_TYPES }).notNull(),
+		source: text('source', { enum: INDEX_SOURCES }).notNull().default('BCB_SGS'),
+		fetchedAt: text('fetched_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [uniqueIndex('index_rates_name_date_uidx').on(table.indexName, table.date)]
+);
+
+export const projectionAssumptions = sqliteTable('projection_assumptions', {
+	indexName: text('index_name', { enum: INDEX_NAMES }).primaryKey(),
+	annualRate: text('annual_rate').notNull(),
+	updatedAt: text('updated_at')
+		.notNull()
+		.default(sql`CURRENT_TIMESTAMP`)
+});
