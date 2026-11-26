@@ -1,4 +1,5 @@
 import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/server/db/schema';
+import { parseIsoDate } from './calendar';
 import { formatPercent, type DecimalInput } from './decimal';
 
 export const SUPPORTED_CURVE_INDEXERS = ['PRE', 'CDI_PCT', 'IPCA_PLUS'] as const;
@@ -71,6 +72,13 @@ const DAY_15_ANNIVERSARY_RF_TYPES = new Set<RfType>([
 	'DEBENTURE',
 	'DEBENTURE_INCENTIVADA'
 ]);
+const BUY_DATE_ANNIVERSARY_RF_TYPES = new Set<RfType>(['CDB', 'LCI', 'LCA']);
+
+export interface ResolvedAnniversaryConfig {
+	anniversaryDay: number | null;
+	useLotDateAnniversary: boolean;
+	source: 'MANUAL' | 'TYPE_DEFAULT' | 'ISSUE_DATE' | 'LOT_DATE' | 'CALENDAR';
+}
 
 /**
  * Return the default Brazilian tax regime for a given Renda Fixa instrument type.
@@ -80,24 +88,43 @@ export function defaultTaxRegimeForRfType(rfType: RfType): TaxRegime {
 }
 
 /**
- * Return the default IPCA anniversary day (1..31) for a Renda Fixa type and indexer.
- * NTN-B (Tesouro IPCA+), CRIs, CRAs, and Debêntures follow ANBIMA's day-15 VNA cycle.
+ * Resolve the effective IPCA anniversary configuration for a Renda Fixa asset:
+ * 1. Explicit `anniversaryDayOverride` if provided by the user.
+ * 2. Day 15 for Tesouro, CRI, CRA, and Debêntures (ANBIMA VNA convention).
+ * 3. `issueDate` day (if set) or per-lot `BUY` date (`useLotDateAnniversary`) for CDB/LCI/LCA.
+ * 4. Calendar-month fallback otherwise.
  */
-export function defaultAnniversaryDayForRfType(rfType: RfType, indexer: Indexer): number | null {
-	if (indexer !== 'IPCA_PLUS') return null;
-	return DAY_15_ANNIVERSARY_RF_TYPES.has(rfType) ? 15 : null;
-}
-
-/**
- * Return the default inflation index lag (in months) for a given indexer and optional anniversary day.
- * When an anniversary day is configured, lag defaults to 0 because `(ann(M), ann(M+1)]` uses month M's IPCA.
- */
-export function defaultIndexLagForIndexer(
-	indexer: Indexer,
-	anniversaryDay?: number | null
-): number {
-	if (indexer !== 'IPCA_PLUS') return 0;
-	return anniversaryDay ? 0 : 1;
+export function resolveAnniversaryConfig(params: {
+	rfType: RfType | null;
+	indexer: Indexer;
+	anniversaryDayOverride: number | null;
+	issueDate: string | null;
+}): ResolvedAnniversaryConfig {
+	const { rfType, indexer, anniversaryDayOverride, issueDate } = params;
+	if (indexer !== 'IPCA_PLUS') {
+		return { anniversaryDay: null, useLotDateAnniversary: false, source: 'CALENDAR' };
+	}
+	if (anniversaryDayOverride !== null) {
+		return {
+			anniversaryDay: anniversaryDayOverride,
+			useLotDateAnniversary: false,
+			source: 'MANUAL'
+		};
+	}
+	if (rfType && DAY_15_ANNIVERSARY_RF_TYPES.has(rfType)) {
+		return { anniversaryDay: 15, useLotDateAnniversary: false, source: 'TYPE_DEFAULT' };
+	}
+	if (rfType && BUY_DATE_ANNIVERSARY_RF_TYPES.has(rfType)) {
+		if (issueDate) {
+			return {
+				anniversaryDay: parseIsoDate(issueDate).day,
+				useLotDateAnniversary: false,
+				source: 'ISSUE_DATE'
+			};
+		}
+		return { anniversaryDay: null, useLotDateAnniversary: true, source: 'LOT_DATE' };
+	}
+	return { anniversaryDay: null, useLotDateAnniversary: false, source: 'CALENDAR' };
 }
 
 /**

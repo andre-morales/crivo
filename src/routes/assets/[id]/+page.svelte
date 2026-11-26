@@ -36,9 +36,9 @@
 			TAX_REGIME_LABELS[data.asset.taxRegime],
 			...(data.terms.indexer === 'IPCA_PLUS'
 				? [
-						data.terms.anniversaryDay
-							? `Aniversário: dia ${data.terms.anniversaryDay}`
-							: 'Ciclo: mês civil',
+						data.terms.effectiveAnniversaryLabel
+							? `Aniversário: ${data.terms.effectiveAnniversaryLabel}`
+							: null,
 						`Defasagem: ${data.terms.indexLagMonths} mês(es)`
 					]
 				: []),

@@ -1,8 +1,12 @@
 import { asc, desc, eq } from 'drizzle-orm';
-import { formatIsoDate } from '#lib/finance/calendar';
+import { formatIsoDate, parseIsoDate } from '#lib/finance/calendar';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/curve';
 import { d, formatBRL, formatPercent, formatPU, HUNDRED } from '#lib/finance/decimal';
-import { formatIndexerRate } from '#lib/finance/labels';
+import {
+	formatIndexerRate,
+	resolveAnniversaryConfig,
+	type ResolvedAnniversaryConfig
+} from '#lib/finance/labels';
 import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
@@ -155,6 +159,7 @@ export interface FixedIncomeAssetDetail {
 		rateFormatted: string;
 		indexLagMonths: number;
 		anniversaryDay: number | null;
+		effectiveAnniversaryLabel: string | null;
 		issueDate: string | null;
 		maturityDate: string | null;
 	};
@@ -287,6 +292,39 @@ function serializePositionSummary(
 }
 
 /**
+ * Build a human-readable label explaining the effective IPCA anniversary rule in use
+ * (explicit override vs. auto-derived from paper type, issue date, or BUY date).
+ */
+function formatEffectiveAnniversaryLabel(
+	config: ResolvedAnniversaryConfig,
+	assetTxs: readonly { type: TransactionType; date: string }[]
+): string {
+	switch (config.source) {
+		case 'MANUAL':
+			return `dia ${config.anniversaryDay} (sobrescrito)`;
+		case 'TYPE_DEFAULT':
+			return `dia ${config.anniversaryDay} (auto)`;
+		case 'ISSUE_DATE':
+			return `dia ${config.anniversaryDay} (auto — emissão)`;
+		case 'LOT_DATE': {
+			const buyDays = new Set(
+				assetTxs.filter((tx) => tx.type === 'BUY').map((tx) => parseIsoDate(tx.date).day)
+			);
+			if (buyDays.size === 1) {
+				const [onlyDay] = buyDays;
+				return `dia ${onlyDay} (auto — compra)`;
+			}
+			if (buyDays.size > 1) {
+				return 'por lote (auto — compra)';
+			}
+			return 'mês civil (fallback)';
+		}
+		case 'CALENDAR':
+			return 'mês civil (auto)';
+	}
+}
+
+/**
  * List all Renda Fixa assets with their evaluated Curva vs. Mercado summary.
  */
 export function listFixedIncomeAssets(
@@ -326,8 +364,18 @@ export function listFixedIncomeAssets(
 		const assetVals = valsByAsset.get(asset.id) ?? [];
 
 		try {
+			const annConfig = resolveAnniversaryConfig({
+				rfType: asset.rfType,
+				indexer: terms.indexer,
+				anniversaryDayOverride: terms.anniversaryDay,
+				issueDate: terms.issueDate
+			});
 			const pos = evaluateFixedIncomePosition({
-				terms,
+				terms: {
+					...terms,
+					anniversaryDay: annConfig.anniversaryDay,
+					useLotDateAnniversary: annConfig.useLotDateAnniversary
+				},
 				transactions: assetTxs,
 				marketValuations: assetVals,
 				asOfDate,
@@ -454,12 +502,22 @@ export function getFixedIncomeAssetDetail(
 		.all();
 
 	const marketData = loadMarketDataContext(db);
+	const annConfig = resolveAnniversaryConfig({
+		rfType: row.asset.rfType,
+		indexer: row.terms.indexer,
+		anniversaryDayOverride: row.terms.anniversaryDay,
+		issueDate: row.terms.issueDate
+	});
 
 	let position: SerializedPositionSummary | null = null;
 	let evaluationError: string | null = null;
 	try {
 		const evaluated = evaluateFixedIncomePosition({
-			terms: row.terms,
+			terms: {
+				...row.terms,
+				anniversaryDay: annConfig.anniversaryDay,
+				useLotDateAnniversary: annConfig.useLotDateAnniversary
+			},
 			transactions: assetTxs,
 			marketValuations: assetVals,
 			asOfDate,
@@ -488,6 +546,10 @@ export function getFixedIncomeAssetDetail(
 			rateFormatted: formatIndexerRate(row.terms.indexer, row.terms.rate),
 			indexLagMonths: row.terms.indexLagMonths,
 			anniversaryDay: row.terms.anniversaryDay,
+			effectiveAnniversaryLabel:
+				row.terms.indexer === 'IPCA_PLUS'
+					? formatEffectiveAnniversaryLabel(annConfig, assetTxs)
+					: null,
 			issueDate: row.terms.issueDate,
 			maturityDate: row.terms.maturityDate
 		},

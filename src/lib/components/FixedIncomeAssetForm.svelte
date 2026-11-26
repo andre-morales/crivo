@@ -2,8 +2,6 @@
 	import { enhance } from '$app/forms';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import {
-		defaultAnniversaryDayForRfType,
-		defaultIndexLagForIndexer,
 		defaultTaxRegimeForRfType,
 		INDEXER_LABELS,
 		RF_TYPE_LABELS,
@@ -45,22 +43,15 @@
 		onSuccess?: () => void;
 	} = $props();
 
-	const BUY_DATE_ANNIVERSARY_TYPES = new Set<RfType>(['CDB', 'LCI', 'LCA']);
-
 	let rfType = $derived<RfType>(initial?.rfType ?? 'CRA');
 	let indexer = $derived<SupportedCurveIndexer>(initial?.indexer ?? 'IPCA_PLUS');
 	let taxRegime = $derived<TaxRegime>(initial?.taxRegime ?? defaultTaxRegimeForRfType('CRA'));
 	let anniversaryDay = $derived<string>(
-		initial
-			? String(initial.anniversaryDay ?? '')
-			: String(defaultAnniversaryDayForRfType('CRA', 'IPCA_PLUS') ?? '')
+		initial?.anniversaryDay !== null && initial?.anniversaryDay !== undefined
+			? String(initial.anniversaryDay)
+			: ''
 	);
-	let indexLagMonths = $derived<number>(
-		initial
-			? initial.indexLagMonths
-			: defaultIndexLagForIndexer('IPCA_PLUS', defaultAnniversaryDayForRfType('CRA', 'IPCA_PLUS'))
-	);
-	let issueDate = $derived<string>(initial?.issueDate ?? '');
+	let indexLagMonths = $derived<number>(initial?.indexLagMonths ?? 0);
 
 	let rateLabel = $derived(
 		indexer === 'CDI_PCT'
@@ -75,41 +66,11 @@
 	);
 
 	/**
-	 * Update default tax regime, anniversary day, and IPCA lag when Renda Fixa type changes.
+	 * Update default tax regime whenever the Renda Fixa type changes.
 	 */
 	function handleRfTypeChange(nextType: RfType) {
 		rfType = nextType;
 		taxRegime = defaultTaxRegimeForRfType(nextType);
-		const nextAnn = defaultAnniversaryDayForRfType(nextType, indexer);
-		anniversaryDay = nextAnn ? String(nextAnn) : '';
-		indexLagMonths = defaultIndexLagForIndexer(indexer, nextAnn);
-	}
-
-	/**
-	 * Update default anniversary day and inflation lag when the indexer changes.
-	 */
-	function handleIndexerChange(nextIndexer: SupportedCurveIndexer) {
-		indexer = nextIndexer;
-		const nextAnn = defaultAnniversaryDayForRfType(rfType, nextIndexer);
-		anniversaryDay = nextAnn ? String(nextAnn) : '';
-		indexLagMonths = defaultIndexLagForIndexer(nextIndexer, nextAnn);
-	}
-
-	/**
-	 * For bank-issued IPCA+ titles (CDB/LCI/LCA), derive anniversaryDay from issueDate
-	 * when the user fills issueDate and anniversaryDay is still blank.
-	 */
-	function handleIssueDateChange(nextDate: string) {
-		issueDate = nextDate;
-		if (
-			indexer === 'IPCA_PLUS' &&
-			BUY_DATE_ANNIVERSARY_TYPES.has(rfType) &&
-			!anniversaryDay &&
-			/^\d{4}-\d{2}-\d{2}$/.test(nextDate)
-		) {
-			anniversaryDay = String(Number(nextDate.slice(8, 10)));
-			indexLagMonths = 0;
-		}
 	}
 </script>
 
@@ -161,12 +122,7 @@
 
 		<label class="field">
 			<span>Indexador *</span>
-			<select
-				class="input"
-				name="indexer"
-				value={indexer}
-				onchange={(e) => handleIndexerChange(e.currentTarget.value as SupportedCurveIndexer)}
-			>
+			<select class="input" name="indexer" bind:value={indexer}>
 				{#each SUPPORTED_CURVE_INDEXERS as idxOption (idxOption)}
 					<option value={idxOption}>{INDEXER_LABELS[idxOption]}</option>
 				{/each}
@@ -197,13 +153,12 @@
 		{#if indexer === 'IPCA_PLUS'}
 			<label class="field">
 				<span>
-					Dia de aniversário (1–31)
+					Dia de aniversário (1-31)
 					<HelpTooltip label="Como funciona o dia de aniversário">
-						Dia do mês em que o ciclo do IPCA vira. O IPCA mensal é calculado pro-rata nos dias
-						úteis entre (aniversário M, aniversário M+1].<br />
-						Tesouro/CRA/CRI/Debêntures: Sempre dia 15.<br/>
-						CDBs: Dia da compra.<br />
-						Deixe vazio para usar mês-calendário.
+						Dia do mês em que vira o ciclo do IPCA para esse título.
+						Preencha caso o contrato do título declare um dia incomum.
+						<br /><br />
+						Deixe vazio para inferir automaticamente (recomendado).
 					</HelpTooltip>
 				</span>
 				<input
@@ -212,7 +167,7 @@
 					type="number"
 					min="1"
 					max="31"
-					placeholder="Ex: 15 (vazio = auto/mês civil)"
+					placeholder="Automático (opcional)"
 					bind:value={anniversaryDay}
 				/>
 			</label>
@@ -221,7 +176,7 @@
 				<span>
 					Defasagem IPCA (meses)
 					<HelpTooltip label="Como funciona a defasagem de IPCA">
-						Quantos meses voltar ao consultar o IPCA do período.<br /><br />
+						Quantos meses voltar ao consultar o IPCA do período.<br />
 						Tesouro: Sempre 0.<br />
 						CDB/LCx: 0 ou 1.<br />
 						CRx/Debênture: Geralmente 0, mas pode ser 1 ou 2 (vide contrato).
@@ -262,13 +217,7 @@
 
 		<label class="field">
 			<span>Data de emissão (opcional)</span>
-			<input
-				class="input num"
-				name="issueDate"
-				type="date"
-				value={issueDate}
-				onchange={(e) => handleIssueDateChange(e.currentTarget.value)}
-			/>
+			<input class="input num" name="issueDate" type="date" value={initial?.issueDate ?? ''} />
 		</label>
 
 		<label class="field">

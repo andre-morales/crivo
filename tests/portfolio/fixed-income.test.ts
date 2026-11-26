@@ -44,16 +44,26 @@ describe('Fixed income vertical slice integration', () => {
 			.returning({ id: brokers.id })
 			.get();
 
-		// Seed monthly IPCA for January 2025 (used by February 2025 with indexLagMonths = 1)
+		// Seed monthly IPCA for Dec 2024 and Jan 2025 (CRA auto-anniversary day 15 with lag = 1
+		// uses Dec 2024 for (Jan 15, Feb 15] and Jan 2025 for (Feb 15, Mar 15])
 		conn.db
 			.insert(indexRates)
-			.values({
-				indexName: 'IPCA',
-				date: '2025-01-01',
-				value: '0.005',
-				periodType: 'MONTHLY',
-				source: 'BCB_SGS'
-			})
+			.values([
+				{
+					indexName: 'IPCA',
+					date: '2024-12-01',
+					value: '0.004',
+					periodType: 'MONTHLY',
+					source: 'BCB_SGS'
+				},
+				{
+					indexName: 'IPCA',
+					date: '2025-01-01',
+					value: '0.005',
+					periodType: 'MONTHLY',
+					source: 'BCB_SGS'
+				}
+			])
 			.run();
 
 		const created = createFixedIncomeAssetFromForm(
@@ -139,6 +149,8 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail).not.toBeNull();
 		expect(detail!.asset.taxRegime).toBe('EXEMPT');
 		expect(detail!.terms.rateFormatted).toBe('IPCA + 6,50% a.a.');
+		expect(detail!.terms.anniversaryDay).toBeNull();
+		expect(detail!.terms.effectiveAnniversaryLabel).toBe('dia 15 (auto)');
 		expect(detail!.position).not.toBeNull();
 		expect(detail!.position!.isEstimated).toBe(false);
 		expect(detail!.position!.openQuantity).toBe('10');
@@ -182,7 +194,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(updatedDetail!.transactions).toHaveLength(3);
 	});
 
-	it('auto-populates anniversaryDay from first BUY on a CDB IPCA+ when unset', () => {
+	it('derives anniversaryDay dynamically from BUY date on a CDB IPCA+ without mutating DB', () => {
 		const created = createFixedIncomeAssetFromForm(
 			conn.db,
 			makeFormData({
@@ -197,6 +209,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		const beforeBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
 		expect(beforeBuy!.terms.anniversaryDay).toBeNull();
+		expect(beforeBuy!.terms.effectiveAnniversaryLabel).toBe('mês civil (fallback)');
 
 		const buyRes = createRfTransactionFromForm(
 			conn.db,
@@ -211,7 +224,8 @@ describe('Fixed income vertical slice integration', () => {
 		expect(buyRes.ok).toBe(true);
 
 		const afterBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
-		expect(afterBuy!.terms.anniversaryDay).toBe(9);
+		expect(afterBuy!.terms.anniversaryDay).toBeNull();
+		expect(afterBuy!.terms.effectiveAnniversaryLabel).toBe('dia 9 (auto — compra)');
 		expect(afterBuy!.terms.indexLagMonths).toBe(0);
 
 		// Edit the BUY in place and also verify editing cannot create an invalid oversell
@@ -242,14 +256,14 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(invalidEdit.ok).toBe(false);
 
-		// Valid edit updates grossAmount & notes cleanly
+		// Valid edit updates date, grossAmount & notes, and dynamically updates derived anniversary day
 		const validEdit = updateRfTransactionFromForm(
 			conn.db,
 			created.data.id,
 			buyTxId,
 			makeFormData({
 				type: 'BUY',
-				date: '2026-07-09',
+				date: '2026-07-12',
 				quantity: '1',
 				grossAmount: '4700',
 				notes: 'Valor ajustado'
@@ -257,8 +271,9 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(validEdit.ok).toBe(true);
 
-		const afterEdit = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
+		const afterEdit = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-12');
 		expect(afterEdit!.position!.totalInvestedFormatted).toContain('4.700,00');
+		expect(afterEdit!.terms.effectiveAnniversaryLabel).toBe('dia 12 (auto — compra)');
 		expect(afterEdit!.transactions.find((t) => t.id === buyTxId)?.notes).toBe('Valor ajustado');
 	});
 });

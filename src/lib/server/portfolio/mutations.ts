@@ -1,8 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import { parseIsoDate } from '#lib/finance/calendar';
 import { HUNDRED, toStorageString, ZERO } from '#lib/finance/decimal';
 import {
-	defaultIndexLagForIndexer,
 	defaultTaxRegimeForRfType,
 	RF_TRANSACTION_TYPES,
 	SUPPORTED_CURVE_INDEXERS,
@@ -49,8 +47,6 @@ interface ParsedFixedIncomeAsset {
 	issueDate: string | null;
 	maturityDate: string | null;
 }
-
-const BUY_DATE_ANNIVERSARY_RF_TYPES = new Set<RfType>(['CDB', 'LCI', 'LCA']);
 
 /**
  * Type guard verifying a form string belongs to a readonly enum tuple.
@@ -108,19 +104,13 @@ function parseFixedIncomeAssetForm(formData: FormData): ParsedFixedIncomeAsset {
 		throw new Error('A data de vencimento deve ser posterior à data de emissão.');
 	}
 
-	const explicitAnniversary =
-		indexer === 'IPCA_PLUS' ? parseOptionalAnniversaryDay(formData) : null;
-	const anniversaryDay =
-		explicitAnniversary ??
-		(indexer === 'IPCA_PLUS' && BUY_DATE_ANNIVERSARY_RF_TYPES.has(rfType) && issueDate
-			? parseIsoDate(issueDate).day
-			: null);
+	const anniversaryDay = indexer === 'IPCA_PLUS' ? parseOptionalAnniversaryDay(formData) : null;
 
 	const lagRaw = getNonNegativeInt(formData, 'indexLagMonths');
 	if (lagRaw !== null && lagRaw > 6) {
 		throw new Error('A defasagem IPCA deve ser entre 0 e 6 meses.');
 	}
-	const indexLagMonths = lagRaw ?? defaultIndexLagForIndexer(indexer, anniversaryDay);
+	const indexLagMonths = lagRaw ?? 0;
 
 	return {
 		name,
@@ -234,46 +224,6 @@ export function updateFixedIncomeAssetFromForm(
 	}
 }
 
-/**
- * When recording the first BUY of a bank-issued IPCA+ title (CDB/LCI/LCA) whose
- * anniversaryDay is still unset, auto-populate anniversaryDay from the purchase date.
- */
-function maybeAutoFillBuyAnniversaryDay(
-	db: CrivoDb,
-	assetId: number,
-	buyDate: string,
-	hadExistingTransactions: boolean
-): void {
-	if (hadExistingTransactions) return;
-
-	const row = db
-		.select({
-			rfType: assets.rfType,
-			indexer: fixedIncomeTerms.indexer,
-			anniversaryDay: fixedIncomeTerms.anniversaryDay
-		})
-		.from(assets)
-		.innerJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
-		.where(eq(assets.id, assetId))
-		.get();
-
-	if (
-		row &&
-		row.rfType &&
-		BUY_DATE_ANNIVERSARY_RF_TYPES.has(row.rfType) &&
-		row.indexer === 'IPCA_PLUS' &&
-		row.anniversaryDay === null
-	) {
-		db.update(fixedIncomeTerms)
-			.set({
-				anniversaryDay: parseIsoDate(buyDate).day,
-				indexLagMonths: 0
-			})
-			.where(eq(fixedIncomeTerms.assetId, assetId))
-			.run();
-	}
-}
-
 interface ParsedRfTransaction {
 	assetId: number;
 	brokerId: number | null;
@@ -367,10 +317,6 @@ export function createRfTransactionFromForm(
 		replayLotFifoLedger([...existingTxs, { id: Number.MAX_SAFE_INTEGER, ...candidate }]);
 
 		db.insert(transactions).values(candidate).run();
-
-		if (candidate.type === 'BUY') {
-			maybeAutoFillBuyAnniversaryDay(db, assetId, candidate.date, existingTxs.length > 0);
-		}
 
 		return { ok: true };
 	} catch (err) {

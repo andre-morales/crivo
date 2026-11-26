@@ -22,6 +22,7 @@ export interface FixedIncomeTermsInput {
 	rate: DecimalInput;
 	indexLagMonths?: number;
 	anniversaryDay?: number | null;
+	useLotDateAnniversary?: boolean;
 }
 
 export interface IndexRateLookup {
@@ -67,6 +68,7 @@ interface CurveContext {
 	defaultRate: Decimal;
 	indexLagMonths: number;
 	anniversaryDay: number | null;
+	useLotDateAnniversary: boolean;
 	cdiSeries: PreparedSeries;
 	ipcaSeries: PreparedSeries;
 	assumptions: ProjectionAssumptionsInput;
@@ -173,17 +175,18 @@ function addMonths(
  * - `refMonthKey`: lagged monthly IPCA lookup key (YYYY-MM-01)
  * - `duInPeriod`: total ANBIMA business days in that accrual period
  *
- * When `anniversaryDay` is set (e.g. 15 for NTN-B/CRA or purchase day for CDB),
+ * When `effectiveAnniversaryDay` is set (e.g. 15 for NTN-B/CRA or purchase day for CDB),
  * periods span `(anniversary(M), anniversary(M+1)]` and reference month `M - lag`.
  * When null, periods align to calendar months `[1st, last day]` of month `M`.
  */
 function resolveIpcaPeriodForDay(
 	dayIso: string,
+	effectiveAnniversaryDay: number | null,
 	ctx: CurveContext
 ): { refMonthKey: string; duInPeriod: number } {
 	const { year, month } = parseIsoDate(dayIso);
 
-	if (ctx.anniversaryDay === null) {
+	if (effectiveAnniversaryDay === null) {
 		const cacheKey = `cal:${year}-${month}`;
 		let duInPeriod = ctx.periodBusinessDaysCache.get(cacheKey);
 		if (duInPeriod === undefined) {
@@ -196,7 +199,7 @@ function resolveIpcaPeriodForDay(
 		};
 	}
 
-	const currentMonthAnniversary = resolveAnniversaryDate(year, month, ctx.anniversaryDay);
+	const currentMonthAnniversary = resolveAnniversaryDate(year, month, effectiveAnniversaryDay);
 	const periodStartYm =
 		dayIso <= currentMonthAnniversary ? addMonths(year, month, -1) : { year, month };
 	const periodEndYm = addMonths(periodStartYm.year, periodStartYm.month, 1);
@@ -204,9 +207,13 @@ function resolveIpcaPeriodForDay(
 	const startIso = resolveAnniversaryDate(
 		periodStartYm.year,
 		periodStartYm.month,
-		ctx.anniversaryDay
+		effectiveAnniversaryDay
 	);
-	const endIso = resolveAnniversaryDate(periodEndYm.year, periodEndYm.month, ctx.anniversaryDay);
+	const endIso = resolveAnniversaryDate(
+		periodEndYm.year,
+		periodEndYm.month,
+		effectiveAnniversaryDay
+	);
 
 	const cacheKey = `ann:${startIso}:${endIso}`;
 	let duInPeriod = ctx.periodBusinessDaysCache.get(cacheKey);
@@ -276,18 +283,25 @@ function accrueIpcaPlus(
 
 	const dailySpreadExponent = ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR);
 	const lotDailySpreadFactors = openLots.map((lot) => ONE.plus(lot.rate).pow(dailySpreadExponent));
+	const lotAnniversaryDays = openLots.map(
+		(lot) => ctx.anniversaryDay ?? (ctx.useLotDateAnniversary ? parseIsoDate(lot.date).day : null)
+	);
 
 	for (const dayIso of businessDays) {
-		const { refMonthKey, duInPeriod } = resolveIpcaPeriodForDay(dayIso, ctx);
-
-		let monthlyIpca = ctx.ipcaSeries.rates.get(refMonthKey);
-		if (monthlyIpca === undefined) {
-			usedFallback = true;
-			monthlyIpca = findLatestRateOnOrBefore(ctx.ipcaSeries, refMonthKey) ?? fallbackMonthly;
-		}
-
-		const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInPeriod));
 		for (let i = 0; i < openLots.length; i++) {
+			const { refMonthKey, duInPeriod } = resolveIpcaPeriodForDay(
+				dayIso,
+				lotAnniversaryDays[i],
+				ctx
+			);
+
+			let monthlyIpca = ctx.ipcaSeries.rates.get(refMonthKey);
+			if (monthlyIpca === undefined) {
+				usedFallback = true;
+				monthlyIpca = findLatestRateOnOrBefore(ctx.ipcaSeries, refMonthKey) ?? fallbackMonthly;
+			}
+
+			const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInPeriod));
 			openLots[i].curveValue = openLots[i].curveValue.times(
 				dailyInflationFactor.times(lotDailySpreadFactors[i])
 			);
@@ -467,6 +481,7 @@ export function calculateFixedIncomeCurve(
 		defaultRate: d(terms.rate),
 		indexLagMonths: terms.indexLagMonths ?? 0,
 		anniversaryDay: terms.anniversaryDay ?? null,
+		useLotDateAnniversary: terms.useLotDateAnniversary ?? false,
 		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
 		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
 		assumptions,

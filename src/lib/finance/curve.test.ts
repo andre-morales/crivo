@@ -249,6 +249,31 @@ describe('calculateFixedIncomeCurve', () => {
 			.times(d('1.004'))
 			.times(d('1.06').pow(d(duClamped).div(252)));
 		expect(clampedRes.totalCurveValue.toFixed(8)).toBe(expectedClamped.toFixed(8));
+
+		// useLotDateAnniversary derives each lot's anniversary day dynamically from lot.date
+		const perLotRes = calculateFixedIncomeCurve({
+			terms: {
+				indexer: 'IPCA_PLUS',
+				rate: '0.06',
+				indexLagMonths: 0,
+				anniversaryDay: null,
+				useLotDateAnniversary: true
+			},
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-10', quantity: '1', grossAmount: '10000' },
+				{ id: 2, type: 'BUY', date: '2025-01-15', quantity: '1', grossAmount: '10000' }
+			],
+			asOfDate: '2025-02-15',
+			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+		});
+		// Lot 2 held exactly (2025-01-15, 2025-02-15] -> exact Jan IPCA (1.004) * spread
+		const duLot2 = countBusinessDays('2025-01-15', '2025-02-15');
+		const expectedLot2 = d('10000')
+			.times(d('1.004'))
+			.times(d('1.06').pow(d(duLot2).div(252)));
+		expect(perLotRes.lots[1].curveValue.toFixed(8)).toBe(expectedLot2.toFixed(8));
+		// Lot 1 (anniversary day 10) already crossed Feb 10 into Feb IPCA (0.006), so its factor differs from Lot 2
+		expect(perLotRes.lots[0].curveValue.gt(perLotRes.lots[1].curveValue)).toBe(true);
 	});
 
 	it('scales surviving curve balance proportionally on partial FIFO SELL', () => {
