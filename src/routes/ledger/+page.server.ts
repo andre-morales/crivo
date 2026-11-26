@@ -3,20 +3,19 @@ import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, transactions } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
-import { getTodayIsoDate } from '#lib/utils/date';
 import { listGlobalTransactions } from '#lib/server/portfolio/fixed-income';
 import {
-	createRfTransactionFromForm,
-	updateRfTransactionFromForm
+	createTransactionFromForm,
+	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { getTodayIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
 	const db = getDb();
 	const assetList = db
-		.select({ id: assets.id, name: assets.name })
+		.select({ id: assets.id, name: assets.name, assetClass: assets.assetClass })
 		.from(assets)
-		.where(eq(assets.assetClass, 'RENDA_FIXA'))
 		.orderBy(asc(assets.name))
 		.all();
 
@@ -34,7 +33,7 @@ export const actions: Actions = {
 		if (!assetId) {
 			return fail(400, { txError: 'Selecione um ativo válido.' });
 		}
-		const result = createRfTransactionFromForm(getDb(), assetId, formData);
+		const result = createTransactionFromForm(getDb(), assetId, formData);
 		if (!result.ok) {
 			return fail(400, { txError: result.error });
 		}
@@ -48,7 +47,7 @@ export const actions: Actions = {
 		if (!assetId || !txId) {
 			return fail(400, { txEditError: 'ID de lançamento ou ativo inválido.' });
 		}
-		const result = updateRfTransactionFromForm(getDb(), assetId, txId, formData);
+		const result = updateTransactionFromForm(getDb(), assetId, txId, formData);
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}

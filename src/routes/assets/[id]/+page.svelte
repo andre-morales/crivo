@@ -5,8 +5,15 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
-	import { RF_TYPE_LABELS, TAX_REGIME_LABELS, TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
+	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
+	import NonRfPositionView from '#lib/components/NonRfPositionView.svelte';
+	import TransactionForm from '#lib/components/TransactionForm.svelte';
+	import {
+		ASSET_CLASS_LABELS,
+		RF_TYPE_LABELS,
+		TAX_REGIME_LABELS,
+		TRANSACTION_TYPE_LABELS
+	} from '#lib/finance/labels';
 	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
@@ -19,37 +26,60 @@
 	let showDeleteDialog = $state(false);
 	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
 
-	const editInitial = $derived({
-		name: data.asset.name,
-		ticker: data.asset.ticker,
-		brokerId: data.asset.brokerId,
-		rfType: data.asset.rfType,
-		taxRegime: data.asset.taxRegime,
-		issuer: data.asset.issuer,
-		notes: data.asset.notes,
-		indexer: data.terms.indexer,
-		ratePercentInput: data.terms.ratePercentInput,
-		indexLagMonths: data.terms.indexLagMonths,
-		anniversaryDay: data.terms.anniversaryDay,
-		issueDate: data.terms.issueDate,
-		maturityDate: data.terms.maturityDate
-	});
-	const metaItems = $derived(
-		[
+	const rfEditInitial = $derived(
+		data.kind === 'RENDA_FIXA'
+			? {
+					name: data.asset.name,
+					ticker: data.asset.ticker,
+					brokerId: data.asset.brokerId,
+					rfType: data.asset.rfType,
+					taxRegime: data.asset.taxRegime,
+					issuer: data.asset.issuer,
+					notes: data.asset.notes,
+					indexer: data.terms.indexer,
+					ratePercentInput: data.terms.ratePercentInput,
+					indexLagMonths: data.terms.indexLagMonths,
+					anniversaryDay: data.terms.anniversaryDay,
+					issueDate: data.terms.issueDate,
+					maturityDate: data.terms.maturityDate
+				}
+			: null
+	);
+
+	const nonRfEditInitial = $derived(
+		data.kind !== 'RENDA_FIXA'
+			? {
+					name: data.asset.name,
+					ticker: data.asset.ticker,
+					brokerId: data.asset.brokerId,
+					taxRegime: data.asset.taxRegime,
+					issuer: data.asset.issuer,
+					notes: data.asset.notes
+				}
+			: null
+	);
+
+	const assetClassForForm = $derived(
+		data.kind === 'RENDA_FIXA' ? 'RENDA_FIXA' : data.asset.assetClass
+	);
+
+	const metaItems = $derived.by(() => {
+		const base = [
 			data.asset.brokerName ? { label: 'Corretora', value: data.asset.brokerName } : null,
 			{ label: 'Regime', value: TAX_REGIME_LABELS[data.asset.taxRegime] },
 			data.asset.ticker ? { label: 'Código', value: data.asset.ticker } : null,
-			data.asset.issuer ? { label: 'Emissor', value: data.asset.issuer } : null,
-			...(data.terms.indexer === 'IPCA_PLUS'
-				? [
-						data.terms.effectiveAnniversaryLabel
-							? { label: 'Aniversário', value: data.terms.effectiveAnniversaryLabel }
-							: null,
-						{ label: 'Defasagem', value: `${data.terms.indexLagMonths} mês(es)` }
-					]
-				: [])
-		].filter((item): item is { label: string; value: string } => item !== null)
-	);
+			data.asset.issuer ? { label: 'Emissor', value: data.asset.issuer } : null
+		];
+		if (data.kind === 'RENDA_FIXA' && data.terms.indexer === 'IPCA_PLUS') {
+			base.push(
+				data.terms.effectiveAnniversaryLabel
+					? { label: 'Aniversário', value: data.terms.effectiveAnniversaryLabel }
+					: null,
+				{ label: 'Defasagem', value: `${data.terms.indexLagMonths} mês(es)` }
+			);
+		}
+		return base.filter((item): item is { label: string; value: string } => item !== null);
+	});
 </script>
 
 <div class="breadcrumb">
@@ -60,12 +90,19 @@
 	<div>
 		<h1>{data.asset.name}</h1>
 		<div class="meta-badges">
-			{#if data.asset.rfType}
-				<span class="badge">{RF_TYPE_LABELS[data.asset.rfType]}</span>
-			{/if}
-			<span class="badge badge--accent">{data.terms.rateFormatted}</span>
-			{#if data.terms.maturityDate}
-				<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
+			{#if data.kind === 'RENDA_FIXA'}
+				{#if data.asset.rfType}
+					<span class="badge">{RF_TYPE_LABELS[data.asset.rfType]}</span>
+				{/if}
+				<span class="badge badge--accent">{data.terms.rateFormatted}</span>
+				{#if data.terms.maturityDate}
+					<span class="badge">Venc.: {isoToBrDate(data.terms.maturityDate)}</span>
+				{/if}
+			{:else}
+				<span class="badge badge--accent">{ASSET_CLASS_LABELS[data.asset.assetClass]}</span>
+				{#if data.asset.ticker}
+					<span class="badge">{data.asset.ticker}</span>
+				{/if}
 			{/if}
 		</div>
 		{#if metaItems.length > 0}
@@ -85,7 +122,7 @@
 
 	<div class="head-controls">
 		<form method="GET" class="asof-form">
-			{#if data.isCustomProjectionTarget && data.projectionTargetDate}
+			{#if data.kind === 'RENDA_FIXA' && data.isCustomProjectionTarget && data.projectionTargetDate}
 				<input type="hidden" name="projectTo" value={data.projectionTargetDate} />
 			{/if}
 			<label class="field">
@@ -117,17 +154,30 @@
 	<section class="card edit-card">
 		<h2>Editar Ativo</h2>
 		<p class="muted">
-			Altere qualquer característica do título sem perder seus lançamentos ou marcações.
+			Altere qualquer característica do ativo sem perder seus lançamentos ou marcações.
 		</p>
-		<FixedIncomeAssetForm
-			action="?/updateAsset"
-			submitLabel="Salvar alterações"
-			brokers={data.brokers}
-			initial={editInitial}
-			error={form?.editError ?? null}
-			success={form?.editSuccess ?? null}
-			onSuccess={() => (showEditAsset = false)}
-		/>
+		{#if data.kind === 'RENDA_FIXA' && rfEditInitial}
+			<FixedIncomeAssetForm
+				action="?/updateAsset"
+				submitLabel="Salvar alterações"
+				brokers={data.brokers}
+				initial={rfEditInitial}
+				error={form?.editError ?? null}
+				success={form?.editSuccess ?? null}
+				onSuccess={() => (showEditAsset = false)}
+			/>
+		{:else if data.kind !== 'RENDA_FIXA' && nonRfEditInitial}
+			<NonRfAssetForm
+				action="?/updateAsset"
+				submitLabel="Salvar alterações"
+				assetClass={data.asset.assetClass}
+				brokers={data.brokers}
+				initial={nonRfEditInitial}
+				error={form?.editError ?? null}
+				success={form?.editSuccess ?? null}
+				onSuccess={() => (showEditAsset = false)}
+			/>
+		{/if}
 	</section>
 {/if}
 
@@ -135,225 +185,229 @@
 	<p class="alert alert--error">Erro ao calcular posição: {data.evaluationError}</p>
 {/if}
 
-{#if data.position?.isEstimated}
-	<p class="alert alert--warning">
-		<strong>Curva estimada:</strong> o cache do BCB está disponível até
-		<span class="num">
-			{data.position.dataAvailableUntil
-				? isoToBrDate(data.position.dataAvailableUntil)
-				: 'sem histórico'}
-		</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
-		<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
-	</p>
-{/if}
+{#if data.kind === 'RENDA_FIXA'}
+	{#if data.position?.isEstimated}
+		<p class="alert alert--warning">
+			<strong>Curva estimada:</strong> o cache do BCB está disponível até
+			<span class="num">
+				{data.position.dataAvailableUntil
+					? isoToBrDate(data.position.dataAvailableUntil)
+					: 'sem histórico'}
+			</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
+			<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
+		</p>
+	{/if}
 
-{#if data.position}
-	<!-- KPI Grid: Curva vs Mercado & Amortization-safe Returns -->
-	<section class="kpi-grid">
-		<article class="card kpi">
-			<span class="kpi__label">Principal Restante</span>
-			<strong class="kpi__value num">{data.position.remainingCostBasisFormatted}</strong>
-			<span class="kpi__sub muted">
-				Investido: <span class="num">{data.position.totalInvestedFormatted}</span> · Qtd:
-				<span class="num">{data.position.openQuantity}</span>
-			</span>
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">
-				Marcação na Curva (Bruto)
-				<HelpTooltip label="Como é calculada a Marcação na Curva">
-					Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o valor
-					integral de cupons e amortizações na data do pagamento (método TIR/fluxo descontado).
-					<br /><br />
-					Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem o
-					saldo proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
-				</HelpTooltip>
-				{#if data.position.isEstimated}
-					<span class="badge badge--warning">Estimado</span>
-				{/if}
-			</span>
-			<strong class="kpi__value num">{data.position.curveValueFormatted}</strong>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<strong class="num">{data.position.netCurveValueFormatted}</strong>
-				<span class="muted">· IR est.:</span>
-				<span class="num">{data.position.estimatedIrCurveFormatted}</span>
-			</span>
-			<span class="kpi__sub">
-				{#if data.position.curveUnitPriceFormatted}
-					<span class="muted">PU:</span>
-					<span class="num">{data.position.curveUnitPriceFormatted}</span> ·
-				{/if}
-				<span class="muted">Em aberto:</span>
-				<span
-					class="num"
-					class:positive={data.position.unrealizedGainCurveSign > 0}
-					class:negative={data.position.unrealizedGainCurveSign < 0}
-				>
-					{data.position.unrealizedGainCurveFormatted}
+	{#if data.position}
+		<!-- KPI Grid: Curva vs Mercado & Amortization-safe Returns -->
+		<section class="kpi-grid">
+			<article class="card kpi">
+				<span class="kpi__label">Principal Restante</span>
+				<strong class="kpi__value num">{data.position.remainingCostBasisFormatted}</strong>
+				<span class="kpi__sub muted">
+					Investido: <span class="num">{data.position.totalInvestedFormatted}</span> · Qtd:
+					<span class="num">{data.position.openQuantity}</span>
 				</span>
-			</span>
-		</article>
+			</article>
 
-		<article class="card kpi">
-			<span class="kpi__label">Marcação a Mercado (Bruto)</span>
-			{#if data.position.market}
-				<strong class="kpi__value num">{data.position.market.totalValueFormatted}</strong>
+			<article class="card kpi">
+				<span class="kpi__label">
+					Marcação na Curva (Bruto)
+					<HelpTooltip label="Como é calculada a Marcação na Curva">
+						Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o
+						valor integral de cupons e amortizações na data do pagamento (método TIR/fluxo
+						descontado).
+						<br /><br />
+						Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem
+						o saldo proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
+					</HelpTooltip>
+					{#if data.position.isEstimated}
+						<span class="badge badge--warning">Estimado</span>
+					{/if}
+				</span>
+				<strong class="kpi__value num">{data.position.curveValueFormatted}</strong>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<strong class="num">{data.position.market.netValueFormatted}</strong>
+					<strong class="num">{data.position.netCurveValueFormatted}</strong>
 					<span class="muted">· IR est.:</span>
-					<span class="num">{data.position.market.estimatedIrFormatted}</span>
+					<span class="num">{data.position.estimatedIrCurveFormatted}</span>
 				</span>
 				<span class="kpi__sub">
-					<span class="muted">PU ({isoToBrDate(data.position.market.date)}):</span>
-					<span class="num">{data.position.market.unitPriceFormatted}</span>
-				</span>
-				<span class="kpi__sub">
-					<span class="muted">vs. Curva:</span>
+					{#if data.position.curveUnitPriceFormatted}
+						<span class="muted">PU:</span>
+						<span class="num">{data.position.curveUnitPriceFormatted}</span> ·
+					{/if}
+					<span class="muted">Em aberto:</span>
 					<span
 						class="num"
-						class:positive={data.position.market.deltaVsCurveSign > 0}
-						class:negative={data.position.market.deltaVsCurveSign < 0}
+						class:positive={data.position.unrealizedGainCurveSign > 0}
+						class:negative={data.position.unrealizedGainCurveSign < 0}
 					>
-						{data.position.market.deltaVsCurveFormatted}
-						{#if data.position.market.deltaPercentVsCurveFormatted}
-							({data.position.market.deltaPercentVsCurveFormatted})
+						{data.position.unrealizedGainCurveFormatted}
+					</span>
+				</span>
+			</article>
+
+			<article class="card kpi">
+				<span class="kpi__label">Marcação a Mercado (Bruto)</span>
+				{#if data.position.market}
+					<strong class="kpi__value num">{data.position.market.totalValueFormatted}</strong>
+					<span class="kpi__sub">
+						<span class="muted">Líquido:</span>
+						<strong class="num">{data.position.market.netValueFormatted}</strong>
+						<span class="muted">· IR est.:</span>
+						<span class="num">{data.position.market.estimatedIrFormatted}</span>
+					</span>
+					<span class="kpi__sub">
+						<span class="muted">PU ({isoToBrDate(data.position.market.date)}):</span>
+						<span class="num">{data.position.market.unitPriceFormatted}</span>
+					</span>
+					<span class="kpi__sub">
+						<span class="muted">vs. Curva:</span>
+						<span
+							class="num"
+							class:positive={data.position.market.deltaVsCurveSign > 0}
+							class:negative={data.position.market.deltaVsCurveSign < 0}
+						>
+							{data.position.market.deltaVsCurveFormatted}
+							{#if data.position.market.deltaPercentVsCurveFormatted}
+								({data.position.market.deltaPercentVsCurveFormatted})
+							{/if}
+						</span>
+					</span>
+				{:else}
+					<strong class="kpi__value muted">—</strong>
+					<span class="kpi__sub muted">
+						Nenhuma marcação registrada até {isoToBrDate(data.asOfDate)}.
+					</span>
+				{/if}
+			</article>
+
+			<article class="card kpi">
+				<span class="kpi__label">Caixa Recebido (Líquido)</span>
+				<strong class="kpi__value num">{data.position.totalCashReceivedNetFormatted}</strong>
+				<span class="kpi__sub muted">
+					Cupons: <span class="num">{data.position.totalCouponsNetFormatted}</span> · Amortiz.:
+					<span class="num">{data.position.totalAmortizationsNetFormatted}</span>
+				</span>
+			</article>
+
+			<article class="card kpi">
+				<span class="kpi__label">Lucro Total (Curva)</span>
+				<strong
+					class="kpi__value num"
+					class:positive={data.position.totalReturnCurveSign > 0}
+					class:negative={data.position.totalReturnCurveSign < 0}
+				>
+					{data.position.totalReturnCurveFormatted}
+				</strong>
+				<span class="kpi__sub">
+					{#if data.position.totalReturnPercentCurveFormatted}
+						<span
+							class="num"
+							class:positive={data.position.totalReturnCurveSign > 0}
+							class:negative={data.position.totalReturnCurveSign < 0}
+						>
+							{data.position.totalReturnPercentCurveFormatted}
+						</span>
+						<span class="muted">bruto · Líq.:</span>
+					{:else}
+						<span class="muted">Líquido:</span>
+					{/if}
+					<span
+						class="num"
+						class:positive={data.position.netTotalReturnCurveSign > 0}
+						class:negative={data.position.netTotalReturnCurveSign < 0}
+					>
+						{data.position.netTotalReturnCurveFormatted}
+						{#if data.position.netTotalReturnPercentCurveFormatted}
+							({data.position.netTotalReturnPercentCurveFormatted})
 						{/if}
 					</span>
 				</span>
-			{:else}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">
-					Nenhuma marcação registrada até {isoToBrDate(data.asOfDate)}.
-				</span>
-			{/if}
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">Caixa Recebido (Líquido)</span>
-			<strong class="kpi__value num">{data.position.totalCashReceivedNetFormatted}</strong>
-			<span class="kpi__sub muted">
-				Cupons: <span class="num">{data.position.totalCouponsNetFormatted}</span> · Amortiz.:
-				<span class="num">{data.position.totalAmortizationsNetFormatted}</span>
-			</span>
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">Lucro Total (Curva)</span>
-			<strong
-				class="kpi__value num"
-				class:positive={data.position.totalReturnCurveSign > 0}
-				class:negative={data.position.totalReturnCurveSign < 0}
-			>
-				{data.position.totalReturnCurveFormatted}
-			</strong>
-			<span class="kpi__sub">
-				{#if data.position.totalReturnPercentCurveFormatted}
-					<span
-						class="num"
-						class:positive={data.position.totalReturnCurveSign > 0}
-						class:negative={data.position.totalReturnCurveSign < 0}
-					>
-						{data.position.totalReturnPercentCurveFormatted}
-					</span>
-					<span class="muted">bruto · Líq.:</span>
-				{:else}
-					<span class="muted">Líquido:</span>
-				{/if}
-				<span
-					class="num"
-					class:positive={data.position.netTotalReturnCurveSign > 0}
-					class:negative={data.position.netTotalReturnCurveSign < 0}
-				>
-					{data.position.netTotalReturnCurveFormatted}
-					{#if data.position.netTotalReturnPercentCurveFormatted}
-						({data.position.netTotalReturnPercentCurveFormatted})
-					{/if}
-				</span>
-			</span>
-			{#if data.position.market}
-				<span class="kpi__sub">
-					<span class="muted">A Mercado:</span>
-					<span
-						class="num"
-						class:positive={data.position.market.totalReturnSign > 0}
-						class:negative={data.position.market.totalReturnSign < 0}
-					>
-						{data.position.market.totalReturnFormatted}
-					</span>
-					<span class="muted">· Líq.:</span>
-					<span
-						class="num"
-						class:positive={data.position.market.netTotalReturnSign > 0}
-						class:negative={data.position.market.netTotalReturnSign < 0}
-					>
-						{data.position.market.netTotalReturnFormatted}
-					</span>
-				</span>
-			{/if}
-		</article>
-
-		<article class="card kpi">
-			<span class="kpi__label">
-				TIR (XIRR) — Curva
-				<HelpTooltip label="O que é a TIR (XIRR)">
-					Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e
-					valores exatos de cada compra, cupom, amortização, venda e saldo atual.
-				</HelpTooltip>
-			</span>
-			{#if data.position.xirrCurveGrossFormatted}
-				<strong
-					class="kpi__value num"
-					class:positive={(data.position.xirrCurveGrossSign ?? 0) > 0}
-					class:negative={(data.position.xirrCurveGrossSign ?? 0) < 0}
-				>
-					{data.position.xirrCurveGrossFormatted} a.a.
-				</strong>
-				<span class="kpi__sub">
-					<span class="muted">Líquido:</span>
-					<span
-						class="num"
-						class:positive={(data.position.xirrCurveNetSign ?? 0) > 0}
-						class:negative={(data.position.xirrCurveNetSign ?? 0) < 0}
-					>
-						{data.position.xirrCurveNetFormatted} a.a.
-					</span>
-				</span>
-				{#if data.position.market?.xirrGrossFormatted}
+				{#if data.position.market}
 					<span class="kpi__sub">
 						<span class="muted">A Mercado:</span>
 						<span
 							class="num"
-							class:positive={(data.position.market.xirrGrossSign ?? 0) > 0}
-							class:negative={(data.position.market.xirrGrossSign ?? 0) < 0}
+							class:positive={data.position.market.totalReturnSign > 0}
+							class:negative={data.position.market.totalReturnSign < 0}
 						>
-							{data.position.market.xirrGrossFormatted}
+							{data.position.market.totalReturnFormatted}
 						</span>
 						<span class="muted">· Líq.:</span>
 						<span
 							class="num"
-							class:positive={(data.position.market.xirrNetSign ?? 0) > 0}
-							class:negative={(data.position.market.xirrNetSign ?? 0) < 0}
+							class:positive={data.position.market.netTotalReturnSign > 0}
+							class:negative={data.position.market.netTotalReturnSign < 0}
 						>
-							{data.position.market.xirrNetFormatted}
+							{data.position.market.netTotalReturnFormatted}
 						</span>
 					</span>
 				{/if}
-			{:else}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">
-					Necessário ao menos 1 dia corrido entre os fluxos de caixa.
+			</article>
+
+			<article class="card kpi">
+				<span class="kpi__label">
+					TIR (XIRR) — Curva
+					<HelpTooltip label="O que é a TIR (XIRR)">
+						Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e
+						valores exatos de cada compra, cupom, amortização, venda e saldo atual.
+					</HelpTooltip>
 				</span>
-			{/if}
-		</article>
-	</section>
+				{#if data.position.xirrCurveGrossFormatted}
+					<strong
+						class="kpi__value num"
+						class:positive={(data.position.xirrCurveGrossSign ?? 0) > 0}
+						class:negative={(data.position.xirrCurveGrossSign ?? 0) < 0}
+					>
+						{data.position.xirrCurveGrossFormatted} a.a.
+					</strong>
+					<span class="kpi__sub">
+						<span class="muted">Líquido:</span>
+						<span
+							class="num"
+							class:positive={(data.position.xirrCurveNetSign ?? 0) > 0}
+							class:negative={(data.position.xirrCurveNetSign ?? 0) < 0}
+						>
+							{data.position.xirrCurveNetFormatted} a.a.
+						</span>
+					</span>
+					{#if data.position.market?.xirrGrossFormatted}
+						<span class="kpi__sub">
+							<span class="muted">A Mercado:</span>
+							<span
+								class="num"
+								class:positive={(data.position.market.xirrGrossSign ?? 0) > 0}
+								class:negative={(data.position.market.xirrGrossSign ?? 0) < 0}
+							>
+								{data.position.market.xirrGrossFormatted}
+							</span>
+							<span class="muted">· Líq.:</span>
+							<span
+								class="num"
+								class:positive={(data.position.market.xirrNetSign ?? 0) > 0}
+								class:negative={(data.position.market.xirrNetSign ?? 0) < 0}
+							>
+								{data.position.market.xirrNetFormatted}
+							</span>
+						</span>
+					{/if}
+				{:else}
+					<strong class="kpi__value muted">—</strong>
+					<span class="kpi__sub muted">
+						Necessário ao menos 1 dia corrido entre os fluxos de caixa.
+					</span>
+				{/if}
+			</article>
+		</section>
+	{/if}
+{:else if data.position}
+	<NonRfPositionView kind={data.kind} position={data.position} />
 {/if}
 
 <div class="stack">
-	<!-- Open Lots Table -->
-	{#if data.position && data.position.lots.length > 0}
+	{#if data.kind === 'RENDA_FIXA' && data.position && data.position.lots.length > 0}
 		<section class="card">
 			<h2>Lotes em Aberto (FIFO)</h2>
 			<div class="table-wrap">
@@ -416,10 +470,7 @@
 				</table>
 			</div>
 		</section>
-	{/if}
 
-	<!-- Forward Projection -->
-	{#if data.position && data.position.lots.length > 0}
 		<AssetProjectionCard
 			projection={data.projection}
 			asOfDate={data.asOfDate}
@@ -432,28 +483,35 @@
 
 	<!-- Quick Entry Forms -->
 	<div class="forms-split">
-		<!-- Add Transaction -->
 		<section class="card">
 			<h2>Novo Lançamento</h2>
 			<p class="muted">
-				Registre compras, cupons, amortizações, vendas ou vencimento. Para compras/vendas, o Valor
-				Bruto é opcional se Qtd e PU forem informados.
+				{#if data.kind === 'RENDA_FIXA'}
+					Registre compras, cupons, amortizações, vendas ou vencimento. Para compras/vendas, o Valor
+					Bruto é opcional se Qtd e PU forem informados.
+				{:else if data.kind === 'FUNDO'}
+					Registre aplicações, resgates, come-cotas, amortizações ou proventos.
+				{:else}
+					Registre compras, vendas, proventos, amortizações ou desdobramentos.
+				{/if}
 			</p>
 
-			<RfTransactionForm
+			<TransactionForm
 				action="?/addTransaction"
 				submitLabel="Registrar lançamento"
 				defaultDate={data.todayIso}
+				assetClass={assetClassForForm}
 				error={form?.txError ?? null}
 				success={form?.txSuccess ?? null}
 			/>
 		</section>
 
-		<!-- Market Valuation -->
 		<section class="card">
-			<h2>Marcação a Mercado (PU)</h2>
+			<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação / Valor da Cota'}</h2>
 			<p class="muted">
-				Informe o PU de mercado exibido na corretora ou Tesouro Direto para comparar com a Curva.
+				{data.kind === 'RENDA_FIXA'
+					? 'Informe o PU de mercado exibido na corretora ou Tesouro Direto para comparar com a Curva.'
+					: 'Informe a cotação de fechamento ou o valor da cota para atualizar o saldo a mercado.'}
 			</p>
 
 			{#if form?.valError}
@@ -471,20 +529,27 @@
 					</label>
 
 					<label class="field">
-						<span>PU de Mercado (R$) *</span>
+						<span>
+							{data.kind === 'RENDA_FIXA' ? 'PU de Mercado (R$) *' : 'Cotação / Cota (R$) *'}
+						</span>
 						<input
 							class="input num"
 							name="unitPrice"
 							type="text"
 							inputmode="decimal"
-							placeholder="Ex: 1042,183942"
+							placeholder={data.kind === 'RENDA_FIXA' ? 'Ex: 1042,183942' : 'Ex: 158,40'}
 							required
 						/>
 					</label>
 
 					<label class="field span-2">
 						<span>Observações (opcional)</span>
-						<input class="input" name="notes" type="text" placeholder="Ex: Extrato BTG" />
+						<input
+							class="input"
+							name="notes"
+							type="text"
+							placeholder="Ex: Fechamento B3 / Extrato"
+						/>
 					</label>
 				</div>
 
@@ -499,7 +564,7 @@
 							<thead>
 								<tr>
 									<th>Data</th>
-									<th class="num-right">PU</th>
+									<th class="num-right">Cotação / PU</th>
 									<th>Obs.</th>
 									<th class="col-actions"></th>
 								</tr>
@@ -540,10 +605,11 @@
 			<div class="tx-edit-box">
 				<h3>Editando lançamento #{editingTx.id} ({isoToBrDate(editingTx.date)})</h3>
 				{#key editingTx.id}
-					<RfTransactionForm
+					<TransactionForm
 						action="?/updateTransaction"
 						submitLabel="Salvar alterações"
 						defaultDate={data.todayIso}
+						assetClass={assetClassForForm}
 						initial={editingTx}
 						error={form?.txEditError ?? null}
 						onCancel={() => (editingTx = null)}
@@ -565,12 +631,14 @@
 						<tr>
 							<th>Data</th>
 							<th>Tipo</th>
-							<th class="num-right">Qtd</th>
-							<th class="num-right">PU</th>
+							<th class="num-right">Qtd / Fator</th>
+							<th class="num-right">Cotação / PU</th>
 							<th class="num-right">Valor Bruto</th>
 							<th class="num-right">IR</th>
 							<th class="num-right">Taxas</th>
-							<th>Taxa Lote</th>
+							{#if data.kind === 'RENDA_FIXA'}
+								<th>Taxa Lote</th>
+							{/if}
 							<th>Obs.</th>
 							<th class="col-actions"></th>
 						</tr>
@@ -582,19 +650,28 @@
 								<td>
 									<span
 										class="badge"
-										class:badge--accent={tx.type === 'BUY'}
-										class:badge--positive={tx.type === 'COUPON' || tx.type === 'AMORTIZATION'}
-										class:badge--warning={tx.type === 'SELL' || tx.type === 'MATURITY'}
+										class:badge--accent={tx.type === 'BUY' || tx.type === 'SPLIT'}
+										class:badge--positive={tx.type === 'COUPON' ||
+											tx.type === 'AMORTIZATION' ||
+											tx.type === 'DIVIDEND' ||
+											tx.type === 'JCP'}
+										class:badge--warning={tx.type === 'SELL' ||
+											tx.type === 'MATURITY' ||
+											tx.type === 'COME_COTAS'}
 									>
 										{TRANSACTION_TYPE_LABELS[tx.type]}
 									</span>
 								</td>
-								<td class="num num-right">{tx.quantity ?? '—'}</td>
+								<td class="num num-right">
+									{tx.type === 'SPLIT' ? (tx.splitRatioFormatted ?? '—') : (tx.quantity ?? '—')}
+								</td>
 								<td class="num num-right">{tx.unitPriceFormatted ?? '—'}</td>
 								<td class="num num-right">{tx.grossAmountFormatted}</td>
 								<td class="num num-right muted">{tx.taxAmountFormatted}</td>
 								<td class="num num-right muted">{tx.feeAmountFormatted}</td>
-								<td class="num muted">{tx.contractedRateFormatted ?? '—'}</td>
+								{#if data.kind === 'RENDA_FIXA'}
+									<td class="num muted">{tx.contractedRateFormatted ?? '—'}</td>
+								{/if}
 								<td class="muted">{tx.notes ?? '—'}</td>
 								<td>
 									<div class="row-actions">

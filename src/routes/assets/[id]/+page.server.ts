@@ -1,16 +1,16 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq } from 'drizzle-orm';
-import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 import { getDb } from '#lib/server/db';
 import { assets, brokers, marketValuations, transactions } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
-import { getFixedIncomeAssetDetail } from '#lib/server/portfolio/fixed-income';
+import { getAssetDetail } from '#lib/server/portfolio/assets';
 import {
 	createMarketValuationFromForm,
-	createRfTransactionFromForm,
-	updateFixedIncomeAssetFromForm,
-	updateRfTransactionFromForm
+	createTransactionFromForm,
+	updateAssetFromForm,
+	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -45,9 +45,9 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	const projectToDate = parseOptionalIsoParam(url, 'projectTo');
 	const db = getDb();
 
-	const detail = getFixedIncomeAssetDetail(db, assetId, asOfDate, projectToDate);
+	const detail = getAssetDetail(db, assetId, asOfDate, projectToDate);
 	if (!detail) {
-		throw error(404, 'Ativo de Renda Fixa não encontrado.');
+		throw error(404, 'Ativo não encontrado.');
 	}
 
 	const brokerList = db.select().from(brokers).orderBy(asc(brokers.name)).all();
@@ -65,7 +65,7 @@ export const actions: Actions = {
 	addTransaction: async ({ params, request }) => {
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const result = createRfTransactionFromForm(getDb(), assetId, formData);
+		const result = createTransactionFromForm(getDb(), assetId, formData);
 		if (!result.ok) {
 			return fail(400, { txError: result.error });
 		}
@@ -79,7 +79,7 @@ export const actions: Actions = {
 		if (!txId) {
 			return fail(400, { txEditError: 'ID de lançamento inválido.' });
 		}
-		const result = updateRfTransactionFromForm(getDb(), assetId, txId, formData);
+		const result = updateTransactionFromForm(getDb(), assetId, txId, formData);
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}
@@ -107,7 +107,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { valError: result.error });
 		}
-		return { valSuccess: 'Marcação a mercado registrada.' };
+		return { valSuccess: 'Cotação / marcação registrada.' };
 	},
 
 	deleteValuation: async ({ params, request }) => {
@@ -127,7 +127,7 @@ export const actions: Actions = {
 	updateAsset: async ({ params, request }) => {
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const result = updateFixedIncomeAssetFromForm(getDb(), assetId, formData);
+		const result = updateAssetFromForm(getDb(), assetId, formData);
 		if (!result.ok) {
 			return fail(400, { editError: result.error });
 		}

@@ -3,14 +3,14 @@ import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, brokers } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
-import { listFixedIncomeAssets } from '#lib/server/portfolio/fixed-income';
-import { createFixedIncomeAssetFromForm } from '#lib/server/portfolio/mutations';
+import { listAllAssets } from '#lib/server/portfolio/assets';
+import { createAssetFromForm } from '#lib/server/portfolio/mutations';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
 	const db = getDb();
 	return {
-		assets: listFixedIncomeAssets(db),
+		assets: listAllAssets(db),
 		brokers: db.select().from(brokers).orderBy(asc(brokers.name)).all()
 	};
 };
@@ -18,7 +18,7 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	createAsset: async ({ request }) => {
 		const formData = await request.formData();
-		const result = createFixedIncomeAssetFromForm(getDb(), formData);
+		const result = createAssetFromForm(getDb(), formData);
 		if (!result.ok) {
 			return fail(400, { createError: result.error });
 		}

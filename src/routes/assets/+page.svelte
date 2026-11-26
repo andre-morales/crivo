@@ -1,22 +1,51 @@
 <script lang="ts">
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
-	import { RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
+	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
+	import {
+		ASSET_CLASS_LABELS,
+		ASSET_CLASS_OPTIONS,
+		RF_TYPE_SHORT_LABELS
+	} from '#lib/finance/labels';
+	import type { AssetClass } from '#lib/server/db/schema';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let showCreateForm = $state(false);
+	let selectedCreateClass = $state<AssetClass>('RENDA_FIXA');
+	let selectedFilterClass = $state<AssetClass | 'ALL'>('ALL');
+
 	const isFormVisible = $derived(
 		showCreateForm || data.assets.length === 0 || Boolean(form?.createError)
 	);
+
+	const filteredAssets = $derived(
+		selectedFilterClass === 'ALL'
+			? data.assets
+			: data.assets.filter((item) => item.assetClass === selectedFilterClass)
+	);
+
+	const classCounts = $derived.by(() => {
+		const counts: Record<AssetClass, number> = {
+			RENDA_FIXA: 0,
+			FII: 0,
+			ETF: 0,
+			FUNDO: 0,
+			ACAO: 0
+		};
+		for (const item of data.assets) {
+			counts[item.assetClass] += 1;
+		}
+		return counts;
+	});
 </script>
 
 <section class="page-head">
 	<div>
-		<h1>Ativos — Renda Fixa</h1>
+		<h1>Ativos</h1>
 		<p class="muted">
-			Cadastre títulos de Renda Fixa e acompanhe Marcação na Curva vs. Mercado por ativo.
+			Cadastre títulos de Renda Fixa, FIIs, ETFs, Fundos e Ações e acompanhe cada posição.
 		</p>
 	</div>
 	{#if data.assets.length > 0}
@@ -40,44 +69,92 @@
 <div class="stack">
 	{#if isFormVisible}
 		<section class="card">
-			<h2>Novo título de Renda Fixa</h2>
+			<h2>Novo ativo</h2>
 			<p class="muted">
-				Após salvar, você será levado à página do ativo para registrar compras, cupons, amortizações
-				e marcações a mercado.
+				Escolha a classe e informe os dados principais. Em seguida, você será levado à página do
+				ativo para registrar compras, proventos, desdobramentos ou cotações.
 			</p>
 
-			<FixedIncomeAssetForm
-				action="?/createAsset"
-				submitLabel="Criar ativo"
-				brokers={data.brokers}
-				error={form?.createError ?? null}
-			/>
+			<div class="class-pills" role="group" aria-label="Classe do novo ativo">
+				{#each ASSET_CLASS_OPTIONS as cls (cls)}
+					<button
+						type="button"
+						class="pill"
+						class:pill--active={selectedCreateClass === cls}
+						onclick={() => (selectedCreateClass = cls)}
+					>
+						{ASSET_CLASS_LABELS[cls]}
+					</button>
+				{/each}
+			</div>
+
+			{#if selectedCreateClass === 'RENDA_FIXA'}
+				<FixedIncomeAssetForm
+					action="?/createAsset"
+					submitLabel="Criar ativo"
+					brokers={data.brokers}
+					error={form?.createError ?? null}
+				/>
+			{:else}
+				<NonRfAssetForm
+					action="?/createAsset"
+					submitLabel="Criar ativo"
+					assetClass={selectedCreateClass}
+					brokers={data.brokers}
+					error={form?.createError ?? null}
+				/>
+			{/if}
 		</section>
 	{/if}
 
 	{#if data.assets.length > 0}
 		<section class="card">
-			<p class="table-legend">
-				<span class="estimated-value num">~</span> Valores em âmbar, se presentes, usam estimativa
-				para dias sem taxa oficial do BCB —
-				<a href="/settings" class="inline-link">sincronizar em Configurações</a>.
-			</p>
+			<div class="list-toolbar">
+				<div class="class-pills" role="group" aria-label="Filtrar por classe">
+					<button
+						type="button"
+						class="pill"
+						class:pill--active={selectedFilterClass === 'ALL'}
+						onclick={() => (selectedFilterClass = 'ALL')}
+					>
+						Todos ({data.assets.length})
+					</button>
+					{#each ASSET_CLASS_OPTIONS as cls (cls)}
+						{#if classCounts[cls] > 0}
+							<button
+								type="button"
+								class="pill"
+								class:pill--active={selectedFilterClass === cls}
+								onclick={() => (selectedFilterClass = cls)}
+							>
+								{ASSET_CLASS_LABELS[cls]} ({classCounts[cls]})
+							</button>
+						{/if}
+					{/each}
+				</div>
+
+				<p class="table-legend">
+					<span class="estimated-value num">~</span> Valores em âmbar usam estimativa de taxas do
+					BCB — <a href="/settings" class="inline-link">Configurações</a>.
+				</p>
+			</div>
+
 			<div class="table-wrap">
 				<table class="table">
 					<thead>
 						<tr>
 							<th>Ativo</th>
-							<th>Tipo / Taxa</th>
+							<th>Classe / Taxa</th>
 							<th>Vencimento</th>
-							<th class="num-right">Principal Restante</th>
-							<th class="num-right">Curva</th>
+							<th class="num-right">Custo Restante</th>
+							<th class="num-right">Valor Atual (Curva / Cota)</th>
 							<th class="num-right">Mercado</th>
-							<th class="num-right">Lucro na Curva</th>
+							<th class="num-right">Lucro Total</th>
 							<th>Corretora</th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each data.assets as item (item.id)}
+						{#each filteredAssets as item (item.id)}
 							<tr>
 								<td>
 									<a href="/assets/{item.id}" class="asset-link">
@@ -91,10 +168,16 @@
 								</td>
 								<td>
 									<div class="badges">
-										{#if item.rfType}
-											<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
+										{#if item.assetClass === 'RENDA_FIXA'}
+											{#if item.rfType}
+												<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
+											{/if}
+											{#if item.rateFormatted}
+												<span class="badge badge--accent">{item.rateFormatted}</span>
+											{/if}
+										{:else}
+											<span class="badge badge--accent">{ASSET_CLASS_LABELS[item.assetClass]}</span>
 										{/if}
-										<span class="badge badge--accent">{item.rateFormatted}</span>
 									</div>
 								</td>
 								<td class="num muted">
@@ -103,9 +186,14 @@
 								<td class="num num-right">{item.remainingCostBasisFormatted}</td>
 								<td class="num num-right">
 									<div class:estimated-value={item.isEstimated}>
-										{#if item.isEstimated}~{/if}{item.curveValueFormatted}
+										{#if item.isEstimated}~{/if}{item.currentValueFormatted}
 									</div>
-									<div class="sub muted">Líq.: {item.netCurveValueFormatted}</div>
+									<div class="sub muted">
+										Líq.: {item.netCurrentValueFormatted}
+										{#if item.priceSource === 'COST_BASIS'}
+											· Custo
+										{/if}
+									</div>
 								</td>
 								<td class="num num-right">
 									{#if item.marketValueFormatted}
@@ -117,23 +205,21 @@
 								</td>
 								<td class="num num-right">
 									<span
-										class:positive={item.totalReturnCurveSign > 0}
-										class:negative={item.totalReturnCurveSign < 0}
+										class:positive={item.totalReturnSign > 0}
+										class:negative={item.totalReturnSign < 0}
 									>
-										{item.totalReturnCurveFormatted}
+										{item.totalReturnFormatted}
 									</span>
-									{#if item.totalReturnPercentCurveFormatted}
+									{#if item.totalReturnPercentFormatted}
 										<div
 											class="sub"
-											class:positive={item.totalReturnCurveSign > 0}
-											class:negative={item.totalReturnCurveSign < 0}
+											class:positive={item.totalReturnSign > 0}
+											class:negative={item.totalReturnSign < 0}
 										>
-											{item.totalReturnPercentCurveFormatted} bruto
+											{item.totalReturnPercentFormatted} bruto
 										</div>
 									{/if}
-									<div class="sub muted">
-										Líq.: {item.netTotalReturnCurveFormatted}
-									</div>
+									<div class="sub muted">Líq.: {item.netTotalReturnFormatted}</div>
 								</td>
 								<td class="muted">{item.brokerName ?? '—'}</td>
 							</tr>
@@ -176,8 +262,54 @@
 	}
 
 	section > p.muted {
-		margin: 0 0 1rem;
+		margin: 0 0 0.85rem;
 		font-size: 0.92rem;
+	}
+
+	.class-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+		margin-bottom: 1rem;
+	}
+
+	.pill {
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text-muted);
+		font-size: 0.84rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			background-color 0.12s ease,
+			border-color 0.12s ease,
+			color 0.12s ease;
+	}
+
+	.pill:hover {
+		border-color: var(--accent);
+		color: var(--text);
+	}
+
+	.pill--active {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.list-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+		flex-wrap: wrap;
+		margin-bottom: 0.5rem;
+	}
+
+	.list-toolbar .class-pills {
+		margin-bottom: 0;
 	}
 
 	.asset-link {
@@ -202,8 +334,8 @@
 	}
 
 	.table-legend {
-		margin: 0 0 0.75rem;
-		font-size: 0.84rem;
+		margin: 0;
+		font-size: 0.82rem;
 		color: var(--text-muted);
 	}
 

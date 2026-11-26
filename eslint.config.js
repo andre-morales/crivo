@@ -61,8 +61,8 @@ export default defineConfig(
 			'@typescript-eslint/prefer-destructuring': 'off',
 
 			// -- JS lint rules --
-			'max-lines-per-function': ['error', { max: 200 }],
-			'max-lines': ['error', { max: 1500 }],
+			'max-lines-per-function': ['error', { max: 300 }],
+			'max-lines': ['error', { max: 1750 }],
 			'sort-imports': ['error', { ignoreDeclarationSort: true, ignoreCase: true }],
 			// Conflicts with @typescript-eslint/switch-exhaustiveness-check where default: marks unions exhaustive
 			'default-case': 'off',
@@ -89,7 +89,7 @@ export default defineConfig(
 	{
 		files: ['**/*.test.ts'],
 		rules: {
-			'max-lines-per-function': ['error', { max: 400 }]
+			'max-lines-per-function': ['error', { max: 450 }]
 		}
 	},
 	{

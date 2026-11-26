@@ -17,8 +17,26 @@ export const SUPPORTED_CURVE_INDEXERS = [
 ] as const;
 export type SupportedCurveIndexer = (typeof SUPPORTED_CURVE_INDEXERS)[number];
 
+export const ASSET_CLASS_OPTIONS = ['RENDA_FIXA', 'FII', 'ETF', 'FUNDO', 'ACAO'] as const;
+
 export const RF_TRANSACTION_TYPES = ['BUY', 'COUPON', 'AMORTIZATION', 'SELL', 'MATURITY'] as const;
 export type RfTransactionType = (typeof RF_TRANSACTION_TYPES)[number];
+
+export const TRANSACTION_TYPES_BY_ASSET_CLASS: Record<AssetClass, readonly TransactionType[]> = {
+	RENDA_FIXA: RF_TRANSACTION_TYPES,
+	FII: ['BUY', 'SELL', 'DIVIDEND', 'AMORTIZATION', 'SPLIT'],
+	ETF: ['BUY', 'SELL', 'DIVIDEND', 'AMORTIZATION', 'SPLIT'],
+	FUNDO: ['BUY', 'SELL', 'COME_COTAS', 'AMORTIZATION', 'DIVIDEND'],
+	ACAO: ['BUY', 'SELL', 'DIVIDEND', 'JCP', 'AMORTIZATION', 'SPLIT']
+};
+
+export const TAX_REGIMES_BY_ASSET_CLASS: Record<AssetClass, readonly TaxRegime[]> = {
+	RENDA_FIXA: ['EXEMPT', 'REGRESSIVE_RF'],
+	FII: ['FII', 'EXEMPT'],
+	ETF: ['EQUITY', 'EXEMPT'],
+	FUNDO: ['FUND_LONG', 'FUND_SHORT', 'EQUITY', 'EXEMPT'],
+	ACAO: ['EQUITY', 'EXEMPT']
+};
 
 export const RF_TYPE_LABELS: Record<RfType, string> = {
 	CDB: 'CDB',
@@ -125,6 +143,26 @@ export interface ResolvedAnniversaryConfig {
  */
 export function defaultTaxRegimeForRfType(rfType: RfType): TaxRegime {
 	return EXEMPT_RF_TYPES.has(rfType) ? 'EXEMPT' : 'REGRESSIVE_RF';
+}
+
+/**
+ * Return the default Brazilian tax regime for any asset class (and optional RF subtype).
+ */
+export function defaultTaxRegimeForAssetClass(
+	assetClass: AssetClass,
+	rfType?: RfType | null
+): TaxRegime {
+	switch (assetClass) {
+		case 'RENDA_FIXA':
+			return defaultTaxRegimeForRfType(rfType ?? 'CRA');
+		case 'FII':
+			return 'FII';
+		case 'ETF':
+		case 'ACAO':
+			return 'EQUITY';
+		case 'FUNDO':
+			return 'FUND_LONG';
+	}
 }
 
 /**

@@ -12,7 +12,12 @@ const INDEXER_COLORS: Record<string, string> = {
 	CDI_PCT: '#0d9488',
 	PRE: '#d97706',
 	CDI_PLUS: '#7c3aed',
-	SELIC_PLUS: '#0284c7'
+	SELIC_PLUS: '#0284c7',
+	RENDA_FIXA: '#1d4ed8',
+	FII: '#0d9488',
+	ETF: '#7c3aed',
+	FUNDO: '#d97706',
+	ACAO: '#0284c7'
 };
 
 export { Chart };

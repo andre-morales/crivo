@@ -12,6 +12,7 @@ export interface LedgerTransaction {
 	taxAmount?: DecimalInput | null;
 	feeAmount?: DecimalInput | null;
 	contractedRate?: DecimalInput | null;
+	splitRatio?: DecimalInput | null;
 }
 
 export interface OpenLot {
@@ -35,6 +36,29 @@ export interface LotFifoResult {
 	totalSalesNet: Decimal;
 	totalCouponsGross: Decimal;
 	totalCouponsNet: Decimal;
+	totalDividendsGross: Decimal;
+	totalDividendsNet: Decimal;
+	totalJcpGross: Decimal;
+	totalJcpNet: Decimal;
+	totalAmortizationsGross: Decimal;
+	totalAmortizationsNet: Decimal;
+	totalCashReceivedNet: Decimal;
+	totalTaxPaid: Decimal;
+	totalFees: Decimal;
+	realizedGainGross: Decimal;
+}
+
+export interface WeightedAverageResult {
+	openQuantity: Decimal;
+	remainingCostBasis: Decimal;
+	averageCost: Decimal;
+	totalInvested: Decimal;
+	totalSalesGross: Decimal;
+	totalSalesNet: Decimal;
+	totalDividendsGross: Decimal;
+	totalDividendsNet: Decimal;
+	totalJcpGross: Decimal;
+	totalJcpNet: Decimal;
 	totalAmortizationsGross: Decimal;
 	totalAmortizationsNet: Decimal;
 	totalCashReceivedNet: Decimal;
@@ -50,6 +74,28 @@ interface LedgerAccumulator {
 	totalSalesNet: Decimal;
 	totalCouponsGross: Decimal;
 	totalCouponsNet: Decimal;
+	totalDividendsGross: Decimal;
+	totalDividendsNet: Decimal;
+	totalJcpGross: Decimal;
+	totalJcpNet: Decimal;
+	totalAmortizationsGross: Decimal;
+	totalAmortizationsNet: Decimal;
+	totalTaxPaid: Decimal;
+	totalFees: Decimal;
+	realizedGainGross: Decimal;
+}
+
+interface WeightedAccumulator {
+	openQuantity: Decimal;
+	remainingCostBasis: Decimal;
+	averageCost: Decimal;
+	totalInvested: Decimal;
+	totalSalesGross: Decimal;
+	totalSalesNet: Decimal;
+	totalDividendsGross: Decimal;
+	totalDividendsNet: Decimal;
+	totalJcpGross: Decimal;
+	totalJcpNet: Decimal;
 	totalAmortizationsGross: Decimal;
 	totalAmortizationsNet: Decimal;
 	totalTaxPaid: Decimal;
@@ -72,6 +118,145 @@ const SAME_DAY_TYPE_ORDER: Record<TransactionType, number> = {
 	SELL: 5,
 	MATURITY: 6
 };
+
+/**
+ * Replay a Renda Fixa or Fundo transaction ledger using LOT_FIFO accounting.
+ * Supports BUY, SELL, MATURITY, AMORTIZATION, COUPON, DIVIDEND, JCP, and COME_COTAS.
+ */
+export function replayLotFifoLedger(
+	transactions: readonly LedgerTransaction[],
+	asOfDate?: string
+): LotFifoResult {
+	const sorted = sortTransactionsChronologically(transactions, asOfDate);
+	const acc: LedgerAccumulator = {
+		openLots: [],
+		totalInvested: ZERO,
+		totalSalesGross: ZERO,
+		totalSalesNet: ZERO,
+		totalCouponsGross: ZERO,
+		totalCouponsNet: ZERO,
+		totalDividendsGross: ZERO,
+		totalDividendsNet: ZERO,
+		totalJcpGross: ZERO,
+		totalJcpNet: ZERO,
+		totalAmortizationsGross: ZERO,
+		totalAmortizationsNet: ZERO,
+		totalTaxPaid: ZERO,
+		totalFees: ZERO,
+		realizedGainGross: ZERO
+	};
+
+	for (const tx of sorted) {
+		const gross = d(tx.grossAmount);
+		const tax = dOrZero(tx.taxAmount);
+		const fee = dOrZero(tx.feeAmount);
+
+		switch (tx.type) {
+			case 'BUY':
+				applyBuy(acc, tx, gross, fee);
+				break;
+			case 'SELL':
+			case 'MATURITY':
+				applyDisposal(acc, tx, gross, tax, fee);
+				break;
+			case 'AMORTIZATION':
+				applyAmortization(acc, gross, tax, fee);
+				break;
+			case 'COUPON':
+				applyCoupon(acc, gross, tax, fee);
+				break;
+			case 'DIVIDEND':
+				applyDividendFifo(acc, gross, tax, fee);
+				break;
+			case 'JCP':
+				applyJcpFifo(acc, gross, tax, fee);
+				break;
+			case 'COME_COTAS':
+				applyComeCotas(acc, tx, tax);
+				break;
+			default:
+				throw new Error(`Unsupported transaction type for LOT_FIFO ledger: ${tx.type}`);
+		}
+	}
+
+	const openQuantity = acc.openLots.reduce((total, lot) => total.plus(lot.quantity), ZERO);
+	const remainingCostBasis = acc.openLots.reduce((total, lot) => total.plus(lot.costBasis), ZERO);
+
+	return {
+		...acc,
+		openQuantity,
+		remainingCostBasis,
+		totalCashReceivedNet: acc.totalCouponsNet
+			.plus(acc.totalDividendsNet)
+			.plus(acc.totalJcpNet)
+			.plus(acc.totalAmortizationsNet)
+	};
+}
+
+/**
+ * Replay an Equity, FII, or ETF transaction ledger using Receita Federal
+ * Preço Médio Ponderado (weighted average cost) accounting.
+ * Supports BUY, SELL, AMORTIZATION, DIVIDEND, JCP, and SPLIT events.
+ */
+export function replayWeightedAverageLedger(
+	transactions: readonly LedgerTransaction[],
+	asOfDate?: string
+): WeightedAverageResult {
+	const sorted = sortTransactionsChronologically(transactions, asOfDate);
+	const acc: WeightedAccumulator = {
+		openQuantity: ZERO,
+		remainingCostBasis: ZERO,
+		averageCost: ZERO,
+		totalInvested: ZERO,
+		totalSalesGross: ZERO,
+		totalSalesNet: ZERO,
+		totalDividendsGross: ZERO,
+		totalDividendsNet: ZERO,
+		totalJcpGross: ZERO,
+		totalJcpNet: ZERO,
+		totalAmortizationsGross: ZERO,
+		totalAmortizationsNet: ZERO,
+		totalTaxPaid: ZERO,
+		totalFees: ZERO,
+		realizedGainGross: ZERO
+	};
+
+	for (const tx of sorted) {
+		const gross = d(tx.grossAmount);
+		const tax = dOrZero(tx.taxAmount);
+		const fee = dOrZero(tx.feeAmount);
+
+		switch (tx.type) {
+			case 'BUY':
+				applyWeightedBuy(acc, tx, gross, fee);
+				break;
+			case 'SELL':
+				applyWeightedSell(acc, tx, gross, tax, fee);
+				break;
+			case 'AMORTIZATION':
+				applyWeightedAmortization(acc, gross, tax, fee);
+				break;
+			case 'DIVIDEND':
+				applyWeightedDividend(acc, gross, tax, fee);
+				break;
+			case 'JCP':
+				applyWeightedJcp(acc, gross, tax, fee);
+				break;
+			case 'SPLIT':
+				applyWeightedSplit(acc, tx);
+				break;
+			default:
+				throw new Error(`Unsupported transaction type for WEIGHTED_AVERAGE ledger: ${tx.type}`);
+		}
+	}
+
+	return {
+		...acc,
+		totalCashReceivedNet: acc.totalDividendsNet
+			.plus(acc.totalJcpNet)
+			.plus(acc.totalAmortizationsNet)
+	};
+}
 
 /**
  * Filter transactions up to asOfDate (inclusive) and sort chronologically
@@ -113,7 +298,8 @@ export function resolveDisposalQuantity(
 
 /**
  * Consume open lots in strict FIFO order for a SELL or MATURITY event,
- * returning the total allocated cost basis of the disposed quantity.
+ * returning the total allocated cost basis of the disposed quantity and scaling
+ * down any prepaid come-cotas tax credit on partial lot consumption.
  */
 function consumeLotsFifo(openLots: OpenLot[], quantityToDispose: Decimal): Decimal {
 	let remainingToSell = quantityToDispose;
@@ -138,6 +324,7 @@ function consumeLotsFifo(openLots: OpenLot[], quantityToDispose: Decimal): Decim
 			allocatedCost = allocatedCost.plus(sliceCost);
 			lot.quantity = lot.quantity.minus(remainingToSell);
 			lot.costBasis = lot.costBasis.minus(sliceCost);
+			lot.taxAlreadyPaid = lot.taxAlreadyPaid.minus(lot.taxAlreadyPaid.times(ratio));
 			lot.unitCost = lot.costBasis.div(lot.quantity);
 			remainingToSell = ZERO;
 		}
@@ -261,59 +448,197 @@ function applyCoupon(acc: LedgerAccumulator, gross: Decimal, tax: Decimal, fee: 
 }
 
 /**
- * Replay a Renda Fixa transaction ledger using LOT_FIFO accounting.
- * Supports BUY, SELL, MATURITY, AMORTIZATION, and COUPON events.
+ * Apply a DIVIDEND transaction to a LOT_FIFO ledger.
  */
-export function replayLotFifoLedger(
-	transactions: readonly LedgerTransaction[],
-	asOfDate?: string
-): LotFifoResult {
-	const sorted = sortTransactionsChronologically(transactions, asOfDate);
-	const acc: LedgerAccumulator = {
-		openLots: [],
-		totalInvested: ZERO,
-		totalSalesGross: ZERO,
-		totalSalesNet: ZERO,
-		totalCouponsGross: ZERO,
-		totalCouponsNet: ZERO,
-		totalAmortizationsGross: ZERO,
-		totalAmortizationsNet: ZERO,
-		totalTaxPaid: ZERO,
-		totalFees: ZERO,
-		realizedGainGross: ZERO
-	};
+function applyDividendFifo(
+	acc: LedgerAccumulator,
+	gross: Decimal,
+	tax: Decimal,
+	fee: Decimal
+): void {
+	acc.totalDividendsGross = acc.totalDividendsGross.plus(gross);
+	acc.totalDividendsNet = acc.totalDividendsNet.plus(gross.minus(tax).minus(fee));
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+	acc.totalFees = acc.totalFees.plus(fee);
+}
 
-	for (const tx of sorted) {
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
+/**
+ * Apply a JCP transaction to a LOT_FIFO ledger.
+ */
+function applyJcpFifo(acc: LedgerAccumulator, gross: Decimal, tax: Decimal, fee: Decimal): void {
+	acc.totalJcpGross = acc.totalJcpGross.plus(gross);
+	acc.totalJcpNet = acc.totalJcpNet.plus(gross.minus(tax).minus(fee));
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+	acc.totalFees = acc.totalFees.plus(fee);
+}
 
-		switch (tx.type) {
-			case 'BUY':
-				applyBuy(acc, tx, gross, fee);
-				break;
-			case 'SELL':
-			case 'MATURITY':
-				applyDisposal(acc, tx, gross, tax, fee);
-				break;
-			case 'AMORTIZATION':
-				applyAmortization(acc, gross, tax, fee);
-				break;
-			case 'COUPON':
-				applyCoupon(acc, gross, tax, fee);
-				break;
-			default:
-				throw new Error(`Unsupported transaction type for LOT_FIFO ledger: ${tx.type}`);
+/**
+ * Apply a COME_COTAS event on a Fund ledger: deducts quotas in FIFO order
+ * while preserving original lot costBasis and crediting prepaid IR (`taxAlreadyPaid`).
+ */
+function applyComeCotas(acc: LedgerAccumulator, tx: LedgerTransaction, tax: Decimal): void {
+	const qtyToDeduct = dOrZero(tx.quantity);
+	if (qtyToDeduct.lte(ZERO)) {
+		throw new Error(`COME_COTAS transaction #${tx.id} must have a positive quantity`);
+	}
+	if (tax.isNegative()) {
+		throw new Error(`COME_COTAS transaction #${tx.id} cannot have negative tax`);
+	}
+
+	const totalOpenQty = acc.openLots.reduce((total, lot) => total.plus(lot.quantity), ZERO);
+	if (qtyToDeduct.gt(totalOpenQty)) {
+		throw new Error(
+			`Insufficient open quantity for COME_COTAS: short by ${qtyToDeduct.minus(totalOpenQty).toFixed()}`
+		);
+	}
+
+	let remaining = qtyToDeduct;
+	let idx = 0;
+	while (remaining.gt(ZERO) && idx < acc.openLots.length) {
+		const lot = acc.openLots[idx];
+		if (remaining.gte(lot.quantity)) {
+			remaining = remaining.minus(lot.quantity);
+			acc.openLots.splice(idx, 1);
+		} else {
+			const taxSlice = tax.times(remaining.div(qtyToDeduct));
+			lot.quantity = lot.quantity.minus(remaining);
+			lot.unitCost = lot.costBasis.div(lot.quantity);
+			lot.taxAlreadyPaid = lot.taxAlreadyPaid.plus(taxSlice);
+			remaining = ZERO;
+			idx += 1;
 		}
 	}
 
-	const openQuantity = acc.openLots.reduce((total, lot) => total.plus(lot.quantity), ZERO);
-	const remainingCostBasis = acc.openLots.reduce((total, lot) => total.plus(lot.costBasis), ZERO);
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+}
 
-	return {
-		...acc,
-		openQuantity,
-		remainingCostBasis,
-		totalCashReceivedNet: acc.totalCouponsNet.plus(acc.totalAmortizationsNet)
-	};
+/**
+ * Apply a BUY event to a WEIGHTED_AVERAGE ledger, adding gross + fees to cost basis
+ * and recalculating average cost per share/quota.
+ */
+function applyWeightedBuy(
+	acc: WeightedAccumulator,
+	tx: LedgerTransaction,
+	gross: Decimal,
+	fee: Decimal
+): void {
+	const qty = dOrZero(tx.quantity);
+	if (qty.lte(ZERO)) {
+		throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
+	}
+
+	const cost = gross.plus(fee);
+	acc.openQuantity = acc.openQuantity.plus(qty);
+	acc.remainingCostBasis = acc.remainingCostBasis.plus(cost);
+	acc.averageCost = acc.remainingCostBasis.div(acc.openQuantity);
+	acc.totalInvested = acc.totalInvested.plus(cost);
+	acc.totalFees = acc.totalFees.plus(fee);
+}
+
+/**
+ * Apply a SELL event to a WEIGHTED_AVERAGE ledger, keeping average cost unchanged
+ * for remaining units and recording realized capital gain/loss.
+ */
+function applyWeightedSell(
+	acc: WeightedAccumulator,
+	tx: LedgerTransaction,
+	gross: Decimal,
+	tax: Decimal,
+	fee: Decimal
+): void {
+	const qty = dOrZero(tx.quantity);
+	if (qty.lte(ZERO)) {
+		throw new Error(`SELL transaction #${tx.id} must have a positive quantity`);
+	}
+	if (qty.gt(acc.openQuantity)) {
+		throw new Error(
+			`Insufficient open quantity for disposal: short by ${qty.minus(acc.openQuantity).toFixed()}`
+		);
+	}
+
+	let allocatedCost: Decimal;
+	if (qty.eq(acc.openQuantity)) {
+		allocatedCost = acc.remainingCostBasis;
+		acc.openQuantity = ZERO;
+		acc.remainingCostBasis = ZERO;
+		acc.averageCost = ZERO;
+	} else {
+		const ratio = qty.div(acc.openQuantity);
+		allocatedCost = acc.remainingCostBasis.times(ratio);
+		acc.openQuantity = acc.openQuantity.minus(qty);
+		acc.remainingCostBasis = maxZero(acc.remainingCostBasis.minus(allocatedCost));
+		acc.averageCost = acc.remainingCostBasis.div(acc.openQuantity);
+	}
+
+	acc.totalSalesGross = acc.totalSalesGross.plus(gross);
+	acc.totalSalesNet = acc.totalSalesNet.plus(gross.minus(tax).minus(fee));
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+	acc.totalFees = acc.totalFees.plus(fee);
+	acc.realizedGainGross = acc.realizedGainGross.plus(gross.minus(fee).minus(allocatedCost));
+}
+
+/**
+ * Apply an AMORTIZATION event to a WEIGHTED_AVERAGE ledger (e.g., FII principal return),
+ * reducing remaining cost basis and average cost floored at zero.
+ */
+function applyWeightedAmortization(
+	acc: WeightedAccumulator,
+	gross: Decimal,
+	tax: Decimal,
+	fee: Decimal
+): void {
+	const costReduced = gross.gte(acc.remainingCostBasis) ? acc.remainingCostBasis : gross;
+	acc.remainingCostBasis = maxZero(acc.remainingCostBasis.minus(gross));
+	acc.averageCost = acc.openQuantity.gt(ZERO) ? acc.remainingCostBasis.div(acc.openQuantity) : ZERO;
+
+	acc.totalAmortizationsGross = acc.totalAmortizationsGross.plus(gross);
+	acc.totalAmortizationsNet = acc.totalAmortizationsNet.plus(gross.minus(tax).minus(fee));
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+	acc.totalFees = acc.totalFees.plus(fee);
+	acc.realizedGainGross = acc.realizedGainGross.plus(gross.minus(costReduced).minus(fee));
+}
+
+/**
+ * Apply a DIVIDEND event to a WEIGHTED_AVERAGE ledger.
+ */
+function applyWeightedDividend(
+	acc: WeightedAccumulator,
+	gross: Decimal,
+	tax: Decimal,
+	fee: Decimal
+): void {
+	acc.totalDividendsGross = acc.totalDividendsGross.plus(gross);
+	acc.totalDividendsNet = acc.totalDividendsNet.plus(gross.minus(tax).minus(fee));
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+	acc.totalFees = acc.totalFees.plus(fee);
+}
+
+/**
+ * Apply a JCP (Juros sobre Capital Próprio) event to a WEIGHTED_AVERAGE ledger.
+ */
+function applyWeightedJcp(
+	acc: WeightedAccumulator,
+	gross: Decimal,
+	tax: Decimal,
+	fee: Decimal
+): void {
+	acc.totalJcpGross = acc.totalJcpGross.plus(gross);
+	acc.totalJcpNet = acc.totalJcpNet.plus(gross.minus(tax).minus(fee));
+	acc.totalTaxPaid = acc.totalTaxPaid.plus(tax);
+	acc.totalFees = acc.totalFees.plus(fee);
+}
+
+/**
+ * Apply a SPLIT (desdobramento or grupamento) event to a WEIGHTED_AVERAGE ledger,
+ * scaling openQuantity by `splitRatio` while preserving total remainingCostBasis.
+ */
+function applyWeightedSplit(acc: WeightedAccumulator, tx: LedgerTransaction): void {
+	const ratio = dOrZero(tx.splitRatio);
+	if (ratio.lte(ZERO)) {
+		throw new Error(`SPLIT transaction #${tx.id} must have a positive split ratio`);
+	}
+	if (acc.openQuantity.gt(ZERO)) {
+		acc.openQuantity = acc.openQuantity.times(ratio);
+		acc.averageCost = acc.remainingCostBasis.div(acc.openQuantity);
+	}
 }

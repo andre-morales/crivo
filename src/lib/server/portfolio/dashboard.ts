@@ -1,8 +1,9 @@
 /**
  * Server-side consolidated portfolio dashboard service.
  *
- * Loads Renda Fixa assets, transactions, valuations, and market data in flat queries,
- * evaluates each position, and aggregates portfolio-wide KPIs and allocation breakdowns.
+ * Loads all portfolio assets (Renda Fixa, FII, ETF, Fundo, Ação), transactions,
+ * valuations, and market data in flat queries, evaluates each position, and
+ * aggregates portfolio-wide KPIs and allocation breakdowns.
  */
 import type Decimal from 'decimal.js';
 import { asc, eq } from 'drizzle-orm';
@@ -22,8 +23,13 @@ import {
 	type PortfolioAssetSnapshot
 } from '#lib/finance/portfolio';
 import { evaluateFixedIncomePosition } from '#lib/finance/position';
+import {
+	evaluateFundPosition,
+	evaluateVariableIncomePosition
+} from '#lib/finance/variable-position';
 import type { CrivoDb } from '#lib/server/db';
 import {
+	type AssetClass,
 	assets,
 	brokers,
 	fixedIncomeTerms,
@@ -32,7 +38,7 @@ import {
 	type RfType,
 	transactions
 } from '#lib/server/db/schema';
-import { loadMarketDataContext } from '#lib/server/portfolio/fixed-income';
+import { decimalSign, loadMarketDataContext } from '#lib/server/portfolio/fixed-income';
 import { getTodayIsoDate } from '#lib/utils/date';
 
 export interface SerializedAllocationSlice {
@@ -50,9 +56,10 @@ export interface SerializedDashboardPosition {
 	name: string;
 	ticker: string | null;
 	brokerName: string | null;
+	assetClass: AssetClass;
 	rfType: RfType | null;
-	indexer: Indexer;
-	rateFormatted: string;
+	indexer: Indexer | null;
+	rateFormatted: string | null;
 	maturityDate: string | null;
 	remainingCostBasisFormatted: string;
 	curveGrossFormatted: string;
@@ -65,6 +72,7 @@ export interface SerializedDashboardPosition {
 	netTotalReturnCurveFormatted: string;
 	portfolioShareFormatted: string;
 	isEstimated: boolean;
+	hasMarketValuation: boolean;
 }
 
 export interface SerializedDashboardMarket {
@@ -147,11 +155,10 @@ export function getPortfolioDashboard(
 	db: CrivoDb,
 	asOfDate = getTodayIsoDate()
 ): SerializedDashboardSummary {
-	const rfRows = db
+	const rows = db
 		.select({ asset: assets, terms: fixedIncomeTerms })
 		.from(assets)
-		.innerJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
-		.where(eq(assets.assetClass, 'RENDA_FIXA'))
+		.leftJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
 		.orderBy(asc(assets.name))
 		.all();
 
@@ -168,86 +175,24 @@ export function getPortfolioDashboard(
 	const openEntries: RawOpenPositionEntry[] = [];
 	const evaluationErrors: Array<{ assetId: number; assetName: string; error: string }> = [];
 
-	for (const { asset, terms } of rfRows) {
+	for (const { asset, terms } of rows) {
 		const assetTxs = txsByAsset.get(asset.id) ?? [];
 		const assetVals = valsByAsset.get(asset.id) ?? [];
 		const brokerName = asset.brokerId ? (brokerNameById.get(asset.brokerId) ?? null) : null;
 
 		try {
-			const annConfig = resolveAnniversaryConfig({
-				rfType: asset.rfType,
-				indexer: terms.indexer,
-				anniversaryDayOverride: terms.anniversaryDay,
-				issueDate: terms.issueDate
-			});
-			const pos = evaluateFixedIncomePosition({
-				terms: {
-					...terms,
-					anniversaryDay: annConfig.anniversaryDay,
-					useLotDateAnniversary: annConfig.useLotDateAnniversary
-				},
-				taxRegime: asset.taxRegime,
-				transactions: assetTxs,
-				marketValuations: assetVals,
+			const evaluated = evaluateAssetForDashboard({
+				asset,
+				terms,
+				assetTxs,
+				assetVals,
+				brokerName,
 				asOfDate,
-				indexRates: marketData.indexRates,
-				assumptions: marketData.assumptions
+				marketData
 			});
-
-			const isOpen = pos.ledger.openQuantity.gt(ZERO);
-			snapshots.push({
-				assetId: asset.id,
-				assetClass: asset.assetClass,
-				rfType: asset.rfType,
-				indexer: terms.indexer,
-				maturityDate: terms.maturityDate,
-				isOpen,
-				isEstimated: pos.curve.isEstimated,
-				totalInvested: pos.ledger.totalInvested,
-				remainingCostBasis: pos.ledger.remainingCostBasis,
-				totalCouponsNet: pos.ledger.totalCouponsNet,
-				totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
-				totalSalesNet: pos.ledger.totalSalesNet,
-				totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-				curveGrossValue: pos.curve.totalCurveValue,
-				curveEstimatedIr: pos.estimatedIrCurve,
-				curveNetValue: pos.netCurveValue,
-				market: pos.market
-					? {
-							grossValue: pos.market.totalValue,
-							estimatedIr: pos.market.estimatedIr,
-							netValue: pos.market.netValue
-						}
-					: null,
-				transactions: assetTxs
-			});
-
-			if (isOpen) {
-				openEntries.push({
-					curveGross: pos.curve.totalCurveValue,
-					row: {
-						id: asset.id,
-						name: asset.name,
-						ticker: asset.ticker,
-						brokerName,
-						rfType: asset.rfType,
-						indexer: terms.indexer,
-						rateFormatted: formatIndexerRate(terms.indexer, terms.rate),
-						maturityDate: terms.maturityDate,
-						remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
-						curveGrossFormatted: formatBRL(pos.curve.totalCurveValue),
-						curveNetFormatted: formatBRL(pos.netCurveValue),
-						marketGrossFormatted: pos.market ? formatBRL(pos.market.totalValue) : null,
-						marketNetFormatted: pos.market ? formatBRL(pos.market.netValue) : null,
-						totalReturnCurveFormatted: formatBRL(pos.totalReturnCurve),
-						totalReturnCurveSign: decimalSign(pos.totalReturnCurve),
-						totalReturnPercentCurveFormatted: pos.totalReturnPercentCurve
-							? formatPercent(pos.totalReturnPercentCurve)
-							: null,
-						netTotalReturnCurveFormatted: formatBRL(pos.netTotalReturnCurve),
-						isEstimated: pos.curve.isEstimated
-					}
-				});
+			snapshots.push(evaluated.snapshot);
+			if (evaluated.openEntry) {
+				openEntries.push(evaluated.openEntry);
 			}
 		} catch (err) {
 			evaluationErrors.push({
@@ -272,6 +217,176 @@ export function getPortfolioDashboard(
 }
 
 /**
+ * Evaluate a single asset row into a portfolio snapshot and optional open position entry.
+ */
+function evaluateAssetForDashboard(params: {
+	asset: typeof assets.$inferSelect;
+	terms: typeof fixedIncomeTerms.$inferSelect | null;
+	assetTxs: Array<typeof transactions.$inferSelect>;
+	assetVals: Array<typeof marketValuations.$inferSelect>;
+	brokerName: string | null;
+	asOfDate: string;
+	marketData: ReturnType<typeof loadMarketDataContext>;
+}): { snapshot: PortfolioAssetSnapshot; openEntry: RawOpenPositionEntry | null } {
+	const { asset, terms, assetTxs, assetVals, brokerName, asOfDate, marketData } = params;
+
+	if (asset.assetClass === 'RENDA_FIXA' && terms) {
+		const annConfig = resolveAnniversaryConfig({
+			rfType: asset.rfType,
+			indexer: terms.indexer,
+			anniversaryDayOverride: terms.anniversaryDay,
+			issueDate: terms.issueDate
+		});
+		const pos = evaluateFixedIncomePosition({
+			terms: {
+				...terms,
+				anniversaryDay: annConfig.anniversaryDay,
+				useLotDateAnniversary: annConfig.useLotDateAnniversary
+			},
+			taxRegime: asset.taxRegime,
+			transactions: assetTxs,
+			marketValuations: assetVals,
+			asOfDate,
+			indexRates: marketData.indexRates,
+			assumptions: marketData.assumptions
+		});
+
+		const isOpen = pos.ledger.openQuantity.gt(ZERO);
+		return {
+			snapshot: {
+				assetId: asset.id,
+				assetClass: asset.assetClass,
+				rfType: asset.rfType,
+				indexer: terms.indexer,
+				maturityDate: terms.maturityDate,
+				isOpen,
+				isEstimated: pos.curve.isEstimated,
+				totalInvested: pos.ledger.totalInvested,
+				remainingCostBasis: pos.ledger.remainingCostBasis,
+				totalCouponsNet: pos.ledger.totalCouponsNet,
+				totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
+				totalSalesNet: pos.ledger.totalSalesNet,
+				totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
+				curveGrossValue: pos.curve.totalCurveValue,
+				curveEstimatedIr: pos.estimatedIrCurve,
+				curveNetValue: pos.netCurveValue,
+				market: pos.market
+					? {
+							grossValue: pos.market.totalValue,
+							estimatedIr: pos.market.estimatedIr,
+							netValue: pos.market.netValue
+						}
+					: null,
+				transactions: assetTxs
+			},
+			openEntry: isOpen
+				? {
+						curveGross: pos.curve.totalCurveValue,
+						row: {
+							id: asset.id,
+							name: asset.name,
+							ticker: asset.ticker,
+							brokerName,
+							assetClass: asset.assetClass,
+							rfType: asset.rfType,
+							indexer: terms.indexer,
+							rateFormatted: formatIndexerRate(terms.indexer, terms.rate),
+							maturityDate: terms.maturityDate,
+							remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+							curveGrossFormatted: formatBRL(pos.curve.totalCurveValue),
+							curveNetFormatted: formatBRL(pos.netCurveValue),
+							marketGrossFormatted: pos.market ? formatBRL(pos.market.totalValue) : null,
+							marketNetFormatted: pos.market ? formatBRL(pos.market.netValue) : null,
+							totalReturnCurveFormatted: formatBRL(pos.totalReturnCurve),
+							totalReturnCurveSign: decimalSign(pos.totalReturnCurve),
+							totalReturnPercentCurveFormatted: pos.totalReturnPercentCurve
+								? formatPercent(pos.totalReturnPercentCurve)
+								: null,
+							netTotalReturnCurveFormatted: formatBRL(pos.netTotalReturnCurve),
+							isEstimated: pos.curve.isEstimated,
+							hasMarketValuation: pos.market !== null
+						}
+					}
+				: null
+		};
+	}
+
+	const pos =
+		asset.assetClass === 'FUNDO'
+			? evaluateFundPosition({
+					taxRegime: asset.taxRegime,
+					transactions: assetTxs,
+					marketValuations: assetVals,
+					asOfDate
+				})
+			: evaluateVariableIncomePosition({
+					taxRegime: asset.taxRegime,
+					transactions: assetTxs,
+					marketValuations: assetVals,
+					asOfDate
+				});
+
+	const isOpen = pos.ledger.openQuantity.gt(ZERO);
+	return {
+		snapshot: {
+			assetId: asset.id,
+			assetClass: asset.assetClass,
+			rfType: null,
+			indexer: null,
+			maturityDate: null,
+			isOpen,
+			isEstimated: false,
+			totalInvested: pos.ledger.totalInvested,
+			remainingCostBasis: pos.ledger.remainingCostBasis,
+			totalCouponsNet: pos.ledger.totalDividendsNet.plus(pos.ledger.totalJcpNet),
+			totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
+			totalSalesNet: pos.ledger.totalSalesNet,
+			totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
+			curveGrossValue: pos.currentGrossValue,
+			curveEstimatedIr: pos.estimatedIr,
+			curveNetValue: pos.currentNetValue,
+			market: pos.hasMarketValuation
+				? {
+						grossValue: pos.currentGrossValue,
+						estimatedIr: pos.estimatedIr,
+						netValue: pos.currentNetValue
+					}
+				: null,
+			transactions: assetTxs
+		},
+		openEntry: isOpen
+			? {
+					curveGross: pos.currentGrossValue,
+					row: {
+						id: asset.id,
+						name: asset.name,
+						ticker: asset.ticker,
+						brokerName,
+						assetClass: asset.assetClass,
+						rfType: null,
+						indexer: null,
+						rateFormatted: null,
+						maturityDate: null,
+						remainingCostBasisFormatted: formatBRL(pos.ledger.remainingCostBasis),
+						curveGrossFormatted: formatBRL(pos.currentGrossValue),
+						curveNetFormatted: formatBRL(pos.currentNetValue),
+						marketGrossFormatted: pos.hasMarketValuation ? formatBRL(pos.currentGrossValue) : null,
+						marketNetFormatted: pos.hasMarketValuation ? formatBRL(pos.currentNetValue) : null,
+						totalReturnCurveFormatted: formatBRL(pos.totalReturnGross),
+						totalReturnCurveSign: decimalSign(pos.totalReturnGross),
+						totalReturnPercentCurveFormatted: pos.totalReturnPercentGross
+							? formatPercent(pos.totalReturnPercentGross)
+							: null,
+						netTotalReturnCurveFormatted: formatBRL(pos.totalReturnNet),
+						isEstimated: false,
+						hasMarketValuation: pos.hasMarketValuation
+					}
+				}
+			: null
+	};
+}
+
+/**
  * Group rows by `assetId` into a Map for O(1) lookup.
  */
 function groupByAssetId<T extends { assetId: number }>(rows: readonly T[]): Map<number, T[]> {
@@ -282,14 +397,6 @@ function groupByAssetId<T extends { assetId: number }>(rows: readonly T[]): Map<
 		else map.set(row.assetId, [row]);
 	}
 	return map;
-}
-
-/**
- * Return -1, 0, or 1 representing the sign of a Decimal for UI styling.
- */
-function decimalSign(value: { isZero: () => boolean; isNegative: () => boolean }): number {
-	if (value.isZero()) return 0;
-	return value.isNegative() ? -1 : 1;
 }
 
 /**

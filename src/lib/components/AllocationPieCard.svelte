@@ -245,4 +245,20 @@
 	.slice--SELIC_PLUS {
 		background-color: #0284c7;
 	}
+
+	.slice--RENDA_FIXA {
+		background-color: #1d4ed8;
+	}
+	.slice--FII {
+		background-color: #0d9488;
+	}
+	.slice--ETF {
+		background-color: #7c3aed;
+	}
+	.slice--FUNDO {
+		background-color: #d97706;
+	}
+	.slice--ACAO {
+		background-color: #0284c7;
+	}
 </style>

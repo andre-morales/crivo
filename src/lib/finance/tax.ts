@@ -10,6 +10,8 @@ const IR_BRACKETS = [
 ] as const;
 const IR_FLOOR_LONG = d('0.15');
 const IR_FLOOR_SHORT_FUND = d('0.20');
+const IR_EQUITY_FLAT = d('0.15');
+const IR_FII_FLAT = d('0.20');
 
 export interface LotTaxInput {
 	txId: number;
@@ -83,19 +85,25 @@ export function estimateLotTax(
 }
 
 /**
- * Resolve the Brazilian regressive IR rate fraction for a tax regime and calendar days held.
+ * Resolve the Brazilian IR rate fraction for a tax regime and calendar days held.
  */
 export function resolveRegressiveIrRate(taxRegime: TaxRegime, daysHeld: number): Decimal {
-	if (taxRegime === 'EXEMPT') {
-		return ZERO;
+	switch (taxRegime) {
+		case 'EXEMPT':
+			return ZERO;
+		case 'EQUITY':
+			return IR_EQUITY_FLAT;
+		case 'FII':
+			return IR_FII_FLAT;
+		case 'REGRESSIVE_RF':
+		case 'FUND_LONG':
+		case 'FUND_SHORT': {
+			const bracket = IR_BRACKETS.find((entry) => daysHeld <= entry.maxDays);
+			const baseRate = bracket ? bracket.rate : IR_FLOOR_LONG;
+			if (taxRegime === 'FUND_SHORT' && baseRate.lt(IR_FLOOR_SHORT_FUND)) {
+				return IR_FLOOR_SHORT_FUND;
+			}
+			return baseRate;
+		}
 	}
-
-	const bracket = IR_BRACKETS.find((entry) => daysHeld <= entry.maxDays);
-	const baseRate = bracket ? bracket.rate : IR_FLOOR_LONG;
-
-	if (taxRegime === 'FUND_SHORT' && baseRate.lt(IR_FLOOR_SHORT_FUND)) {
-		return IR_FLOOR_SHORT_FUND;
-	}
-
-	return baseRate;
 }

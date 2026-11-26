@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
+	import TransactionForm from '#lib/components/TransactionForm.svelte';
 	import { TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
 	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
 	import { isoToBrDate } from '#lib/utils/date';
@@ -13,7 +13,10 @@
 
 <section class="page-head">
 	<h1>Lançamentos</h1>
-	<p class="muted">Registro global de compras, cupons, amortizações, vendas e vencimentos.</p>
+	<p class="muted">
+		Registro global de compras, proventos, cupons, amortizações, vendas, come-cotas e
+		desdobramentos.
+	</p>
 </section>
 
 <div class="stack">
@@ -25,7 +28,7 @@
 				lançamentos.
 			</p>
 		{:else}
-			<RfTransactionForm
+			<TransactionForm
 				action="?/addTransaction"
 				submitLabel="Registrar lançamento"
 				assets={data.assets}
@@ -51,7 +54,7 @@
 					)})
 				</h3>
 				{#key editingTx.id}
-					<RfTransactionForm
+					<TransactionForm
 						action="?/updateTransaction"
 						submitLabel="Salvar alterações"
 						defaultDate={data.todayIso}
@@ -93,14 +96,21 @@
 								<td>
 									<span
 										class="badge"
-										class:badge--accent={tx.type === 'BUY'}
-										class:badge--positive={tx.type === 'COUPON' || tx.type === 'AMORTIZATION'}
-										class:badge--warning={tx.type === 'SELL' || tx.type === 'MATURITY'}
+										class:badge--accent={tx.type === 'BUY' || tx.type === 'SPLIT'}
+										class:badge--positive={tx.type === 'COUPON' ||
+											tx.type === 'AMORTIZATION' ||
+											tx.type === 'DIVIDEND' ||
+											tx.type === 'JCP'}
+										class:badge--warning={tx.type === 'SELL' ||
+											tx.type === 'MATURITY' ||
+											tx.type === 'COME_COTAS'}
 									>
 										{TRANSACTION_TYPE_LABELS[tx.type]}
 									</span>
 								</td>
-								<td class="num num-right">{tx.quantity ?? '—'}</td>
+								<td class="num num-right">
+									{tx.type === 'SPLIT' ? (tx.splitRatioFormatted ?? '—') : (tx.quantity ?? '—')}
+								</td>
 								<td class="num num-right">{tx.grossAmountFormatted}</td>
 								<td class="num num-right muted">{tx.taxAmountFormatted}</td>
 								<td class="muted">{tx.notes ?? '—'}</td>

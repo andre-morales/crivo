@@ -3,7 +3,7 @@
 	import AllocationPieCard from '#lib/components/AllocationPieCard.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import { RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
+	import { ASSET_CLASS_LABELS, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { PageData } from './$types';
 
@@ -81,8 +81,9 @@
 			<span class="kpi__label">
 				Patrimônio na Curva (Bruto)
 				<HelpTooltip label="Como é calculado o Patrimônio na Curva">
-					Soma do valor acumulado na curva ANBIMA (252 d.u./ano) de todas as posições em aberto na
-					data-base, com IR regressivo estimado por lote.
+					Soma o valor acumulado na curva ANBIMA (252 d.u./ano) dos títulos de Renda Fixa e a última
+					cotação registrada (ou custo médio quando sem cotação) de FIIs, ETFs, Fundos e Ações, com
+					IR estimado por ativo/lote.
 				</HelpTooltip>
 				{#if d.estimatedPositionCount > 0}
 					<span class="badge badge--warning">Estimado</span>
@@ -301,7 +302,7 @@
 	<!-- Allocation Breakdowns -->
 	{#if d.openPositionCount > 0}
 		<section class="alloc-grid">
-			<AllocationCard title="Alocação por Classe" items={d.byAssetClass} />
+			<AllocationPieCard title="Alocação por Classe" items={d.byAssetClass} />
 			<AllocationPieCard title="Alocação por Indexador" subtitle="Renda Fixa" items={d.byIndexer} />
 			<AllocationCard title="Alocação por Vencimento" subtitle="Renda Fixa" items={d.byMaturity} />
 		</section>
@@ -342,10 +343,16 @@
 								</td>
 								<td>
 									<div class="badges">
-										{#if item.rfType}
-											<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
+										{#if item.assetClass === 'RENDA_FIXA'}
+											{#if item.rfType}
+												<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
+											{/if}
+											{#if item.rateFormatted}
+												<span class="badge badge--accent">{item.rateFormatted}</span>
+											{/if}
+										{:else}
+											<span class="badge badge--accent">{ASSET_CLASS_LABELS[item.assetClass]}</span>
 										{/if}
-										<span class="badge badge--accent">{item.rateFormatted}</span>
 									</div>
 								</td>
 								<td class="num muted">

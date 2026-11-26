@@ -17,6 +17,7 @@ import {
 } from '#lib/finance/projection';
 import type { CrivoDb } from '#lib/server/db';
 import {
+	type AssetClass,
 	assets,
 	brokers,
 	fixedIncomeTerms,
@@ -186,6 +187,7 @@ export interface SerializedTransactionRow {
 	id: number;
 	assetId: number;
 	assetName?: string;
+	assetClass?: AssetClass;
 	type: TransactionType;
 	date: string;
 	quantity: string | null;
@@ -199,6 +201,8 @@ export interface SerializedTransactionRow {
 	feeAmountFormatted: string;
 	contractedRatePercentInput: string | null;
 	contractedRateFormatted: string | null;
+	splitRatioInput: string | null;
+	splitRatioFormatted: string | null;
 	notes: string | null;
 }
 
@@ -276,7 +280,7 @@ export function loadMarketDataContext(db: CrivoDb): MarketDataContext {
 /**
  * Return -1, 0, or 1 representing the sign of a Decimal for UI styling.
  */
-function decimalSign(value: { isZero: () => boolean; isNegative: () => boolean }): number {
+export function decimalSign(value: { isZero: () => boolean; isNegative: () => boolean }): number {
 	if (value.isZero()) return 0;
 	return value.isNegative() ? -1 : 1;
 }
@@ -284,7 +288,7 @@ function decimalSign(value: { isZero: () => boolean; isNegative: () => boolean }
 /**
  * Format an arbitrary-precision quantity string cleanly without trailing zeros.
  */
-function formatQuantity(value: string): string {
+export function formatQuantity(value: string): string {
 	return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
 }
 
@@ -595,15 +599,17 @@ export function listFixedIncomeAssets(
  * Serialize a raw transactions table row with both formatted display values
  * and exact unformatted decimal inputs for in-place editing.
  */
-function serializeTransactionRow(
+export function serializeTransactionRow(
 	tx: typeof transactions.$inferSelect,
 	indexer: Indexer | null,
-	assetName?: string
+	assetName?: string,
+	assetClass?: AssetClass
 ): SerializedTransactionRow {
 	return {
 		id: tx.id,
 		assetId: tx.assetId,
 		...(assetName !== undefined ? { assetName } : {}),
+		...(assetClass !== undefined ? { assetClass } : {}),
 		type: tx.type,
 		date: tx.date,
 		quantity: tx.quantity ? formatQuantity(tx.quantity) : null,
@@ -620,6 +626,10 @@ function serializeTransactionRow(
 			: null,
 		contractedRateFormatted:
 			tx.contractedRate && indexer ? formatIndexerRate(indexer, tx.contractedRate) : null,
+		splitRatioInput: tx.splitRatio ? formatQuantity(tx.splitRatio) : null,
+		splitRatioFormatted: tx.splitRatio
+			? `×${formatQuantity(tx.splitRatio).replace('.', ',')}`
+			: null,
 		notes: tx.notes
 	};
 }
@@ -779,6 +789,7 @@ export function listGlobalTransactions(db: CrivoDb): SerializedTransactionRow[] 
 		.select({
 			tx: transactions,
 			assetName: assets.name,
+			assetClass: assets.assetClass,
 			indexer: fixedIncomeTerms.indexer
 		})
 		.from(transactions)
@@ -787,5 +798,7 @@ export function listGlobalTransactions(db: CrivoDb): SerializedTransactionRow[] 
 		.orderBy(desc(transactions.date), desc(transactions.id))
 		.all();
 
-	return rows.map(({ tx, assetName, indexer }) => serializeTransactionRow(tx, indexer, assetName));
+	return rows.map(({ tx, assetName, assetClass, indexer }) =>
+		serializeTransactionRow(tx, indexer, assetName, assetClass)
+	);
 }

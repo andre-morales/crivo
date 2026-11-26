@@ -21,6 +21,13 @@ describe('resolveRegressiveIrRate', () => {
 		expect(resolveRegressiveIrRate('FUND_SHORT', 181).toFixed(2)).toBe('0.20');
 		expect(resolveRegressiveIrRate('FUND_SHORT', 900).toFixed(2)).toBe('0.20');
 	});
+
+	it('applies flat 15% for EQUITY and flat 20% for FII regardless of holding period', () => {
+		expect(resolveRegressiveIrRate('EQUITY', 5).toFixed(2)).toBe('0.15');
+		expect(resolveRegressiveIrRate('EQUITY', 900).toFixed(2)).toBe('0.15');
+		expect(resolveRegressiveIrRate('FII', 5).toFixed(2)).toBe('0.20');
+		expect(resolveRegressiveIrRate('FII', 900).toFixed(2)).toBe('0.20');
+	});
 });
 
 describe('estimatePositionTax', () => {
