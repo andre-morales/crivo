@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { parseIsoDate } from '#lib/finance/calendar';
 import { HUNDRED, toStorageString, ZERO } from '#lib/finance/decimal';
 import {
 	defaultIndexLagForIndexer,
@@ -34,6 +35,23 @@ import {
 export type MutationResult<T = undefined> =
 	({ ok: true } & (T extends undefined ? object : { data: T })) | { ok: false; error: string };
 
+interface ParsedFixedIncomeAsset {
+	name: string;
+	ticker: string | null;
+	rfType: RfType;
+	taxRegime: TaxRegime;
+	issuer: string | null;
+	notes: string | null;
+	indexer: SupportedCurveIndexer;
+	rateStorage: string;
+	indexLagMonths: number;
+	anniversaryDay: number | null;
+	issueDate: string | null;
+	maturityDate: string | null;
+}
+
+const BUY_DATE_ANNIVERSARY_RF_TYPES = new Set<RfType>(['CDB', 'LCI', 'LCA']);
+
 /**
  * Type guard verifying a form string belongs to a readonly enum tuple.
  */
@@ -56,6 +74,71 @@ function parseOptionalAnniversaryDay(formData: FormData): number | null {
 }
 
 /**
+ * Parse and validate all fields shared by Renda Fixa asset creation and editing.
+ */
+function parseFixedIncomeAssetForm(formData: FormData): ParsedFixedIncomeAsset {
+	const name = getTrimmedString(formData, 'name');
+	if (!name) throw new Error('Informe o nome do ativo.');
+
+	const rfTypeRaw = getTrimmedString(formData, 'rfType');
+	if (!isOneOf(RF_TYPES, rfTypeRaw)) {
+		throw new Error('Selecione um tipo de Renda Fixa válido.');
+	}
+	const rfType: RfType = rfTypeRaw;
+
+	const indexerRaw = getTrimmedString(formData, 'indexer');
+	if (!isOneOf(SUPPORTED_CURVE_INDEXERS, indexerRaw)) {
+		throw new Error('Selecione um indexador suportado (Prefixado, % do CDI ou IPCA +).');
+	}
+	const indexer: SupportedCurveIndexer = indexerRaw;
+
+	const ratePercent = parseRequiredDecimal(formData, 'ratePercent', 'Taxa contratada');
+	if (ratePercent.isNegative()) {
+		throw new Error('A taxa contratada não pode ser negativa.');
+	}
+
+	const taxRegimeRaw = getTrimmedString(formData, 'taxRegime');
+	const taxRegime: TaxRegime = isOneOf(TAX_REGIMES, taxRegimeRaw)
+		? taxRegimeRaw
+		: defaultTaxRegimeForRfType(rfType);
+
+	const issueDate = parseOptionalIsoDate(formData, 'issueDate', 'Data de emissão');
+	const maturityDate = parseOptionalIsoDate(formData, 'maturityDate', 'Data de vencimento');
+	if (issueDate && maturityDate && maturityDate < issueDate) {
+		throw new Error('A data de vencimento deve ser posterior à data de emissão.');
+	}
+
+	const explicitAnniversary =
+		indexer === 'IPCA_PLUS' ? parseOptionalAnniversaryDay(formData) : null;
+	const anniversaryDay =
+		explicitAnniversary ??
+		(indexer === 'IPCA_PLUS' && BUY_DATE_ANNIVERSARY_RF_TYPES.has(rfType) && issueDate
+			? parseIsoDate(issueDate).day
+			: null);
+
+	const lagRaw = getNonNegativeInt(formData, 'indexLagMonths');
+	if (lagRaw !== null && lagRaw > 6) {
+		throw new Error('A defasagem IPCA deve ser entre 0 e 6 meses.');
+	}
+	const indexLagMonths = lagRaw ?? defaultIndexLagForIndexer(indexer, anniversaryDay);
+
+	return {
+		name,
+		ticker: getOptionalString(formData, 'ticker'),
+		rfType,
+		taxRegime,
+		issuer: getOptionalString(formData, 'issuer'),
+		notes: getOptionalString(formData, 'notes'),
+		indexer,
+		rateStorage: toStorageString(ratePercent.div(HUNDRED), 8),
+		indexLagMonths,
+		anniversaryDay,
+		issueDate,
+		maturityDate
+	};
+}
+
+/**
  * Validate and insert a new Renda Fixa asset along with its fixed_income_terms row.
  */
 export function createFixedIncomeAssetFromForm(
@@ -63,63 +146,19 @@ export function createFixedIncomeAssetFromForm(
 	formData: FormData
 ): MutationResult<{ id: number; name: string }> {
 	try {
-		const name = getTrimmedString(formData, 'name');
-		if (!name) return { ok: false, error: 'Informe o nome do ativo.' };
-
-		const rfTypeRaw = getTrimmedString(formData, 'rfType');
-		if (!isOneOf(RF_TYPES, rfTypeRaw)) {
-			return { ok: false, error: 'Selecione um tipo de Renda Fixa válido.' };
-		}
-		const rfType: RfType = rfTypeRaw;
-
-		const indexerRaw = getTrimmedString(formData, 'indexer');
-		if (!isOneOf(SUPPORTED_CURVE_INDEXERS, indexerRaw)) {
-			return {
-				ok: false,
-				error: 'Selecione um indexador suportado (Prefixado, % do CDI ou IPCA +).'
-			};
-		}
-		const indexer: SupportedCurveIndexer = indexerRaw;
-
-		const ratePercent = parseRequiredDecimal(formData, 'ratePercent', 'Taxa contratada');
-		if (ratePercent.isNegative()) {
-			return { ok: false, error: 'A taxa contratada não pode ser negativa.' };
-		}
-		const rateFraction = ratePercent.div(HUNDRED);
-
-		const taxRegimeRaw = getTrimmedString(formData, 'taxRegime');
-		const taxRegime: TaxRegime = isOneOf(TAX_REGIMES, taxRegimeRaw)
-			? taxRegimeRaw
-			: defaultTaxRegimeForRfType(rfType);
-
-		const anniversaryDay = indexer === 'IPCA_PLUS' ? parseOptionalAnniversaryDay(formData) : null;
-		const lagRaw = getNonNegativeInt(formData, 'indexLagMonths');
-		const indexLagMonths = lagRaw ?? defaultIndexLagForIndexer(indexer, anniversaryDay);
-
-		const ticker = getOptionalString(formData, 'ticker');
-		const issuer = getOptionalString(formData, 'issuer');
-		const notes = getOptionalString(formData, 'notes');
-		const issueDate = parseOptionalIsoDate(formData, 'issueDate', 'Data de emissão');
-		const maturityDate = parseOptionalIsoDate(formData, 'maturityDate', 'Data de vencimento');
-
-		if (issueDate && maturityDate && maturityDate < issueDate) {
-			return {
-				ok: false,
-				error: 'A data de vencimento deve ser posterior à data de emissão.'
-			};
-		}
+		const parsed = parseFixedIncomeAssetForm(formData);
 
 		const createdId = db.transaction((tx) => {
 			const inserted = tx
 				.insert(assets)
 				.values({
-					name,
-					ticker,
+					name: parsed.name,
+					ticker: parsed.ticker,
 					assetClass: 'RENDA_FIXA',
-					rfType,
-					taxRegime,
-					issuer,
-					notes
+					rfType: parsed.rfType,
+					taxRegime: parsed.taxRegime,
+					issuer: parsed.issuer,
+					notes: parsed.notes
 				})
 				.returning({ id: assets.id })
 				.get();
@@ -127,19 +166,19 @@ export function createFixedIncomeAssetFromForm(
 			tx.insert(fixedIncomeTerms)
 				.values({
 					assetId: inserted.id,
-					indexer,
-					rate: toStorageString(rateFraction, 8),
-					indexLagMonths,
-					anniversaryDay,
-					issueDate,
-					maturityDate
+					indexer: parsed.indexer,
+					rate: parsed.rateStorage,
+					indexLagMonths: parsed.indexLagMonths,
+					anniversaryDay: parsed.anniversaryDay,
+					issueDate: parsed.issueDate,
+					maturityDate: parsed.maturityDate
 				})
 				.run();
 
 			return inserted.id;
 		});
 
-		return { ok: true, data: { id: createdId, name } };
+		return { ok: true, data: { id: createdId, name: parsed.name } };
 	} catch (err) {
 		return {
 			ok: false,
@@ -149,31 +188,89 @@ export function createFixedIncomeAssetFromForm(
 }
 
 /**
- * Update IPCA accrual parameters (anniversaryDay and indexLagMonths) for an existing asset.
+ * Validate and update an existing Renda Fixa asset and its fixed_income_terms in place,
+ * preserving all associated transactions and market valuations.
  */
-export function updateIpcaTermsFromForm(
+export function updateFixedIncomeAssetFromForm(
 	db: CrivoDb,
 	assetId: number,
 	formData: FormData
 ): MutationResult {
 	try {
-		const anniversaryDay = parseOptionalAnniversaryDay(formData);
-		const lag = getNonNegativeInt(formData, 'indexLagMonths');
-		if (lag === null || lag > 6) {
-			return { ok: false, error: 'A defasagem IPCA deve ser entre 0 e 6 meses.' };
-		}
+		const parsed = parseFixedIncomeAssetForm(formData);
 
-		db.update(fixedIncomeTerms)
-			.set({ anniversaryDay, indexLagMonths: lag })
-			.where(eq(fixedIncomeTerms.assetId, assetId))
-			.run();
+		db.transaction((tx) => {
+			tx.update(assets)
+				.set({
+					name: parsed.name,
+					ticker: parsed.ticker,
+					rfType: parsed.rfType,
+					taxRegime: parsed.taxRegime,
+					issuer: parsed.issuer,
+					notes: parsed.notes
+				})
+				.where(eq(assets.id, assetId))
+				.run();
+
+			tx.update(fixedIncomeTerms)
+				.set({
+					indexer: parsed.indexer,
+					rate: parsed.rateStorage,
+					indexLagMonths: parsed.indexLagMonths,
+					anniversaryDay: parsed.anniversaryDay,
+					issueDate: parsed.issueDate,
+					maturityDate: parsed.maturityDate
+				})
+				.where(eq(fixedIncomeTerms.assetId, assetId))
+				.run();
+		});
 
 		return { ok: true };
 	} catch (err) {
 		return {
 			ok: false,
-			error: err instanceof Error ? err.message : 'Erro ao atualizar parâmetros de IPCA.'
+			error: err instanceof Error ? err.message : 'Erro ao atualizar ativo.'
 		};
+	}
+}
+
+/**
+ * When recording the first BUY of a bank-issued IPCA+ title (CDB/LCI/LCA) whose
+ * anniversaryDay is still unset, auto-populate anniversaryDay from the purchase date.
+ */
+function maybeAutoFillBuyAnniversaryDay(
+	db: CrivoDb,
+	assetId: number,
+	buyDate: string,
+	hadExistingTransactions: boolean
+): void {
+	if (hadExistingTransactions) return;
+
+	const row = db
+		.select({
+			rfType: assets.rfType,
+			indexer: fixedIncomeTerms.indexer,
+			anniversaryDay: fixedIncomeTerms.anniversaryDay
+		})
+		.from(assets)
+		.innerJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
+		.where(eq(assets.id, assetId))
+		.get();
+
+	if (
+		row &&
+		row.rfType &&
+		BUY_DATE_ANNIVERSARY_RF_TYPES.has(row.rfType) &&
+		row.indexer === 'IPCA_PLUS' &&
+		row.anniversaryDay === null
+	) {
+		db.update(fixedIncomeTerms)
+			.set({
+				anniversaryDay: parseIsoDate(buyDate).day,
+				indexLagMonths: 0
+			})
+			.where(eq(fixedIncomeTerms.assetId, assetId))
+			.run();
 	}
 }
 
@@ -255,6 +352,11 @@ export function createRfTransactionFromForm(
 		replayLotFifoLedger([...existingTxs, { id: Number.MAX_SAFE_INTEGER, ...candidate }]);
 
 		db.insert(transactions).values(candidate).run();
+
+		if (type === 'BUY') {
+			maybeAutoFillBuyAnniversaryDay(db, assetId, date, existingTxs.length > 0);
+		}
+
 		return { ok: true };
 	} catch (err) {
 		return {

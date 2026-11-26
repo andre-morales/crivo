@@ -10,7 +10,7 @@ import {
 	createFixedIncomeAssetFromForm,
 	createMarketValuationFromForm,
 	createRfTransactionFromForm,
-	updateIpcaTermsFromForm
+	updateFixedIncomeAssetFromForm
 } from '#lib/server/portfolio/mutations';
 
 /**
@@ -156,15 +156,61 @@ describe('Fixed income vertical slice integration', () => {
 		expect(globalTxs).toHaveLength(3);
 		expect(globalTxs[0].assetName).toBe('CRA JBS 2030');
 
-		// Updating IPCA anniversary day & lag persists cleanly
-		const updateRes = updateIpcaTermsFromForm(
+		// Full in-place asset update preserves existing transactions and valuations
+		const updateRes = updateFixedIncomeAssetFromForm(
 			conn.db,
 			assetId,
-			makeFormData({ anniversaryDay: '15', indexLagMonths: '0' })
+			makeFormData({
+				name: 'CRA JBS 2030 (Atualizado)',
+				rfType: 'CRA',
+				indexer: 'IPCA_PLUS',
+				ratePercent: '6,75',
+				taxRegime: 'EXEMPT',
+				anniversaryDay: '15',
+				indexLagMonths: '0',
+				issuer: 'JBS S.A.',
+				maturityDate: '2030-05-15'
+			})
 		);
 		expect(updateRes.ok).toBe(true);
 		const updatedDetail = getFixedIncomeAssetDetail(conn.db, assetId, '2025-02-28');
+		expect(updatedDetail!.asset.name).toBe('CRA JBS 2030 (Atualizado)');
+		expect(updatedDetail!.terms.rateFormatted).toBe('IPCA + 6,75% a.a.');
 		expect(updatedDetail!.terms.anniversaryDay).toBe(15);
 		expect(updatedDetail!.terms.indexLagMonths).toBe(0);
+		expect(updatedDetail!.transactions).toHaveLength(3);
+	});
+
+	it('auto-populates anniversaryDay from first BUY on a CDB IPCA+ when unset', () => {
+		const created = createFixedIncomeAssetFromForm(
+			conn.db,
+			makeFormData({
+				name: 'CDB Banco X IPCA+',
+				rfType: 'CDB',
+				indexer: 'IPCA_PLUS',
+				ratePercent: '9,10'
+			})
+		);
+		expect(created.ok).toBe(true);
+		if (!created.ok) return;
+
+		const beforeBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
+		expect(beforeBuy!.terms.anniversaryDay).toBeNull();
+
+		const buyRes = createRfTransactionFromForm(
+			conn.db,
+			created.data.id,
+			makeFormData({
+				type: 'BUY',
+				date: '2026-07-09',
+				quantity: '1',
+				grossAmount: '4678,67'
+			})
+		);
+		expect(buyRes.ok).toBe(true);
+
+		const afterBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
+		expect(afterBuy!.terms.anniversaryDay).toBe(9);
+		expect(afterBuy!.terms.indexLagMonths).toBe(0);
 	});
 });

@@ -1,18 +1,35 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import {
-		IPCA_ANNIVERSARY_HELP,
-		IPCA_LAG_HELP,
 		RF_TRANSACTION_TYPES,
 		RF_TYPE_LABELS,
 		TAX_REGIME_LABELS,
 		TRANSACTION_TYPE_LABELS,
-		type RfTransactionType
+		type RfTransactionType,
+		type SupportedCurveIndexer
 	} from '#lib/finance/labels';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+
+	let showEditAsset = $state(false);
+	let isEditOpen = $derived(showEditAsset || Boolean(form?.editError));
+
+	let editInitial = $derived({
+		name: data.asset.name,
+		ticker: data.asset.ticker,
+		rfType: data.asset.rfType,
+		taxRegime: data.asset.taxRegime,
+		issuer: data.asset.issuer,
+		notes: data.asset.notes,
+		indexer: data.terms.indexer as SupportedCurveIndexer,
+		ratePercentInput: data.terms.ratePercentInput,
+		indexLagMonths: data.terms.indexLagMonths,
+		anniversaryDay: data.terms.anniversaryDay,
+		issueDate: data.terms.issueDate,
+		maturityDate: data.terms.maturityDate
+	});
 
 	let txType = $state<RfTransactionType>('BUY');
 
@@ -54,16 +71,43 @@
 		{/if}
 	</div>
 
-	<form method="GET" class="asof-form">
-		<label class="field">
-			<span>Data-base</span>
-			<div class="asof-row">
-				<input class="input num" type="date" name="asOf" value={data.asOfDate} />
-				<button class="btn" type="submit">Calcular</button>
-			</div>
-		</label>
-	</form>
+	<div class="head-controls">
+		<form method="GET" class="asof-form">
+			<label class="field">
+				<span>Data-base</span>
+				<div class="asof-row">
+					<input class="input num" type="date" name="asOf" value={data.asOfDate} />
+					<button class="btn" type="submit">Calcular</button>
+				</div>
+			</label>
+		</form>
+
+		<button class="btn" type="button" onclick={() => (showEditAsset = !showEditAsset)}>
+			{isEditOpen ? 'Fechar edição' : 'Editar ativo'}
+		</button>
+	</div>
 </section>
+
+{#if form?.editSuccess && !isEditOpen}
+	<p class="alert alert--success">{form.editSuccess}</p>
+{/if}
+
+{#if isEditOpen}
+	<section class="card edit-card">
+		<h2>Editar Ativo</h2>
+		<p class="muted">
+			Altere qualquer característica do título sem perder seus lançamentos ou marcações.
+		</p>
+		<FixedIncomeAssetForm
+			action="?/updateAsset"
+			submitLabel="Salvar alterações"
+			initial={editInitial}
+			error={form?.editError ?? null}
+			success={form?.editSuccess ?? null}
+			onSuccess={() => (showEditAsset = false)}
+		/>
+	</section>
+{/if}
 
 {#if data.evaluationError}
 	<p class="alert alert--error">Erro ao calcular posição: {data.evaluationError}</p>
@@ -191,63 +235,6 @@
 {/if}
 
 <div class="stack">
-	{#if data.terms.indexer === 'IPCA_PLUS'}
-		<section class="card ipca-config">
-			<div class="ipca-config__head">
-				<div>
-					<h2>Parâmetros de Apropriação do IPCA</h2>
-					<p class="muted">
-						Ajuste o dia de aniversário e a defasagem conforme a escritura do título (ex: dia 15 +
-						defasagem 0 para NTN-B/CRA, ou dia da compra + defasagem 0 para CDB IPCA+).
-					</p>
-				</div>
-			</div>
-
-			{#if form?.ipcaError}
-				<p class="alert alert--error">{form.ipcaError}</p>
-			{/if}
-			{#if form?.ipcaSuccess}
-				<p class="alert alert--success">{form.ipcaSuccess}</p>
-			{/if}
-
-			<form method="POST" action="?/updateIpcaTerms" use:enhance class="ipca-form">
-				<label class="field">
-					<span>
-						Dia de aniversário (1–31)
-						<HelpTooltip text={IPCA_ANNIVERSARY_HELP} label="Como funciona o dia de aniversário" />
-					</span>
-					<input
-						class="input num"
-						name="anniversaryDay"
-						type="number"
-						min="1"
-						max="31"
-						placeholder="Vazio = mês civil"
-						value={data.terms.anniversaryDay ?? ''}
-					/>
-				</label>
-
-				<label class="field">
-					<span>
-						Defasagem IPCA (meses)
-						<HelpTooltip text={IPCA_LAG_HELP} label="Como funciona a defasagem de IPCA" />
-					</span>
-					<input
-						class="input num"
-						name="indexLagMonths"
-						type="number"
-						min="0"
-						max="6"
-						value={data.terms.indexLagMonths}
-						required
-					/>
-				</label>
-
-				<button class="btn btn--primary" type="submit">Salvar curva</button>
-			</form>
-		</section>
-	{/if}
-
 	<!-- Open Lots Table -->
 	{#if data.position && data.position.lots.length > 0}
 		<section class="card">
@@ -621,10 +608,21 @@
 		font-size: 0.9rem;
 	}
 
+	.head-controls {
+		display: flex;
+		align-items: flex-end;
+		gap: 0.65rem;
+		flex-wrap: wrap;
+	}
+
 	.asof-row {
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
+	}
+
+	.edit-card {
+		margin-bottom: 1.25rem;
 	}
 
 	.inline-link {
@@ -722,18 +720,6 @@
 		justify-content: flex-end;
 	}
 
-	.ipca-config__head p {
-		margin: 0 0 0.85rem;
-		font-size: 0.88rem;
-	}
-
-	.ipca-form {
-		display: grid;
-		grid-template-columns: minmax(180px, 240px) minmax(180px, 240px) auto;
-		gap: 0.75rem;
-		align-items: end;
-	}
-
 	@media (max-width: 860px) {
 		.forms-split {
 			grid-template-columns: 1fr;
@@ -741,8 +727,7 @@
 	}
 
 	@media (max-width: 560px) {
-		.form-grid,
-		.ipca-form {
+		.form-grid {
 			grid-template-columns: 1fr;
 		}
 		.span-2 {

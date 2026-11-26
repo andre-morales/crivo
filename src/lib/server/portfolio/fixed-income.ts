@@ -1,7 +1,7 @@
 import { asc, desc, eq } from 'drizzle-orm';
 import { formatIsoDate } from '#lib/finance/calendar';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/curve';
-import { formatBRL, formatPercent, formatPU } from '#lib/finance/decimal';
+import { d, formatBRL, formatPercent, formatPU, HUNDRED } from '#lib/finance/decimal';
 import { formatIndexerRate } from '#lib/finance/labels';
 import {
 	evaluateFixedIncomePosition,
@@ -145,6 +145,7 @@ export interface FixedIncomeAssetDetail {
 	terms: {
 		indexer: Indexer;
 		rate: string;
+		ratePercentInput: string;
 		rateFormatted: string;
 		indexLagMonths: number;
 		anniversaryDay: number | null;
@@ -441,6 +442,7 @@ export function getFixedIncomeAssetDetail(
 		terms: {
 			indexer: row.terms.indexer,
 			rate: row.terms.rate,
+			ratePercentInput: formatQuantity(d(row.terms.rate).times(HUNDRED).toFixed(6)),
 			rateFormatted: formatIndexerRate(row.terms.indexer, row.terms.rate),
 			indexLagMonths: row.terms.indexLagMonths,
 			anniversaryDay: row.terms.anniversaryDay,

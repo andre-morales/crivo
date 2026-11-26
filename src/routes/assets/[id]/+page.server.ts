@@ -8,7 +8,7 @@ import { getFixedIncomeAssetDetail, getTodayIsoDate } from '#lib/server/portfoli
 import {
 	createMarketValuationFromForm,
 	createRfTransactionFromForm,
-	updateIpcaTermsFromForm
+	updateFixedIncomeAssetFromForm
 } from '#lib/server/portfolio/mutations';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -106,14 +106,14 @@ export const actions: Actions = {
 		return { valSuccess: 'Marcação removida.' };
 	},
 
-	updateIpcaTerms: async ({ params, request }) => {
+	updateAsset: async ({ params, request }) => {
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const result = updateIpcaTermsFromForm(getDb(), assetId, formData);
+		const result = updateFixedIncomeAssetFromForm(getDb(), assetId, formData);
 		if (!result.ok) {
-			return fail(400, { ipcaError: result.error });
+			return fail(400, { editError: result.error });
 		}
-		return { ipcaSuccess: 'Parâmetros de IPCA atualizados.' };
+		return { editSuccess: 'Ativo atualizado.' };
 	},
 
 	deleteAsset: async ({ params }) => {
