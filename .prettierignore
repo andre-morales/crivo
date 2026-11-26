@@ -2,7 +2,9 @@ node_modules/
 .svelte-kit/
 build/
 dist/
-drizzle/
+data/
+drizzle/*.sql
+drizzle/meta/
 pnpm-lock.yaml
 *.db
 *.db-wal

@@ -5,6 +5,6 @@ export default defineConfig({
 	out: './drizzle',
 	dialect: 'sqlite',
 	dbCredentials: {
-		url: process.env.CRIVO_DB_PATH ?? 'crivo.db'
+		url: process.env.CRIVO_DB_PATH ?? 'data/crivo.db'
 	}
 });

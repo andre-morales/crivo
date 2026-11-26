@@ -7,7 +7,15 @@ import ts from 'typescript-eslint';
 
 export default defineConfig(
 	{
-		ignores: ['.svelte-kit/', 'build/', 'dist/', 'drizzle/', 'node_modules/']
+		ignores: [
+			'.svelte-kit/',
+			'build/',
+			'data/',
+			'dist/',
+			'drizzle/*.sql',
+			'drizzle/meta/',
+			'node_modules/'
+		]
 	},
 	js.configs.all,
 	...ts.configs.all,
