@@ -114,12 +114,18 @@ export interface SerializedTransactionRow {
 	assetName?: string;
 	type: TransactionType;
 	date: string;
+	brokerId: number | null;
 	brokerName: string | null;
 	quantity: string | null;
+	unitPriceInput: string | null;
 	unitPriceFormatted: string | null;
+	grossAmountInput: string;
 	grossAmountFormatted: string;
+	taxAmountInput: string;
 	taxAmountFormatted: string;
+	feeAmountInput: string;
 	feeAmountFormatted: string;
+	contractedRatePercentInput: string | null;
 	contractedRateFormatted: string | null;
 	notes: string | null;
 }
@@ -377,6 +383,42 @@ export function listFixedIncomeAssets(
 }
 
 /**
+ * Serialize a raw transactions table row with both formatted display values
+ * and exact unformatted decimal inputs for in-place editing.
+ */
+function serializeTransactionRow(
+	tx: typeof transactions.$inferSelect,
+	indexer: Indexer | null,
+	brokerNameById: ReadonlyMap<number, string>,
+	assetName?: string
+): SerializedTransactionRow {
+	return {
+		id: tx.id,
+		assetId: tx.assetId,
+		...(assetName !== undefined ? { assetName } : {}),
+		type: tx.type,
+		date: tx.date,
+		brokerId: tx.brokerId ?? null,
+		brokerName: tx.brokerId ? (brokerNameById.get(tx.brokerId) ?? null) : null,
+		quantity: tx.quantity ? formatQuantity(tx.quantity) : null,
+		unitPriceInput: tx.unitPrice ? formatQuantity(tx.unitPrice) : null,
+		unitPriceFormatted: tx.unitPrice ? formatPU(tx.unitPrice) : null,
+		grossAmountInput: formatQuantity(tx.grossAmount),
+		grossAmountFormatted: formatBRL(tx.grossAmount),
+		taxAmountInput: formatQuantity(tx.taxAmount),
+		taxAmountFormatted: formatBRL(tx.taxAmount),
+		feeAmountInput: formatQuantity(tx.feeAmount),
+		feeAmountFormatted: formatBRL(tx.feeAmount),
+		contractedRatePercentInput: tx.contractedRate
+			? formatQuantity(d(tx.contractedRate).times(HUNDRED).toFixed(6))
+			: null,
+		contractedRateFormatted:
+			tx.contractedRate && indexer ? formatIndexerRate(indexer, tx.contractedRate) : null,
+		notes: tx.notes
+	};
+}
+
+/**
  * Load full detail for a single Renda Fixa asset, including evaluated Curva vs. Mercado,
  * open lots, transaction history, and market valuation snapshots.
  */
@@ -451,22 +493,9 @@ export function getFixedIncomeAssetDetail(
 		},
 		position,
 		evaluationError,
-		transactions: assetTxs.map((tx) => ({
-			id: tx.id,
-			assetId: tx.assetId,
-			type: tx.type,
-			date: tx.date,
-			brokerName: tx.brokerId ? (brokerNameById.get(tx.brokerId) ?? null) : null,
-			quantity: tx.quantity ? formatQuantity(tx.quantity) : null,
-			unitPriceFormatted: tx.unitPrice ? formatPU(tx.unitPrice) : null,
-			grossAmountFormatted: formatBRL(tx.grossAmount),
-			taxAmountFormatted: formatBRL(tx.taxAmount),
-			feeAmountFormatted: formatBRL(tx.feeAmount),
-			contractedRateFormatted: tx.contractedRate
-				? formatIndexerRate(row.terms.indexer, tx.contractedRate)
-				: null,
-			notes: tx.notes
-		})),
+		transactions: assetTxs.map((tx) =>
+			serializeTransactionRow(tx, row.terms.indexer, brokerNameById)
+		),
 		valuations: assetVals.map((val) => ({
 			id: val.id,
 			date: val.date,
@@ -496,20 +525,7 @@ export function listGlobalTransactions(db: CrivoDb): SerializedTransactionRow[] 
 	const brokerRows = db.select().from(brokers).all();
 	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
 
-	return rows.map(({ tx, assetName, indexer }) => ({
-		id: tx.id,
-		assetId: tx.assetId,
-		assetName,
-		type: tx.type,
-		date: tx.date,
-		brokerName: tx.brokerId ? (brokerNameById.get(tx.brokerId) ?? null) : null,
-		quantity: tx.quantity ? formatQuantity(tx.quantity) : null,
-		unitPriceFormatted: tx.unitPrice ? formatPU(tx.unitPrice) : null,
-		grossAmountFormatted: formatBRL(tx.grossAmount),
-		taxAmountFormatted: formatBRL(tx.taxAmount),
-		feeAmountFormatted: formatBRL(tx.feeAmount),
-		contractedRateFormatted:
-			tx.contractedRate && indexer ? formatIndexerRate(indexer, tx.contractedRate) : null,
-		notes: tx.notes
-	}));
+	return rows.map(({ tx, assetName, indexer }) =>
+		serializeTransactionRow(tx, indexer, brokerNameById, assetName)
+	);
 }

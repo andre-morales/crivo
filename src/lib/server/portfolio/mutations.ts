@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { parseIsoDate } from '#lib/finance/calendar';
 import { HUNDRED, toStorageString, ZERO } from '#lib/finance/decimal';
 import {
@@ -274,6 +274,78 @@ function maybeAutoFillBuyAnniversaryDay(
 	}
 }
 
+interface ParsedRfTransaction {
+	assetId: number;
+	brokerId: number | null;
+	type: RfTransactionType;
+	date: string;
+	quantity: string | null;
+	unitPrice: string | null;
+	grossAmount: string;
+	taxAmount: string;
+	feeAmount: string;
+	contractedRate: string | null;
+	notes: string | null;
+}
+
+/**
+ * Parse and validate all fields of a Renda Fixa transaction form for creation or editing.
+ */
+function parseRfTransactionForm(assetId: number, formData: FormData): ParsedRfTransaction {
+	const typeRaw = getTrimmedString(formData, 'type');
+	if (!isOneOf(RF_TRANSACTION_TYPES, typeRaw)) {
+		throw new Error('Tipo de lançamento inválido para Renda Fixa.');
+	}
+	const type: RfTransactionType = typeRaw;
+
+	const date = parseRequiredIsoDate(formData, 'date', 'Data');
+	const brokerId = getPositiveInt(formData, 'brokerId');
+	const quantity = parseOptionalDecimal(formData, 'quantity', 'Quantidade');
+	const unitPrice = parseOptionalDecimal(formData, 'unitPrice', 'PU / Preço Unitário');
+	const grossInput = parseOptionalDecimal(formData, 'grossAmount', 'Valor Bruto');
+	const taxAmount = parseOptionalDecimal(formData, 'taxAmount', 'IR Retido') ?? ZERO;
+	const feeAmount = parseOptionalDecimal(formData, 'feeAmount', 'Taxas') ?? ZERO;
+	const contractedRatePct = parseOptionalDecimal(formData, 'contractedRatePercent', 'Taxa do lote');
+	const notes = getOptionalString(formData, 'notes');
+
+	if (taxAmount.isNegative() || feeAmount.isNegative()) {
+		throw new Error('IR e taxas não podem ser negativos.');
+	}
+
+	if ((type === 'BUY' || type === 'SELL') && (!quantity || quantity.lte(ZERO))) {
+		throw new Error('Informe uma quantidade positiva.');
+	}
+	if (quantity && quantity.lte(ZERO)) {
+		throw new Error('A quantidade deve ser maior que zero.');
+	}
+
+	// Allow deriving grossAmount = quantity * unitPrice if grossAmount was left blank
+	const grossAmount = grossInput ?? (quantity && unitPrice ? quantity.times(unitPrice) : null);
+	if (!grossAmount || grossAmount.lte(ZERO)) {
+		throw new Error('Informe um valor bruto positivo.');
+	}
+
+	const derivedUnitPrice =
+		unitPrice ?? (quantity && quantity.gt(ZERO) ? grossAmount.div(quantity) : null);
+
+	const contractedRateStorage =
+		type === 'BUY' && contractedRatePct ? toStorageString(contractedRatePct.div(HUNDRED), 8) : null;
+
+	return {
+		assetId,
+		brokerId,
+		type,
+		date,
+		quantity: quantity ? toStorageString(quantity, 8) : null,
+		unitPrice: derivedUnitPrice ? toStorageString(derivedUnitPrice, 8) : null,
+		grossAmount: toStorageString(grossAmount, 8),
+		taxAmount: toStorageString(taxAmount, 8),
+		feeAmount: toStorageString(feeAmount, 8),
+		contractedRate: contractedRateStorage,
+		notes
+	};
+}
+
 /**
  * Validate a Renda Fixa ledger entry against existing lots (preventing invalid oversells)
  * and insert it into `transactions`.
@@ -284,64 +356,7 @@ export function createRfTransactionFromForm(
 	formData: FormData
 ): MutationResult {
 	try {
-		const typeRaw = getTrimmedString(formData, 'type');
-		if (!isOneOf(RF_TRANSACTION_TYPES, typeRaw)) {
-			return { ok: false, error: 'Tipo de lançamento inválido para Renda Fixa.' };
-		}
-		const type: RfTransactionType = typeRaw;
-
-		const date = parseRequiredIsoDate(formData, 'date', 'Data');
-		const brokerId = getPositiveInt(formData, 'brokerId');
-		const quantity = parseOptionalDecimal(formData, 'quantity', 'Quantidade');
-		const unitPrice = parseOptionalDecimal(formData, 'unitPrice', 'PU / Preço Unitário');
-		const grossInput = parseOptionalDecimal(formData, 'grossAmount', 'Valor Bruto');
-		const taxAmount = parseOptionalDecimal(formData, 'taxAmount', 'IR Retido') ?? ZERO;
-		const feeAmount = parseOptionalDecimal(formData, 'feeAmount', 'Taxas') ?? ZERO;
-		const contractedRatePct = parseOptionalDecimal(
-			formData,
-			'contractedRatePercent',
-			'Taxa do lote'
-		);
-		const notes = getOptionalString(formData, 'notes');
-
-		if (taxAmount.isNegative() || feeAmount.isNegative()) {
-			return { ok: false, error: 'IR e taxas não podem ser negativos.' };
-		}
-
-		if ((type === 'BUY' || type === 'SELL') && (!quantity || quantity.lte(ZERO))) {
-			return { ok: false, error: 'Informe uma quantidade positiva.' };
-		}
-		if (quantity && quantity.lte(ZERO)) {
-			return { ok: false, error: 'A quantidade deve ser maior que zero.' };
-		}
-
-		// Allow deriving grossAmount = quantity * unitPrice if grossAmount was left blank
-		const grossAmount = grossInput ?? (quantity && unitPrice ? quantity.times(unitPrice) : null);
-		if (!grossAmount || grossAmount.lte(ZERO)) {
-			return { ok: false, error: 'Informe um valor bruto positivo.' };
-		}
-
-		const derivedUnitPrice =
-			unitPrice ?? (quantity && quantity.gt(ZERO) ? grossAmount.div(quantity) : null);
-
-		const contractedRateStorage =
-			type === 'BUY' && contractedRatePct
-				? toStorageString(contractedRatePct.div(HUNDRED), 8)
-				: null;
-
-		const candidate = {
-			assetId,
-			brokerId,
-			type,
-			date,
-			quantity: quantity ? toStorageString(quantity, 8) : null,
-			unitPrice: derivedUnitPrice ? toStorageString(derivedUnitPrice, 8) : null,
-			grossAmount: toStorageString(grossAmount, 8),
-			taxAmount: toStorageString(taxAmount, 8),
-			feeAmount: toStorageString(feeAmount, 8),
-			contractedRate: contractedRateStorage,
-			notes
-		};
+		const candidate = parseRfTransactionForm(assetId, formData);
 
 		// Dry-run FIFO replay to prevent invalid oversells or out-of-order disposal errors
 		const existingTxs = db
@@ -353,8 +368,8 @@ export function createRfTransactionFromForm(
 
 		db.insert(transactions).values(candidate).run();
 
-		if (type === 'BUY') {
-			maybeAutoFillBuyAnniversaryDay(db, assetId, date, existingTxs.length > 0);
+		if (candidate.type === 'BUY') {
+			maybeAutoFillBuyAnniversaryDay(db, assetId, candidate.date, existingTxs.length > 0);
 		}
 
 		return { ok: true };
@@ -362,6 +377,58 @@ export function createRfTransactionFromForm(
 		return {
 			ok: false,
 			error: err instanceof Error ? err.message : 'Erro ao registrar lançamento.'
+		};
+	}
+}
+
+/**
+ * Validate and update an existing Renda Fixa transaction in place, dry-running the
+ * asset's full LOT_FIFO ledger first so edits cannot introduce invalid oversells.
+ */
+export function updateRfTransactionFromForm(
+	db: CrivoDb,
+	assetId: number,
+	txId: number,
+	formData: FormData
+): MutationResult {
+	try {
+		const existingTxs = db
+			.select()
+			.from(transactions)
+			.where(eq(transactions.assetId, assetId))
+			.all();
+
+		if (!existingTxs.some((tx) => tx.id === txId)) {
+			return { ok: false, error: 'Lançamento não encontrado.' };
+		}
+
+		const candidate = parseRfTransactionForm(assetId, formData);
+		const proposedLedger = existingTxs.map((tx) =>
+			tx.id === txId ? { id: txId, ...candidate } : tx
+		);
+		replayLotFifoLedger(proposedLedger);
+
+		db.update(transactions)
+			.set({
+				brokerId: candidate.brokerId,
+				type: candidate.type,
+				date: candidate.date,
+				quantity: candidate.quantity,
+				unitPrice: candidate.unitPrice,
+				grossAmount: candidate.grossAmount,
+				taxAmount: candidate.taxAmount,
+				feeAmount: candidate.feeAmount,
+				contractedRate: candidate.contractedRate,
+				notes: candidate.notes
+			})
+			.where(and(eq(transactions.id, txId), eq(transactions.assetId, assetId)))
+			.run();
+
+		return { ok: true };
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : 'Erro ao atualizar lançamento.'
 		};
 	}
 }

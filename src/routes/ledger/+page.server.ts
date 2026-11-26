@@ -4,7 +4,10 @@ import { getDb } from '#lib/server/db';
 import { assets, brokers, transactions } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
 import { getTodayIsoDate, listGlobalTransactions } from '#lib/server/portfolio/fixed-income';
-import { createRfTransactionFromForm } from '#lib/server/portfolio/mutations';
+import {
+	createRfTransactionFromForm,
+	updateRfTransactionFromForm
+} from '#lib/server/portfolio/mutations';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
@@ -37,6 +40,20 @@ export const actions: Actions = {
 			return fail(400, { txError: result.error });
 		}
 		return { txSuccess: 'Lançamento registrado.' };
+	},
+
+	updateTransaction: async ({ request }) => {
+		const formData = await request.formData();
+		const assetId = getPositiveInt(formData, 'assetId');
+		const txId = getPositiveInt(formData, 'id');
+		if (!assetId || !txId) {
+			return fail(400, { txEditError: 'ID de lançamento ou ativo inválido.' });
+		}
+		const result = updateRfTransactionFromForm(getDb(), assetId, txId, formData);
+		if (!result.ok) {
+			return fail(400, { txEditError: result.error });
+		}
+		return { txEditSuccess: 'Lançamento atualizado.' };
 	},
 
 	deleteTransaction: async ({ request }) => {

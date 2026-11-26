@@ -8,7 +8,8 @@ import { getFixedIncomeAssetDetail, getTodayIsoDate } from '#lib/server/portfoli
 import {
 	createMarketValuationFromForm,
 	createRfTransactionFromForm,
-	updateFixedIncomeAssetFromForm
+	updateFixedIncomeAssetFromForm,
+	updateRfTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -66,6 +67,20 @@ export const actions: Actions = {
 			return fail(400, { txError: result.error });
 		}
 		return { txSuccess: 'Lançamento registrado.' };
+	},
+
+	updateTransaction: async ({ params, request }) => {
+		const assetId = parseAssetIdParam(params.id);
+		const formData = await request.formData();
+		const txId = getPositiveInt(formData, 'id');
+		if (!txId) {
+			return fail(400, { txEditError: 'ID de lançamento inválido.' });
+		}
+		const result = updateRfTransactionFromForm(getDb(), assetId, txId, formData);
+		if (!result.ok) {
+			return fail(400, { txEditError: result.error });
+		}
+		return { txEditSuccess: 'Lançamento atualizado.' };
 	},
 
 	deleteTransaction: async ({ params, request }) => {

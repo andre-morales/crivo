@@ -10,7 +10,8 @@ import {
 	createFixedIncomeAssetFromForm,
 	createMarketValuationFromForm,
 	createRfTransactionFromForm,
-	updateFixedIncomeAssetFromForm
+	updateFixedIncomeAssetFromForm,
+	updateRfTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 
 /**
@@ -212,5 +213,52 @@ describe('Fixed income vertical slice integration', () => {
 		const afterBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
 		expect(afterBuy!.terms.anniversaryDay).toBe(9);
 		expect(afterBuy!.terms.indexLagMonths).toBe(0);
+
+		// Edit the BUY in place and also verify editing cannot create an invalid oversell
+		const buyTxId = afterBuy!.transactions[0].id;
+		const sellRes = createRfTransactionFromForm(
+			conn.db,
+			created.data.id,
+			makeFormData({
+				type: 'SELL',
+				date: '2026-08-10',
+				quantity: '0.5',
+				grossAmount: '2400'
+			})
+		);
+		expect(sellRes.ok).toBe(true);
+
+		// Reducing BUY quantity below already-sold 0.5 must be rejected
+		const invalidEdit = updateRfTransactionFromForm(
+			conn.db,
+			created.data.id,
+			buyTxId,
+			makeFormData({
+				type: 'BUY',
+				date: '2026-07-09',
+				quantity: '0.3',
+				grossAmount: '1500'
+			})
+		);
+		expect(invalidEdit.ok).toBe(false);
+
+		// Valid edit updates grossAmount & notes cleanly
+		const validEdit = updateRfTransactionFromForm(
+			conn.db,
+			created.data.id,
+			buyTxId,
+			makeFormData({
+				type: 'BUY',
+				date: '2026-07-09',
+				quantity: '1',
+				grossAmount: '4700',
+				notes: 'Valor ajustado'
+			})
+		);
+		expect(validEdit.ok).toBe(true);
+
+		const afterEdit = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
+		expect(afterEdit!.position!.totalInvestedFormatted).toContain('4.700,00');
+		expect(afterEdit!.transactions.find((t) => t.id === buyTxId)?.notes).toBe('Valor ajustado');
 	});
 });

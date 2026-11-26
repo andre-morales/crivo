@@ -1,20 +1,21 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
+	import RfTransactionForm from '#lib/components/RfTransactionForm.svelte';
 	import {
-		RF_TRANSACTION_TYPES,
 		RF_TYPE_LABELS,
 		TAX_REGIME_LABELS,
 		TRANSACTION_TYPE_LABELS,
-		type RfTransactionType,
 		type SupportedCurveIndexer
 	} from '#lib/finance/labels';
+	import type { SerializedTransactionRow } from '#lib/server/portfolio/fixed-income';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let showEditAsset = $state(false);
 	let isEditOpen = $derived(showEditAsset || Boolean(form?.editError));
+	let editingTx = $state<SerializedTransactionRow | null>(null);
 
 	let editInitial = $derived({
 		name: data.asset.name,
@@ -30,13 +31,6 @@
 		issueDate: data.terms.issueDate,
 		maturityDate: data.terms.maturityDate
 	});
-
-	let txType = $state<RfTransactionType>('BUY');
-
-	let showQuantityFields = $derived(txType === 'BUY' || txType === 'SELL' || txType === 'MATURITY');
-	let showTaxField = $derived(txType !== 'BUY');
-	let showContractedRateField = $derived(txType === 'BUY');
-	let quantityRequired = $derived(txType === 'BUY' || txType === 'SELL');
 </script>
 
 <div class="breadcrumb">
@@ -298,121 +292,14 @@
 				Bruto é opcional se Qtd e PU forem informados.
 			</p>
 
-			{#if form?.txError}
-				<p class="alert alert--error">{form.txError}</p>
-			{/if}
-			{#if form?.txSuccess}
-				<p class="alert alert--success">{form.txSuccess}</p>
-			{/if}
-
-			<form method="POST" action="?/addTransaction" use:enhance>
-				<div class="form-grid">
-					<label class="field">
-						<span>Tipo *</span>
-						<select class="input" name="type" bind:value={txType}>
-							{#each RF_TRANSACTION_TYPES as typeOpt (typeOpt)}
-								<option value={typeOpt}>{TRANSACTION_TYPE_LABELS[typeOpt]}</option>
-							{/each}
-						</select>
-					</label>
-
-					<label class="field">
-						<span>Data *</span>
-						<input class="input num" name="date" type="date" value={data.todayIso} required />
-					</label>
-
-					<label class="field">
-						<span>Corretora (opcional)</span>
-						<select class="input" name="brokerId">
-							<option value="">Sem corretora</option>
-							{#each data.brokers as broker (broker.id)}
-								<option value={broker.id}>{broker.name}</option>
-							{/each}
-						</select>
-					</label>
-
-					{#if showQuantityFields}
-						<label class="field">
-							<span>Quantidade {quantityRequired ? '*' : '(vazio = tudo)'}</span>
-							<input
-								class="input num"
-								name="quantity"
-								type="text"
-								inputmode="decimal"
-								placeholder="Ex: 10"
-								required={quantityRequired}
-							/>
-						</label>
-
-						<label class="field">
-							<span>PU / Preço Unitário</span>
-							<input
-								class="input num"
-								name="unitPrice"
-								type="text"
-								inputmode="decimal"
-								placeholder="Ex: 1024,5132"
-							/>
-						</label>
-					{/if}
-
-					<label class="field">
-						<span>Valor Bruto (R$) {showQuantityFields ? '' : '*'}</span>
-						<input
-							class="input num"
-							name="grossAmount"
-							type="text"
-							inputmode="decimal"
-							placeholder="Ex: 10000,00"
-							required={!showQuantityFields}
-						/>
-					</label>
-
-					{#if showTaxField}
-						<label class="field">
-							<span>IR Retido (R$)</span>
-							<input
-								class="input num"
-								name="taxAmount"
-								type="text"
-								inputmode="decimal"
-								placeholder="0,00"
-							/>
-						</label>
-					{/if}
-
-					<label class="field">
-						<span>Taxas / Corretagem (R$)</span>
-						<input
-							class="input num"
-							name="feeAmount"
-							type="text"
-							inputmode="decimal"
-							placeholder="0,00"
-						/>
-					</label>
-
-					{#if showContractedRateField}
-						<label class="field">
-							<span>Taxa do lote % (opcional)</span>
-							<input
-								class="input num"
-								name="contractedRatePercent"
-								type="text"
-								inputmode="decimal"
-								placeholder="Sobrescreve taxa padrão"
-							/>
-						</label>
-					{/if}
-
-					<label class="field span-2">
-						<span>Observações (opcional)</span>
-						<input class="input" name="notes" type="text" placeholder="Ex: Cupom semestral" />
-					</label>
-				</div>
-
-				<button class="btn btn--primary" type="submit">Registrar lançamento</button>
-			</form>
+			<RfTransactionForm
+				action="?/addTransaction"
+				submitLabel="Registrar lançamento"
+				brokers={data.brokers}
+				defaultDate={data.todayIso}
+				error={form?.txError ?? null}
+				success={form?.txSuccess ?? null}
+			/>
 		</section>
 
 		<!-- Market Valuation -->
@@ -495,6 +382,29 @@
 	<!-- Ledger History -->
 	<section class="card">
 		<h2>Histórico de Lançamentos</h2>
+
+		{#if form?.txEditSuccess && !editingTx}
+			<p class="alert alert--success">{form.txEditSuccess}</p>
+		{/if}
+
+		{#if editingTx}
+			<div class="tx-edit-box">
+				<h3>Editando lançamento #{editingTx.id} ({editingTx.date})</h3>
+				{#key editingTx.id}
+					<RfTransactionForm
+						action="?/updateTransaction"
+						submitLabel="Salvar alterações"
+						brokers={data.brokers}
+						defaultDate={data.todayIso}
+						initial={editingTx}
+						error={form?.txEditError ?? null}
+						onCancel={() => (editingTx = null)}
+						onSuccess={() => (editingTx = null)}
+					/>
+				{/key}
+			</div>
+		{/if}
+
 		{#if data.transactions.length === 0}
 			<p class="muted empty">
 				Nenhum lançamento registrado ainda. Use o formulário acima para registrar sua primeira
@@ -541,10 +451,19 @@
 								<td class="num muted">{tx.contractedRateFormatted ?? '—'}</td>
 								<td class="muted">{tx.notes ?? '—'}</td>
 								<td>
-									<form method="POST" action="?/deleteTransaction" use:enhance>
-										<input type="hidden" name="id" value={tx.id} />
-										<button class="btn btn--danger-ghost" type="submit">Remover</button>
-									</form>
+									<div class="row-actions">
+										<button
+											class="btn btn--ghost-sm"
+											type="button"
+											onclick={() => (editingTx = tx)}
+										>
+											Editar
+										</button>
+										<form method="POST" action="?/deleteTransaction" use:enhance>
+											<input type="hidden" name="id" value={tx.id} />
+											<button class="btn btn--danger-ghost" type="submit">Remover</button>
+										</form>
+									</div>
 								</td>
 							</tr>
 						{/each}
@@ -709,6 +628,36 @@
 	.val-history {
 		border-top: 1px solid var(--border);
 		margin-top: 1.25rem;
+	}
+
+	.tx-edit-box {
+		margin: 0.75rem 0 1.25rem;
+		padding: 1rem;
+		border: 1px solid var(--accent);
+		border-radius: var(--radius);
+		background: var(--accent-soft);
+	}
+
+	.tx-edit-box h3 {
+		margin: 0 0 0.75rem;
+		color: var(--accent);
+	}
+
+	.row-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
+
+	.btn--ghost-sm {
+		border-color: transparent;
+		background: transparent;
+		color: var(--accent);
+		padding: 0.3rem 0.55rem;
+	}
+
+	.btn--ghost-sm:hover:not(:disabled) {
+		background: var(--accent-soft);
 	}
 
 	.empty {
