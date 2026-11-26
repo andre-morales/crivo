@@ -147,10 +147,6 @@
 </div>
 
 <style>
-	.page-head {
-		margin-bottom: 1.25rem;
-	}
-
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -158,12 +154,6 @@
 
 	.page-head p {
 		margin: 0;
-	}
-
-	.stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1.25rem;
 	}
 
 	h2 {
@@ -191,13 +181,11 @@
 		gap: 0.25rem;
 	}
 
-	.asset-link,
-	.inline-link {
+	.asset-link {
 		color: var(--accent);
 	}
 
-	.asset-link:hover,
-	.inline-link:hover {
+	.asset-link:hover {
 		text-decoration: underline;
 	}
 

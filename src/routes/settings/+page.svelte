@@ -354,12 +354,6 @@
 		margin: 0;
 	}
 
-	.stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1.25rem;
-	}
-
 	h2 {
 		margin: 0 0 0.25rem;
 		font-size: 1.1rem;

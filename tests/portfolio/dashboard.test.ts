@@ -5,7 +5,7 @@ import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
 import {
 	createFixedIncomeAssetFromForm,
 	createMarketValuationFromForm,
-	createRfTransactionFromForm
+	createTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 
 /**
@@ -77,17 +77,17 @@ describe('getPortfolioDashboard integration', () => {
 		expect(cra.ok).toBe(true);
 		if (!cra.ok) return;
 
-		createRfTransactionFromForm(
+		createTransactionFromForm(
 			conn.db,
 			cra.data.id,
 			makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '20', grossAmount: '20000' })
 		);
-		createRfTransactionFromForm(
+		createTransactionFromForm(
 			conn.db,
 			cra.data.id,
 			makeFormData({ type: 'AMORTIZATION', date: '2025-02-14', grossAmount: '2000' })
 		);
-		createRfTransactionFromForm(
+		createTransactionFromForm(
 			conn.db,
 			cra.data.id,
 			makeFormData({ type: 'COUPON', date: '2025-02-14', grossAmount: '200' })
@@ -108,7 +108,7 @@ describe('getPortfolioDashboard integration', () => {
 		expect(cdb.ok).toBe(true);
 		if (!cdb.ok) return;
 
-		createRfTransactionFromForm(
+		createTransactionFromForm(
 			conn.db,
 			cdb.data.id,
 			makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' })
@@ -134,12 +134,12 @@ describe('getPortfolioDashboard integration', () => {
 		expect(matured.ok).toBe(true);
 		if (!matured.ok) return;
 
-		createRfTransactionFromForm(
+		createTransactionFromForm(
 			conn.db,
 			matured.data.id,
 			makeFormData({ type: 'BUY', date: '2024-04-01', quantity: '5', grossAmount: '5000' })
 		);
-		createRfTransactionFromForm(
+		createTransactionFromForm(
 			conn.db,
 			matured.data.id,
 			makeFormData({ type: 'MATURITY', date: '2025-04-01', grossAmount: '5500' })

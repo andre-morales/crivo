@@ -9,9 +9,10 @@ import {
 } from './curve';
 import { d, ZERO } from '../decimal';
 import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from '../ledger';
+import { computePositionReturns } from '../returns';
 import { estimatePositionTax, type PositionTaxSummary } from '../tax';
 import { findLatestValuationOnOrBefore, type MarketValuationSnapshot } from '../valuation';
-import { buildLedgerCashFlows, calculateXirr } from '../xirr';
+import { calculateGrossAndNetXirr } from '../xirr';
 
 export interface EvaluatedLot {
 	txId: number;
@@ -148,12 +149,13 @@ export function evaluateFixedIncomePosition(
 		curveTax.totalNetValue,
 		ledger
 	);
-	const xirrCurveGross = calculateXirr(
-		buildLedgerCashFlows(transactions, asOfDate, curve.totalCurveValue)
+	const { xirrGross: xirrCurveGross, xirrNet: xirrCurveNet } = calculateGrossAndNetXirr(
+		transactions,
+		asOfDate,
+		curve.totalCurveValue,
+		curveTax.totalNetValue,
+		curveTax.totalEstimatedIr
 	);
-	const xirrCurveNet = curveTax.totalEstimatedIr.isZero()
-		? xirrCurveGross
-		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, curveTax.totalNetValue));
 
 	const market = latestSnapshot
 		? buildMarketSummary(
@@ -189,35 +191,6 @@ export function evaluateFixedIncomePosition(
 }
 
 /**
- * Compute gross and net total return metrics using the amortization-safe identity.
- */
-function computePositionReturns(
-	grossValue: Decimal,
-	netValue: Decimal,
-	ledger: LotFifoResult
-): {
-	totalReturn: Decimal;
-	totalReturnPercent: Decimal | null;
-	netTotalReturn: Decimal;
-	netTotalReturnPercent: Decimal | null;
-} {
-	const returnedCash = ledger.totalCashReceivedNet.plus(ledger.totalSalesNet);
-	const totalReturn = grossValue.plus(returnedCash).minus(ledger.totalInvested);
-	const netTotalReturn = netValue.plus(returnedCash).minus(ledger.totalInvested);
-
-	return {
-		totalReturn,
-		totalReturnPercent: ledger.totalInvested.gt(ZERO)
-			? totalReturn.div(ledger.totalInvested)
-			: null,
-		netTotalReturn,
-		netTotalReturnPercent: ledger.totalInvested.gt(ZERO)
-			? netTotalReturn.div(ledger.totalInvested)
-			: null
-	};
-}
-
-/**
  * Build the Mark-to-Market summary comparing gross and net market values against
  * remaining cost basis and Marcação na Curva.
  */
@@ -237,10 +210,13 @@ function buildMarketSummary(
 		? deltaVsCurve.div(curve.totalCurveValue)
 		: null;
 	const returns = computePositionReturns(totalValue, marketTax.totalNetValue, ledger);
-	const xirrGross = calculateXirr(buildLedgerCashFlows(transactions, asOfDate, totalValue));
-	const xirrNet = marketTax.totalEstimatedIr.isZero()
-		? xirrGross
-		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, marketTax.totalNetValue));
+	const { xirrGross, xirrNet } = calculateGrossAndNetXirr(
+		transactions,
+		asOfDate,
+		totalValue,
+		marketTax.totalNetValue,
+		marketTax.totalEstimatedIr
+	);
 
 	return {
 		date: snapshot.date,

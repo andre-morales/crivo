@@ -4,9 +4,8 @@ import { calendarDaysBetween } from '#lib/utils/date';
 import { countBusinessDays } from './calendar';
 import type { ProjectionAssumptionsInput } from './curve';
 import { d, type DecimalInput, dOrZero, ONE, sum, ZERO } from '../decimal';
+import { ANBIMA_BUSINESS_DAYS_PER_YEAR } from '../rates';
 import { estimatePositionTax } from '../tax';
-
-const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 
 export interface ProjectionLotInput {
 	txId: number;

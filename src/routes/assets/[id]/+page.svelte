@@ -4,11 +4,10 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import FixedIncomePositionView from '#lib/components/FixedIncomePositionView.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
 	import NonRfPositionView from '#lib/components/NonRfPositionView.svelte';
-	import Percent from '#lib/components/Percent.svelte';
 	import TransactionForm from '#lib/components/TransactionForm.svelte';
 	import { d, formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import {
@@ -189,163 +188,12 @@
 {/if}
 
 {#if data.kind === 'RENDA_FIXA'}
-	{#if data.position?.curve.isEstimated}
-		<p class="alert alert--warning">
-			<strong>Curva estimada:</strong> o cache do BCB está disponível até
-			<span class="num">
-				{data.position.curve.dataAvailableUntil
-					? isoToBrDate(data.position.curve.dataAvailableUntil)
-					: 'sem histórico'}
-			</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
-			<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
-		</p>
-	{/if}
-
 	{#if data.position}
-		<!-- KPI Grid: Curva vs Mercado & Amortization-safe Returns -->
-		<section class="kpi-grid">
-			<article class="card kpi">
-				<span class="kpi__label">Principal Restante</span>
-				<strong class="kpi__value">
-					<Money value={data.position.ledger.remainingCostBasis} />
-				</strong>
-				<span class="kpi__sub muted">
-					Investido: <Money value={data.position.ledger.totalInvested} /> · Qtd:
-					<span class="num">{formatQuantity(data.position.ledger.openQuantity)}</span>
-				</span>
-			</article>
-
-			<article class="card kpi">
-				<span class="kpi__label">
-					Marcação na Curva (Bruto)
-					<HelpTooltip label="Como é calculada a Marcação na Curva">
-						Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o
-						valor integral de cupons e amortizações na data do pagamento (método TIR/fluxo
-						descontado).
-						<br /><br />
-						Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem
-						o saldo proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
-					</HelpTooltip>
-					{#if data.position.curve.isEstimated}
-						<span class="badge badge--warning">Estimado</span>
-					{/if}
-				</span>
-				<strong class="kpi__value"><Money value={data.position.curve.totalCurveValue} /></strong>
-				<span class="kpi__sub">
-					<span class="muted">Líquido:</span>
-					<strong><Money value={data.position.netCurveValue} /></strong>
-					<span class="muted">· IR est.:</span>
-					<Money value={data.position.estimatedIrCurve} />
-				</span>
-				<span class="kpi__sub">
-					{#if data.position.curveUnitPrice}
-						<span class="muted">PU:</span>
-						<span class="num">{formatPU(data.position.curveUnitPrice)}</span> ·
-					{/if}
-					<span class="muted">Em aberto:</span>
-					<Money value={data.position.unrealizedGainCurve} signed />
-				</span>
-			</article>
-
-			<article class="card kpi">
-				<span class="kpi__label">Marcação a Mercado (Bruto)</span>
-				{#if data.position.market}
-					<strong class="kpi__value"><Money value={data.position.market.totalValue} /></strong>
-					<span class="kpi__sub">
-						<span class="muted">Líquido:</span>
-						<strong><Money value={data.position.market.netValue} /></strong>
-						<span class="muted">· IR est.:</span>
-						<Money value={data.position.market.estimatedIr} />
-					</span>
-					<span class="kpi__sub">
-						<span class="muted">PU ({isoToBrDate(data.position.market.date)}):</span>
-						<span class="num">{formatPU(data.position.market.unitPrice)}</span>
-					</span>
-					<span class="kpi__sub">
-						<span class="muted">vs. Curva:</span>
-						<Money value={data.position.market.deltaVsCurve} signed />
-						{#if data.position.market.deltaPercentVsCurve}
-							(<Percent value={data.position.market.deltaPercentVsCurve} signed />)
-						{/if}
-					</span>
-				{:else}
-					<strong class="kpi__value muted">—</strong>
-					<span class="kpi__sub muted">
-						Nenhuma marcação registrada até {isoToBrDate(data.asOfDate)}.
-					</span>
-				{/if}
-			</article>
-
-			<article class="card kpi">
-				<span class="kpi__label">Caixa Recebido (Líquido)</span>
-				<strong class="kpi__value">
-					<Money value={data.position.ledger.totalCashReceivedNet} />
-				</strong>
-				<span class="kpi__sub muted">
-					Cupons: <Money value={data.position.ledger.totalCouponsNet} /> · Amortiz.:
-					<Money value={data.position.ledger.totalAmortizationsNet} />
-				</span>
-			</article>
-
-			<article class="card kpi">
-				<span class="kpi__label">Lucro Total (Curva)</span>
-				<strong class="kpi__value">
-					<Money value={data.position.totalReturnCurve} signed />
-				</strong>
-				<span class="kpi__sub">
-					{#if data.position.totalReturnPercentCurve}
-						<Percent value={data.position.totalReturnPercentCurve} signed />
-						<span class="muted">bruto · Líq.:</span>
-					{:else}
-						<span class="muted">Líquido:</span>
-					{/if}
-					<Money value={data.position.netTotalReturnCurve} signed />
-					{#if data.position.netTotalReturnPercentCurve}
-						(<Percent value={data.position.netTotalReturnPercentCurve} signed />)
-					{/if}
-				</span>
-				{#if data.position.market}
-					<span class="kpi__sub">
-						<span class="muted">A Mercado:</span>
-						<Money value={data.position.market.totalReturn} signed />
-						<span class="muted">· Líq.:</span>
-						<Money value={data.position.market.netTotalReturn} signed />
-					</span>
-				{/if}
-			</article>
-
-			<article class="card kpi">
-				<span class="kpi__label">
-					TIR (XIRR) — Curva
-					<HelpTooltip label="O que é a TIR (XIRR)">
-						Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e
-						valores exatos de cada compra, cupom, amortização, venda e saldo atual.
-					</HelpTooltip>
-				</span>
-				{#if data.position.xirrCurveGross}
-					<strong class="kpi__value">
-						<Percent value={data.position.xirrCurveGross} signed suffix=" a.a." />
-					</strong>
-					<span class="kpi__sub">
-						<span class="muted">Líquido:</span>
-						<Percent value={data.position.xirrCurveNet} signed suffix=" a.a." />
-					</span>
-					{#if data.position.market?.xirrGross}
-						<span class="kpi__sub">
-							<span class="muted">A Mercado:</span>
-							<Percent value={data.position.market.xirrGross} signed />
-							<span class="muted">· Líq.:</span>
-							<Percent value={data.position.market.xirrNet} signed />
-						</span>
-					{/if}
-				{:else}
-					<strong class="kpi__value muted">—</strong>
-					<span class="kpi__sub muted">
-						Necessário ao menos 1 dia corrido entre os fluxos de caixa.
-					</span>
-				{/if}
-			</article>
-		</section>
+		<FixedIncomePositionView
+			position={data.position}
+			indexer={data.terms.indexer}
+			asOfDate={data.asOfDate}
+		/>
 	{/if}
 {:else if data.position}
 	<NonRfPositionView kind={data.kind} position={data.position} />
@@ -353,61 +201,6 @@
 
 <div class="stack">
 	{#if data.kind === 'RENDA_FIXA' && data.position && data.position.lots.length > 0}
-		<section class="card">
-			<h2>Lotes em Aberto (FIFO)</h2>
-			<div class="table-wrap">
-				<table class="table">
-					<thead>
-						<tr>
-							<th>Data Compra</th>
-							<th class="num-right">Qtd</th>
-							<th>Taxa do Lote</th>
-							<th class="num-right">IR (Prazo)</th>
-							<th class="num-right">Custo Restante</th>
-							<th class="num-right">PU Custo</th>
-							<th class="num-right">Curva (Bruto / Líq.)</th>
-							<th class="num-right">Em Aberto (Curva)</th>
-							<th class="num-right">Mercado (Bruto / Líq.)</th>
-							<th class="num-right">Δ Mercado</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.position.lots as lot (lot.txId)}
-							<tr>
-								<td class="num">{isoToBrDate(lot.date)}</td>
-								<td class="num num-right">{formatQuantity(lot.quantity)}</td>
-								<td class="num">{formatIndexerRate(data.terms.indexer, lot.rate)}</td>
-								<td class="num num-right">
-									<div><Percent value={lot.irRate} decimals={1} /></div>
-									<div class="sub muted">{lot.daysHeld}d</div>
-								</td>
-								<td class="num num-right"><Money value={lot.costBasis} /></td>
-								<td class="num num-right">{formatPU(lot.unitCost)}</td>
-								<td class="num num-right">
-									<div><Money value={lot.curveValue} /></div>
-									<div class="sub muted">Líq.: <Money value={lot.netCurveValue} /></div>
-								</td>
-								<td class="num num-right">
-									<Money value={lot.unrealizedGainCurve} signed />
-								</td>
-								<td class="num num-right">
-									{#if lot.marketValue}
-										<div><Money value={lot.marketValue} /></div>
-										<div class="sub muted">Líq.: <Money value={lot.netMarketValue} /></div>
-									{:else}
-										—
-									{/if}
-								</td>
-								<td class="num num-right">
-									<Money value={lot.marketDeltaVsCurve} signed />
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		</section>
-
 		<AssetProjectionCard
 			indexer={data.terms.indexer}
 			projection={data.projection}
@@ -761,53 +554,6 @@
 		margin-bottom: 1.25rem;
 	}
 
-	.inline-link {
-		text-decoration: underline;
-		font-weight: 600;
-		margin-left: 0.35rem;
-	}
-
-	.kpi-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-		gap: 0.9rem;
-		margin-bottom: 1.25rem;
-	}
-
-	.kpi {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		padding: 1rem 1.1rem;
-	}
-
-	.kpi__label {
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: var(--text-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-	}
-
-	.kpi__value {
-		font-size: 1.3rem;
-		line-height: 1.25;
-	}
-
-	.kpi__sub {
-		font-size: 0.82rem;
-	}
-
-	.stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1.25rem;
-	}
-
 	h2 {
 		margin: 0 0 0.3rem;
 		font-size: 1.1rem;
@@ -832,14 +578,8 @@
 	}
 
 	.form-grid {
-		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 0.75rem;
-		margin-bottom: 1rem;
-	}
-
-	.span-2 {
-		grid-column: span 2;
 	}
 
 	.val-history {
@@ -884,9 +624,6 @@
 	@media (max-width: 560px) {
 		.form-grid {
 			grid-template-columns: 1fr;
-		}
-		.span-2 {
-			grid-column: span 1;
 		}
 	}
 </style>

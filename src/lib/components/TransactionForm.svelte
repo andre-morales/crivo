@@ -287,14 +287,8 @@
 
 <style>
 	.form-grid {
-		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
 		gap: 0.75rem;
-		margin-bottom: 1rem;
-	}
-
-	.span-2 {
-		grid-column: span 2;
 	}
 
 	.actions {
@@ -306,9 +300,6 @@
 	@media (max-width: 560px) {
 		.form-grid {
 			grid-template-columns: 1fr;
-		}
-		.span-2 {
-			grid-column: span 1;
 		}
 	}
 </style>

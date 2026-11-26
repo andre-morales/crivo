@@ -136,11 +136,11 @@
 {:else}
 	<!-- Valuation Mode Toolbar & 6-card Consolidated KPI Grid -->
 	<div class="kpi-toolbar">
-		<div class="mode-toggle" role="group" aria-label="Base de avaliação dos indicadores">
+		<div class="segmented" role="group" aria-label="Base de avaliação dos indicadores">
 			<button
 				type="button"
-				class="mode-toggle__btn"
-				class:mode-toggle__btn--active={valuationMode === 'CURVE'}
+				class="segmented__btn"
+				class:segmented__btn--active={valuationMode === 'CURVE'}
 				aria-pressed={valuationMode === 'CURVE'}
 				onclick={() => (valuationMode = 'CURVE')}
 			>
@@ -148,8 +148,8 @@
 			</button>
 			<button
 				type="button"
-				class="mode-toggle__btn"
-				class:mode-toggle__btn--active={valuationMode === 'MARKET'}
+				class="segmented__btn"
+				class:segmented__btn--active={valuationMode === 'MARKET'}
 				aria-pressed={valuationMode === 'MARKET'}
 				onclick={() => (valuationMode = 'MARKET')}
 			>
@@ -434,15 +434,6 @@
 {/if}
 
 <style>
-	.page-head {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-		flex-wrap: wrap;
-		margin-bottom: 1.25rem;
-	}
-
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -470,9 +461,6 @@
 	}
 
 	.inline-link {
-		color: var(--accent);
-		text-decoration: underline;
-		font-weight: 600;
 		font-size: 0.88rem;
 	}
 
@@ -504,73 +492,13 @@
 		margin-bottom: 0.85rem;
 	}
 
-	.mode-toggle {
-		display: inline-flex;
-		padding: 0.2rem;
-		border-radius: 8px;
-		border: 1px solid var(--border);
-		background: var(--surface-muted);
-		gap: 0.2rem;
-	}
-
-	.mode-toggle__btn {
-		padding: 0.35rem 0.8rem;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 0.84rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition:
-			background-color 0.12s ease,
-			color 0.12s ease;
-	}
-
-	.mode-toggle__btn:hover {
-		color: var(--text);
-	}
-
-	.mode-toggle__btn--active {
-		background: var(--surface);
-		color: var(--accent);
-		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-	}
-
 	.mode-note {
 		margin: 0;
 		font-size: 0.84rem;
 	}
 
 	.kpi-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-		gap: 0.9rem;
-		margin-bottom: 1.25rem;
-	}
-
-	.kpi {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		padding: 1rem 1.1rem;
-	}
-
-	.kpi__label {
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: var(--text-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-	}
-
-	.kpi__value {
-		font-size: 1.3rem;
-		line-height: 1.25;
+		--kpi-min: 300px;
 	}
 
 	.kpi__value-row {
@@ -583,10 +511,6 @@
 	.kpi__value-pct {
 		font-size: 0.9rem;
 		font-weight: 600;
-	}
-
-	.kpi__sub {
-		font-size: 0.82rem;
 	}
 
 	.alloc-grid {

@@ -366,29 +366,6 @@ export function updateTransactionFromForm(
 }
 
 /**
- * Backwards-compatible wrapper for creating a Renda Fixa transaction.
- */
-export function createRfTransactionFromForm(
-	db: CrivoDb,
-	assetId: number,
-	formData: FormData
-): MutationResult {
-	return createTransactionFromForm(db, assetId, formData);
-}
-
-/**
- * Backwards-compatible wrapper for updating a Renda Fixa transaction.
- */
-export function updateRfTransactionFromForm(
-	db: CrivoDb,
-	assetId: number,
-	txId: number,
-	formData: FormData
-): MutationResult {
-	return updateTransactionFromForm(db, assetId, txId, formData);
-}
-
-/**
  * Validate and record a manual market quote / PU valuation snapshot for an asset.
  */
 export function createMarketValuationFromForm(

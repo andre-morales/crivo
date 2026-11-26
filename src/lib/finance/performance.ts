@@ -27,7 +27,7 @@ import {
 	sampleWeightedAverageStates
 } from './ledger';
 import { estimatePositionTax } from './tax';
-import type { MarketValuationSnapshot } from './valuation';
+import { adjustQuoteForSubsequentSplits, type MarketValuationSnapshot } from './valuation';
 
 const DOWNSAMPLE_THRESHOLD = 300;
 const FULL_RESOLUTION_TAIL_DAYS = 180;
@@ -362,7 +362,11 @@ function accumulateVariableDailyValues(
 		let gross: Decimal;
 		if (valIdx >= 0) {
 			totals.hasMarketData = true;
-			const adjustedPrice = adjustQuoteForSplits(sortedVals[valIdx], splitEvents, dates[i]);
+			const adjustedPrice = adjustQuoteForSubsequentSplits(
+				sortedVals[valIdx],
+				splitEvents,
+				dates[i]
+			);
 			gross = state.openQuantity.times(adjustedPrice);
 		} else {
 			gross = state.remainingCostBasis;
@@ -386,23 +390,6 @@ function accumulateVariableDailyValues(
 		totals.marketGross[i] = totals.marketGross[i].plus(gross);
 		totals.marketNet[i] = totals.marketNet[i].plus(net);
 	}
-}
-
-/**
- * Adjust a market quote for SPLIT events strictly after `snapshot.date` and on or before `asOfDate`.
- */
-function adjustQuoteForSplits(
-	snapshot: MarketValuationSnapshot,
-	sortedSplits: readonly LedgerTransaction[],
-	asOfDate: string
-): Decimal {
-	let cumulativeSplit = ONE;
-	for (const tx of sortedSplits) {
-		if (tx.date > snapshot.date && tx.date <= asOfDate && tx.splitRatio) {
-			cumulativeSplit = cumulativeSplit.times(d(tx.splitRatio));
-		}
-	}
-	return d(snapshot.unitPrice).div(cumulativeSplit);
 }
 
 /**

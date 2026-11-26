@@ -316,11 +316,11 @@
 		</div>
 
 		<div class="perf-controls">
-			<div class="seg-toggle" role="group" aria-label="Base tributária do gráfico">
+			<div class="segmented segmented--sm" role="group" aria-label="Base tributária do gráfico">
 				<button
 					type="button"
-					class="seg-toggle__btn"
-					class:seg-toggle__btn--active={taxBasis === 'GROSS'}
+					class="segmented__btn"
+					class:segmented__btn--active={taxBasis === 'GROSS'}
 					aria-pressed={taxBasis === 'GROSS'}
 					onclick={() => (taxBasis = 'GROSS')}
 				>
@@ -328,8 +328,8 @@
 				</button>
 				<button
 					type="button"
-					class="seg-toggle__btn"
-					class:seg-toggle__btn--active={taxBasis === 'NET'}
+					class="segmented__btn"
+					class:segmented__btn--active={taxBasis === 'NET'}
 					aria-pressed={taxBasis === 'NET'}
 					onclick={() => (taxBasis = 'NET')}
 				>
@@ -337,12 +337,12 @@
 				</button>
 			</div>
 
-			<div class="tf-pills" role="group" aria-label="Janela de tempo">
+			<div class="pill-group tf-pills" role="group" aria-label="Janela de tempo">
 				{#each TIMEFRAME_OPTIONS as opt (opt.id)}
 					<button
 						type="button"
-						class="tf-pill"
-						class:tf-pill--active={timeframe === opt.id}
+						class="pill pill--sm"
+						class:pill--active={timeframe === opt.id}
 						aria-pressed={timeframe === opt.id}
 						onclick={() => (timeframe = opt.id)}
 					>
@@ -455,69 +455,9 @@
 		flex-wrap: wrap;
 	}
 
-	.seg-toggle {
-		display: inline-flex;
-		padding: 0.18rem;
-		border-radius: 7px;
-		border: 1px solid var(--border);
-		background: var(--surface-muted);
-		gap: 0.18rem;
-	}
-
-	.seg-toggle__btn {
-		padding: 0.25rem 0.65rem;
-		border: none;
-		border-radius: 5px;
-		background: transparent;
-		color: var(--text-muted);
-		font-size: 0.8rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition:
-			background-color 0.12s ease,
-			color 0.12s ease;
-	}
-
-	.seg-toggle__btn:hover {
-		color: var(--text);
-	}
-
-	.seg-toggle__btn--active {
-		background: var(--surface);
-		color: var(--accent);
-		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-	}
-
 	.tf-pills {
 		display: inline-flex;
 		gap: 0.25rem;
-		flex-wrap: wrap;
-	}
-
-	.tf-pill {
-		padding: 0.25rem 0.55rem;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text-muted);
-		font-size: 0.78rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition:
-			background-color 0.12s ease,
-			border-color 0.12s ease,
-			color 0.12s ease;
-	}
-
-	.tf-pill:hover {
-		border-color: var(--accent);
-		color: var(--text);
-	}
-
-	.tf-pill--active {
-		background: var(--accent-soft);
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 
 	.legend-row {
@@ -638,12 +578,6 @@
 	.estimated-mark {
 		color: var(--warning);
 		font-weight: 700;
-	}
-
-	.inline-link {
-		color: var(--accent);
-		text-decoration: underline;
-		font-weight: 600;
 	}
 
 	.empty {

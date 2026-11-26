@@ -112,7 +112,7 @@
 				ativo para registrar compras, proventos, desdobramentos ou cotações.
 			</p>
 
-			<div class="class-pills" role="group" aria-label="Classe do novo ativo">
+			<div class="pill-group class-pills" role="group" aria-label="Classe do novo ativo">
 				{#each ASSET_CLASS_OPTIONS as cls (cls)}
 					<button
 						type="button"
@@ -147,7 +147,7 @@
 	{#if data.assets.length > 0}
 		<section class="card">
 			<div class="list-toolbar">
-				<div class="class-pills" role="group" aria-label="Filtrar por classe">
+				<div class="pill-group class-pills" role="group" aria-label="Filtrar por classe">
 					<button
 						type="button"
 						class="pill"
@@ -276,15 +276,6 @@
 </div>
 
 <style>
-	.page-head {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-		flex-wrap: wrap;
-		margin-bottom: 1.25rem;
-	}
-
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -292,12 +283,6 @@
 
 	.page-head p {
 		margin: 0;
-	}
-
-	.stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1.25rem;
 	}
 
 	h2 {
@@ -311,37 +296,7 @@
 	}
 
 	.class-pills {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
 		margin-bottom: 1rem;
-	}
-
-	.pill {
-		padding: 0.35rem 0.75rem;
-		border-radius: 999px;
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text-muted);
-		font: inherit;
-		font-size: 0.84rem;
-		font-weight: 600;
-		cursor: pointer;
-		transition:
-			background-color 0.12s ease,
-			border-color 0.12s ease,
-			color 0.12s ease;
-	}
-
-	.pill:hover {
-		border-color: var(--accent);
-		color: var(--text);
-	}
-
-	.pill--active {
-		background: var(--accent-soft);
-		border-color: var(--accent);
-		color: var(--accent);
 	}
 
 	.list-toolbar {
@@ -387,10 +342,5 @@
 	.estimated-value {
 		color: var(--warning);
 		font-weight: 600;
-	}
-
-	.inline-link {
-		color: var(--accent);
-		text-decoration: underline;
 	}
 </style>

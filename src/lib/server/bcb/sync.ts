@@ -17,19 +17,19 @@ import {
 } from '#lib/server/db/schema';
 import { buildDateChunks } from './format';
 
-export interface BcbSeriesConfig {
+interface BcbSeriesConfig {
 	indexName: IndexName;
 	seriesCode: number;
 	periodType: IndexPeriodType;
 }
 
-export const BCB_SERIES: Record<IndexName, BcbSeriesConfig> = {
+const BCB_SERIES: Record<IndexName, BcbSeriesConfig> = {
 	CDI: { indexName: 'CDI', seriesCode: 12, periodType: 'DAILY' },
 	SELIC: { indexName: 'SELIC', seriesCode: 11, periodType: 'DAILY' },
 	IPCA: { indexName: 'IPCA', seriesCode: 433, periodType: 'MONTHLY' }
 };
 
-export interface BcbRawRow {
+interface BcbRawRow {
 	data: string; // DD/MM/YYYY
 	valor: string; // Percentage string, e.g. "0.043739" for 0.043739%
 }

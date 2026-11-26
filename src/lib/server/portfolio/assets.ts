@@ -16,6 +16,7 @@ import {
 	type AssetClass,
 	assets,
 	brokers,
+	fixedIncomeTerms,
 	type Indexer,
 	marketValuations,
 	type RfType,
@@ -231,6 +232,28 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 		priceSource: metrics.priceSource,
 		evaluationError: null
 	};
+}
+
+/**
+ * List all transactions across the portfolio ordered newest-first for the global Ledger view.
+ */
+export function listGlobalTransactions(db: CrivoDb): TransactionRow[] {
+	const rows = db
+		.select({
+			tx: transactions,
+			assetName: assets.name,
+			assetClass: assets.assetClass,
+			indexer: fixedIncomeTerms.indexer
+		})
+		.from(transactions)
+		.innerJoin(assets, eq(transactions.assetId, assets.id))
+		.leftJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
+		.orderBy(desc(transactions.date), desc(transactions.id))
+		.all();
+
+	return rows.map(({ tx, assetName, assetClass, indexer }) =>
+		toTransactionRow(tx, { assetName, assetClass, indexer })
+	);
 }
 
 /**

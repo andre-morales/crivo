@@ -1,7 +1,9 @@
 /**
  * Shared market valuation snapshot types and lookup helpers.
  */
-import type { DecimalInput } from './decimal';
+import type Decimal from 'decimal.js';
+import { d, type DecimalInput, ONE } from './decimal';
+import type { LedgerTransaction } from './ledger';
 
 export interface MarketValuationSnapshot {
 	date: string; // YYYY-MM-DD
@@ -26,4 +28,23 @@ export function findLatestValuationOnOrBefore(
 		}
 	}
 	return latest;
+}
+
+/**
+ * Adjust a pre-split quote by any SPLIT events occurring strictly after `snapshot.date`
+ * and on or before `asOfDate` so split-adjusted quantities match quote scale.
+ */
+export function adjustQuoteForSubsequentSplits(
+	snapshot: MarketValuationSnapshot,
+	transactions: readonly LedgerTransaction[],
+	asOfDate: string
+): Decimal {
+	let cumulativeSplit = ONE;
+	for (const tx of transactions) {
+		if (tx.type !== 'SPLIT') continue;
+		if (tx.date > snapshot.date && tx.date <= asOfDate && tx.splitRatio) {
+			cumulativeSplit = cumulativeSplit.times(d(tx.splitRatio));
+		}
+	}
+	return d(snapshot.unitPrice).div(cumulativeSplit);
 }

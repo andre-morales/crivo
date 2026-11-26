@@ -3,7 +3,7 @@ import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, transactions } from '#lib/server/db/schema';
 import { getPositiveInt } from '#lib/server/forms';
-import { listGlobalTransactions } from '#lib/server/portfolio/fixed-income';
+import { listGlobalTransactions } from '#lib/server/portfolio/assets';
 import {
 	createTransactionFromForm,
 	updateTransactionFromForm

@@ -6,13 +6,14 @@ import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
 import { d, ZERO } from '../decimal';
 import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from '../ledger';
+import { computePositionReturns } from '../returns';
 import { estimatePositionTax } from '../tax';
 import {
 	findLatestValuationOnOrBefore,
 	type MarketValuationSnapshot,
 	type PriceSource
 } from '../valuation';
-import { buildLedgerCashFlows, calculateXirr } from '../xirr';
+import { calculateGrossAndNetXirr } from '../xirr';
 
 export interface EvaluatedFundLot {
 	txId: number;
@@ -133,13 +134,11 @@ export function evaluateFundPosition(params: {
 		? unrealizedGain.div(ledger.remainingCostBasis)
 		: null;
 
-	const returnedCash = ledger.totalCashReceivedNet.plus(ledger.totalSalesNet);
-	const totalReturnGross = currentGrossValue.plus(returnedCash).minus(ledger.totalInvested);
-	const totalReturnNet = currentNetValue.plus(returnedCash).minus(ledger.totalInvested);
+	const returns = computePositionReturns(currentGrossValue, currentNetValue, ledger);
 	const averageCost = ledger.openQuantity.gt(ZERO)
 		? ledger.remainingCostBasis.div(ledger.openQuantity)
 		: ZERO;
-	const { xirrGross, xirrNet } = computeFundXirr(
+	const { xirrGross, xirrNet } = calculateGrossAndNetXirr(
 		transactions,
 		asOfDate,
 		currentGrossValue,
@@ -162,33 +161,12 @@ export function evaluateFundPosition(params: {
 		unrealizedGainPercent,
 		estimatedIr,
 		currentNetValue,
-		totalReturnGross,
-		totalReturnPercentGross: ledger.totalInvested.gt(ZERO)
-			? totalReturnGross.div(ledger.totalInvested)
-			: null,
-		totalReturnNet,
-		totalReturnPercentNet: ledger.totalInvested.gt(ZERO)
-			? totalReturnNet.div(ledger.totalInvested)
-			: null,
+		totalReturnGross: returns.totalReturn,
+		totalReturnPercentGross: returns.totalReturnPercent,
+		totalReturnNet: returns.netTotalReturn,
+		totalReturnPercentNet: returns.netTotalReturnPercent,
 		xirrGross,
 		xirrNet,
 		lots
 	};
-}
-
-/**
- * Compute gross and net XIRR for a Fund position.
- */
-function computeFundXirr(
-	transactions: readonly LedgerTransaction[],
-	asOfDate: string,
-	grossValue: Decimal,
-	netValue: Decimal,
-	estimatedIr: Decimal
-): { xirrGross: Decimal | null; xirrNet: Decimal | null } {
-	const xirrGross = calculateXirr(buildLedgerCashFlows(transactions, asOfDate, grossValue));
-	const xirrNet = estimatedIr.isZero()
-		? xirrGross
-		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, netValue));
-	return { xirrGross, xirrNet };
 }

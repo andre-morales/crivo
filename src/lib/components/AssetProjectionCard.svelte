@@ -224,9 +224,6 @@
 	}
 
 	.inline-link {
-		color: var(--accent);
-		text-decoration: underline;
-		font-weight: 600;
 		margin-left: 0.35rem;
 	}
 

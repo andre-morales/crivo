@@ -74,6 +74,24 @@ export function calculateXirr(cashFlows: readonly CashFlow[]): Decimal | null {
 }
 
 /**
+ * Compute gross and net annualized XIRR for a position as of `asOfDate`,
+ * reusing `xirrGross` when `estimatedIr` is zero.
+ */
+export function calculateGrossAndNetXirr(
+	transactions: readonly LedgerTransaction[],
+	asOfDate: string,
+	grossValue: Decimal,
+	netValue: Decimal,
+	estimatedIr: Decimal
+): { xirrGross: Decimal | null; xirrNet: Decimal | null } {
+	const xirrGross = calculateXirr(buildLedgerCashFlows(transactions, asOfDate, grossValue));
+	const xirrNet = estimatedIr.isZero()
+		? xirrGross
+		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, netValue));
+	return { xirrGross, xirrNet };
+}
+
+/**
  * Build chronological investor cash flows from a transaction ledger up to `asOfDate`,
  * optionally appending a positive `terminalValue` (e.g. current curve or market value)
  * on `asOfDate`.

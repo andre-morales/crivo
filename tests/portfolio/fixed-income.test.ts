@@ -1,17 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { brokers, indexRates } from '#lib/server/db/schema';
-import { listAllAssets } from '#lib/server/portfolio/assets';
-import {
-	getFixedIncomeAssetDetail,
-	listGlobalTransactions
-} from '#lib/server/portfolio/fixed-income';
+import { getFixedIncomeAssetDetail } from '#lib/server/portfolio/fixed-income';
+import { listAllAssets, listGlobalTransactions } from '#lib/server/portfolio/assets';
 import {
 	createFixedIncomeAssetFromForm,
 	createMarketValuationFromForm,
-	createRfTransactionFromForm,
+	createTransactionFromForm,
 	updateFixedIncomeAssetFromForm,
-	updateRfTransactionFromForm
+	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 
 /**
@@ -85,7 +82,7 @@ describe('Fixed income vertical slice integration', () => {
 		const assetId = created.data.id;
 
 		// BUY 10 units @ 1000 = 10,000 (derived grossAmount from qty * PU)
-		const buyRes = createRfTransactionFromForm(
+		const buyRes = createTransactionFromForm(
 			conn.db,
 			assetId,
 			makeFormData({
@@ -98,7 +95,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(buyRes.ok).toBe(true);
 
 		// AMORTIZATION of R$ 2,000 and COUPON of R$ 100 mid-month
-		const amortRes = createRfTransactionFromForm(
+		const amortRes = createTransactionFromForm(
 			conn.db,
 			assetId,
 			makeFormData({
@@ -109,7 +106,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(amortRes.ok).toBe(true);
 
-		const couponRes = createRfTransactionFromForm(
+		const couponRes = createTransactionFromForm(
 			conn.db,
 			assetId,
 			makeFormData({
@@ -121,7 +118,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(couponRes.ok).toBe(true);
 
 		// Oversell must be rejected before insert
-		const badSell = createRfTransactionFromForm(
+		const badSell = createTransactionFromForm(
 			conn.db,
 			assetId,
 			makeFormData({
@@ -216,7 +213,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(beforeBuy!.terms.anniversaryDay).toBeNull();
 		expect(beforeBuy!.terms.effectiveAnniversaryLabel).toBe('mês civil (fallback)');
 
-		const buyRes = createRfTransactionFromForm(
+		const buyRes = createTransactionFromForm(
 			conn.db,
 			created.data.id,
 			makeFormData({
@@ -235,7 +232,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// Edit the BUY in place and also verify editing cannot create an invalid oversell
 		const buyTxId = afterBuy!.transactions[0].id;
-		const sellRes = createRfTransactionFromForm(
+		const sellRes = createTransactionFromForm(
 			conn.db,
 			created.data.id,
 			makeFormData({
@@ -248,7 +245,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(sellRes.ok).toBe(true);
 
 		// Reducing BUY quantity below already-sold 0.5 must be rejected
-		const invalidEdit = updateRfTransactionFromForm(
+		const invalidEdit = updateTransactionFromForm(
 			conn.db,
 			created.data.id,
 			buyTxId,
@@ -262,7 +259,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(invalidEdit.ok).toBe(false);
 
 		// Valid edit updates date, grossAmount & notes, and dynamically updates derived anniversary day
-		const validEdit = updateRfTransactionFromForm(
+		const validEdit = updateTransactionFromForm(
 			conn.db,
 			created.data.id,
 			buyTxId,
@@ -309,7 +306,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(created.ok).toBe(true);
 		if (!created.ok) return;
 
-		const buyRes = createRfTransactionFromForm(
+		const buyRes = createTransactionFromForm(
 			conn.db,
 			created.data.id,
 			makeFormData({
@@ -358,7 +355,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(created.ok).toBe(true);
 		if (!created.ok) return;
 
-		const buyRes = createRfTransactionFromForm(
+		const buyRes = createTransactionFromForm(
 			conn.db,
 			created.data.id,
 			makeFormData({

@@ -3,17 +3,20 @@
  * performance against Brazilian market indices (CDI, Selic, IPCA) with stubs
  * prepared for external equity/REIT indices (IBOV, IFIX, S&P 500).
  */
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
 import { formatIsoDate, parseIsoDate } from '#lib/utils/date';
 import { d, type DecimalInput, ONE, ZERO } from './decimal';
 import { businessDaysInMonth, listBusinessDays } from './fixed-income/calendar';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from './fixed-income/curve';
-
-const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
-const MONTHS_PER_YEAR = new Decimal(12);
+import {
+	annualToDailyRate,
+	annualToMonthlyRate,
+	findLatestRateOnOrBefore,
+	type PreparedSeries,
+	prepareSeries
+} from './rates';
 
 export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | 'IBOV' | 'IFIX' | 'IVVB11';
-export type BenchmarkId = AvailableBenchmarkId;
 export type BenchmarkPriceLookup = Partial<
 	Record<AvailableBenchmarkId, ReadonlyMap<string, DecimalInput>>
 >;
@@ -72,12 +75,6 @@ export interface BenchmarkSeriesResult {
 	levels: Decimal[];
 	isEstimated: boolean;
 	dataAvailableUntil: string | null;
-}
-
-interface PreparedSeries {
-	rates: Map<string, Decimal>;
-	sortedDates: string[];
-	latestDate: string | null;
 }
 
 /**
@@ -282,57 +279,4 @@ function getCachedMonthBusinessDays(
 	const count = businessDaysInMonth(year, month);
 	cache.set(monthKey, count);
 	return count;
-}
-
-/**
- * Normalize an optional ReadonlyMap of raw rate strings into a sorted Decimal lookup.
- */
-function prepareSeries(raw?: ReadonlyMap<string, DecimalInput>): PreparedSeries {
-	const rates = new Map<string, Decimal>();
-	if (!raw) return { rates, sortedDates: [], latestDate: null };
-
-	for (const [date, value] of raw.entries()) {
-		rates.set(date, d(value));
-	}
-	const sortedDates = [...rates.keys()].sort();
-	const latestDate = sortedDates.length > 0 ? sortedDates[sortedDates.length - 1] : null;
-	return { rates, sortedDates, latestDate };
-}
-
-/**
- * Binary-search the latest observation on or before `targetDate`.
- */
-function findLatestRateOnOrBefore(series: PreparedSeries, targetDate: string): Decimal | null {
-	const { sortedDates, rates } = series;
-	if (sortedDates.length === 0) return null;
-
-	let low = 0;
-	let high = sortedDates.length - 1;
-	let bestIdx = -1;
-
-	while (low <= high) {
-		const mid = (low + high) >> 1;
-		if (sortedDates[mid] <= targetDate) {
-			bestIdx = mid;
-			low = mid + 1;
-		} else {
-			high = mid - 1;
-		}
-	}
-
-	return bestIdx >= 0 ? (rates.get(sortedDates[bestIdx]) ?? null) : null;
-}
-
-/**
- * Convert an annual rate fraction into its ANBIMA 252-day daily equivalent.
- */
-function annualToDailyRate(annualRate: Decimal): Decimal {
-	return ONE.plus(annualRate).pow(ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR)).minus(ONE);
-}
-
-/**
- * Convert an annual rate fraction into its monthly compound equivalent.
- */
-function annualToMonthlyRate(annualRate: Decimal): Decimal {
-	return ONE.plus(annualRate).pow(ONE.div(MONTHS_PER_YEAR)).minus(ONE);
 }

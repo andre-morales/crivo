@@ -4,19 +4,21 @@
  */
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
-import { d, ONE, ZERO } from '../decimal';
+import { ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
 	replayWeightedAverageLedger,
 	type WeightedAverageResult
 } from '../ledger';
+import { computePositionReturns } from '../returns';
 import { estimatePositionTax } from '../tax';
 import {
+	adjustQuoteForSubsequentSplits,
 	findLatestValuationOnOrBefore,
 	type MarketValuationSnapshot,
 	type PriceSource
 } from '../valuation';
-import { buildLedgerCashFlows, calculateXirr } from '../xirr';
+import { calculateGrossAndNetXirr } from '../xirr';
 
 export interface VariableIncomePositionSummary {
 	asOfDate: string;
@@ -103,10 +105,8 @@ export function evaluateVariableIncomePosition(params: {
 		? unrealizedGain.div(ledger.remainingCostBasis)
 		: null;
 
-	const returnedCash = ledger.totalCashReceivedNet.plus(ledger.totalSalesNet);
-	const totalReturnGross = currentGrossValue.plus(returnedCash).minus(ledger.totalInvested);
-	const totalReturnNet = currentNetValue.plus(returnedCash).minus(ledger.totalInvested);
-	const { xirrGross, xirrNet } = computeAssetXirr(
+	const returns = computePositionReturns(currentGrossValue, currentNetValue, ledger);
+	const { xirrGross, xirrNet } = calculateGrossAndNetXirr(
 		transactions,
 		asOfDate,
 		currentGrossValue,
@@ -129,36 +129,13 @@ export function evaluateVariableIncomePosition(params: {
 		irRate,
 		estimatedIr,
 		currentNetValue,
-		totalReturnGross,
-		totalReturnPercentGross: ledger.totalInvested.gt(ZERO)
-			? totalReturnGross.div(ledger.totalInvested)
-			: null,
-		totalReturnNet,
-		totalReturnPercentNet: ledger.totalInvested.gt(ZERO)
-			? totalReturnNet.div(ledger.totalInvested)
-			: null,
+		totalReturnGross: returns.totalReturn,
+		totalReturnPercentGross: returns.totalReturnPercent,
+		totalReturnNet: returns.netTotalReturn,
+		totalReturnPercentNet: returns.netTotalReturnPercent,
 		xirrGross,
 		xirrNet
 	};
-}
-
-/**
- * Adjust a pre-split quote by any SPLIT events occurring strictly after `snapshot.date`
- * and on or before `asOfDate` so split-adjusted quantities match quote scale.
- */
-function adjustQuoteForSubsequentSplits(
-	snapshot: MarketValuationSnapshot,
-	transactions: readonly LedgerTransaction[],
-	asOfDate: string
-): Decimal {
-	let cumulativeSplit = ONE;
-	for (const tx of transactions) {
-		if (tx.type !== 'SPLIT') continue;
-		if (tx.date > snapshot.date && tx.date <= asOfDate && tx.splitRatio) {
-			cumulativeSplit = cumulativeSplit.times(d(tx.splitRatio));
-		}
-	}
-	return d(snapshot.unitPrice).div(cumulativeSplit);
 }
 
 /**
@@ -174,21 +151,4 @@ function findEarliestBuyDate(
 		if (!earliest || tx.date < earliest) earliest = tx.date;
 	}
 	return earliest;
-}
-
-/**
- * Compute gross and net XIRR for a Renda Variável position.
- */
-function computeAssetXirr(
-	transactions: readonly LedgerTransaction[],
-	asOfDate: string,
-	grossValue: Decimal,
-	netValue: Decimal,
-	estimatedIr: Decimal
-): { xirrGross: Decimal | null; xirrNet: Decimal | null } {
-	const xirrGross = calculateXirr(buildLedgerCashFlows(transactions, asOfDate, grossValue));
-	const xirrNet = estimatedIr.isZero()
-		? xirrGross
-		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, netValue));
-	return { xirrGross, xirrNet };
 }

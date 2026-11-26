@@ -10,14 +10,14 @@ import { fetchYahooDailySeries } from './client';
 const DEFAULT_LOOKBACK_YEARS = 3;
 const DELTA_OVERLAP_DAYS = 3;
 
-export interface YahooBenchmarkConfig {
+interface YahooBenchmarkConfig {
 	benchmarkId: MarketBenchmarkId;
 	label: string;
 	symbol: string;
 	useAdjClose: boolean;
 }
 
-export const YAHOO_BENCHMARKS: readonly YahooBenchmarkConfig[] = [
+const YAHOO_BENCHMARKS: readonly YahooBenchmarkConfig[] = [
 	{
 		benchmarkId: 'IBOV',
 		label: 'IBOV',

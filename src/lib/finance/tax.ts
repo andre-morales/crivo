@@ -59,11 +59,7 @@ export function estimatePositionTax(
  * - taxableGain = max(0, currentValue + taxAlreadyPaid - remainingCostBasis)
  * - estimatedIr = max(0, taxableGain * irRate - taxAlreadyPaid)
  */
-export function estimateLotTax(
-	lot: LotTaxInput,
-	taxRegime: TaxRegime,
-	asOfDate: string
-): LotTaxEstimate {
+function estimateLotTax(lot: LotTaxInput, taxRegime: TaxRegime, asOfDate: string): LotTaxEstimate {
 	const daysHeld = Math.max(0, calendarDaysBetween(lot.date, asOfDate));
 	const irRate = resolveRegressiveIrRate(taxRegime, daysHeld);
 	const currentValue = d(lot.currentValue);

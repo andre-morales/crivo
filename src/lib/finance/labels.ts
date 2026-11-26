@@ -19,8 +19,7 @@ export type SupportedCurveIndexer = (typeof SUPPORTED_CURVE_INDEXERS)[number];
 
 export const ASSET_CLASS_OPTIONS = ['RENDA_FIXA', 'FII', 'ETF', 'FUNDO', 'ACAO'] as const;
 
-export const RF_TRANSACTION_TYPES = ['BUY', 'COUPON', 'AMORTIZATION', 'SELL', 'MATURITY'] as const;
-export type RfTransactionType = (typeof RF_TRANSACTION_TYPES)[number];
+const RF_TRANSACTION_TYPES = ['BUY', 'COUPON', 'AMORTIZATION', 'SELL', 'MATURITY'] as const;
 
 export const TRANSACTION_TYPES_BY_ASSET_CLASS: Record<AssetClass, readonly TransactionType[]> = {
 	RENDA_FIXA: RF_TRANSACTION_TYPES,

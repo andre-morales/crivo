@@ -180,38 +180,7 @@
 
 <style>
 	.kpi-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 0.9rem;
-		margin-bottom: 1.25rem;
-	}
-
-	.kpi {
-		display: flex;
-		flex-direction: column;
-		gap: 0.3rem;
-		padding: 1rem 1.1rem;
-	}
-
-	.kpi__label {
-		font-size: 0.8rem;
-		font-weight: 600;
-		color: var(--text-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-	}
-
-	.kpi__value {
-		font-size: 1.3rem;
-		line-height: 1.25;
-	}
-
-	.kpi__sub {
-		font-size: 0.82rem;
+		--kpi-min: 220px;
 	}
 
 	.lots-card {
