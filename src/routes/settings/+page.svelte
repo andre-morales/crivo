@@ -59,7 +59,7 @@
 					sincronizar.
 				</p>
 			</div>
-			<button class="btn btn--primary" type="button" onclick={triggerBcbSync} disabled={syncing}>
+			<button class="btn btn--filled" type="button" onclick={triggerBcbSync} disabled={syncing}>
 				{syncing ? 'Sincronizando...' : 'Sincronizar Índices BCB'}
 			</button>
 		</div>
@@ -161,7 +161,7 @@
 			</div>
 
 			<div class="actions">
-				<button class="btn btn--primary" type="submit">Salvar premissas</button>
+				<button class="btn btn--filled" type="submit">Salvar premissas</button>
 			</div>
 		</form>
 	</section>
@@ -187,7 +187,7 @@
 				<span>Observações (opcional)</span>
 				<input class="input" name="notes" type="text" placeholder="Ex: Conta principal" />
 			</label>
-			<button class="btn btn--primary" type="submit">Adicionar</button>
+			<button class="btn btn--filled" type="submit">Adicionar</button>
 		</form>
 
 		{#if data.brokers.length === 0}
@@ -210,7 +210,7 @@
 								<td>
 									<form method="POST" action="?/deleteBroker" use:enhance>
 										<input type="hidden" name="id" value={broker.id} />
-										<button class="btn btn--danger-ghost" type="submit">Remover</button>
+										<button class="btn btn--text btn--danger btn--sm" type="submit">Remover</button>
 									</form>
 								</td>
 							</tr>

@@ -199,9 +199,9 @@
 	</div>
 
 	<div class="actions">
-		<button class="btn btn--primary" type="submit">{submitLabel}</button>
+		<button class="btn btn--filled" type="submit">{submitLabel}</button>
 		{#if onCancel}
-			<button class="btn" type="button" onclick={onCancel}>Cancelar</button>
+			<button class="btn btn--outlined" type="button" onclick={onCancel}>Cancelar</button>
 		{/if}
 	</div>
 </form>

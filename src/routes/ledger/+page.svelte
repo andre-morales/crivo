@@ -111,7 +111,7 @@
 								<td>
 									<div class="row-actions">
 										<button
-											class="btn btn--ghost-sm"
+											class="btn btn--text btn--sm"
 											type="button"
 											onclick={() => (editingTx = tx)}
 										>
@@ -119,7 +119,9 @@
 										</button>
 										<form method="POST" action="?/deleteTransaction" use:enhance>
 											<input type="hidden" name="id" value={tx.id} />
-											<button class="btn btn--danger-ghost" type="submit">Remover</button>
+											<button class="btn btn--text btn--danger btn--sm" type="submit">
+												Remover
+											</button>
 										</form>
 									</div>
 								</td>
@@ -175,17 +177,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	.btn--ghost-sm {
-		border-color: transparent;
-		background: transparent;
-		color: var(--accent);
-		padding: 0.3rem 0.55rem;
-	}
-
-	.btn--ghost-sm:hover:not(:disabled) {
-		background: var(--accent-soft);
 	}
 
 	.asset-link,

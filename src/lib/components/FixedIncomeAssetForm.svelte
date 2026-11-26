@@ -239,7 +239,7 @@
 	</div>
 
 	<div class="form-actions">
-		<button class="btn btn--primary" type="submit">{submitLabel}</button>
+		<button class="btn btn--filled" type="submit">{submitLabel}</button>
 	</div>
 </form>
 

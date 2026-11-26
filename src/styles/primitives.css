@@ -1,0 +1,95 @@
+.card {
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	padding: 1.25rem;
+}
+
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.2rem 0.55rem;
+	border-radius: 999px;
+	font-size: 0.78rem;
+	font-weight: 600;
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+	background: var(--surface-muted);
+	color: var(--text-muted);
+}
+
+.badge--accent {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.badge--warning {
+	background: #fffbeb;
+	color: var(--warning);
+}
+
+.badge--positive {
+	background: #f0fdf4;
+	color: var(--positive);
+}
+
+.badge--negative {
+	background: var(--negative-soft);
+	color: var(--negative);
+}
+
+.table-wrap {
+	overflow-x: auto;
+}
+
+.table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.9rem;
+}
+
+.table th,
+.table td {
+	text-align: left;
+	padding: 0.6rem 0.75rem;
+	border-bottom: 1px solid var(--border);
+}
+
+.table th {
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--text-muted);
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.table tbody tr:last-child td {
+	border-bottom: none;
+}
+
+.alert {
+	margin: 0 0 1rem;
+	padding: 0.65rem 0.9rem;
+	border-radius: 6px;
+	font-size: 0.88rem;
+	border: 1px solid transparent;
+}
+
+.alert--success {
+	background: #f0fdf4;
+	border-color: #bbf7d0;
+	color: var(--positive);
+}
+
+.alert--error {
+	background: var(--negative-soft);
+	border-color: #fecaca;
+	color: var(--negative);
+}
+
+.alert--warning {
+	background: #fffbeb;
+	border-color: #fde68a;
+	color: var(--warning);
+}

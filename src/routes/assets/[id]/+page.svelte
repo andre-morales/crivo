@@ -82,12 +82,16 @@
 					<div class="asof-input">
 						<DateInput name="asOf" value={data.asOfDate} required />
 					</div>
-					<button class="btn" type="submit">Calcular</button>
+					<button class="btn btn--outlined" type="submit">Calcular</button>
 				</div>
 			</label>
 		</form>
 
-		<button class="btn" type="button" onclick={() => (showEditAsset = !showEditAsset)}>
+		<button
+			class="btn btn--outlined"
+			type="button"
+			onclick={() => (showEditAsset = !showEditAsset)}
+		>
 			{isEditOpen ? 'Fechar edição' : 'Editar ativo'}
 		</button>
 	</div>
@@ -357,7 +361,7 @@
 					</label>
 				</div>
 
-				<button class="btn btn--primary" type="submit">Salvar marcação</button>
+				<button class="btn btn--filled" type="submit">Salvar marcação</button>
 			</form>
 
 			{#if data.valuations.length > 0}
@@ -382,7 +386,9 @@
 										<td>
 											<form method="POST" action="?/deleteValuation" use:enhance>
 												<input type="hidden" name="id" value={val.id} />
-												<button class="btn btn--danger-ghost" type="submit">Remover</button>
+												<button class="btn btn--text btn--danger btn--sm" type="submit">
+													Remover
+												</button>
 											</form>
 										</td>
 									</tr>
@@ -469,7 +475,7 @@
 								<td>
 									<div class="row-actions">
 										<button
-											class="btn btn--ghost-sm"
+											class="btn btn--text btn--sm"
 											type="button"
 											onclick={() => (editingTx = tx)}
 										>
@@ -477,7 +483,9 @@
 										</button>
 										<form method="POST" action="?/deleteTransaction" use:enhance>
 											<input type="hidden" name="id" value={tx.id} />
-											<button class="btn btn--danger-ghost" type="submit">Remover</button>
+											<button class="btn btn--text btn--danger btn--sm" type="submit">
+												Remover
+											</button>
 										</form>
 									</div>
 								</td>
@@ -493,7 +501,7 @@
 	<section class="danger-row">
 		<form method="POST" action="?/deleteAsset">
 			<button
-				class="btn btn--danger-ghost"
+				class="btn btn--text btn--danger"
 				type="submit"
 				onclick={(e) => {
 					if (!confirm(`Remover "${data.asset.name}" e todos os seus lançamentos?`)) {
@@ -667,17 +675,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	.btn--ghost-sm {
-		border-color: transparent;
-		background: transparent;
-		color: var(--accent);
-		padding: 0.3rem 0.55rem;
-	}
-
-	.btn--ghost-sm:hover:not(:disabled) {
-		background: var(--accent-soft);
 	}
 
 	.empty {

@@ -21,7 +21,7 @@
 	</div>
 	{#if data.assets.length > 0}
 		<button
-			class="btn btn--primary"
+			class="btn btn--filled"
 			type="button"
 			onclick={() => (showCreateForm = !showCreateForm)}
 		>
