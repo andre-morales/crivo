@@ -6,7 +6,7 @@
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
 	import SortableTh from '#lib/components/SortableTh.svelte';
-	import { decimalSign } from '#lib/finance/decimal';
+	import { ZERO } from '#lib/finance/decimal';
 	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
@@ -178,7 +178,7 @@
 				Cupons: <Money value={d.totalCouponsNet} /> · Amortiz.:
 				<Money value={d.totalAmortizationsNet} />
 			</span>
-			{#if decimalSign(d.totalSalesNet) > 0}
+			{#if d.totalSalesNet.gt(ZERO)}
 				<span class="kpi__sub muted">
 					Vendas / Venc.: <Money value={d.totalSalesNet} />
 				</span>

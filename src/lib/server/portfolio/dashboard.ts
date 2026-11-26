@@ -1,11 +1,11 @@
 /**
  * Server-side consolidated portfolio dashboard service.
  *
- * Evaluates all portfolio assets via the shared loader, aggregates portfolio-wide
- * KPIs and allocation breakdowns, and serializes Decimals into exact decimal strings.
+ * Evaluates all portfolio assets via the shared loader and aggregates
+ * portfolio-wide KPIs and allocation breakdowns.
  */
 import type Decimal from 'decimal.js';
-import { type Serialized, serializeDecimals, ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/finance/decimal';
 import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
 import {
 	aggregatePortfolio,
@@ -18,16 +18,16 @@ import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import { type EvaluatedAssetResult, evaluatePortfolioAssets } from '#lib/server/portfolio/loader';
 import { getTodayIsoDate } from '#lib/utils/date';
 
-export interface SerializedAllocationSlice<K extends string = string> {
+export interface DashboardAllocationSlice<K extends string = string> {
 	key: K;
 	label: string;
-	grossValue: string;
-	netValue: string;
-	share: string;
+	grossValue: Decimal;
+	netValue: Decimal;
+	share: Decimal;
 	assetCount: number;
 }
 
-export interface SerializedDashboardPosition {
+export interface DashboardPositionRow {
 	id: number;
 	name: string;
 	ticker: string | null;
@@ -37,43 +37,40 @@ export interface SerializedDashboardPosition {
 	indexer: Indexer | null;
 	rate: string | null;
 	maturityDate: string | null;
-	remainingCostBasis: string;
-	curveGross: string;
-	curveNet: string;
-	marketGross: string | null;
-	marketNet: string | null;
-	totalReturnCurve: string;
-	totalReturnPercentCurve: string | null;
-	netTotalReturnCurve: string;
-	portfolioShare: string;
+	remainingCostBasis: Decimal;
+	curveGross: Decimal;
+	curveNet: Decimal;
+	marketGross: Decimal | null;
+	marketNet: Decimal | null;
+	totalReturnCurve: Decimal;
+	totalReturnPercentCurve: Decimal | null;
+	netTotalReturnCurve: Decimal;
+	portfolioShare: Decimal;
 	isEstimated: boolean;
 	hasMarketValuation: boolean;
 }
 
-export interface SerializedDashboardSummary extends Omit<
-	Serialized<ConsolidatedPortfolioSummary>,
+export interface DashboardSummary extends Omit<
+	ConsolidatedPortfolioSummary,
 	'byAssetClass' | 'byIndexer' | 'byMaturity'
 > {
-	byAssetClass: SerializedAllocationSlice[];
-	byIndexer: SerializedAllocationSlice[];
-	byMaturity: SerializedAllocationSlice[];
-	openPositions: SerializedDashboardPosition[];
+	byAssetClass: DashboardAllocationSlice[];
+	byIndexer: DashboardAllocationSlice[];
+	byMaturity: DashboardAllocationSlice[];
+	openPositions: DashboardPositionRow[];
 	evaluationErrors: Array<{ assetId: number; assetName: string; error: string }>;
 }
 
 interface RawOpenPositionEntry {
 	curveGross: Decimal;
-	row: Omit<SerializedDashboardPosition, 'portfolioShare'>;
+	row: Omit<DashboardPositionRow, 'portfolioShare'>;
 }
 
 /**
  * Evaluate all portfolio assets as of `asOfDate` and return consolidated KPIs,
  * allocation breakdowns, and open position summaries for the Dashboard.
  */
-export function getPortfolioDashboard(
-	db: CrivoDb,
-	asOfDate = getTodayIsoDate()
-): SerializedDashboardSummary {
+export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate()): DashboardSummary {
 	const results = evaluatePortfolioAssets(db, asOfDate);
 	const snapshots: PortfolioAssetSnapshot[] = [];
 	const openEntries: RawOpenPositionEntry[] = [];
@@ -101,13 +98,12 @@ export function getPortfolioDashboard(
 		.map(({ curveGross, row }) => ({
 			...row,
 			portfolioShare: summary.curveGrossValue.gt(ZERO)
-				? curveGross.div(summary.curveGrossValue).toFixed()
-				: '0'
+				? curveGross.div(summary.curveGrossValue)
+				: ZERO
 		}));
 
-	const serialized = serializeDecimals(summary);
 	return {
-		...serialized,
+		...summary,
 		byAssetClass: labelSlices(summary.byAssetClass, ASSET_CLASS_LABELS),
 		byIndexer: labelSlices(summary.byIndexer, INDEXER_LABELS),
 		byMaturity: labelSlices(summary.byMaturity, MATURITY_BUCKET_LABELS),
@@ -168,16 +164,14 @@ function toDashboardEntry(result: Extract<EvaluatedAssetResult, { ok: true }>): 
 							indexer: terms.indexer,
 							rate: terms.rate,
 							maturityDate: terms.maturityDate,
-							remainingCostBasis: pos.ledger.remainingCostBasis.toFixed(),
-							curveGross: pos.curve.totalCurveValue.toFixed(),
-							curveNet: pos.netCurveValue.toFixed(),
-							marketGross: pos.market ? pos.market.totalValue.toFixed() : null,
-							marketNet: pos.market ? pos.market.netValue.toFixed() : null,
-							totalReturnCurve: pos.totalReturnCurve.toFixed(),
-							totalReturnPercentCurve: pos.totalReturnPercentCurve
-								? pos.totalReturnPercentCurve.toFixed()
-								: null,
-							netTotalReturnCurve: pos.netTotalReturnCurve.toFixed(),
+							remainingCostBasis: pos.ledger.remainingCostBasis,
+							curveGross: pos.curve.totalCurveValue,
+							curveNet: pos.netCurveValue,
+							marketGross: pos.market ? pos.market.totalValue : null,
+							marketNet: pos.market ? pos.market.netValue : null,
+							totalReturnCurve: pos.totalReturnCurve,
+							totalReturnPercentCurve: pos.totalReturnPercentCurve,
+							netTotalReturnCurve: pos.netTotalReturnCurve,
 							isEstimated: pos.curve.isEstimated,
 							hasMarketValuation: pos.market !== null
 						}
@@ -228,16 +222,14 @@ function toDashboardEntry(result: Extract<EvaluatedAssetResult, { ok: true }>): 
 						indexer: null,
 						rate: null,
 						maturityDate: null,
-						remainingCostBasis: pos.ledger.remainingCostBasis.toFixed(),
-						curveGross: pos.currentGrossValue.toFixed(),
-						curveNet: pos.currentNetValue.toFixed(),
-						marketGross: pos.hasMarketValuation ? pos.currentGrossValue.toFixed() : null,
-						marketNet: pos.hasMarketValuation ? pos.currentNetValue.toFixed() : null,
-						totalReturnCurve: pos.totalReturnGross.toFixed(),
-						totalReturnPercentCurve: pos.totalReturnPercentGross
-							? pos.totalReturnPercentGross.toFixed()
-							: null,
-						netTotalReturnCurve: pos.totalReturnNet.toFixed(),
+						remainingCostBasis: pos.ledger.remainingCostBasis,
+						curveGross: pos.currentGrossValue,
+						curveNet: pos.currentNetValue,
+						marketGross: pos.hasMarketValuation ? pos.currentGrossValue : null,
+						marketNet: pos.hasMarketValuation ? pos.currentNetValue : null,
+						totalReturnCurve: pos.totalReturnGross,
+						totalReturnPercentCurve: pos.totalReturnPercentGross,
+						netTotalReturnCurve: pos.totalReturnNet,
 						isEstimated: false,
 						hasMarketValuation: pos.hasMarketValuation
 					}
@@ -247,18 +239,18 @@ function toDashboardEntry(result: Extract<EvaluatedAssetResult, { ok: true }>): 
 }
 
 /**
- * Attach human-readable labels and serialize allocation slices to exact decimal strings.
+ * Attach human-readable labels to allocation slices.
  */
 function labelSlices<K extends string>(
 	slices: ReadonlyArray<AllocationSlice<K>>,
 	labels: Record<K, string>
-): SerializedAllocationSlice[] {
+): DashboardAllocationSlice[] {
 	return slices.map((slice) => ({
 		key: slice.key,
 		label: labels[slice.key],
-		grossValue: slice.grossValue.toFixed(),
-		netValue: slice.netValue.toFixed(),
-		share: slice.share.toFixed(),
+		grossValue: slice.grossValue,
+		netValue: slice.netValue,
+		share: slice.share,
 		assetCount: slice.assetCount
 	}));
 }

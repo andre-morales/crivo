@@ -3,14 +3,14 @@
 	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
-	import { d, formatBRL, formatPercent, HUNDRED } from '#lib/finance/decimal';
-	import type { SerializedAllocationSlice } from '#lib/server/portfolio/dashboard';
+	import { formatBRL, formatPercent, HUNDRED } from '#lib/finance/decimal';
+	import type { DashboardAllocationSlice } from '#lib/server/portfolio/dashboard';
 	import { getAllocationSliceColor } from '#lib/utils/chart';
 
 	interface Props {
 		title: string;
 		subtitle?: string;
-		items: SerializedAllocationSlice[];
+		items: DashboardAllocationSlice[];
 		emptyMessage?: string;
 	}
 
@@ -28,7 +28,7 @@
 			labels: items.map((item) => item.label),
 			datasets: [
 				{
-					data: items.map((item) => d(item.share).times(HUNDRED).toDecimalPlaces(2).toNumber()),
+					data: items.map((item) => item.share.times(HUNDRED).toDecimalPlaces(2).toNumber()),
 					backgroundColor: items.map((item, idx) => getAllocationSliceColor(item.key, idx)),
 					borderColor: '#ffffff',
 					borderWidth: items.length > 1 ? 2 : 0,

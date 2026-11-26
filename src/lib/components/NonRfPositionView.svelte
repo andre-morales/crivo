@@ -2,11 +2,9 @@
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
-	import { decimalSign, formatPU, formatQuantity } from '#lib/finance/decimal';
-	import type {
-		SerializedFundPosition,
-		SerializedVariablePosition
-	} from '#lib/server/portfolio/assets';
+	import { formatPU, formatQuantity, ZERO } from '#lib/finance/decimal';
+	import type { FundPositionSummary } from '#lib/finance/funds/position';
+	import type { VariableIncomePositionSummary } from '#lib/finance/variable-income/position';
 	import { isoToBrDate } from '#lib/utils/date';
 
 	const {
@@ -14,11 +12,11 @@
 		position
 	}: {
 		kind: 'VARIABLE' | 'FUNDO';
-		position: SerializedVariablePosition | SerializedFundPosition;
+		position: VariableIncomePositionSummary | FundPositionSummary;
 	} = $props();
 
-	const fundPos = $derived(kind === 'FUNDO' ? (position as SerializedFundPosition) : null);
-	const varPos = $derived(kind === 'VARIABLE' ? (position as SerializedVariablePosition) : null);
+	const fundPos = $derived(kind === 'FUNDO' ? (position as FundPositionSummary) : null);
+	const varPos = $derived(kind === 'VARIABLE' ? (position as VariableIncomePositionSummary) : null);
 </script>
 
 <section class="kpi-grid">
@@ -93,13 +91,13 @@
 		<strong class="kpi__value"><Money value={position.ledger.totalCashReceivedNet} /></strong>
 		<span class="kpi__sub muted">
 			Proventos: <Money value={position.ledger.totalDividendsNet} />
-			{#if decimalSign(position.ledger.totalJcpNet) > 0}
+			{#if position.ledger.totalJcpNet.gt(ZERO)}
 				· JCP: <Money value={position.ledger.totalJcpNet} />
 			{/if}
 		</span>
 		<span class="kpi__sub muted">
 			Amortiz.: <Money value={position.ledger.totalAmortizationsNet} />
-			{#if decimalSign(position.ledger.totalSalesNet) > 0}
+			{#if position.ledger.totalSalesNet.gt(ZERO)}
 				· Vendas: <Money value={position.ledger.totalSalesNet} />
 			{/if}
 		</span>

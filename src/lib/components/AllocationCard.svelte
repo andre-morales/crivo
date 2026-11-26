@@ -1,13 +1,13 @@
 <script lang="ts">
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
-	import { d, HUNDRED } from '#lib/finance/decimal';
-	import type { SerializedAllocationSlice } from '#lib/server/portfolio/dashboard';
+	import { HUNDRED } from '#lib/finance/decimal';
+	import type { DashboardAllocationSlice } from '#lib/server/portfolio/dashboard';
 
 	interface Props {
 		title: string;
 		subtitle?: string;
-		items: SerializedAllocationSlice[];
+		items: DashboardAllocationSlice[];
 		emptyMessage?: string;
 	}
 
@@ -43,7 +43,7 @@
 						max="100"
 						value={Math.min(
 							100,
-							Math.max(2, d(item.share).times(HUNDRED).toDecimalPlaces(2).toNumber())
+							Math.max(2, item.share.times(HUNDRED).toDecimalPlaces(2).toNumber())
 						)}
 						aria-hidden="true"
 					></progress>

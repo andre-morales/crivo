@@ -2,13 +2,14 @@
  * Pure, type-safe table sorting utilities supporting Portuguese text,
  * ISO dates, and exact Decimal numbers (missing values always sort last).
  */
+import type Decimal from 'decimal.js';
 import { d } from '#lib/finance/decimal';
 
 export type SortDirection = 'asc' | 'desc';
 export type SortKind = 'text' | 'decimal' | 'date';
 
 export interface SortColumn<T> {
-	value: (row: T) => string | null | undefined;
+	value: (row: T) => string | Decimal | null | undefined;
 	kind: SortKind;
 	defaultDir?: SortDirection;
 }
@@ -65,8 +66,8 @@ export function toggleSort<K extends string>(
  * Missing values (`null`, `undefined`, or blank strings) always sort last.
  */
 function compareColumnValues(
-	rawA: string | null | undefined,
-	rawB: string | null | undefined,
+	rawA: string | Decimal | null | undefined,
+	rawB: string | Decimal | null | undefined,
 	kind: SortKind,
 	dir: SortDirection
 ): number {
@@ -80,10 +81,10 @@ function compareColumnValues(
 	let cmp: number;
 	if (kind === 'decimal') {
 		cmp = d(rawA).comparedTo(d(rawB));
-	} else if (kind === 'date') {
-		cmp = rawA.localeCompare(rawB);
 	} else {
-		cmp = ptBrCollator.compare(rawA, rawB);
+		const strA = typeof rawA === 'string' ? rawA : rawA.toFixed();
+		const strB = typeof rawB === 'string' ? rawB : rawB.toFixed();
+		cmp = kind === 'date' ? strA.localeCompare(strB) : ptBrCollator.compare(strA, strB);
 	}
 
 	if (cmp === 0) return 0;
@@ -93,8 +94,9 @@ function compareColumnValues(
 /**
  * Check whether a cell sort value should be treated as missing.
  */
-function isMissingValue(value: string | null | undefined): value is null | undefined {
-	return value === null || value === undefined || value.trim() === '';
+function isMissingValue(value: string | Decimal | null | undefined): value is null | undefined {
+	if (value === null || value === undefined) return true;
+	return typeof value === 'string' && value.trim() === '';
 }
 
 /**

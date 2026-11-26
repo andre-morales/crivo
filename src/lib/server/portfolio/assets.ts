@@ -2,8 +2,9 @@
  * Unified multi-class portfolio asset listing and detail services covering
  * Renda Fixa, FIIs, ETFs, Fundos, and Ações.
  */
+import type Decimal from 'decimal.js';
 import { desc, eq } from 'drizzle-orm';
-import { type Serialized, serializeDecimals } from '#lib/finance/decimal';
+import { ZERO } from '#lib/finance/decimal';
 import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
 import type { PriceSource } from '#lib/finance/valuation';
 import {
@@ -36,9 +37,6 @@ import {
 } from '#lib/server/portfolio/loader';
 import { getTodayIsoDate } from '#lib/utils/date';
 
-export type SerializedVariablePosition = Serialized<VariableIncomePositionSummary>;
-export type SerializedFundPosition = Serialized<FundPositionSummary>;
-
 export interface PortfolioAssetListItem {
 	id: number;
 	name: string;
@@ -52,15 +50,15 @@ export interface PortfolioAssetListItem {
 	indexer: Indexer | null;
 	rate: string | null;
 	maturityDate: string | null;
-	openQuantity: string;
-	remainingCostBasis: string | null;
-	currentValue: string | null;
-	netCurrentValue: string | null;
-	marketValue: string | null;
-	netMarketValue: string | null;
-	totalReturn: string | null;
-	totalReturnPercent: string | null;
-	netTotalReturn: string | null;
+	openQuantity: Decimal;
+	remainingCostBasis: Decimal | null;
+	currentValue: Decimal | null;
+	netCurrentValue: Decimal | null;
+	marketValue: Decimal | null;
+	netMarketValue: Decimal | null;
+	totalReturn: Decimal | null;
+	totalReturnPercent: Decimal | null;
+	netTotalReturn: Decimal | null;
 	isEstimated: boolean;
 	priceSource: PriceSource | 'CURVE';
 	evaluationError: string | null;
@@ -83,7 +81,7 @@ export type AssetDetail =
 	| {
 			kind: 'VARIABLE';
 			asset: NonRfAssetHeader;
-			position: SerializedVariablePosition | null;
+			position: VariableIncomePositionSummary | null;
 			evaluationError: string | null;
 			transactions: TransactionRow[];
 			valuations: ValuationRow[];
@@ -91,7 +89,7 @@ export type AssetDetail =
 	| {
 			kind: 'FUNDO';
 			asset: NonRfAssetHeader;
-			position: SerializedFundPosition | null;
+			position: FundPositionSummary | null;
 			evaluationError: string | null;
 			transactions: TransactionRow[];
 			valuations: ValuationRow[];
@@ -191,7 +189,7 @@ export function getAssetDetail(
 }
 
 /**
- * Convert an EvaluatedAssetResult into a lean raw-decimal PortfolioAssetListItem.
+ * Convert an EvaluatedAssetResult into a lean PortfolioAssetListItem.
  */
 function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 	const meta = buildAssetMetadata(result.loaded);
@@ -199,7 +197,7 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 	if (!result.ok) {
 		return {
 			...meta,
-			openQuantity: '0',
+			openQuantity: ZERO,
 			remainingCostBasis: null,
 			currentValue: null,
 			netCurrentValue: null,
@@ -218,17 +216,15 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 		const { position: pos } = result;
 		return {
 			...meta,
-			openQuantity: pos.ledger.openQuantity.toFixed(),
-			remainingCostBasis: pos.ledger.remainingCostBasis.toFixed(),
-			currentValue: pos.curve.totalCurveValue.toFixed(),
-			netCurrentValue: pos.netCurveValue.toFixed(),
-			marketValue: pos.market ? pos.market.totalValue.toFixed() : null,
-			netMarketValue: pos.market ? pos.market.netValue.toFixed() : null,
-			totalReturn: pos.totalReturnCurve.toFixed(),
-			totalReturnPercent: pos.totalReturnPercentCurve
-				? pos.totalReturnPercentCurve.toFixed()
-				: null,
-			netTotalReturn: pos.netTotalReturnCurve.toFixed(),
+			openQuantity: pos.ledger.openQuantity,
+			remainingCostBasis: pos.ledger.remainingCostBasis,
+			currentValue: pos.curve.totalCurveValue,
+			netCurrentValue: pos.netCurveValue,
+			marketValue: pos.market ? pos.market.totalValue : null,
+			netMarketValue: pos.market ? pos.market.netValue : null,
+			totalReturn: pos.totalReturnCurve,
+			totalReturnPercent: pos.totalReturnPercentCurve,
+			netTotalReturn: pos.netTotalReturnCurve,
 			isEstimated: pos.curve.isEstimated,
 			priceSource: 'CURVE',
 			evaluationError: null
@@ -238,15 +234,15 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 	const { position: pos } = result;
 	return {
 		...meta,
-		openQuantity: pos.ledger.openQuantity.toFixed(),
-		remainingCostBasis: pos.ledger.remainingCostBasis.toFixed(),
-		currentValue: pos.currentGrossValue.toFixed(),
-		netCurrentValue: pos.currentNetValue.toFixed(),
-		marketValue: pos.hasMarketValuation ? pos.currentGrossValue.toFixed() : null,
-		netMarketValue: pos.hasMarketValuation ? pos.currentNetValue.toFixed() : null,
-		totalReturn: pos.totalReturnGross.toFixed(),
-		totalReturnPercent: pos.totalReturnPercentGross ? pos.totalReturnPercentGross.toFixed() : null,
-		netTotalReturn: pos.totalReturnNet.toFixed(),
+		openQuantity: pos.ledger.openQuantity,
+		remainingCostBasis: pos.ledger.remainingCostBasis,
+		currentValue: pos.currentGrossValue,
+		netCurrentValue: pos.currentNetValue,
+		marketValue: pos.hasMarketValuation ? pos.currentGrossValue : null,
+		netMarketValue: pos.hasMarketValuation ? pos.currentNetValue : null,
+		totalReturn: pos.totalReturnGross,
+		totalReturnPercent: pos.totalReturnPercentGross,
+		netTotalReturn: pos.totalReturnNet,
 		isEstimated: false,
 		priceSource: pos.priceSource,
 		evaluationError: null
@@ -275,14 +271,14 @@ function buildAssetMetadata(loaded: LoadedPortfolioAsset) {
 }
 
 /**
- * Evaluate and serialize a non-RF position inside a uniform error boundary.
+ * Evaluate a non-RF position inside a uniform error boundary.
  */
 function evaluateSafely<T>(evaluate: () => T): {
-	position: Serialized<T> | null;
+	position: T | null;
 	evaluationError: string | null;
 } {
 	try {
-		return { position: serializeDecimals(evaluate()), evaluationError: null };
+		return { position: evaluate(), evaluationError: null };
 	} catch (err) {
 		return {
 			position: null,

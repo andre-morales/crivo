@@ -9,7 +9,6 @@ import {
 	formatQuantity,
 	maxZero,
 	roundMoney,
-	serializeDecimals,
 	sum,
 	toStorageString,
 	ZERO
@@ -54,18 +53,7 @@ describe('decimal helpers', () => {
 		expect(formatPU('1042.183942')).toBe('1.042,183942');
 	});
 
-	it('serializes nested Decimals, computes signs, and formats quantities cleanly', () => {
-		const serialized = serializeDecimals({
-			total: d('123.4500'),
-			empty: null,
-			items: [{ value: d('-0.5'), label: 'x' }]
-		});
-		expect(serialized).toEqual({
-			total: '123.45',
-			empty: null,
-			items: [{ value: '-0.5', label: 'x' }]
-		});
-
+	it('computes signs and formats quantities cleanly', () => {
 		expect(decimalSign(null)).toBe(0);
 		expect(decimalSign(undefined)).toBe(0);
 		expect(decimalSign('  ')).toBe(0);

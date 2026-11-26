@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { getAssetDetail, listAllAssets } from '#lib/server/portfolio/assets';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
@@ -168,22 +167,22 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		expect(fiiDetail?.kind).toBe('VARIABLE');
 		if (fiiDetail?.kind === 'VARIABLE') {
 			expect(fiiDetail.asset.ticker).toBe('HGLG11');
-			expect(d(fiiDetail.position!.currentGrossValue).eq('16000')).toBe(true);
-			expect(d(fiiDetail.position!.estimatedIr).eq('200')).toBe(true); // 20% of 1000
+			expect(fiiDetail.position!.currentGrossValue.eq('16000')).toBe(true);
+			expect(fiiDetail.position!.estimatedIr.eq('200')).toBe(true); // 20% of 1000
 		}
 
 		const fundoDetail = getAssetDetail(conn.db, fundo.data.id, '2025-06-01');
 		expect(fundoDetail?.kind).toBe('FUNDO');
 		if (fundoDetail?.kind === 'FUNDO') {
-			expect(fundoDetail.position?.ledger.openQuantity).toBe('980');
-			expect(d(fundoDetail.position!.totalTaxAlreadyPaid).eq('220')).toBe(true);
+			expect(fundoDetail.position!.ledger.openQuantity.eq('980')).toBe(true);
+			expect(fundoDetail.position!.totalTaxAlreadyPaid.eq('220')).toBe(true);
 		}
 
 		const acaoDetail = getAssetDetail(conn.db, acao.data.id, '2025-06-01');
 		expect(acaoDetail?.kind).toBe('VARIABLE');
 		if (acaoDetail?.kind === 'VARIABLE') {
-			expect(acaoDetail.position?.ledger.openQuantity).toBe('200'); // 100 * 2 split
-			expect(d(acaoDetail.position!.ledger.totalJcpNet).eq('85')).toBe(true);
+			expect(acaoDetail.position!.ledger.openQuantity.eq('200')).toBe(true); // 100 * 2 split
+			expect(acaoDetail.position!.ledger.totalJcpNet.eq('85')).toBe(true);
 		}
 
 		// Update asset preserves class and transactions
@@ -199,10 +198,10 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		expect(all).toHaveLength(4);
 		const fiiItem = all.find((item) => item.assetClass === 'FII');
 		const etfItem = all.find((item) => item.assetClass === 'ETF');
-		expect(fiiItem?.marketValue).toBe('16000');
-		expect(fiiItem?.totalReturn).toBe('1110');
+		expect(fiiItem?.marketValue?.eq('16000')).toBe(true);
+		expect(fiiItem?.totalReturn?.eq('1110')).toBe(true);
 		expect(etfItem?.marketValue).toBeNull();
-		expect(etfItem?.remainingCostBasis).toBe('15000');
+		expect(etfItem?.remainingCostBasis?.eq('15000')).toBe(true);
 
 		const dashboard = getPortfolioDashboard(conn.db, '2025-06-01');
 		expect(dashboard.evaluationErrors).toEqual([]);

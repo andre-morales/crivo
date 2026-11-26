@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { decimalSign, formatPercent } from '#lib/finance/decimal';
+	import { type DecimalInput, decimalSign, formatPercent } from '#lib/finance/decimal';
 
 	const {
 		value,
@@ -8,14 +8,16 @@
 		suffix = '',
 		fallback = '—'
 	}: {
-		value: string | null | undefined;
+		value: DecimalInput | null | undefined;
 		decimals?: number;
 		signed?: boolean;
 		suffix?: string;
 		fallback?: string;
 	} = $props();
 
-	const isEmpty = $derived(value === null || value === undefined || value.trim() === '');
+	const isEmpty = $derived(
+		value === null || value === undefined || (typeof value === 'string' && value.trim() === '')
+	);
 	const sign = $derived(!signed || isEmpty ? 0 : decimalSign(value));
 	const text = $derived(isEmpty ? fallback : `${formatPercent(value!, decimals)}${suffix}`);
 </script>

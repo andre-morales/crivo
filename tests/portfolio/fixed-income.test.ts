@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { d, decimalSign } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { brokers, indexRates } from '#lib/server/db/schema';
 import { listAllAssets } from '#lib/server/portfolio/assets';
@@ -154,11 +153,11 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.terms.effectiveAnniversaryLabel).toBe('dia 15 (auto)');
 		expect(detail!.position).not.toBeNull();
 		expect(detail!.position!.curve.isEstimated).toBe(false);
-		expect(detail!.position!.ledger.openQuantity).toBe('10');
-		expect(d(detail!.position!.ledger.remainingCostBasis).eq('8000')).toBe(true);
-		expect(d(detail!.position!.ledger.totalCashReceivedNet).eq('2100')).toBe(true);
-		expect(d(detail!.position!.market!.totalValue).eq('8200')).toBe(true);
-		expect(decimalSign(detail!.position!.totalReturnCurve)).toBe(1);
+		expect(detail!.position!.ledger.openQuantity.eq('10')).toBe(true);
+		expect(detail!.position!.ledger.remainingCostBasis.eq('8000')).toBe(true);
+		expect(detail!.position!.ledger.totalCashReceivedNet.eq('2100')).toBe(true);
+		expect(detail!.position!.market!.totalValue.eq('8200')).toBe(true);
+		expect(detail!.position!.totalReturnCurve.isPositive()).toBe(true);
 		expect(detail!.asset.brokerName).toBe('BTG Pactual');
 		expect(detail!.position!.lots).toHaveLength(1);
 		expect(detail!.position!.xirrCurveGross).not.toBeNull();
@@ -169,7 +168,7 @@ describe('Fixed income vertical slice integration', () => {
 		const list = listAllAssets(conn.db, '2025-02-28');
 		expect(list).toHaveLength(1);
 		expect(list[0].brokerName).toBe('BTG Pactual');
-		expect(d(list[0].marketValue!).eq('8200')).toBe(true);
+		expect(list[0].marketValue?.eq('8200')).toBe(true);
 
 		const globalTxs = listGlobalTransactions(conn.db);
 		expect(globalTxs).toHaveLength(3);
@@ -278,7 +277,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(validEdit.ok).toBe(true);
 
 		const afterEdit = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-12');
-		expect(d(afterEdit!.position!.ledger.totalInvested).eq('4700')).toBe(true);
+		expect(afterEdit!.position!.ledger.totalInvested.eq('4700')).toBe(true);
 		expect(afterEdit!.terms.effectiveAnniversaryLabel).toBe('dia 12 (auto — compra)');
 		expect(afterEdit!.transactions.find((t) => t.id === buyTxId)?.notes).toBe('Valor ajustado');
 	});
@@ -335,13 +334,13 @@ describe('Fixed income vertical slice integration', () => {
 		const detail = getFixedIncomeAssetDetail(conn.db, created.data.id, '2025-06-01');
 		expect(detail?.position).not.toBeNull();
 		// 150 days -> 22.5% IR; Market = 11,000, IR = 225, Net = 10,775
-		expect(detail!.position!.lots[0].irRate).toBe('0.225');
-		expect(d(detail!.position!.market!.estimatedIr).eq('225')).toBe(true);
-		expect(d(detail!.position!.market!.netValue).eq('10775')).toBe(true);
-		expect(detail!.position!.netCurveValue).not.toBe(detail!.position!.curve.totalCurveValue);
+		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
+		expect(detail!.position!.market!.estimatedIr.eq('225')).toBe(true);
+		expect(detail!.position!.market!.netValue.eq('10775')).toBe(true);
+		expect(detail!.position!.netCurveValue.eq(detail!.position!.curve.totalCurveValue)).toBe(false);
 
 		const list = listAllAssets(conn.db, '2025-06-01');
-		expect(d(list[0].netMarketValue!).eq('10775')).toBe(true);
+		expect(list[0].netMarketValue?.eq('10775')).toBe(true);
 	});
 
 	it('projects forward to maturity with regressive IR step-down and supports custom target dates', () => {
@@ -373,11 +372,13 @@ describe('Fixed income vertical slice integration', () => {
 
 		// Held 150 days on 2025-06-01 (22.5% today), but > 720 days at maturity (15.0%)
 		const detail = getFixedIncomeAssetDetail(conn.db, created.data.id, '2025-06-01');
-		expect(detail!.position!.lots[0].irRate).toBe('0.225');
+		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
 		expect(detail!.isCustomProjectionTarget).toBe(false);
 		expect(detail!.projection).not.toBeNull();
-		expect(detail!.projection!.lots[0].irRateAtTarget).toBe('0.15');
-		expect(detail!.projection!.projectedNetValue).not.toBe(detail!.projection!.projectedGrossValue);
+		expect(detail!.projection!.lots[0].irRateAtTarget.eq('0.15')).toBe(true);
+		expect(detail!.projection!.projectedNetValue.eq(detail!.projection!.projectedGrossValue)).toBe(
+			false
+		);
 
 		const customDetail = getFixedIncomeAssetDetail(
 			conn.db,
@@ -387,7 +388,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(customDetail!.isCustomProjectionTarget).toBe(true);
 		expect(customDetail!.projection!.targetDate).toBe('2026-06-01');
-		expect(customDetail!.projection!.lots[0].irRateAtTarget).toBe('0.175');
+		expect(customDetail!.projection!.lots[0].irRateAtTarget.eq('0.175')).toBe(true);
 
 		const pastTarget = getFixedIncomeAssetDetail(
 			conn.db,

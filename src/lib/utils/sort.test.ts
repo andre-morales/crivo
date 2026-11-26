@@ -1,4 +1,6 @@
+import type Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
+import { d } from '#lib/finance/decimal';
 import { type SortColumn, sortRows, toggleSort } from '#lib/utils/sort';
 
 interface SampleRow {
@@ -83,6 +85,29 @@ describe('sortRows', () => {
 		]);
 		expect(sortRows(rows, columns, { key: 'name', dir: 'desc' }).map((r) => r.id)).toEqual([
 			2, 4, 1, 3
+		]);
+	});
+
+	it('sorts Decimal instances numerically with nulls always at the bottom', () => {
+		interface DecimalRow {
+			id: number;
+			val: Decimal | null;
+		}
+		const decimalCols: Record<'val', SortColumn<DecimalRow>> = {
+			val: { kind: 'decimal', value: (r) => r.val }
+		};
+		const rows: DecimalRow[] = [
+			{ id: 1, val: d('9') },
+			{ id: 2, val: null },
+			{ id: 3, val: d('100.25') },
+			{ id: 4, val: d('-10.5') }
+		];
+
+		expect(sortRows(rows, decimalCols, { key: 'val', dir: 'asc' }).map((r) => r.id)).toEqual([
+			4, 1, 3, 2
+		]);
+		expect(sortRows(rows, decimalCols, { key: 'val', dir: 'desc' }).map((r) => r.id)).toEqual([
+			3, 1, 4, 2
 		]);
 	});
 

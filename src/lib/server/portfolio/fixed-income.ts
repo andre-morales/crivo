@@ -2,7 +2,7 @@
  * Renda Fixa detail and global transaction listing services.
  */
 import { desc, eq } from 'drizzle-orm';
-import { type Serialized, serializeDecimals, ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/finance/decimal';
 import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
@@ -33,9 +33,6 @@ import {
 } from '#lib/server/portfolio/loader';
 import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 
-export type SerializedFixedIncomePosition = Serialized<FixedIncomePositionSummary>;
-export type SerializedProjectionSummary = Serialized<FixedIncomeProjectionResult>;
-
 export interface FixedIncomeAssetDetail {
 	asset: {
 		id: number;
@@ -57,10 +54,10 @@ export interface FixedIncomeAssetDetail {
 		issueDate: string | null;
 		maturityDate: string | null;
 	};
-	position: SerializedFixedIncomePosition | null;
+	position: FixedIncomePositionSummary | null;
 	projectionTargetDate: string | null;
 	isCustomProjectionTarget: boolean;
-	projection: SerializedProjectionSummary | null;
+	projection: FixedIncomeProjectionResult | null;
 	evaluationError: string | null;
 	transactions: TransactionRow[];
 	valuations: ValuationRow[];
@@ -120,8 +117,8 @@ export function getFixedIncomeAssetDetail(
 		projectToDate && projectToDate !== row.terms.maturityDate
 	);
 
-	let position: SerializedFixedIncomePosition | null = null;
-	let projection: SerializedProjectionSummary | null = null;
+	let position: FixedIncomePositionSummary | null = null;
+	let projection: FixedIncomeProjectionResult | null = null;
 	let evaluationError: string | null = null;
 
 	try {
@@ -138,7 +135,7 @@ export function getFixedIncomeAssetDetail(
 			indexRates: marketData.indexRates,
 			assumptions: marketData.assumptions
 		});
-		position = serializeDecimals(evaluated);
+		position = evaluated;
 
 		if (
 			evaluated.ledger.openQuantity.gt(ZERO) &&
@@ -148,7 +145,7 @@ export function getFixedIncomeAssetDetail(
 			const taxPaidByTxId = new Map(
 				evaluated.ledger.openLots.map((lot) => [lot.txId, lot.taxAlreadyPaid])
 			);
-			const rawProjection = projectFixedIncomePosition({
+			projection = projectFixedIncomePosition({
 				indexer: row.terms.indexer,
 				taxRegime: row.asset.taxRegime,
 				asOfDate,
@@ -166,7 +163,6 @@ export function getFixedIncomeAssetDetail(
 				totalInvested: evaluated.ledger.totalInvested,
 				returnedCashNet: evaluated.ledger.totalCashReceivedNet.plus(evaluated.ledger.totalSalesNet)
 			});
-			projection = serializeDecimals(rawProjection);
 		}
 	} catch (err) {
 		evaluationError = err instanceof Error ? err.message : 'Erro ao avaliar posição.';

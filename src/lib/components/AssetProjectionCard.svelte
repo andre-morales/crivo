@@ -4,14 +4,14 @@
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
 	import { formatPU } from '#lib/finance/decimal';
+	import type { FixedIncomeProjectionResult } from '#lib/finance/fixed-income/projection';
 	import { formatIndexerRate } from '#lib/finance/labels';
 	import type { Indexer } from '#lib/server/db/schema';
-	import type { SerializedProjectionSummary } from '#lib/server/portfolio/fixed-income';
 	import { isoToBrDate } from '#lib/utils/date';
 
 	interface Props {
 		indexer: Indexer;
-		projection: SerializedProjectionSummary | null;
+		projection: FixedIncomeProjectionResult | null;
 		asOfDate: string;
 		hasCustomAsOf: boolean;
 		projectionTargetDate: string | null;
