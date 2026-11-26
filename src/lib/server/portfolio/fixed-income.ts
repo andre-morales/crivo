@@ -147,6 +147,7 @@ export interface FixedIncomeAssetDetail {
 		rate: string;
 		rateFormatted: string;
 		indexLagMonths: number;
+		anniversaryDay: number | null;
 		issueDate: string | null;
 		maturityDate: string | null;
 	};
@@ -442,6 +443,7 @@ export function getFixedIncomeAssetDetail(
 			rate: row.terms.rate,
 			rateFormatted: formatIndexerRate(row.terms.indexer, row.terms.rate),
 			indexLagMonths: row.terms.indexLagMonths,
+			anniversaryDay: row.terms.anniversaryDay,
 			issueDate: row.terms.issueDate,
 			maturityDate: row.terms.maturityDate
 		},

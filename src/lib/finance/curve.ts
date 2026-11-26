@@ -1,6 +1,12 @@
 import Decimal from 'decimal.js';
 import type { Indexer, IndexName } from '#lib/server/db/schema';
-import { businessDaysInMonth, formatIsoDate, listBusinessDays, parseIsoDate } from './calendar';
+import {
+	businessDaysInMonth,
+	countBusinessDays,
+	formatIsoDate,
+	listBusinessDays,
+	parseIsoDate
+} from './calendar';
 import { d, dOrZero, maxZero, ONE, ZERO, type DecimalInput } from './decimal';
 import {
 	resolveDisposalQuantity,
@@ -15,6 +21,7 @@ export interface FixedIncomeTermsInput {
 	indexer: Indexer;
 	rate: DecimalInput;
 	indexLagMonths?: number;
+	anniversaryDay?: number | null;
 }
 
 export interface IndexRateLookup {
@@ -59,10 +66,11 @@ interface CurveContext {
 	indexer: Indexer;
 	defaultRate: Decimal;
 	indexLagMonths: number;
+	anniversaryDay: number | null;
 	cdiSeries: PreparedSeries;
 	ipcaSeries: PreparedSeries;
 	assumptions: ProjectionAssumptionsInput;
-	monthBusinessDaysCache: Map<string, number>;
+	periodBusinessDaysCache: Map<string, number>;
 }
 
 /**
@@ -137,21 +145,80 @@ function annualToMonthlyRate(annualRate: Decimal): Decimal {
 }
 
 /**
- * Return cached ANBIMA business day count for a given (year, month) to avoid
- * recomputing holiday calendars on every business day of the same month.
+ * Resolve a valid ISO anniversary date for a given (year, month) by clamping
+ * anniversaryDay to the last calendar day of shorter months (e.g. 31 -> 28 in Feb).
  */
-function getCachedBusinessDaysInMonth(
-	cache: Map<string, number>,
-	year: number,
-	month: number
-): number {
-	const key = `${year}-${month}`;
-	const cached = cache.get(key);
-	if (cached !== undefined) return cached;
+function resolveAnniversaryDate(year: number, month: number, anniversaryDay: number): string {
+	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+	return formatIsoDate(year, month, Math.min(anniversaryDay, lastDay));
+}
 
-	const count = businessDaysInMonth(year, month);
-	cache.set(key, count);
-	return count;
+/**
+ * Shift (year, month) by a signed month delta and return normalized { year, month }.
+ */
+function addMonths(
+	year: number,
+	month: number,
+	deltaMonths: number
+): { year: number; month: number } {
+	const totalMonths = year * 12 + (month - 1) + deltaMonths;
+	return {
+		year: Math.floor(totalMonths / 12),
+		month: (((totalMonths % 12) + 12) % 12) + 1
+	};
+}
+
+/**
+ * Resolve the IPCA accrual period metadata for a single business day:
+ * - `refMonthKey`: lagged monthly IPCA lookup key (YYYY-MM-01)
+ * - `duInPeriod`: total ANBIMA business days in that accrual period
+ *
+ * When `anniversaryDay` is set (e.g. 15 for NTN-B/CRA or purchase day for CDB),
+ * periods span `(anniversary(M), anniversary(M+1)]` and reference month `M - lag`.
+ * When null, periods align to calendar months `[1st, last day]` of month `M`.
+ */
+function resolveIpcaPeriodForDay(
+	dayIso: string,
+	ctx: CurveContext
+): { refMonthKey: string; duInPeriod: number } {
+	const { year, month } = parseIsoDate(dayIso);
+
+	if (ctx.anniversaryDay === null) {
+		const cacheKey = `cal:${year}-${month}`;
+		let duInPeriod = ctx.periodBusinessDaysCache.get(cacheKey);
+		if (duInPeriod === undefined) {
+			duInPeriod = businessDaysInMonth(year, month);
+			ctx.periodBusinessDaysCache.set(cacheKey, duInPeriod);
+		}
+		return {
+			refMonthKey: laggedMonthKey(year, month, ctx.indexLagMonths),
+			duInPeriod
+		};
+	}
+
+	const currentMonthAnniversary = resolveAnniversaryDate(year, month, ctx.anniversaryDay);
+	const periodStartYm =
+		dayIso <= currentMonthAnniversary ? addMonths(year, month, -1) : { year, month };
+	const periodEndYm = addMonths(periodStartYm.year, periodStartYm.month, 1);
+
+	const startIso = resolveAnniversaryDate(
+		periodStartYm.year,
+		periodStartYm.month,
+		ctx.anniversaryDay
+	);
+	const endIso = resolveAnniversaryDate(periodEndYm.year, periodEndYm.month, ctx.anniversaryDay);
+
+	const cacheKey = `ann:${startIso}:${endIso}`;
+	let duInPeriod = ctx.periodBusinessDaysCache.get(cacheKey);
+	if (duInPeriod === undefined) {
+		duInPeriod = countBusinessDays(startIso, endIso);
+		ctx.periodBusinessDaysCache.set(cacheKey, duInPeriod);
+	}
+
+	return {
+		refMonthKey: laggedMonthKey(periodStartYm.year, periodStartYm.month, ctx.indexLagMonths),
+		duInPeriod
+	};
 }
 
 /**
@@ -211,9 +278,7 @@ function accrueIpcaPlus(
 	const lotDailySpreadFactors = openLots.map((lot) => ONE.plus(lot.rate).pow(dailySpreadExponent));
 
 	for (const dayIso of businessDays) {
-		const { year, month } = parseIsoDate(dayIso);
-		const duInMonth = getCachedBusinessDaysInMonth(ctx.monthBusinessDaysCache, year, month);
-		const refMonthKey = laggedMonthKey(year, month, ctx.indexLagMonths);
+		const { refMonthKey, duInPeriod } = resolveIpcaPeriodForDay(dayIso, ctx);
 
 		let monthlyIpca = ctx.ipcaSeries.rates.get(refMonthKey);
 		if (monthlyIpca === undefined) {
@@ -221,7 +286,7 @@ function accrueIpcaPlus(
 			monthlyIpca = findLatestRateOnOrBefore(ctx.ipcaSeries, refMonthKey) ?? fallbackMonthly;
 		}
 
-		const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInMonth));
+		const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInPeriod));
 		for (let i = 0; i < openLots.length; i++) {
 			openLots[i].curveValue = openLots[i].curveValue.times(
 				dailyInflationFactor.times(lotDailySpreadFactors[i])
@@ -401,10 +466,11 @@ export function calculateFixedIncomeCurve(
 		indexer: terms.indexer,
 		defaultRate: d(terms.rate),
 		indexLagMonths: terms.indexLagMonths ?? 0,
+		anniversaryDay: terms.anniversaryDay ?? null,
 		cdiSeries: prepareSeries(indexRates?.dailyRates?.CDI),
 		ipcaSeries: prepareSeries(indexRates?.monthlyRates?.IPCA),
 		assumptions,
-		monthBusinessDaysCache: new Map<string, number>()
+		periodBusinessDaysCache: new Map<string, number>()
 	};
 
 	const dataAvailableUntil =

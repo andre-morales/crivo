@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import {
+		IPCA_ANNIVERSARY_HELP,
+		IPCA_LAG_HELP,
 		RF_TRANSACTION_TYPES,
 		RF_TYPE_LABELS,
 		TAX_REGIME_LABELS,
@@ -33,6 +36,11 @@
 			<span class="badge badge--accent num">{data.terms.rateFormatted}</span>
 			<span class="badge">{TAX_REGIME_LABELS[data.asset.taxRegime]}</span>
 			{#if data.terms.indexer === 'IPCA_PLUS'}
+				<span class="badge">
+					{data.terms.anniversaryDay
+						? `Aniversário: dia ${data.terms.anniversaryDay}`
+						: 'Ciclo: mês civil'}
+				</span>
 				<span class="badge">Defasagem: {data.terms.indexLagMonths} mês(es)</span>
 			{/if}
 			{#if data.terms.maturityDate}
@@ -183,6 +191,63 @@
 {/if}
 
 <div class="stack">
+	{#if data.terms.indexer === 'IPCA_PLUS'}
+		<section class="card ipca-config">
+			<div class="ipca-config__head">
+				<div>
+					<h2>Parâmetros de Apropriação do IPCA</h2>
+					<p class="muted">
+						Ajuste o dia de aniversário e a defasagem conforme a escritura do título (ex: dia 15 +
+						defasagem 0 para NTN-B/CRA, ou dia da compra + defasagem 0 para CDB IPCA+).
+					</p>
+				</div>
+			</div>
+
+			{#if form?.ipcaError}
+				<p class="alert alert--error">{form.ipcaError}</p>
+			{/if}
+			{#if form?.ipcaSuccess}
+				<p class="alert alert--success">{form.ipcaSuccess}</p>
+			{/if}
+
+			<form method="POST" action="?/updateIpcaTerms" use:enhance class="ipca-form">
+				<label class="field">
+					<span>
+						Dia de aniversário (1–31)
+						<HelpTooltip text={IPCA_ANNIVERSARY_HELP} label="Como funciona o dia de aniversário" />
+					</span>
+					<input
+						class="input num"
+						name="anniversaryDay"
+						type="number"
+						min="1"
+						max="31"
+						placeholder="Vazio = mês civil"
+						value={data.terms.anniversaryDay ?? ''}
+					/>
+				</label>
+
+				<label class="field">
+					<span>
+						Defasagem IPCA (meses)
+						<HelpTooltip text={IPCA_LAG_HELP} label="Como funciona a defasagem de IPCA" />
+					</span>
+					<input
+						class="input num"
+						name="indexLagMonths"
+						type="number"
+						min="0"
+						max="6"
+						value={data.terms.indexLagMonths}
+						required
+					/>
+				</label>
+
+				<button class="btn btn--primary" type="submit">Salvar curva</button>
+			</form>
+		</section>
+	{/if}
+
 	<!-- Open Lots Table -->
 	{#if data.position && data.position.lots.length > 0}
 		<section class="card">
@@ -657,6 +722,18 @@
 		justify-content: flex-end;
 	}
 
+	.ipca-config__head p {
+		margin: 0 0 0.85rem;
+		font-size: 0.88rem;
+	}
+
+	.ipca-form {
+		display: grid;
+		grid-template-columns: minmax(180px, 240px) minmax(180px, 240px) auto;
+		gap: 0.75rem;
+		align-items: end;
+	}
+
 	@media (max-width: 860px) {
 		.forms-split {
 			grid-template-columns: 1fr;
@@ -664,7 +741,8 @@
 	}
 
 	@media (max-width: 560px) {
-		.form-grid {
+		.form-grid,
+		.ipca-form {
 			grid-template-columns: 1fr;
 		}
 		.span-2 {

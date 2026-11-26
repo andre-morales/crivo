@@ -1,9 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import {
+		defaultAnniversaryDayForRfType,
 		defaultIndexLagForIndexer,
 		defaultTaxRegimeForRfType,
 		INDEXER_LABELS,
+		IPCA_ANNIVERSARY_HELP,
+		IPCA_LAG_HELP,
 		RF_TYPE_LABELS,
 		RF_TYPE_OPTIONS,
 		SUPPORTED_CURVE_INDEXERS,
@@ -19,7 +23,12 @@
 	let rfType = $state<RfType>('CRA');
 	let indexer = $state<SupportedCurveIndexer>('IPCA_PLUS');
 	let taxRegime = $state<TaxRegime>(defaultTaxRegimeForRfType('CRA'));
-	let indexLagMonths = $state<number>(defaultIndexLagForIndexer('IPCA_PLUS'));
+	let anniversaryDay = $state<string>(
+		String(defaultAnniversaryDayForRfType('CRA', 'IPCA_PLUS') ?? '')
+	);
+	let indexLagMonths = $state<number>(
+		defaultIndexLagForIndexer('IPCA_PLUS', defaultAnniversaryDayForRfType('CRA', 'IPCA_PLUS'))
+	);
 
 	let isFormVisible = $derived(
 		showCreateForm || data.assets.length === 0 || Boolean(form?.createError)
@@ -38,19 +47,24 @@
 	);
 
 	/**
-	 * Update default tax regime whenever the user switches the Renda Fixa type.
+	 * Update default tax regime, anniversary day, and IPCA lag when Renda Fixa type changes.
 	 */
 	function handleRfTypeChange(nextType: RfType) {
 		rfType = nextType;
 		taxRegime = defaultTaxRegimeForRfType(nextType);
+		const nextAnn = defaultAnniversaryDayForRfType(nextType, indexer);
+		anniversaryDay = nextAnn ? String(nextAnn) : '';
+		indexLagMonths = defaultIndexLagForIndexer(indexer, nextAnn);
 	}
 
 	/**
-	 * Update default inflation lag whenever the user switches the indexer.
+	 * Update default anniversary day and inflation lag when the indexer changes.
 	 */
 	function handleIndexerChange(nextIndexer: SupportedCurveIndexer) {
 		indexer = nextIndexer;
-		indexLagMonths = defaultIndexLagForIndexer(nextIndexer);
+		const nextAnn = defaultAnniversaryDayForRfType(rfType, nextIndexer);
+		anniversaryDay = nextAnn ? String(nextAnn) : '';
+		indexLagMonths = defaultIndexLagForIndexer(nextIndexer, nextAnn);
 	}
 </script>
 
@@ -155,7 +169,29 @@
 
 					{#if indexer === 'IPCA_PLUS'}
 						<label class="field">
-							<span>Defasagem IPCA (meses)</span>
+							<span>
+								Dia de aniversário (1–31)
+								<HelpTooltip
+									text={IPCA_ANNIVERSARY_HELP}
+									label="Como funciona o dia de aniversário"
+								/>
+							</span>
+							<input
+								class="input num"
+								name="anniversaryDay"
+								type="number"
+								min="1"
+								max="31"
+								placeholder="Ex: 15 (vazio = mês civil)"
+								bind:value={anniversaryDay}
+							/>
+						</label>
+
+						<label class="field">
+							<span>
+								Defasagem IPCA (meses)
+								<HelpTooltip text={IPCA_LAG_HELP} label="Como funciona a defasagem de IPCA" />
+							</span>
 							<input
 								class="input num"
 								name="indexLagMonths"

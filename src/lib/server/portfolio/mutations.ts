@@ -42,6 +42,20 @@ function isOneOf<T extends string>(list: readonly T[], value: string): value is 
 }
 
 /**
+ * Parse and validate an optional anniversary day (1..31) from FormData.
+ * Returns null if blank, or throws an Error if out of range.
+ */
+function parseOptionalAnniversaryDay(formData: FormData): number | null {
+	const raw = getTrimmedString(formData, 'anniversaryDay');
+	if (!raw) return null;
+	const day = Number(raw);
+	if (!Number.isInteger(day) || day < 1 || day > 31) {
+		throw new Error('O dia de aniversário deve ser um número inteiro entre 1 e 31.');
+	}
+	return day;
+}
+
+/**
  * Validate and insert a new Renda Fixa asset along with its fixed_income_terms row.
  */
 export function createFixedIncomeAssetFromForm(
@@ -78,8 +92,9 @@ export function createFixedIncomeAssetFromForm(
 			? taxRegimeRaw
 			: defaultTaxRegimeForRfType(rfType);
 
+		const anniversaryDay = indexer === 'IPCA_PLUS' ? parseOptionalAnniversaryDay(formData) : null;
 		const lagRaw = getNonNegativeInt(formData, 'indexLagMonths');
-		const indexLagMonths = lagRaw ?? defaultIndexLagForIndexer(indexer);
+		const indexLagMonths = lagRaw ?? defaultIndexLagForIndexer(indexer, anniversaryDay);
 
 		const ticker = getOptionalString(formData, 'ticker');
 		const issuer = getOptionalString(formData, 'issuer');
@@ -115,6 +130,7 @@ export function createFixedIncomeAssetFromForm(
 					indexer,
 					rate: toStorageString(rateFraction, 8),
 					indexLagMonths,
+					anniversaryDay,
 					issueDate,
 					maturityDate
 				})
@@ -128,6 +144,35 @@ export function createFixedIncomeAssetFromForm(
 		return {
 			ok: false,
 			error: err instanceof Error ? err.message : 'Erro ao criar ativo.'
+		};
+	}
+}
+
+/**
+ * Update IPCA accrual parameters (anniversaryDay and indexLagMonths) for an existing asset.
+ */
+export function updateIpcaTermsFromForm(
+	db: CrivoDb,
+	assetId: number,
+	formData: FormData
+): MutationResult {
+	try {
+		const anniversaryDay = parseOptionalAnniversaryDay(formData);
+		const lag = getNonNegativeInt(formData, 'indexLagMonths');
+		if (lag === null || lag > 6) {
+			return { ok: false, error: 'A defasagem IPCA deve ser entre 0 e 6 meses.' };
+		}
+
+		db.update(fixedIncomeTerms)
+			.set({ anniversaryDay, indexLagMonths: lag })
+			.where(eq(fixedIncomeTerms.assetId, assetId))
+			.run();
+
+		return { ok: true };
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : 'Erro ao atualizar parâmetros de IPCA.'
 		};
 	}
 }

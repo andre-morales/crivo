@@ -51,7 +51,20 @@ export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
 	COME_COTAS: 'Come-Cotas'
 };
 
+export const IPCA_ANNIVERSARY_HELP =
+	'Dia do mês em que vira o ciclo do IPCA. O IPCA mensal é apropriado pro-rata nos dias úteis entre (aniversário M, aniversário M+1]. Padrão: dia 15 para Tesouro IPCA+/CRA/CRI/Debêntures; dia da compra para CDBs IPCA+. Deixe vazio para usar mês-calendário.';
+
+export const IPCA_LAG_HELP =
+	'Quantos meses voltar ao consultar o IPCA do período. Com dia de aniversário preenchido, o padrão é 0 (período iniciado no mês M usa o IPCA de M). Sem aniversário (mês-calendário), o padrão é 1. Alguns CRIs/CRAs têm defasagem contratual de 1 ou 2 meses.';
+
 const EXEMPT_RF_TYPES = new Set<RfType>(['LCI', 'LCA', 'CRI', 'CRA', 'DEBENTURE_INCENTIVADA']);
+const DAY_15_ANNIVERSARY_RF_TYPES = new Set<RfType>([
+	'TESOURO_IPCA',
+	'CRI',
+	'CRA',
+	'DEBENTURE',
+	'DEBENTURE_INCENTIVADA'
+]);
 
 /**
  * Return the default Brazilian tax regime for a given Renda Fixa instrument type.
@@ -61,10 +74,24 @@ export function defaultTaxRegimeForRfType(rfType: RfType): TaxRegime {
 }
 
 /**
- * Return the default inflation index lag (in months) for a given indexer.
+ * Return the default IPCA anniversary day (1..31) for a Renda Fixa type and indexer.
+ * NTN-B (Tesouro IPCA+), CRIs, CRAs, and Debêntures follow ANBIMA's day-15 VNA cycle.
  */
-export function defaultIndexLagForIndexer(indexer: Indexer): number {
-	return indexer === 'IPCA_PLUS' ? 1 : 0;
+export function defaultAnniversaryDayForRfType(rfType: RfType, indexer: Indexer): number | null {
+	if (indexer !== 'IPCA_PLUS') return null;
+	return DAY_15_ANNIVERSARY_RF_TYPES.has(rfType) ? 15 : null;
+}
+
+/**
+ * Return the default inflation index lag (in months) for a given indexer and optional anniversary day.
+ * When an anniversary day is configured, lag defaults to 0 because `(ann(M), ann(M+1)]` uses month M's IPCA.
+ */
+export function defaultIndexLagForIndexer(
+	indexer: Indexer,
+	anniversaryDay?: number | null
+): number {
+	if (indexer !== 'IPCA_PLUS') return 0;
+	return anniversaryDay ? 0 : 1;
 }
 
 /**

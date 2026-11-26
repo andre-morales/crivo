@@ -7,7 +7,8 @@ import { getPositiveInt } from '#lib/server/forms';
 import { getFixedIncomeAssetDetail, getTodayIsoDate } from '#lib/server/portfolio/fixed-income';
 import {
 	createMarketValuationFromForm,
-	createRfTransactionFromForm
+	createRfTransactionFromForm,
+	updateIpcaTermsFromForm
 } from '#lib/server/portfolio/mutations';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -103,6 +104,16 @@ export const actions: Actions = {
 			.where(and(eq(marketValuations.id, valId), eq(marketValuations.assetId, assetId)))
 			.run();
 		return { valSuccess: 'Marcação removida.' };
+	},
+
+	updateIpcaTerms: async ({ params, request }) => {
+		const assetId = parseAssetIdParam(params.id);
+		const formData = await request.formData();
+		const result = updateIpcaTermsFromForm(getDb(), assetId, formData);
+		if (!result.ok) {
+			return fail(400, { ipcaError: result.error });
+		}
+		return { ipcaSuccess: 'Parâmetros de IPCA atualizados.' };
 	},
 
 	deleteAsset: async ({ params }) => {

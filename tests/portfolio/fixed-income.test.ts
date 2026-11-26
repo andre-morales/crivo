@@ -9,7 +9,8 @@ import {
 import {
 	createFixedIncomeAssetFromForm,
 	createMarketValuationFromForm,
-	createRfTransactionFromForm
+	createRfTransactionFromForm,
+	updateIpcaTermsFromForm
 } from '#lib/server/portfolio/mutations';
 
 /**
@@ -154,5 +155,16 @@ describe('Fixed income vertical slice integration', () => {
 		const globalTxs = listGlobalTransactions(conn.db);
 		expect(globalTxs).toHaveLength(3);
 		expect(globalTxs[0].assetName).toBe('CRA JBS 2030');
+
+		// Updating IPCA anniversary day & lag persists cleanly
+		const updateRes = updateIpcaTermsFromForm(
+			conn.db,
+			assetId,
+			makeFormData({ anniversaryDay: '15', indexLagMonths: '0' })
+		);
+		expect(updateRes.ok).toBe(true);
+		const updatedDetail = getFixedIncomeAssetDetail(conn.db, assetId, '2025-02-28');
+		expect(updatedDetail!.terms.anniversaryDay).toBe(15);
+		expect(updatedDetail!.terms.indexLagMonths).toBe(0);
 	});
 });

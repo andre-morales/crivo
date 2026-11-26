@@ -207,6 +207,50 @@ describe('calculateFixedIncomeCurve', () => {
 		expect(res.totalCurveValue.toFixed(10)).toBe(finalLot1.plus(finalLot2).toFixed(10));
 	});
 
+	it('accrues IPCA_PLUS across exact anniversary periods (e.g. day 15 NTN-B/CRA and day 31 Feb clamping)', () => {
+		// Period (2025-01-15, 2025-02-15] uses Jan 2025 IPCA (lag=0)
+		// Period (2025-02-15, 2025-03-15] uses Feb 2025 IPCA (lag=0)
+		const ipcaRates = new Map<string, string>([
+			['2025-01-01', '0.004'],
+			['2025-02-01', '0.006']
+		]);
+
+		const txs: LedgerTransaction[] = [
+			{ id: 1, type: 'BUY', date: '2025-01-15', quantity: '1', grossAmount: '10000' }
+		];
+
+		const res = calculateFixedIncomeCurve({
+			terms: { indexer: 'IPCA_PLUS', rate: '0.065', indexLagMonths: 0, anniversaryDay: 15 },
+			transactions: txs,
+			asOfDate: '2025-03-15',
+			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+		});
+
+		const totalDu = countBusinessDays('2025-01-15', '2025-03-15');
+		const expected = d('10000')
+			.times(d('1.004'))
+			.times(d('1.006'))
+			.times(d('1.065').pow(d(totalDu).div(252)));
+
+		expect(res.isEstimated).toBe(false);
+		expect(res.totalCurveValue.toFixed(8)).toBe(expected.toFixed(8));
+
+		// Anniversary day 31 clamps cleanly to Feb 28: (2025-01-31, 2025-02-28] = exact 1.004 * spread
+		const clampedRes = calculateFixedIncomeCurve({
+			terms: { indexer: 'IPCA_PLUS', rate: '0.06', indexLagMonths: 0, anniversaryDay: 31 },
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-31', quantity: '1', grossAmount: '10000' }
+			],
+			asOfDate: '2025-02-28',
+			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+		});
+		const duClamped = countBusinessDays('2025-01-31', '2025-02-28');
+		const expectedClamped = d('10000')
+			.times(d('1.004'))
+			.times(d('1.06').pow(d(duClamped).div(252)));
+		expect(clampedRes.totalCurveValue.toFixed(8)).toBe(expectedClamped.toFixed(8));
+	});
+
 	it('scales surviving curve balance proportionally on partial FIFO SELL', () => {
 		// 2025-01-02: BUY 10 units @ 10,000
 		// 2025-01-06 (2 du): SELL 4 units -> 60% of lot remains
