@@ -186,7 +186,7 @@ function solveWithNewton(flows: readonly NormalizedFlow[], initialGuess: Decimal
 	let rate = initialGuess;
 
 	for (let iter = 0; iter < 60; iter++) {
-		const { npv, derivative } = evaluateNpvAndDerivative(flows, rate);
+		const { npv, derivative } = evaluateNpv(flows, rate);
 		if (npv.abs().lte(NPV_TOLERANCE)) {
 			return rate;
 		}
@@ -207,14 +207,14 @@ function solveWithNewton(flows: readonly NormalizedFlow[], initialGuess: Decimal
 		}
 
 		if (step.abs().lte(STEP_TOLERANCE)) {
-			const check = evaluateNpvAndDerivative(flows, nextRate);
+			const check = evaluateNpv(flows, nextRate);
 			return check.npv.abs().lte(RELAXED_NPV_TOLERANCE) ? nextRate : null;
 		}
 
 		rate = nextRate;
 	}
 
-	const finalCheck = evaluateNpvAndDerivative(flows, rate);
+	const finalCheck = evaluateNpv(flows, rate);
 	return finalCheck.npv.abs().lte(FINAL_NPV_TOLERANCE) ? rate : null;
 }
 
@@ -226,7 +226,7 @@ function solveWithNewton(flows: readonly NormalizedFlow[], initialGuess: Decimal
 function solveWithBisection(flows: readonly NormalizedFlow[]): Decimal | null {
 	const gridValues = BISECTION_GRID.map((r) => ({
 		rate: r,
-		npv: evaluateNpvOnly(flows, r)
+		npv: evaluateNpv(flows, r).npv
 	}));
 
 	for (const point of gridValues) {
@@ -259,7 +259,7 @@ function solveWithBisection(flows: readonly NormalizedFlow[]): Decimal | null {
 	let { lo, hi, loNpv } = brackets[0];
 	for (let iter = 0; iter < 100; iter++) {
 		const mid = lo.plus(hi).div(2);
-		const midNpv = evaluateNpvOnly(flows, mid);
+		const midNpv = evaluateNpv(flows, mid).npv;
 		if (midNpv.abs().lte(NPV_TOLERANCE) || hi.minus(lo).lte(STEP_TOLERANCE)) {
 			return midNpv.abs().lte(FINAL_NPV_TOLERANCE) ? mid : null;
 		}
@@ -274,13 +274,13 @@ function solveWithBisection(flows: readonly NormalizedFlow[]): Decimal | null {
 	}
 
 	const finalMid = lo.plus(hi).div(2);
-	return evaluateNpvOnly(flows, finalMid).abs().lte(FINAL_NPV_TOLERANCE) ? finalMid : null;
+	return evaluateNpv(flows, finalMid).npv.abs().lte(FINAL_NPV_TOLERANCE) ? finalMid : null;
 }
 
 /**
  * Evaluate discounted NPV(r) and its derivative f'(r) at rate `r`.
  */
-function evaluateNpvAndDerivative(
+function evaluateNpv(
 	flows: readonly NormalizedFlow[],
 	rate: Decimal
 ): { npv: Decimal; derivative: Decimal } {
@@ -299,22 +299,4 @@ function evaluateNpvAndDerivative(
 	}
 
 	return { npv, derivative };
-}
-
-/**
- * Evaluate discounted NPV(r) at rate `r`.
- */
-function evaluateNpvOnly(flows: readonly NormalizedFlow[], rate: Decimal): Decimal {
-	const onePlusRate = ONE.plus(rate);
-	let npv = ZERO;
-
-	for (const cf of flows) {
-		if (cf.years.isZero()) {
-			npv = npv.plus(cf.amount);
-			continue;
-		}
-		npv = npv.plus(cf.amount.times(onePlusRate.pow(cf.years.negated())));
-	}
-
-	return npv;
 }
