@@ -11,7 +11,8 @@ import {
 	roundMoney,
 	sum,
 	toStorageString,
-	ZERO
+	ZERO,
+	zeroArray
 } from './decimal';
 
 describe('decimal helpers', () => {
@@ -64,5 +65,12 @@ describe('decimal helpers', () => {
 		expect(formatQuantity('10.000000')).toBe('10');
 		expect(formatQuantity('10.500000')).toBe('10.5');
 		expect(formatQuantity('0.1234567')).toBe('0.123457');
+	});
+
+	it('allocates zero arrays of the requested length', () => {
+		expect(zeroArray(0)).toEqual([]);
+		const arr = zeroArray(3);
+		expect(arr).toHaveLength(3);
+		expect(arr.every((v) => v.eq(ZERO))).toBe(true);
 	});
 });

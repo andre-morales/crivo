@@ -58,6 +58,13 @@ export function maxZero(value: Decimal): Decimal {
 }
 
 /**
+ * Allocate an array of `length` Decimal zeros.
+ */
+export function zeroArray(length: number): Decimal[] {
+	return Array.from({ length }, () => ZERO);
+}
+
+/**
  * Round a Decimal to 2 decimal places (standard BRL cents) using half-up.
  */
 export function roundMoney(value: DecimalInput): Decimal {

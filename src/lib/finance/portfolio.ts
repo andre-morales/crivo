@@ -11,7 +11,7 @@ import { calendarDaysBetween } from '#lib/utils/date';
 import { sum, ZERO } from './decimal';
 import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from './labels';
 import type { LedgerTransaction } from './ledger/core';
-import { buildLedgerCashFlows, calculateXirr, type CashFlow } from './xirr';
+import { calculateGrossAndNetXirr } from './xirr';
 
 export interface PortfolioAssetSnapshot {
 	assetId: number;
@@ -127,9 +127,9 @@ export function aggregatePortfolio(
 	const totalReturnCurveGross = curveGrossValue.plus(returnedCash).minus(totalInvested);
 	const totalReturnCurveNet = curveNetValue.plus(returnedCash).minus(totalInvested);
 
-	const historicalFlows = collectHistoricalCashFlows(positions, asOfDate);
-	const { xirrGross: xirrCurveGross, xirrNet: xirrCurveNet } = computePortfolioXirr(
-		historicalFlows,
+	const allTransactions = positions.flatMap((pos) => pos.transactions);
+	const { xirrGross: xirrCurveGross, xirrNet: xirrCurveNet } = calculateGrossAndNetXirr(
+		allTransactions,
 		asOfDate,
 		curveGrossValue,
 		curveNetValue,
@@ -143,7 +143,7 @@ export function aggregatePortfolio(
 		returnedCash,
 		curveGrossValue,
 		curveNetValue,
-		historicalFlows,
+		allTransactions,
 		asOfDate
 	});
 
@@ -238,7 +238,7 @@ function buildConsolidatedMarket(params: {
 	returnedCash: Decimal;
 	curveGrossValue: Decimal;
 	curveNetValue: Decimal;
-	historicalFlows: readonly CashFlow[];
+	allTransactions: readonly LedgerTransaction[];
 	asOfDate: string;
 }): ConsolidatedMarketSummary | null {
 	const {
@@ -248,7 +248,7 @@ function buildConsolidatedMarket(params: {
 		returnedCash,
 		curveGrossValue,
 		curveNetValue,
-		historicalFlows,
+		allTransactions,
 		asOfDate
 	} = params;
 
@@ -276,8 +276,8 @@ function buildConsolidatedMarket(params: {
 		: null;
 	const totalReturnGross = grossValue.plus(returnedCash).minus(totalInvested);
 	const totalReturnNet = netValue.plus(returnedCash).minus(totalInvested);
-	const { xirrGross, xirrNet } = computePortfolioXirr(
-		historicalFlows,
+	const { xirrGross, xirrNet } = calculateGrossAndNetXirr(
+		allTransactions,
 		asOfDate,
 		grossValue,
 		netValue,
@@ -301,47 +301,6 @@ function buildConsolidatedMarket(params: {
 		markedToMarketCount,
 		openPositionCount: openPositions.length
 	};
-}
-
-/**
- * Collect historical cash flows across all portfolio assets up to `asOfDate`
- * without appending per-asset terminal values.
- */
-function collectHistoricalCashFlows(
-	positions: readonly PortfolioAssetSnapshot[],
-	asOfDate: string
-): CashFlow[] {
-	const flows: CashFlow[] = [];
-	for (const pos of positions) {
-		flows.push(...buildLedgerCashFlows(pos.transactions, asOfDate));
-	}
-	return flows;
-}
-
-/**
- * Compute consolidated gross and net XIRR by appending the portfolio terminal
- * value on `asOfDate` to the pooled historical cash flows.
- */
-function computePortfolioXirr(
-	historicalFlows: readonly CashFlow[],
-	asOfDate: string,
-	grossTerminal: Decimal,
-	netTerminal: Decimal,
-	estimatedIr: Decimal
-): { xirrGross: Decimal | null; xirrNet: Decimal | null } {
-	const grossFlows = grossTerminal.gt(ZERO)
-		? [...historicalFlows, { date: asOfDate, amount: grossTerminal }]
-		: historicalFlows;
-	const xirrGross = calculateXirr(grossFlows);
-
-	if (estimatedIr.isZero()) {
-		return { xirrGross, xirrNet: xirrGross };
-	}
-
-	const netFlows = netTerminal.gt(ZERO)
-		? [...historicalFlows, { date: asOfDate, amount: netTerminal }]
-		: historicalFlows;
-	return { xirrGross, xirrNet: calculateXirr(netFlows) };
 }
 
 interface AllocationBucket {

@@ -56,24 +56,6 @@ interface NormalizedFlow {
 }
 
 /**
- * Compute the annualized internal rate of return (XIRR, 365-day calendar basis)
- * across exact dated cash flows (negative = outflow, positive = inflow).
- * Returns null when cash flows do not bracket a valid return (e.g. single date,
- * all outflows/inflows, or non-convergent series).
- */
-export function calculateXirr(cashFlows: readonly CashFlow[]): Decimal | null {
-	const prepared = prepareNormalizedFlows(cashFlows);
-	if (!prepared) return null;
-
-	for (const guess of NEWTON_INITIAL_GUESSES) {
-		const root = solveWithNewton(prepared, guess);
-		if (root !== null) return root;
-	}
-
-	return solveWithBisection(prepared);
-}
-
-/**
  * Compute gross and net annualized XIRR for a position as of `asOfDate`,
  * reusing `xirrGross` when `estimatedIr` is zero.
  */
@@ -89,6 +71,24 @@ export function calculateGrossAndNetXirr(
 		? xirrGross
 		: calculateXirr(buildLedgerCashFlows(transactions, asOfDate, netValue));
 	return { xirrGross, xirrNet };
+}
+
+/**
+ * Compute the annualized internal rate of return (XIRR, 365-day calendar basis)
+ * across exact dated cash flows (negative = outflow, positive = inflow).
+ * Returns null when cash flows do not bracket a valid return (e.g. single date,
+ * all outflows/inflows, or non-convergent series).
+ */
+export function calculateXirr(cashFlows: readonly CashFlow[]): Decimal | null {
+	const prepared = prepareNormalizedFlows(cashFlows);
+	if (!prepared) return null;
+
+	for (const guess of NEWTON_INITIAL_GUESSES) {
+		const root = solveWithNewton(prepared, guess);
+		if (root !== null) return root;
+	}
+
+	return solveWithBisection(prepared);
 }
 
 /**

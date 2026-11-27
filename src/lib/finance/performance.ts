@@ -13,7 +13,7 @@ import {
 	type BenchmarkSeriesResult,
 	computeBenchmarkSeries
 } from './benchmarks';
-import { d, dOrZero, ONE, ZERO } from './decimal';
+import { d, dOrZero, ONE, ZERO, zeroArray } from './decimal';
 import { listBusinessDays } from './fixed-income/calendar';
 import {
 	type FixedIncomeTermsInput,
@@ -84,13 +84,13 @@ export function calculatePortfolioPerformance(params: {
 	}
 
 	const totals: DailyPortfolioTotals = {
-		curveGross: createZeroArray(dates.length),
-		curveNet: createZeroArray(dates.length),
-		marketGross: createZeroArray(dates.length),
-		marketNet: createZeroArray(dates.length),
-		cashIn: createZeroArray(dates.length),
-		cashOutGross: createZeroArray(dates.length),
-		cashOutNet: createZeroArray(dates.length),
+		curveGross: zeroArray(dates.length),
+		curveNet: zeroArray(dates.length),
+		marketGross: zeroArray(dates.length),
+		marketNet: zeroArray(dates.length),
+		cashIn: zeroArray(dates.length),
+		cashOutGross: zeroArray(dates.length),
+		cashOutNet: zeroArray(dates.length),
 		hasMarketData: false,
 		isPortfolioEstimated: false
 	};
@@ -465,11 +465,4 @@ function downsamplePerformanceSeries(
  */
 function pickIndices<T>(items: readonly T[], indices: readonly number[]): T[] {
 	return indices.map((idx) => items[idx]);
-}
-
-/**
- * Allocate an array of `length` zeros.
- */
-function createZeroArray(length: number): Decimal[] {
-	return Array.from({ length }, () => ZERO);
 }

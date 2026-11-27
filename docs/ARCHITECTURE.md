@@ -21,7 +21,7 @@ Quick-reference map of every folder and file under `src/`. Consult this before c
 
 Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
-- `decimal.ts` — `decimal.js` wrapper (`d`, `dOrZero`, `sum`, `maxZero`, `roundMoney`, `toStorageString`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
+- `decimal.ts` — `decimal.js` wrapper (`d`, `dOrZero`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `toStorageString`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
 - `rates.ts` — Shared ANBIMA 252-day rate conversions (`ANBIMA_BUSINESS_DAYS_PER_YEAR`, `annualToDailyRate`, `annualToMonthlyRate`) and binary-search `RateSeries` class.
 - `returns.ts` — Amortization-safe gross/net total return identity (`computePositionReturns`).
 - `valuation.ts` — Market valuation snapshot types (`MarketValuationSnapshot`, `PriceSource`), `findLatestValuationOnOrBefore`, and `adjustQuoteForSubsequentSplits`.
