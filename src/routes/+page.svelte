@@ -483,34 +483,8 @@
 		margin-top: 0.35rem;
 	}
 
-	.kpi-toolbar {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
-		flex-wrap: wrap;
-		margin-bottom: 0.85rem;
-	}
-
-	.mode-note {
-		margin: 0;
-		font-size: 0.84rem;
-	}
-
 	.kpi-grid {
 		--kpi-min: 300px;
-	}
-
-	.kpi__value-row {
-		display: flex;
-		align-items: baseline;
-		gap: 0.4rem;
-		flex-wrap: wrap;
-	}
-
-	.kpi__value-pct {
-		font-size: 0.9rem;
-		font-weight: 600;
 	}
 
 	.alloc-grid {

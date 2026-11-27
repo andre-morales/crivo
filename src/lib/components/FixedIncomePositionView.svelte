@@ -17,6 +17,43 @@
 		indexer: Indexer;
 		asOfDate: string;
 	} = $props();
+
+	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
+
+	const activeValuation = $derived.by(() => {
+		if (valuationMode === 'CURVE') {
+			return {
+				grossValue: position.curve.totalCurveValue,
+				netValue: position.netCurveValue,
+				estimatedIr: position.estimatedIrCurve,
+				unitPrice: position.curveUnitPrice,
+				unitPriceDate: null as string | null,
+				unrealizedGain: position.unrealizedGainCurve,
+				totalReturnGross: position.totalReturnCurve,
+				totalReturnPercentGross: position.totalReturnPercentCurve,
+				totalReturnNet: position.netTotalReturnCurve,
+				totalReturnPercentNet: position.netTotalReturnPercentCurve,
+				xirrGross: position.xirrCurveGross,
+				xirrNet: position.xirrCurveNet
+			};
+		}
+
+		if (!position.market) return null;
+		return {
+			grossValue: position.market.totalValue,
+			netValue: position.market.netValue,
+			estimatedIr: position.market.estimatedIr,
+			unitPrice: position.market.unitPrice,
+			unitPriceDate: position.market.date,
+			unrealizedGain: position.market.unrealizedGain,
+			totalReturnGross: position.market.totalReturn,
+			totalReturnPercentGross: position.market.totalReturnPercent,
+			totalReturnNet: position.market.netTotalReturn,
+			totalReturnPercentNet: position.market.netTotalReturnPercent,
+			xirrGross: position.market.xirrGross,
+			xirrNet: position.market.xirrNet
+		};
+	});
 </script>
 
 {#if position.curve.isEstimated}
@@ -31,8 +68,145 @@
 	</p>
 {/if}
 
-<!-- KPI Grid: Curva vs Mercado & Amortization-safe Returns -->
+<!-- Valuation Mode Toolbar & 6-card 3x2 KPI Grid -->
+<div class="kpi-toolbar">
+	<div class="segmented" role="group" aria-label="Base de avaliação dos indicadores">
+		<button
+			type="button"
+			class="segmented__btn"
+			class:segmented__btn--active={valuationMode === 'CURVE'}
+			aria-pressed={valuationMode === 'CURVE'}
+			onclick={() => (valuationMode = 'CURVE')}
+		>
+			Na Curva
+		</button>
+		<button
+			type="button"
+			class="segmented__btn"
+			class:segmented__btn--active={valuationMode === 'MARKET'}
+			aria-pressed={valuationMode === 'MARKET'}
+			onclick={() => (valuationMode = 'MARKET')}
+		>
+			A Mercado
+		</button>
+	</div>
+
+	<p class="mode-note muted">
+		{#if valuationMode === 'CURVE'}
+			Indicadores evoluídos pela curva ANBIMA (252 d.u./ano).
+		{:else if position.market}
+			Marcação a mercado com PU de {isoToBrDate(position.market.date)}.
+		{:else}
+			Nenhuma marcação a mercado registrada até {isoToBrDate(asOfDate)}.
+		{/if}
+	</p>
+</div>
+
 <section class="kpi-grid">
+	<!-- Row 1: Performance (mode-reactive) -->
+	<article class="card kpi">
+		<span class="kpi__label">
+			Valor Atual (Bruto)
+			<HelpTooltip
+				label={valuationMode === 'CURVE'
+					? 'Como é calculada a Marcação na Curva'
+					: 'Como funciona a Marcação a Mercado'}
+			>
+				{#if valuationMode === 'CURVE'}
+					Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o valor
+					integral de cupons e amortizações na data do pagamento (método TIR/fluxo descontado).
+					<br /><br />
+					Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem o
+					saldo proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
+				{:else}
+					Multiplica a quantidade em aberto pelo último PU de mercado registrado até a data-base,
+					deduzindo o IR regressivo estimado por lote.
+				{/if}
+			</HelpTooltip>
+			{#if valuationMode === 'CURVE' && position.curve.isEstimated}
+				<span class="badge badge--warning">Estimado</span>
+			{/if}
+		</span>
+		{#if activeValuation}
+			<strong class="kpi__value"><Money value={activeValuation.grossValue} /></strong>
+			<span class="kpi__sub">
+				<span class="muted">Líquido:</span>
+				<strong><Money value={activeValuation.netValue} /></strong>
+				<span class="muted">· IR est.:</span>
+				<Money value={activeValuation.estimatedIr} />
+			</span>
+			{#if activeValuation.unitPrice}
+				<span class="kpi__sub">
+					<span class="muted">
+						{activeValuation.unitPriceDate
+							? `PU (${isoToBrDate(activeValuation.unitPriceDate)}):`
+							: 'PU:'}
+					</span>
+					<span class="num">{formatPU(activeValuation.unitPrice)}</span>
+				</span>
+			{/if}
+		{:else}
+			<strong class="kpi__value muted">—</strong>
+			<span class="kpi__sub muted">
+				Nenhuma marcação registrada até {isoToBrDate(asOfDate)}.
+			</span>
+		{/if}
+	</article>
+
+	<article class="card kpi">
+		<span class="kpi__label">Lucro Total (Bruto)</span>
+		{#if activeValuation}
+			<div class="kpi__value-row">
+				<strong class="kpi__value">
+					<Money value={activeValuation.totalReturnGross} signed />
+				</strong>
+				{#if activeValuation.totalReturnPercentGross}
+					<span class="kpi__value-pct">
+						(<Percent value={activeValuation.totalReturnPercentGross} signed />)
+					</span>
+				{/if}
+			</div>
+			<span class="kpi__sub">
+				<span class="muted">Líquido:</span>
+				<strong><Money value={activeValuation.totalReturnNet} signed /></strong>
+				{#if activeValuation.totalReturnPercentNet}
+					(<Percent value={activeValuation.totalReturnPercentNet} signed />)
+				{/if}
+			</span>
+		{:else}
+			<strong class="kpi__value muted">—</strong>
+			<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
+		{/if}
+	</article>
+
+	<article class="card kpi">
+		<span class="kpi__label">
+			TIR (XIRR) (Bruto)
+			<HelpTooltip label="O que é a TIR (XIRR)">
+				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
+				exatos de cada compra, cupom, amortização, venda e saldo atual.
+			</HelpTooltip>
+		</span>
+		{#if activeValuation?.xirrGross}
+			<strong class="kpi__value">
+				<Percent value={activeValuation.xirrGross} signed suffix=" a.a." />
+			</strong>
+			<span class="kpi__sub">
+				<span class="muted">Líquido:</span>
+				<strong><Percent value={activeValuation.xirrNet} signed suffix=" a.a." /></strong>
+			</span>
+		{:else if !activeValuation}
+			<strong class="kpi__value muted">—</strong>
+			<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
+		{:else}
+			<strong class="kpi__value muted">—</strong>
+			<span class="kpi__sub muted">
+				Necessário ao menos 1 dia corrido entre os fluxos de caixa.
+			</span>
+		{/if}
+	</article>
+
+	<!-- Row 2: Position & conceptual -->
 	<article class="card kpi">
 		<span class="kpi__label">Principal Restante</span>
 		<strong class="kpi__value">
@@ -42,66 +216,6 @@
 			Investido: <Money value={position.ledger.totalInvested} /> · Qtd:
 			<span class="num">{formatQuantity(position.ledger.openQuantity)}</span>
 		</span>
-	</article>
-
-	<article class="card kpi">
-		<span class="kpi__label">
-			Marcação na Curva (Bruto)
-			<HelpTooltip label="Como é calculada a Marcação na Curva">
-				Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o valor
-				integral de cupons e amortizações na data do pagamento (método TIR/fluxo descontado).
-				<br /><br />
-				Em títulos com amortização, e que foram comprados no secundário, algumas corretoras abatem o saldo
-				proporcionalmente ou pelo % do PU Par, gerando pequenas diferenças no cálculo.
-			</HelpTooltip>
-			{#if position.curve.isEstimated}
-				<span class="badge badge--warning">Estimado</span>
-			{/if}
-		</span>
-		<strong class="kpi__value"><Money value={position.curve.totalCurveValue} /></strong>
-		<span class="kpi__sub">
-			<span class="muted">Líquido:</span>
-			<strong><Money value={position.netCurveValue} /></strong>
-			<span class="muted">· IR est.:</span>
-			<Money value={position.estimatedIrCurve} />
-		</span>
-		<span class="kpi__sub">
-			{#if position.curveUnitPrice}
-				<span class="muted">PU:</span>
-				<span class="num">{formatPU(position.curveUnitPrice)}</span> ·
-			{/if}
-			<span class="muted">Em aberto:</span>
-			<Money value={position.unrealizedGainCurve} signed />
-		</span>
-	</article>
-
-	<article class="card kpi">
-		<span class="kpi__label">Marcação a Mercado (Bruto)</span>
-		{#if position.market}
-			<strong class="kpi__value"><Money value={position.market.totalValue} /></strong>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<strong><Money value={position.market.netValue} /></strong>
-				<span class="muted">· IR est.:</span>
-				<Money value={position.market.estimatedIr} />
-			</span>
-			<span class="kpi__sub">
-				<span class="muted">PU ({isoToBrDate(position.market.date)}):</span>
-				<span class="num">{formatPU(position.market.unitPrice)}</span>
-			</span>
-			<span class="kpi__sub">
-				<span class="muted">vs. Curva:</span>
-				<Money value={position.market.deltaVsCurve} signed />
-				{#if position.market.deltaPercentVsCurve}
-					(<Percent value={position.market.deltaPercentVsCurve} signed />)
-				{/if}
-			</span>
-		{:else}
-			<strong class="kpi__value muted">—</strong>
-			<span class="kpi__sub muted">
-				Nenhuma marcação registrada até {isoToBrDate(asOfDate)}.
-			</span>
-		{/if}
 	</article>
 
 	<article class="card kpi">
@@ -116,61 +230,25 @@
 	</article>
 
 	<article class="card kpi">
-		<span class="kpi__label">Lucro Total (Curva)</span>
-		<strong class="kpi__value">
-			<Money value={position.totalReturnCurve} signed />
-		</strong>
-		<span class="kpi__sub">
-			{#if position.totalReturnPercentCurve}
-				<Percent value={position.totalReturnPercentCurve} signed />
-				<span class="muted">bruto · Líq.:</span>
-			{:else}
-				<span class="muted">Líquido:</span>
-			{/if}
-			<Money value={position.netTotalReturnCurve} signed />
-			{#if position.netTotalReturnPercentCurve}
-				(<Percent value={position.netTotalReturnPercentCurve} signed />)
-			{/if}
-		</span>
-		{#if position.market}
-			<span class="kpi__sub">
-				<span class="muted">A Mercado:</span>
-				<Money value={position.market.totalReturn} signed />
-				<span class="muted">· Líq.:</span>
-				<Money value={position.market.netTotalReturn} signed />
-			</span>
-		{/if}
-	</article>
-
-	<article class="card kpi">
-		<span class="kpi__label">
-			TIR (XIRR) — Curva
-			<HelpTooltip label="O que é a TIR (XIRR)">
-				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
-				exatos de cada compra, cupom, amortização, venda e saldo atual.
-			</HelpTooltip>
-		</span>
-		{#if position.xirrCurveGross}
+		<span class="kpi__label">Lucro em Aberto</span>
+		{#if activeValuation}
 			<strong class="kpi__value">
-				<Percent value={position.xirrCurveGross} signed suffix=" a.a." />
+				<Money value={activeValuation.unrealizedGain} signed />
 			</strong>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<Percent value={position.xirrCurveNet} signed suffix=" a.a." />
-			</span>
-			{#if position.market?.xirrGross}
+			{#if position.market}
 				<span class="kpi__sub">
-					<span class="muted">A Mercado:</span>
-					<Percent value={position.market.xirrGross} signed />
-					<span class="muted">· Líq.:</span>
-					<Percent value={position.market.xirrNet} signed />
+					<span class="muted">Mercado vs. Curva:</span>
+					<Money value={position.market.deltaVsCurve} signed />
+					{#if position.market.deltaPercentVsCurve}
+						(<Percent value={position.market.deltaPercentVsCurve} signed />)
+					{/if}
 				</span>
+			{:else}
+				<span class="kpi__sub muted">Sem marcação a mercado registrada.</span>
 			{/if}
 		{:else}
 			<strong class="kpi__value muted">—</strong>
-			<span class="kpi__sub muted">
-				Necessário ao menos 1 dia corrido entre os fluxos de caixa.
-			</span>
+			<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
 		{/if}
 	</article>
 </section>
@@ -236,6 +314,10 @@
 	.inline-link {
 		color: inherit;
 		margin-left: 0.35rem;
+	}
+
+	.kpi-grid {
+		--kpi-min: 300px;
 	}
 
 	.lots-card {

@@ -20,20 +20,7 @@
 </script>
 
 <section class="kpi-grid">
-	<article class="card kpi">
-		<span class="kpi__label">
-			{kind === 'FUNDO' ? 'Custo Restante (FIFO)' : 'Custo Restante (Preço Médio)'}
-		</span>
-		<strong class="kpi__value"><Money value={position.ledger.remainingCostBasis} /></strong>
-		<span class="kpi__sub muted">
-			PM: <span class="num">{formatPU(position.averageCost, 4)}</span> · Qtd:
-			<span class="num">{formatQuantity(position.ledger.openQuantity)}</span>
-		</span>
-		<span class="kpi__sub muted">
-			Investido: <Money value={position.ledger.totalInvested} />
-		</span>
-	</article>
-
+	<!-- Row 1: Performance -->
 	<article class="card kpi">
 		<span class="kpi__label">
 			Valor Atual (Bruto)
@@ -61,6 +48,89 @@
 	</article>
 
 	<article class="card kpi">
+		<span class="kpi__label">
+			Lucro Total (Bruto)
+			<HelpTooltip label="Como é calculado o Lucro Total">
+				Soma valor atual, proventos, amortizações e vendas líquidas menos o total investido
+				(incluindo taxas de corretagem).
+			</HelpTooltip>
+		</span>
+		<div class="kpi__value-row">
+			<strong class="kpi__value">
+				<Money value={position.totalReturnGross} signed />
+			</strong>
+			{#if position.totalReturnPercentGross}
+				<span class="kpi__value-pct">
+					(<Percent value={position.totalReturnPercentGross} signed />)
+				</span>
+			{/if}
+		</div>
+		<span class="kpi__sub">
+			<span class="muted">Líquido:</span>
+			<strong><Money value={position.totalReturnNet} signed /></strong>
+			{#if position.totalReturnPercentNet}
+				(<Percent value={position.totalReturnPercentNet} signed />)
+			{/if}
+		</span>
+	</article>
+
+	<article class="card kpi">
+		<span class="kpi__label">
+			TIR (XIRR) (Bruto)
+			<HelpTooltip label="O que é a TIR (XIRR)">
+				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
+				exatos de cada aplicação, provento, amortização, venda e saldo atual.
+			</HelpTooltip>
+		</span>
+		{#if position.xirrGross}
+			<strong class="kpi__value">
+				<Percent value={position.xirrGross} signed suffix=" a.a." />
+			</strong>
+			<span class="kpi__sub">
+				<span class="muted">Líquido:</span>
+				<strong><Percent value={position.xirrNet} signed suffix=" a.a." /></strong>
+			</span>
+		{:else}
+			<strong class="kpi__value muted">—</strong>
+			<span class="kpi__sub muted">
+				Necessário ao menos 1 dia corrido entre os fluxos de caixa.
+			</span>
+		{/if}
+	</article>
+
+	<!-- Row 2: Position & conceptual -->
+	<article class="card kpi">
+		<span class="kpi__label">
+			{kind === 'FUNDO' ? 'Custo Restante (FIFO)' : 'Custo Restante (Preço Médio)'}
+		</span>
+		<strong class="kpi__value"><Money value={position.ledger.remainingCostBasis} /></strong>
+		<span class="kpi__sub muted">
+			PM: <span class="num">{formatPU(position.averageCost, 4)}</span> · Qtd:
+			<span class="num">{formatQuantity(position.ledger.openQuantity)}</span>
+		</span>
+		<span class="kpi__sub muted">
+			Investido: <Money value={position.ledger.totalInvested} />
+		</span>
+	</article>
+
+	<article class="card kpi">
+		<span class="kpi__label">Caixa Recebido (Líquido)</span>
+		<strong class="kpi__value"><Money value={position.ledger.totalCashReceivedNet} /></strong>
+		<span class="kpi__sub muted">
+			Proventos: <Money value={position.ledger.totalDividendsNet} />
+			{#if position.ledger.totalJcpNet.gt(ZERO)}
+				· JCP: <Money value={position.ledger.totalJcpNet} />
+			{/if}
+		</span>
+		<span class="kpi__sub muted">
+			Amortiz.: <Money value={position.ledger.totalAmortizationsNet} />
+			{#if position.ledger.totalSalesNet.gt(ZERO)}
+				· Vendas: <Money value={position.ledger.totalSalesNet} />
+			{/if}
+		</span>
+	</article>
+
+	<article class="card kpi">
 		<span class="kpi__label">Lucro em Aberto</span>
 		<strong class="kpi__value">
 			<Money value={position.unrealizedGain} signed />
@@ -82,53 +152,6 @@
 		{#if fundPos}
 			<span class="kpi__sub muted">
 				Come-cotas pago: <Money value={fundPos.totalTaxAlreadyPaid} />
-			</span>
-		{/if}
-	</article>
-
-	<article class="card kpi">
-		<span class="kpi__label">Caixa Recebido (Líquido)</span>
-		<strong class="kpi__value"><Money value={position.ledger.totalCashReceivedNet} /></strong>
-		<span class="kpi__sub muted">
-			Proventos: <Money value={position.ledger.totalDividendsNet} />
-			{#if position.ledger.totalJcpNet.gt(ZERO)}
-				· JCP: <Money value={position.ledger.totalJcpNet} />
-			{/if}
-		</span>
-		<span class="kpi__sub muted">
-			Amortiz.: <Money value={position.ledger.totalAmortizationsNet} />
-			{#if position.ledger.totalSalesNet.gt(ZERO)}
-				· Vendas: <Money value={position.ledger.totalSalesNet} />
-			{/if}
-		</span>
-	</article>
-
-	<article class="card kpi">
-		<span class="kpi__label">
-			Lucro Total & TIR
-			<HelpTooltip label="Como é calculado o Lucro Total e TIR">
-				Soma valor atual, proventos, amortizações e vendas líquidas menos o total investido
-				(incluindo taxas de corretagem). A TIR (XIRR) anualiza os fluxos em base 365 dias corridos.
-			</HelpTooltip>
-		</span>
-		<strong class="kpi__value">
-			<Money value={position.totalReturnGross} signed />
-		</strong>
-		<span class="kpi__sub">
-			{#if position.totalReturnPercentGross}
-				<Percent value={position.totalReturnPercentGross} signed />
-				<span class="muted">bruto · Líq.:</span>
-			{:else}
-				<span class="muted">Líquido:</span>
-			{/if}
-			<Money value={position.totalReturnNet} signed />
-		</span>
-		{#if position.xirrGross}
-			<span class="kpi__sub">
-				<span class="muted">TIR:</span>
-				<Percent value={position.xirrGross} signed suffix=" a.a." />
-				<span class="muted">· Líq.:</span>
-				<Percent value={position.xirrNet} signed />
 			</span>
 		{/if}
 	</article>
@@ -180,7 +203,7 @@
 
 <style>
 	.kpi-grid {
-		--kpi-min: 220px;
+		--kpi-min: 300px;
 	}
 
 	.lots-card {
