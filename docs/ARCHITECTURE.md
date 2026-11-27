@@ -27,7 +27,9 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `valuation.ts` — Market valuation snapshot types (`MarketValuationSnapshot`, `PriceSource`), `findLatestValuationOnOrBefore`, and `adjustQuoteForSubsequentSplits`.
 - `tax.ts` — Regressive Brazilian IR & come-cotas credit estimator (`estimatePositionTax`, `resolveRegressiveIrRate`, `PositionTaxSummary`).
 - `xirr.ts` — 365-day calendar XIRR solver (`calculateXirr`, `buildLedgerCashFlows`, `calculateGrossAndNetXirr`).
-- `ledger.ts` — `LOT_FIFO` and `WEIGHTED_AVG` accounting engines (`replayLotFifoLedger`, `replayWeightedAverageLedger`), single-pass daily samplers (`sampleLotFifoOpenLots`, `sampleWeightedAverageStates`), and disposal/sorting helpers.
+- `ledger/core.ts` — Shared ledger transaction types, chronological sorting, disposal quantity resolution, and `sampleAccountSnapshots`.
+- `ledger/lot-fifo.ts` — `LotFifoAccount` engine (`replayLotFifoLedger`, `sampleLotFifoOpenLots`) with FIFO lot consumption, amortizations, and come-cotas.
+- `ledger/weighted-average.ts` — `WeightedAverageAccount` engine (`replayWeightedAverageLedger`, `sampleWeightedAverageStates`) for Preço Médio Ponderado and splits.
 - `benchmarks.ts` — `BENCHMARK_REGISTRY` and cumulative wealth-index builder (`computeBenchmarkSeries`) for `CDI`, `SELIC`, `IPCA`, `IBOV`, `IFIX`, and `IVVB11`.
 - `performance.ts` — Portfolio-wide daily Total Return TWR (`calculatePortfolioPerformance`) across all asset classes and benchmarks, with timeline downsampling.
 - `portfolio.ts` — Cross-asset portfolio aggregator (`aggregatePortfolio`), consolidated Curva/Mercado KPIs, XIRR, allocation slices, maturity buckets, and safety summary.

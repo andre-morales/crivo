@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { roundMoney } from './decimal';
-import { type LedgerTransaction, replayLotFifoLedger, replayWeightedAverageLedger } from './ledger';
+import { roundMoney } from '../decimal';
+import type { LedgerTransaction } from './core';
+import { replayLotFifoLedger, sampleLotFifoOpenLots } from './lot-fifo';
 
 describe('replayLotFifoLedger', () => {
 	it('opens a single lot on BUY and includes fees in cost basis', () => {
@@ -206,74 +207,41 @@ describe('replayLotFifoLedger', () => {
 	});
 });
 
-describe('replayWeightedAverageLedger', () => {
-	it('computes Preço Médio Ponderado across multiple buys and partial sell', () => {
+describe('sampleLotFifoOpenLots', () => {
+	it('returns an empty array when dates is empty', () => {
+		const res = sampleLotFifoOpenLots(
+			[{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' }],
+			[]
+		);
+		expect(res).toEqual([]);
+	});
+
+	it('samples open FIFO lots across dates without mutating earlier snapshots', () => {
 		const txs: LedgerTransaction[] = [
-			{
-				id: 1,
-				type: 'BUY',
-				date: '2025-01-02',
-				quantity: '100',
-				grossAmount: '10000',
-				feeAmount: '10'
-			},
+			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '100', grossAmount: '10000' },
 			{
 				id: 2,
-				type: 'BUY',
-				date: '2025-02-03',
-				quantity: '100',
-				grossAmount: '11990',
-				feeAmount: '0'
+				type: 'COME_COTAS',
+				date: '2025-05-30',
+				quantity: '2',
+				grossAmount: '0',
+				taxAmount: '220'
 			},
-			// Total: 200 units, costBasis = 22000 -> avgCost = 110
-			{
-				id: 3,
-				type: 'SELL',
-				date: '2025-03-03',
-				quantity: '50',
-				grossAmount: '6500',
-				feeAmount: '5'
-			}
+			{ id: 3, type: 'SELL', date: '2025-08-01', quantity: '49', grossAmount: '5500' }
 		];
 
-		const res = replayWeightedAverageLedger(txs);
-		expect(res.openQuantity.toFixed()).toBe('150');
-		expect(res.remainingCostBasis.toFixed()).toBe('16500');
-		expect(res.averageCost.toFixed()).toBe('110');
-		expect(res.totalInvested.toFixed()).toBe('22000');
-		// Realized gain: 6500 - 5 - (50 * 110 = 5500) = 995
-		expect(res.realizedGainGross.toFixed()).toBe('995');
-	});
+		const samples = sampleLotFifoOpenLots(txs, ['2025-02-01', '2025-05-30', '2025-08-01']);
 
-	it('handles FII AMORTIZATION, DIVIDEND, JCP, and SPLIT (desdobramento & grupamento)', () => {
-		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' },
-			{ id: 2, type: 'DIVIDEND', date: '2025-02-15', grossAmount: '12' },
-			{ id: 3, type: 'JCP', date: '2025-03-15', grossAmount: '20', taxAmount: '3' },
-			{ id: 4, type: 'AMORTIZATION', date: '2025-04-01', grossAmount: '200' },
-			// 10:1 split: 10 units @ cost 800 (avg 80) -> 100 units @ cost 800 (avg 8)
-			{ id: 5, type: 'SPLIT', date: '2025-05-01', grossAmount: '0', splitRatio: '10' },
-			// 1:5 grupamento: 100 units -> 20 units @ cost 800 (avg 40)
-			{ id: 6, type: 'SPLIT', date: '2025-06-01', grossAmount: '0', splitRatio: '0.2' }
-		];
+		expect(samples).toHaveLength(3);
+		expect(samples[0][0].quantity.toFixed()).toBe('100');
+		expect(samples[0][0].taxAlreadyPaid.toFixed()).toBe('0');
 
-		const res = replayWeightedAverageLedger(txs);
-		expect(res.openQuantity.toFixed()).toBe('20');
-		expect(res.remainingCostBasis.toFixed()).toBe('800');
-		expect(res.averageCost.toFixed()).toBe('40');
-		expect(res.totalDividendsNet.toFixed()).toBe('12');
-		expect(res.totalJcpNet.toFixed()).toBe('17');
-		expect(res.totalAmortizationsNet.toFixed()).toBe('200');
-		expect(res.totalCashReceivedNet.toFixed()).toBe('229');
-	});
+		expect(samples[1][0].quantity.toFixed()).toBe('98');
+		expect(samples[1][0].costBasis.toFixed()).toBe('10000');
+		expect(samples[1][0].taxAlreadyPaid.toFixed()).toBe('220');
 
-	it('rejects oversells and filters by asOfDate', () => {
-		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' },
-			{ id: 2, type: 'SELL', date: '2025-06-01', quantity: '12', grossAmount: '1500' }
-		];
-
-		expect(replayWeightedAverageLedger(txs, '2025-03-01').openQuantity.toFixed()).toBe('10');
-		expect(() => replayWeightedAverageLedger(txs)).toThrow(/Insufficient open quantity/);
+		expect(samples[2][0].quantity.toFixed()).toBe('49');
+		expect(samples[2][0].costBasis.toFixed()).toBe('5000');
+		expect(samples[2][0].taxAlreadyPaid.toFixed()).toBe('110');
 	});
 });

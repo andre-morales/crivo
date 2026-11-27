@@ -8,7 +8,8 @@ import {
 	type ProjectionAssumptionsInput
 } from './curve';
 import { d, ZERO } from '../decimal';
-import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from '../ledger';
+import type { LedgerTransaction } from '../ledger/core';
+import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
 import { computePositionReturns } from '../returns';
 import { estimatePositionTax, type PositionTaxSummary } from '../tax';
 import { findLatestValuationOnOrBefore, type MarketValuationSnapshot } from '../valuation';

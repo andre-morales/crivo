@@ -8,7 +8,8 @@ import {
 	TAX_REGIMES_BY_ASSET_CLASS,
 	TRANSACTION_TYPES_BY_ASSET_CLASS
 } from '#lib/finance/labels';
-import { replayLotFifoLedger, replayWeightedAverageLedger } from '#lib/finance/ledger';
+import { replayLotFifoLedger } from '#lib/finance/ledger/lot-fifo';
+import { replayWeightedAverageLedger } from '#lib/finance/ledger/weighted-average';
 import type { CrivoDb } from '#lib/server/db';
 import {
 	ASSET_CLASSES,

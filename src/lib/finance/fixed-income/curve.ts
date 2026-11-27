@@ -7,7 +7,7 @@ import {
 	type LedgerTransaction,
 	resolveDisposalQuantity,
 	sortTransactionsChronologically
-} from '../ledger';
+} from '../ledger/core';
 import {
 	ANBIMA_BUSINESS_DAYS_PER_YEAR,
 	annualToDailyRate,

@@ -3,7 +3,7 @@
  */
 import type Decimal from 'decimal.js';
 import { d, type DecimalInput, ONE } from './decimal';
-import type { LedgerTransaction } from './ledger';
+import type { LedgerTransaction } from './ledger/core';
 
 export interface MarketValuationSnapshot {
 	date: string; // YYYY-MM-DD

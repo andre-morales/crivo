@@ -21,11 +21,9 @@ import {
 	type ProjectionAssumptionsInput,
 	sampleFixedIncomeCurve
 } from './fixed-income/curve';
-import {
-	type LedgerTransaction,
-	sampleLotFifoOpenLots,
-	sampleWeightedAverageStates
-} from './ledger';
+import type { LedgerTransaction } from './ledger/core';
+import { sampleLotFifoOpenLots } from './ledger/lot-fifo';
+import { sampleWeightedAverageStates } from './ledger/weighted-average';
 import { estimatePositionTax } from './tax';
 import { adjustQuoteForSubsequentSplits, type MarketValuationSnapshot } from './valuation';
 

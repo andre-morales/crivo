@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LedgerTransaction } from '../ledger';
+import type { LedgerTransaction } from '../ledger/core';
 import { evaluateVariableIncomePosition } from './position';
 
 describe('evaluateVariableIncomePosition', () => {

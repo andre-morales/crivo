@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { countBusinessDays, listBusinessDays } from './calendar';
 import { calculateFixedIncomeCurve, sampleFixedIncomeCurve } from './curve';
 import { d, roundMoney } from '../decimal';
-import type { LedgerTransaction } from '../ledger';
+import type { LedgerTransaction } from '../ledger/core';
 
 describe('calculateFixedIncomeCurve', () => {
 	it('accrues PRE exactly by (1 + rate)^(du / 252) and ignores brokerage fees in principal', () => {

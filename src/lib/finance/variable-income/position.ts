@@ -5,11 +5,11 @@
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
 import { ZERO } from '../decimal';
+import type { LedgerTransaction } from '../ledger/core';
 import {
-	type LedgerTransaction,
 	replayWeightedAverageLedger,
 	type WeightedAverageResult
-} from '../ledger';
+} from '../ledger/weighted-average';
 import { computePositionReturns } from '../returns';
 import { estimatePositionTax } from '../tax';
 import {

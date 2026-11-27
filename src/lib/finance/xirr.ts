@@ -8,7 +8,7 @@
 import Decimal from 'decimal.js';
 import { calendarDaysBetween } from '#lib/utils/date';
 import { d, type DecimalInput, dOrZero, ONE, ZERO } from './decimal';
-import type { LedgerTransaction } from './ledger';
+import type { LedgerTransaction } from './ledger/core';
 
 const DAYS_PER_YEAR = new Decimal(365);
 const MIN_RATE = new Decimal('-0.999999');

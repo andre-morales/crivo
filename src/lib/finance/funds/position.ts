@@ -5,7 +5,8 @@
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
 import { d, ZERO } from '../decimal';
-import { type LedgerTransaction, type LotFifoResult, replayLotFifoLedger } from '../ledger';
+import type { LedgerTransaction } from '../ledger/core';
+import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
 import { computePositionReturns } from '../returns';
 import { estimatePositionTax } from '../tax';
 import {

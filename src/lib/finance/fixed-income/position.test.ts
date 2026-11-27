@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { listBusinessDays } from './calendar';
 import { roundMoney } from '../decimal';
-import type { LedgerTransaction } from '../ledger';
+import type { LedgerTransaction } from '../ledger/core';
 import { evaluateFixedIncomePosition } from './position';
 
 describe('evaluateFixedIncomePosition', () => {

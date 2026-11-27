@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { d } from './decimal';
-import type { LedgerTransaction } from './ledger';
+import type { LedgerTransaction } from './ledger/core';
 import { buildLedgerCashFlows, calculateXirr } from './xirr';
 
 describe('calculateXirr', () => {

@@ -10,7 +10,7 @@ import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import { calendarDaysBetween } from '#lib/utils/date';
 import { sum, ZERO } from './decimal';
 import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from './labels';
-import type { LedgerTransaction } from './ledger';
+import type { LedgerTransaction } from './ledger/core';
 import { buildLedgerCashFlows, calculateXirr, type CashFlow } from './xirr';
 
 export interface PortfolioAssetSnapshot {
