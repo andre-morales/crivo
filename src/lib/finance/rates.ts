@@ -7,57 +7,64 @@ import { d, type DecimalInput, ONE } from './decimal';
 export const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 const MONTHS_PER_YEAR = new Decimal(12);
 
-export interface PreparedSeries {
-	rates: Map<string, Decimal>;
-	sortedDates: string[];
-	latestDate: string | null;
-}
-
 /**
- * Normalize an optional ReadonlyMap of raw rate strings/numbers into a Decimal map
- * paired with its ascending sorted date keys for fast fallback lookups.
+ * Immutable historical rate/price time-series backed by an exact-lookup map
+ * and ascending sorted date keys for binary-search fallback queries.
  */
-export function prepareSeries(raw?: ReadonlyMap<string, DecimalInput>): PreparedSeries {
-	const rates = new Map<string, Decimal>();
-	if (!raw) {
-		return { rates, sortedDates: [], latestDate: null };
-	}
+export class RateSeries {
+	public readonly earliestDate: string | null;
+	public readonly latestDate: string | null;
+	private readonly rates: Map<string, Decimal>;
+	private readonly sortedDates: string[];
 
-	for (const [date, value] of raw.entries()) {
-		rates.set(date, d(value));
-	}
-
-	const sortedDates = [...rates.keys()].sort();
-	const latestDate = sortedDates.length > 0 ? sortedDates[sortedDates.length - 1] : null;
-	return { rates, sortedDates, latestDate };
-}
-
-/**
- * Find the most recent rate on or before `targetDate` using binary search on `sortedDates`.
- * Returns `null` if no historical observation exists on or before `targetDate`.
- */
-export function findLatestRateOnOrBefore(
-	series: PreparedSeries,
-	targetDate: string
-): Decimal | null {
-	const { sortedDates, rates } = series;
-	if (sortedDates.length === 0) return null;
-
-	let low = 0;
-	let high = sortedDates.length - 1;
-	let bestIdx = -1;
-
-	while (low <= high) {
-		const mid = (low + high) >> 1;
-		if (sortedDates[mid] <= targetDate) {
-			bestIdx = mid;
-			low = mid + 1;
-		} else {
-			high = mid - 1;
+	/**
+	 * Normalize an optional ReadonlyMap of raw rate/price strings or numbers into
+	 * a sorted, binary-searchable Decimal series.
+	 */
+	public constructor(raw?: ReadonlyMap<string, DecimalInput>) {
+		this.rates = new Map<string, Decimal>();
+		if (raw) {
+			for (const [date, value] of raw.entries()) {
+				this.rates.set(date, d(value));
+			}
 		}
+
+		this.sortedDates = [...this.rates.keys()].sort();
+		this.earliestDate = this.sortedDates.length > 0 ? this.sortedDates[0] : null;
+		this.latestDate =
+			this.sortedDates.length > 0 ? this.sortedDates[this.sortedDates.length - 1] : null;
 	}
 
-	return bestIdx >= 0 ? (rates.get(sortedDates[bestIdx]) ?? null) : null;
+	/**
+	 * Return the exact observation for `date`, or `undefined` if not present.
+	 */
+	public get(date: string): Decimal | undefined {
+		return this.rates.get(date);
+	}
+
+	/**
+	 * Find the most recent observation on or before `targetDate` using binary search.
+	 * Returns `null` if no observation exists on or before `targetDate`.
+	 */
+	public latestOnOrBefore(targetDate: string): Decimal | null {
+		if (this.sortedDates.length === 0) return null;
+
+		let low = 0;
+		let high = this.sortedDates.length - 1;
+		let bestIdx = -1;
+
+		while (low <= high) {
+			const mid = (low + high) >> 1;
+			if (this.sortedDates[mid] <= targetDate) {
+				bestIdx = mid;
+				low = mid + 1;
+			} else {
+				high = mid - 1;
+			}
+		}
+
+		return bestIdx >= 0 ? (this.rates.get(this.sortedDates[bestIdx]) ?? null) : null;
+	}
 }
 
 /**

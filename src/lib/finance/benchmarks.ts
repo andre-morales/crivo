@@ -8,13 +8,7 @@ import { formatIsoDate, parseIsoDate } from '#lib/utils/date';
 import { d, type DecimalInput, ONE, ZERO } from './decimal';
 import { businessDaysInMonth, listBusinessDays } from './fixed-income/calendar';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from './fixed-income/curve';
-import {
-	annualToDailyRate,
-	annualToMonthlyRate,
-	findLatestRateOnOrBefore,
-	type PreparedSeries,
-	prepareSeries
-} from './rates';
+import { annualToDailyRate, annualToMonthlyRate, RateSeries } from './rates';
 
 export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | 'IBOV' | 'IFIX' | 'IVVB11';
 export type BenchmarkPriceLookup = Partial<
@@ -90,9 +84,9 @@ export function computeBenchmarkSeries(params: {
 	const { dates, indexRates, assumptions = {}, benchmarkPrices = {} } = params;
 	if (dates.length === 0) return [];
 
-	const cdiSeries = prepareSeries(indexRates?.dailyRates?.CDI);
-	const selicSeries = prepareSeries(indexRates?.dailyRates?.SELIC);
-	const ipcaSeries = prepareSeries(indexRates?.monthlyRates?.IPCA);
+	const cdiSeries = new RateSeries(indexRates?.dailyRates?.CDI);
+	const selicSeries = new RateSeries(indexRates?.dailyRates?.SELIC);
+	const ipcaSeries = new RateSeries(indexRates?.monthlyRates?.IPCA);
 	const monthDuCache = new Map<string, number>();
 
 	const results: BenchmarkSeriesResult[] = [];
@@ -104,7 +98,7 @@ export function computeBenchmarkSeries(params: {
 		} else if (def.id === 'IPCA') {
 			results.push(buildIpcaBenchmark(def, dates, ipcaSeries, assumptions.IPCA, monthDuCache));
 		} else {
-			const priceSeries = prepareSeries(benchmarkPrices[def.id]);
+			const priceSeries = new RateSeries(benchmarkPrices[def.id]);
 			results.push(buildPriceLevelBenchmark(def, dates, priceSeries));
 		}
 	}
@@ -119,7 +113,7 @@ export function computeBenchmarkSeries(params: {
 function buildDailyRateBenchmark(
 	def: BenchmarkDefinition,
 	dates: readonly string[],
-	series: PreparedSeries,
+	series: RateSeries,
 	assumptionAnnual?: DecimalInput
 ): BenchmarkSeriesResult {
 	const fallbackDaily =
@@ -131,10 +125,10 @@ function buildDailyRateBenchmark(
 	for (let i = 1; i < dates.length; i++) {
 		const businessDays = listBusinessDays(dates[i - 1], dates[i]);
 		for (const dayIso of businessDays) {
-			let dailyRate = series.rates.get(dayIso);
+			let dailyRate = series.get(dayIso);
 			if (dailyRate === undefined) {
 				isEstimated = true;
-				dailyRate = findLatestRateOnOrBefore(series, dayIso) ?? fallbackDaily;
+				dailyRate = series.latestOnOrBefore(dayIso) ?? fallbackDaily;
 			}
 			level = level.times(ONE.plus(dailyRate));
 		}
@@ -160,7 +154,7 @@ function buildDailyRateBenchmark(
 function buildIpcaBenchmark(
 	def: BenchmarkDefinition,
 	dates: readonly string[],
-	series: PreparedSeries,
+	series: RateSeries,
 	assumptionAnnual: DecimalInput | undefined,
 	monthDuCache: Map<string, number>
 ): BenchmarkSeriesResult {
@@ -177,10 +171,10 @@ function buildIpcaBenchmark(
 			const monthKey = formatIsoDate(year, month, 1);
 			const duInMonth = getCachedMonthBusinessDays(year, month, monthKey, monthDuCache);
 
-			let monthlyRate = series.rates.get(monthKey);
+			let monthlyRate = series.get(monthKey);
 			if (monthlyRate === undefined) {
 				isEstimated = true;
-				monthlyRate = assumptionMonthly ?? findLatestRateOnOrBefore(series, monthKey) ?? ZERO;
+				monthlyRate = assumptionMonthly ?? series.latestOnOrBefore(monthKey) ?? ZERO;
 			}
 
 			const dailyFactor = ONE.plus(monthlyRate).pow(ONE.div(duInMonth));
@@ -209,9 +203,9 @@ function buildIpcaBenchmark(
 function buildPriceLevelBenchmark(
 	def: BenchmarkDefinition,
 	dates: readonly string[],
-	series: PreparedSeries
+	series: RateSeries
 ): BenchmarkSeriesResult {
-	if (series.sortedDates.length === 0) {
+	if (series.earliestDate === null) {
 		return {
 			id: def.id,
 			label: def.label,
@@ -223,9 +217,8 @@ function buildPriceLevelBenchmark(
 		};
 	}
 
-	const firstAvailableDate = series.sortedDates[0];
-	const basePrice =
-		findLatestRateOnOrBefore(series, dates[0]) ?? series.rates.get(firstAvailableDate)!;
+	const firstAvailableDate = series.earliestDate;
+	const basePrice = series.latestOnOrBefore(dates[0]) ?? series.get(firstAvailableDate)!;
 	if (basePrice.lte(ZERO)) {
 		return {
 			id: def.id,
@@ -242,7 +235,7 @@ function buildPriceLevelBenchmark(
 	const levels: Decimal[] = [];
 
 	for (const dateIso of dates) {
-		const price = findLatestRateOnOrBefore(series, dateIso);
+		const price = series.latestOnOrBefore(dateIso);
 		if (!price) {
 			isEstimated = true;
 			levels.push(ONE);

@@ -12,9 +12,7 @@ import {
 	ANBIMA_BUSINESS_DAYS_PER_YEAR,
 	annualToDailyRate,
 	annualToMonthlyRate,
-	findLatestRateOnOrBefore,
-	type PreparedSeries,
-	prepareSeries
+	RateSeries
 } from '../rates';
 
 export interface FixedIncomeTermsInput {
@@ -116,9 +114,9 @@ class CurveCursor {
 	private readonly indexLagMonths: number;
 	private readonly anniversaryDay: number | null;
 	private readonly useLotDateAnniversary: boolean;
-	private readonly cdiSeries: PreparedSeries;
-	private readonly selicSeries: PreparedSeries;
-	private readonly ipcaSeries: PreparedSeries;
+	private readonly cdiSeries: RateSeries;
+	private readonly selicSeries: RateSeries;
+	private readonly ipcaSeries: RateSeries;
 	private readonly assumptions: ProjectionAssumptionsInput;
 	private readonly periodBusinessDaysCache = new Map<string, number>();
 	private readonly eventsByDate: Map<string, LedgerTransaction[]>;
@@ -144,9 +142,9 @@ class CurveCursor {
 		this.indexLagMonths = terms.indexLagMonths ?? 0;
 		this.anniversaryDay = terms.anniversaryDay ?? null;
 		this.useLotDateAnniversary = terms.useLotDateAnniversary ?? false;
-		this.cdiSeries = prepareSeries(indexRates?.dailyRates?.CDI);
-		this.selicSeries = prepareSeries(indexRates?.dailyRates?.SELIC);
-		this.ipcaSeries = prepareSeries(indexRates?.monthlyRates?.IPCA);
+		this.cdiSeries = new RateSeries(indexRates?.dailyRates?.CDI);
+		this.selicSeries = new RateSeries(indexRates?.dailyRates?.SELIC);
+		this.ipcaSeries = new RateSeries(indexRates?.monthlyRates?.IPCA);
 		this.assumptions = assumptions;
 
 		const sorted = sortTransactionsChronologically(transactions, maxDate);
@@ -248,10 +246,10 @@ class CurveCursor {
 			this.assumptions.CDI !== undefined ? annualToDailyRate(d(this.assumptions.CDI)) : ZERO;
 
 		for (const dayIso of businessDays) {
-			let dailyCdi = this.cdiSeries.rates.get(dayIso);
+			let dailyCdi = this.cdiSeries.get(dayIso);
 			if (dailyCdi === undefined) {
 				usedFallback = true;
-				dailyCdi = findLatestRateOnOrBefore(this.cdiSeries, dayIso) ?? fallbackDaily;
+				dailyCdi = this.cdiSeries.latestOnOrBefore(dayIso) ?? fallbackDaily;
 			}
 
 			for (const lot of this.openLots) {
@@ -287,10 +285,10 @@ class CurveCursor {
 					lotAnniversaryDays[i]
 				);
 
-				let monthlyIpca = this.ipcaSeries.rates.get(refMonthKey);
+				let monthlyIpca = this.ipcaSeries.get(refMonthKey);
 				if (monthlyIpca === undefined) {
 					usedFallback = true;
-					monthlyIpca = findLatestRateOnOrBefore(this.ipcaSeries, refMonthKey) ?? fallbackMonthly;
+					monthlyIpca = this.ipcaSeries.latestOnOrBefore(refMonthKey) ?? fallbackMonthly;
 				}
 
 				const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInPeriod));
@@ -461,7 +459,7 @@ function accruePre(openLots: CurveLotValuation[], businessDayCount: number): boo
 function accrueIndexPlusSpread(
 	openLots: CurveLotValuation[],
 	businessDays: readonly string[],
-	series: PreparedSeries,
+	series: RateSeries,
 	assumptionAnnual?: DecimalInput
 ): boolean {
 	let usedFallback = false;
@@ -471,10 +469,10 @@ function accrueIndexPlusSpread(
 	const lotDailySpreadFactors = openLots.map((lot) => ONE.plus(lot.rate).pow(dailySpreadExponent));
 
 	for (const dayIso of businessDays) {
-		let dailyIndex = series.rates.get(dayIso);
+		let dailyIndex = series.get(dayIso);
 		if (dailyIndex === undefined) {
 			usedFallback = true;
-			dailyIndex = findLatestRateOnOrBefore(series, dayIso) ?? fallbackDaily;
+			dailyIndex = series.latestOnOrBefore(dayIso) ?? fallbackDaily;
 		}
 
 		const indexFactor = ONE.plus(dailyIndex);

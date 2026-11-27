@@ -204,17 +204,17 @@ function accumulateAssetDailyValues(
 	indexRates?: IndexRateLookup,
 	assumptions?: ProjectionAssumptionsInput
 ): void {
-	const sortedVals = [...asset.marketValuations].sort((a, b) => a.date.localeCompare(b.date));
+	const valuations = new ValuationCursor(asset.marketValuations);
 
 	if (asset.assetClass === 'RENDA_FIXA' && asset.terms) {
-		accumulateRfDailyValues(asset, sortedVals, dates, totals, indexRates, assumptions);
+		accumulateRfDailyValues(asset, valuations, dates, totals, indexRates, assumptions);
 		return;
 	}
 	if (asset.assetClass === 'FUNDO') {
-		accumulateFundDailyValues(asset, sortedVals, dates, totals);
+		accumulateFundDailyValues(asset, valuations, dates, totals);
 		return;
 	}
-	accumulateVariableDailyValues(asset, sortedVals, dates, totals);
+	accumulateVariableDailyValues(asset, valuations, dates, totals);
 }
 
 /**
@@ -222,7 +222,7 @@ function accumulateAssetDailyValues(
  */
 function accumulateRfDailyValues(
 	asset: PerformanceAssetInput,
-	sortedVals: readonly MarketValuationSnapshot[],
+	valuations: ValuationCursor,
 	dates: readonly string[],
 	totals: DailyPortfolioTotals,
 	indexRates?: IndexRateLookup,
@@ -237,12 +237,8 @@ function accumulateRfDailyValues(
 	});
 	const lotSamples = sampleLotFifoOpenLots(asset.transactions, dates);
 
-	let valIdx = -1;
 	for (let i = 0; i < dates.length; i++) {
-		while (valIdx + 1 < sortedVals.length && sortedVals[valIdx + 1].date <= dates[i]) {
-			valIdx += 1;
-		}
-
+		const latestVal = valuations.latestOnOrBefore(dates[i]);
 		const curveSample = curveSamples[i];
 		const openLots = lotSamples[i];
 		if (curveSample.isEstimated) totals.isPortfolioEstimated = true;
@@ -266,9 +262,9 @@ function accumulateRfDailyValues(
 		totals.curveGross[i] = totals.curveGross[i].plus(curveGross);
 		totals.curveNet[i] = totals.curveNet[i].plus(curveNet);
 
-		if (valIdx >= 0 && openLots.length > 0) {
+		if (latestVal && openLots.length > 0) {
 			totals.hasMarketData = true;
-			const unitPrice = d(sortedVals[valIdx].unitPrice);
+			const unitPrice = d(latestVal.unitPrice);
 			const marketTax = estimatePositionTax(
 				openLots.map((lot) => ({
 					txId: lot.txId,
@@ -297,21 +293,18 @@ function accumulateRfDailyValues(
  */
 function accumulateFundDailyValues(
 	asset: PerformanceAssetInput,
-	sortedVals: readonly MarketValuationSnapshot[],
+	valuations: ValuationCursor,
 	dates: readonly string[],
 	totals: DailyPortfolioTotals
 ): void {
 	const lotSamples = sampleLotFifoOpenLots(asset.transactions, dates);
-	let valIdx = -1;
 
 	for (let i = 0; i < dates.length; i++) {
-		while (valIdx + 1 < sortedVals.length && sortedVals[valIdx + 1].date <= dates[i]) {
-			valIdx += 1;
-		}
+		const latestVal = valuations.latestOnOrBefore(dates[i]);
 		const openLots = lotSamples[i];
 		if (openLots.length === 0) continue;
 
-		const unitPrice = valIdx >= 0 ? d(sortedVals[valIdx].unitPrice) : null;
+		const unitPrice = latestVal ? d(latestVal.unitPrice) : null;
 		if (unitPrice !== null) totals.hasMarketData = true;
 
 		let gross = ZERO;
@@ -340,7 +333,7 @@ function accumulateFundDailyValues(
  */
 function accumulateVariableDailyValues(
 	asset: PerformanceAssetInput,
-	sortedVals: readonly MarketValuationSnapshot[],
+	valuations: ValuationCursor,
 	dates: readonly string[],
 	totals: DailyPortfolioTotals
 ): void {
@@ -349,22 +342,15 @@ function accumulateVariableDailyValues(
 		.filter((tx) => tx.type === 'SPLIT' && tx.splitRatio)
 		.sort((a, b) => a.date.localeCompare(b.date));
 
-	let valIdx = -1;
 	for (let i = 0; i < dates.length; i++) {
-		while (valIdx + 1 < sortedVals.length && sortedVals[valIdx + 1].date <= dates[i]) {
-			valIdx += 1;
-		}
+		const latestVal = valuations.latestOnOrBefore(dates[i]);
 		const state = states[i];
 		if (state.openQuantity.lte(ZERO)) continue;
 
 		let gross: Decimal;
-		if (valIdx >= 0) {
+		if (latestVal) {
 			totals.hasMarketData = true;
-			const adjustedPrice = adjustQuoteForSubsequentSplits(
-				sortedVals[valIdx],
-				splitEvents,
-				dates[i]
-			);
+			const adjustedPrice = adjustQuoteForSubsequentSplits(latestVal, splitEvents, dates[i]);
 			gross = state.openQuantity.times(adjustedPrice);
 		} else {
 			gross = state.remainingCostBasis;
@@ -387,6 +373,32 @@ function accumulateVariableDailyValues(
 		totals.curveNet[i] = totals.curveNet[i].plus(net);
 		totals.marketGross[i] = totals.marketGross[i].plus(gross);
 		totals.marketNet[i] = totals.marketNet[i].plus(net);
+	}
+}
+
+/**
+ * Monotonic forward cursor over sorted market valuation snapshots so daily
+ * timeline passes resolve the latest snapshot on or before each date in O(1) amortized time.
+ */
+class ValuationCursor {
+	private readonly sorted: readonly MarketValuationSnapshot[];
+	private idx = -1;
+
+	/**
+	 * Sort market valuation snapshots ascending by date.
+	 */
+	public constructor(valuations: readonly MarketValuationSnapshot[]) {
+		this.sorted = [...valuations].sort((a, b) => a.date.localeCompare(b.date));
+	}
+
+	/**
+	 * Advance the cursor to the latest valuation snapshot on or before `targetDate`.
+	 */
+	public latestOnOrBefore(targetDate: string): MarketValuationSnapshot | null {
+		while (this.idx + 1 < this.sorted.length && this.sorted[this.idx + 1].date <= targetDate) {
+			this.idx += 1;
+		}
+		return this.idx >= 0 ? this.sorted[this.idx] : null;
 	}
 }
 
