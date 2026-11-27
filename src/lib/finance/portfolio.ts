@@ -344,6 +344,12 @@ function computePortfolioXirr(
 	return { xirrGross, xirrNet: calculateXirr(netFlows) };
 }
 
+interface AllocationBucket {
+	grossValue: Decimal;
+	netValue: Decimal;
+	assetCount: number;
+}
+
 /**
  * Group open positions by a key selector and return allocation slices sorted
  * descending by gross value.
@@ -352,7 +358,45 @@ function buildGroupedSlices<T extends PortfolioAssetSnapshot, K extends string>(
 	positions: readonly T[],
 	keyFn: (pos: T) => K
 ): Array<AllocationSlice<K>> {
-	const buckets = new Map<K, { grossValue: Decimal; netValue: Decimal; assetCount: number }>();
+	const { buckets, totalGross } = accumulateBuckets(positions, keyFn);
+	if (totalGross.lte(ZERO)) return [];
+
+	return [...buckets.entries()]
+		.map(([key, bucket]) => toAllocationSlice(key, bucket, totalGross))
+		.sort((a, b) => b.grossValue.comparedTo(a.grossValue));
+}
+
+/**
+ * Group open Renda Fixa positions by maturity horizon relative to `asOfDate`,
+ * preserving chronological bucket order.
+ */
+function buildMaturitySlices(
+	positions: readonly PortfolioAssetSnapshot[],
+	asOfDate: string
+): Array<AllocationSlice<MaturityBucket>> {
+	const { buckets, totalGross } = accumulateBuckets(positions, (pos) =>
+		classifyMaturityBucket(pos.maturityDate, asOfDate)
+	);
+	if (totalGross.lte(ZERO)) return [];
+
+	const slices: Array<AllocationSlice<MaturityBucket>> = [];
+	for (const bucketKey of MATURITY_BUCKETS) {
+		const entry = buckets.get(bucketKey);
+		if (!entry) continue;
+		slices.push(toAllocationSlice(bucketKey, entry, totalGross));
+	}
+	return slices;
+}
+
+/**
+ * Accumulate gross/net values and asset counts into a keyed map and compute
+ * the total gross value across all buckets.
+ */
+function accumulateBuckets<T extends PortfolioAssetSnapshot, K extends string>(
+	positions: readonly T[],
+	keyFn: (pos: T) => K
+): { buckets: Map<K, AllocationBucket>; totalGross: Decimal } {
+	const buckets = new Map<K, AllocationBucket>();
 
 	for (const pos of positions) {
 		const key = keyFn(pos);
@@ -371,64 +415,24 @@ function buildGroupedSlices<T extends PortfolioAssetSnapshot, K extends string>(
 	}
 
 	const totalGross = sum([...buckets.values()].map((b) => b.grossValue));
-	if (totalGross.lte(ZERO)) return [];
-
-	return [...buckets.entries()]
-		.map(([key, bucket]) => ({
-			key,
-			grossValue: bucket.grossValue,
-			netValue: bucket.netValue,
-			share: bucket.grossValue.div(totalGross),
-			assetCount: bucket.assetCount
-		}))
-		.sort((a, b) => b.grossValue.comparedTo(a.grossValue));
+	return { buckets, totalGross };
 }
 
 /**
- * Group open Renda Fixa positions by maturity horizon relative to `asOfDate`,
- * preserving chronological bucket order.
+ * Convert an accumulated bucket into a normalized `AllocationSlice`.
  */
-function buildMaturitySlices(
-	positions: readonly PortfolioAssetSnapshot[],
-	asOfDate: string
-): Array<AllocationSlice<MaturityBucket>> {
-	const buckets = new Map<
-		MaturityBucket,
-		{ grossValue: Decimal; netValue: Decimal; assetCount: number }
-	>();
-
-	for (const pos of positions) {
-		const key = classifyMaturityBucket(pos.maturityDate, asOfDate);
-		const existing = buckets.get(key);
-		if (existing) {
-			existing.grossValue = existing.grossValue.plus(pos.curveGrossValue);
-			existing.netValue = existing.netValue.plus(pos.curveNetValue);
-			existing.assetCount += 1;
-		} else {
-			buckets.set(key, {
-				grossValue: pos.curveGrossValue,
-				netValue: pos.curveNetValue,
-				assetCount: 1
-			});
-		}
-	}
-
-	const totalGross = sum([...buckets.values()].map((b) => b.grossValue));
-	if (totalGross.lte(ZERO)) return [];
-
-	const slices: Array<AllocationSlice<MaturityBucket>> = [];
-	for (const bucketKey of MATURITY_BUCKETS) {
-		const entry = buckets.get(bucketKey);
-		if (!entry) continue;
-		slices.push({
-			key: bucketKey,
-			grossValue: entry.grossValue,
-			netValue: entry.netValue,
-			share: entry.grossValue.div(totalGross),
-			assetCount: entry.assetCount
-		});
-	}
-	return slices;
+function toAllocationSlice<K extends string>(
+	key: K,
+	bucket: AllocationBucket,
+	totalGross: Decimal
+): AllocationSlice<K> {
+	return {
+		key,
+		grossValue: bucket.grossValue,
+		netValue: bucket.netValue,
+		share: bucket.grossValue.div(totalGross),
+		assetCount: bucket.assetCount
+	};
 }
 
 /**

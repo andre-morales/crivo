@@ -1,6 +1,6 @@
 /**
- * Unified multi-class portfolio asset listing and detail services covering
- * Renda Fixa, FIIs, ETFs, Fundos, and Ações.
+ * Unified multi-class portfolio asset listing, detail, and global transaction
+ * listing services covering Renda Fixa, FIIs, ETFs, Fundos, and Ações.
  */
 import type Decimal from 'decimal.js';
 import { desc, eq } from 'drizzle-orm';
@@ -15,10 +15,8 @@ import type { CrivoDb } from '#lib/server/db';
 import {
 	type AssetClass,
 	assets,
-	brokers,
 	fixedIncomeTerms,
 	type Indexer,
-	marketValuations,
 	type RfType,
 	type TaxRegime,
 	transactions
@@ -30,6 +28,7 @@ import {
 import {
 	type EvaluatedAssetResult,
 	evaluatePortfolioAssets,
+	loadAssetRelations,
 	type LoadedPortfolioAsset,
 	toTransactionRow,
 	toValuationRow,
@@ -121,30 +120,18 @@ export function getAssetDetail(
 		return rfDetail ? { kind: 'RENDA_FIXA', ...rfDetail } : null;
 	}
 
-	const brokerRow = assetRow.brokerId
-		? db.select({ name: brokers.name }).from(brokers).where(eq(brokers.id, assetRow.brokerId)).get()
-		: null;
-
-	const assetTxs = db
-		.select()
-		.from(transactions)
-		.where(eq(transactions.assetId, assetId))
-		.orderBy(desc(transactions.date), desc(transactions.id))
-		.all();
-
-	const assetVals = db
-		.select()
-		.from(marketValuations)
-		.where(eq(marketValuations.assetId, assetId))
-		.orderBy(desc(marketValuations.date), desc(marketValuations.id))
-		.all();
+	const {
+		brokerName,
+		transactions: assetTxs,
+		valuations: assetVals
+	} = loadAssetRelations(db, assetId, assetRow.brokerId);
 
 	const header: NonRfAssetHeader = {
 		id: assetRow.id,
 		name: assetRow.name,
 		ticker: assetRow.ticker,
 		brokerId: assetRow.brokerId ?? null,
-		brokerName: brokerRow?.name ?? null,
+		brokerName,
 		assetClass: assetRow.assetClass,
 		taxRegime: assetRow.taxRegime,
 		issuer: assetRow.issuer,

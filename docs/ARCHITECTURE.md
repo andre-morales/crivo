@@ -46,14 +46,14 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 ## Server Layer (`src/lib/server/`)
 
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), test DB factory (`createDb`), and migration runner (`runMigrations`).
-- `db/schema.ts` — Drizzle table definitions (`brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `globalAssumptions`) and domain enum tuples/types.
+- `db/schema.ts` — Drizzle table definitions (`brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`) and domain enum tuples/types.
 - `forms.ts` — Concise `FormData` parsing & validation helpers (`getTrimmedString`, `getOptionalString`, `getPositiveInt`, `getNonNegativeInt`, `parseOptionalDecimal`, `parseRequiredDecimal`, `parseOptionalIsoDate`, `parseRequiredIsoDate`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` wrapper (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
 - `yahoo/benchmarks.ts` — Yahoo Finance benchmark sync (`syncAllYahooBenchmarks`, `syncYahooBenchmark`, `getYahooBenchmarkSyncStatus`) for `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`).
-- `portfolio/loader.ts` — Shared DB loader & position evaluator (`loadPortfolioContext`, `evaluatePortfolioAssets`, `loadMarketDataContext`, row mappers `toTransactionRow`/`toValuationRow`).
-- `portfolio/assets.ts` — Asset list builder (`listAllAssets`), non-RF detail loader (`getNonRfAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
+- `portfolio/loader.ts` — Shared DB loader & position evaluator (`evaluatePortfolioAssets`, `loadAssetRelations`, `loadMarketDataContext`, row mappers `toTransactionRow`/`toValuationRow`).
+- `portfolio/assets.ts` — Asset list builder (`listAllAssets`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
 - `portfolio/fixed-income.ts` — Renda Fixa detail & projection loader (`getFixedIncomeAssetDetail`).
 - `portfolio/dashboard.ts` — Dashboard summary loader (`getPortfolioDashboard`) combining consolidated metrics and TWR performance series.
 - `portfolio/mutations.ts` — Form-driven CRUD & ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `createTransactionFromForm`, `updateTransactionFromForm`, `createMarketValuationFromForm`).

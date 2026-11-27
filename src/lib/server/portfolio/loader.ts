@@ -1,12 +1,12 @@
 /**
  * Shared server-side portfolio data loader and per-asset evaluator.
  *
- * Centralizes flat SQLite loading, market data context, row mapping, and
- * normalizing each asset's pure finance engine output into a uniform shape
- * shared by listing, detail, dashboard, and batch valuation routes.
+ * Centralizes flat SQLite loading, single-asset relation queries, market data
+ * context, row mapping, and normalizing each asset's pure finance engine output
+ * into a uniform shape shared by listing, detail, and dashboard routes.
  */
 import type Decimal from 'decimal.js';
-import { asc, eq } from 'drizzle-orm';
+import { asc, desc, eq } from 'drizzle-orm';
 import { ZERO } from '#lib/finance/decimal';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/fixed-income/curve';
 import {
@@ -163,6 +163,46 @@ export function evaluatePortfolioAssets(db: CrivoDb, asOfDate: string): Evaluate
 			};
 		}
 	});
+}
+
+interface AssetRelations {
+	brokerName: string | null;
+	transactions: Array<typeof transactions.$inferSelect>;
+	valuations: Array<typeof marketValuations.$inferSelect>;
+}
+
+/**
+ * Load an asset's broker name, transactions, and market valuations (newest-first)
+ * for single-asset detail views.
+ */
+export function loadAssetRelations(
+	db: CrivoDb,
+	assetId: number,
+	brokerId: number | null
+): AssetRelations {
+	const brokerRow = brokerId
+		? db.select({ name: brokers.name }).from(brokers).where(eq(brokers.id, brokerId)).get()
+		: null;
+
+	const assetTxs = db
+		.select()
+		.from(transactions)
+		.where(eq(transactions.assetId, assetId))
+		.orderBy(desc(transactions.date), desc(transactions.id))
+		.all();
+
+	const assetVals = db
+		.select()
+		.from(marketValuations)
+		.where(eq(marketValuations.assetId, assetId))
+		.orderBy(desc(marketValuations.date), desc(marketValuations.id))
+		.all();
+
+	return {
+		brokerName: brokerRow?.name ?? null,
+		transactions: assetTxs,
+		valuations: assetVals
+	};
 }
 
 /**

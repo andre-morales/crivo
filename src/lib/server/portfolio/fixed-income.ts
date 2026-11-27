@@ -1,7 +1,7 @@
 /**
- * Renda Fixa detail and global transaction listing services.
+ * Renda Fixa detail and maturity/target-date projection loader.
  */
-import { desc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { ZERO } from '#lib/finance/decimal';
 import {
 	evaluateFixedIncomePosition,
@@ -15,16 +15,14 @@ import { resolveAnniversaryConfig, type ResolvedAnniversaryConfig } from '#lib/f
 import type { CrivoDb } from '#lib/server/db';
 import {
 	assets,
-	brokers,
 	fixedIncomeTerms,
 	type Indexer,
-	marketValuations,
 	type RfType,
 	type TaxRegime,
-	transactions,
 	type TransactionType
 } from '#lib/server/db/schema';
 import {
+	loadAssetRelations,
 	loadMarketDataContext,
 	toTransactionRow,
 	toValuationRow,
@@ -82,27 +80,11 @@ export function getFixedIncomeAssetDetail(
 
 	if (!row) return null;
 
-	const brokerRow = row.asset.brokerId
-		? db
-				.select({ name: brokers.name })
-				.from(brokers)
-				.where(eq(brokers.id, row.asset.brokerId))
-				.get()
-		: null;
-
-	const assetTxs = db
-		.select()
-		.from(transactions)
-		.where(eq(transactions.assetId, assetId))
-		.orderBy(desc(transactions.date), desc(transactions.id))
-		.all();
-
-	const assetVals = db
-		.select()
-		.from(marketValuations)
-		.where(eq(marketValuations.assetId, assetId))
-		.orderBy(desc(marketValuations.date), desc(marketValuations.id))
-		.all();
+	const {
+		brokerName,
+		transactions: assetTxs,
+		valuations: assetVals
+	} = loadAssetRelations(db, assetId, row.asset.brokerId);
 
 	const marketData = loadMarketDataContext(db);
 	const annConfig = resolveAnniversaryConfig({
@@ -174,7 +156,7 @@ export function getFixedIncomeAssetDetail(
 			name: row.asset.name,
 			ticker: row.asset.ticker,
 			brokerId: row.asset.brokerId ?? null,
-			brokerName: brokerRow?.name ?? null,
+			brokerName,
 			rfType: row.asset.rfType,
 			taxRegime: row.asset.taxRegime,
 			issuer: row.asset.issuer,

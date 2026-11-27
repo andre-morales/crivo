@@ -29,11 +29,12 @@ File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 
 ## Verification
 
-Before finishing code changes, verify formatting, linting, dead code, tests, types, and production build:
+Before finishing code changes, verify formatting, linting, dead code, duplication, tests, types, and production build:
 
 - Prettier (`./node_modules/.bin/prettier --write ...`)
 - ESLint (`./node_modules/.bin/eslint .`)
 - Knip (`./node_modules/.bin/knip`)
+- jscpd (`./node_modules/.bin/jscpd`)
 - Vitest (`./node_modules/.bin/vitest run`)
 - Typecheck (`./node_modules/.bin/svelte-check --tsconfig ./tsconfig.json`)
 - Build (`./node_modules/.bin/vite build`)
