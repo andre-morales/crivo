@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countBusinessDays, listBusinessDays } from './calendar';
-import { calculateFixedIncomeCurve } from './curve';
+import { calculateFixedIncomeCurve, sampleFixedIncomeCurve } from './curve';
 import { d, roundMoney } from '../decimal';
 import type { LedgerTransaction } from '../ledger';
 
@@ -347,5 +347,65 @@ describe('calculateFixedIncomeCurve', () => {
 		expect(res.isEstimated).toBe(false);
 		expect(res.dataAvailableUntil).toBe('2025-01-07');
 		expect(res.totalCurveValue.toFixed(8)).toBe(expected.toFixed(8));
+	});
+});
+
+describe('sampleFixedIncomeCurve', () => {
+	it('returns an empty array when dates is empty', () => {
+		const res = sampleFixedIncomeCurve({
+			terms: { indexer: 'PRE', rate: '0.12' },
+			transactions: [
+				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '1', grossAmount: '10000' }
+			],
+			dates: []
+		});
+
+		expect(res).toEqual([]);
+	});
+
+	it('matches calculateFixedIncomeCurve across pre-window, on-date, and between-sample events without mutating prior snapshots', () => {
+		const cdiRates = new Map<string, string>([
+			['2025-01-03', '0.0005'],
+			['2025-01-06', '0.0005'],
+			['2025-01-07', '0.0005'],
+			['2025-01-08', '0.0005'],
+			['2025-01-09', '0.0005']
+			// 2025-01-10 intentionally missing to verify isEstimated flips mid-pass
+		]);
+
+		const txs: LedgerTransaction[] = [
+			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' },
+			{ id: 2, type: 'BUY', date: '2025-01-06', quantity: '5', grossAmount: '5000' },
+			{ id: 3, type: 'COUPON', date: '2025-01-07', grossAmount: '300' },
+			{ id: 4, type: 'SELL', date: '2025-01-08', quantity: '4', grossAmount: '4100' }
+		];
+
+		const sampledDates = ['2025-01-06', '2025-01-08', '2025-01-10'];
+		const samples = sampleFixedIncomeCurve({
+			terms: { indexer: 'CDI_PCT', rate: '1.10' },
+			transactions: txs,
+			dates: sampledDates,
+			indexRates: { dailyRates: { CDI: cdiRates } }
+		});
+
+		expect(samples).toHaveLength(sampledDates.length);
+
+		// Earlier snapshot must retain its 2 lots / original quantities even after the later SELL
+		expect(samples[0].lots).toHaveLength(2);
+		expect(samples[0].lots[0].quantity.toFixed()).toBe('10');
+		expect(samples[1].lots[0].quantity.toFixed()).toBe('6');
+
+		for (let i = 0; i < sampledDates.length; i++) {
+			const pointEval = calculateFixedIncomeCurve({
+				terms: { indexer: 'CDI_PCT', rate: '1.10' },
+				transactions: txs,
+				asOfDate: sampledDates[i],
+				indexRates: { dailyRates: { CDI: cdiRates } }
+			});
+
+			expect(samples[i].totalCurveValue.toFixed(10)).toBe(pointEval.totalCurveValue.toFixed(10));
+			expect(samples[i].isEstimated).toBe(pointEval.isEstimated);
+			expect(samples[i].lots).toHaveLength(pointEval.lots.length);
+		}
 	});
 });
