@@ -1,9 +1,11 @@
 # Crivo — Project Conventions & Agent Guidelines
 
 Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
+File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 
 ## Code Structure & Style
 
+- **Reuse before reimplementing:** Before writing a new helper, type, UI component, or CSS class, check `docs/ARCHITECTURE.md` (and search `src/`) to see if equivalent functionality already exists — reuse or extend it rather than duplicating. Keep `docs/ARCHITECTURE.md` updated whenever files are added, moved, or removed.
 - **Refactor freely for clarity:** This is an active local prototype — prefer clean, direct changes across backend, schema, and frontend over workarounds or unnecessary backwards-compatibility shims.
 - **Top-down function ordering (stepdown rule):** Place the flagship / public exported functions at the **top** of each file, followed by internal helpers ordered downward from highest-level to lowest-level utilities at the bottom.
 - **Small, focused functions:** Avoid large monolithic functions; split distinct responsibilities into small, readable helpers.
@@ -27,10 +29,11 @@ Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
 
 ## Verification
 
-Before finishing code changes, verify formatting, linting, tests, types, and production build:
+Before finishing code changes, verify formatting, linting, dead code, tests, types, and production build:
 
 - Prettier (`./node_modules/.bin/prettier --write ...`)
 - ESLint (`./node_modules/.bin/eslint .`)
+- Knip (`./node_modules/.bin/knip`)
 - Vitest (`./node_modules/.bin/vitest run`)
 - Typecheck (`./node_modules/.bin/svelte-check --tsconfig ./tsconfig.json`)
 - Build (`./node_modules/.bin/vite build`)

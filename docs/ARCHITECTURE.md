@@ -1,0 +1,100 @@
+# Crivo — Source Architecture Map
+
+Quick-reference map of every folder and file under `src/`. Consult this before creating new helpers, types, components, or CSS classes so existing utilities are reused or extended rather than duplicated.
+
+---
+
+## Root & Styling (`src/`, `src/styles/`)
+
+- `src/app.css` — Entry stylesheet importing all `src/styles/*` layers in order.
+- `src/app.html` — SvelteKit HTML shell.
+- `src/hooks.ts` — SvelteKit hooks (request/lifecycle hooks if needed).
+- `src/styles/tokens.css` — CSS custom properties (colors, surfaces, borders, radii, semantic status tones).
+- `src/styles/base.css` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
+- `src/styles/buttons.css` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
+- `src/styles/forms.css` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
+- `src/styles/primitives.css` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.alert*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`).
+
+---
+
+## Pure Finance Engine (`src/lib/finance/`)
+
+Strictly pure TypeScript with zero database or Svelte runtime dependencies.
+
+- `decimal.ts` — `decimal.js` wrapper (`d`, `dOrZero`, `sum`, `maxZero`, `roundMoney`, `toStorageString`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
+- `rates.ts` — Shared ANBIMA 252-day rate conversions (`ANBIMA_BUSINESS_DAYS_PER_YEAR`, `annualToDailyRate`, `annualToMonthlyRate`) and binary-search series lookup (`PreparedSeries`, `prepareSeries`, `findLatestRateOnOrBefore`).
+- `returns.ts` — Amortization-safe gross/net total return identity (`computePositionReturns`).
+- `valuation.ts` — Market valuation snapshot types (`MarketValuationSnapshot`, `PriceSource`), `findLatestValuationOnOrBefore`, and `adjustQuoteForSubsequentSplits`.
+- `tax.ts` — Regressive Brazilian IR & come-cotas credit estimator (`estimatePositionTax`, `resolveRegressiveIrRate`, `PositionTaxSummary`).
+- `xirr.ts` — 365-day calendar XIRR solver (`calculateXirr`, `buildLedgerCashFlows`, `calculateGrossAndNetXirr`).
+- `ledger.ts` — `LOT_FIFO` and `WEIGHTED_AVG` accounting engines (`replayLotFifoLedger`, `replayWeightedAverageLedger`), single-pass daily samplers (`sampleLotFifoOpenLots`, `sampleWeightedAverageStates`), and disposal/sorting helpers.
+- `benchmarks.ts` — `BENCHMARK_REGISTRY` and cumulative wealth-index builder (`computeBenchmarkSeries`) for `CDI`, `SELIC`, `IPCA`, `IBOV`, `IFIX`, and `IVVB11`.
+- `performance.ts` — Portfolio-wide daily Total Return TWR (`calculatePortfolioPerformance`) across all asset classes and benchmarks, with timeline downsampling.
+- `portfolio.ts` — Cross-asset portfolio aggregator (`aggregatePortfolio`), consolidated Curva/Mercado KPIs, XIRR, allocation slices, maturity buckets, and safety summary.
+- `labels.ts` — Portuguese UI labels, indexer/asset-class options, default tax-regime rules, and IPCA anniversary resolution (`resolveAnniversaryConfig`).
+- `fixed-income/calendar.ts` — ANBIMA Brazilian business-day calendar (`isBusinessDay`, `countBusinessDays`, `listBusinessDays`, `businessDaysInMonth`).
+- `fixed-income/curve.ts` — ANBIMA 252-day Marcação na Curva engine (`calculateFixedIncomeCurve`) and single-pass daily sampler (`sampleFixedIncomeCurve`).
+- `fixed-income/position.ts` — Full Renda Fixa position evaluator (`evaluateFixedIncomePosition`) combining FIFO ledger, curve, market valuation, tax, and XIRR.
+- `fixed-income/projection.ts` — Forward-looking Renda Fixa maturity/target-date projection engine (`projectFixedIncomePosition`).
+- `funds/position.ts` — Fundo de Investimento position evaluator (`evaluateFundPosition`) with FIFO lots and prepaid come-cotas credits.
+- `variable-income/position.ts` — Renda Variável (`FII`, `ETF`, `ACAO`) position evaluator (`evaluateVariableIncomePosition`) using Preço Médio Ponderado and split adjustments.
+
+---
+
+## Server Layer (`src/lib/server/`)
+
+- `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), test DB factory (`createDb`), and migration runner (`runMigrations`).
+- `db/schema.ts` — Drizzle table definitions (`brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `globalAssumptions`) and domain enum tuples/types.
+- `forms.ts` — Concise `FormData` parsing & validation helpers (`getTrimmedString`, `getOptionalString`, `getPositiveInt`, `getNonNegativeInt`, `parseOptionalDecimal`, `parseRequiredDecimal`, `parseOptionalIsoDate`, `parseRequiredIsoDate`).
+- `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
+- `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
+- `yahoo/client.ts` — `yahoo-finance2` wrapper (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
+- `yahoo/benchmarks.ts` — Yahoo Finance benchmark sync (`syncAllYahooBenchmarks`, `syncYahooBenchmark`, `getYahooBenchmarkSyncStatus`) for `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`).
+- `portfolio/loader.ts` — Shared DB loader & position evaluator (`loadPortfolioContext`, `evaluatePortfolioAssets`, `loadMarketDataContext`, row mappers `toTransactionRow`/`toValuationRow`).
+- `portfolio/assets.ts` — Asset list builder (`listAllAssets`), non-RF detail loader (`getNonRfAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
+- `portfolio/fixed-income.ts` — Renda Fixa detail & projection loader (`getFixedIncomeAssetDetail`).
+- `portfolio/dashboard.ts` — Dashboard summary loader (`getPortfolioDashboard`) combining consolidated metrics and TWR performance series.
+- `portfolio/mutations.ts` — Form-driven CRUD & ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `createTransactionFromForm`, `updateTransactionFromForm`, `createMarketValuationFromForm`).
+
+---
+
+## Shared Utilities (`src/lib/utils/`)
+
+- `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
+- `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales).
+- `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
+- `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
+
+---
+
+## UI Components (`src/lib/components/`)
+
+- `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
+- `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
+- `AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
+- `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper.
+- `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
+- `DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
+- `FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
+- `FixedIncomePositionView.svelte` — Renda Fixa KPI grid, estimated-curve banner, and open FIFO lots table.
+- `HelpTooltip.svelte` — Accessible hover/focus explanation popover for financial concepts.
+- `Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
+- `NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
+- `NonRfPositionView.svelte` — Non-RF KPI grid and (for Fundos) open FIFO lots table.
+- `Percent.svelte` — Exact percentage formatter component (configurable decimals, `signed`, `suffix`).
+- `PerformanceChartCard.svelte` — Interactive TWR line chart (`Bruto | Líquido`, timeframe rebasing, benchmark chips, `% do CDI` badge).
+- `SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
+- `TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
+
+---
+
+## Routes (`src/routes/`)
+
+- `+layout.svelte` — Top navigation shell (`Painel`, `Ativos`, `Lançamentos`, `Configurações`).
+- `+page.server.ts` / `+page.svelte` — Portfolio dashboard (`Na Curva | A Mercado` KPIs, `PerformanceChartCard`, allocation cards, positions table).
+- `assets/+page.server.ts` / `assets/+page.svelte` — Asset creation drawer, class filter pills, and sortable portfolio asset list.
+- `assets/[id]/+page.server.ts` / `assets/[id]/+page.svelte` — Single-asset detail view, edit form, quick transaction & valuation entry, and history tables.
+- `ledger/+page.server.ts` / `ledger/+page.svelte` — Global transaction ledger with inline edit and delete actions.
+- `settings/+page.server.ts` / `settings/+page.svelte` — BCB & Yahoo Finance sync controls, global projection assumptions, and broker management.
+- `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
+- `api/sync/yahoo/+server.ts` — `POST` endpoint triggering Yahoo Finance benchmark synchronization.
