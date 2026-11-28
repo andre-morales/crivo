@@ -188,6 +188,6 @@ function buildParsedTransaction(
  * Attach a custom Zod validation issue and abort the current transform.
  */
 function failIssue(ctx: z.RefinementCtx, message: string): never {
-	ctx.addIssue({ code: 'custom', message });
+	ctx.addIssue(message);
 	return z.NEVER;
 }

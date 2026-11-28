@@ -47,7 +47,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), test DB factory (`createDb`), and migration runner (`runMigrations`).
 - `db/schema.ts` — Drizzle table definitions (`brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`) and domain enum tuples/types.
-- `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `getPositiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
+- `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` wrapper (`fetchYahooDailySeries`) fetching daily close / adjClose prices.

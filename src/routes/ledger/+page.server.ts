@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, transactions } from '#lib/server/db/schema';
-import { getPositiveInt } from '#lib/server/forms';
+import { positiveInt } from '#lib/server/forms';
 import { listGlobalTransactions } from '#lib/server/portfolio/assets';
 import {
 	createTransactionFromForm,
@@ -29,11 +29,11 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	addTransaction: async ({ request }) => {
 		const formData = await request.formData();
-		const assetId = getPositiveInt(formData, 'assetId');
-		if (!assetId) {
+		const assetId = positiveInt.safeParse(formData.get('assetId'));
+		if (!assetId.success) {
 			return fail(400, { txError: 'Selecione um ativo válido.' });
 		}
-		const result = createTransactionFromForm(getDb(), assetId, formData);
+		const result = createTransactionFromForm(getDb(), assetId.data, formData);
 		if (!result.ok) {
 			return fail(400, { txError: result.error });
 		}
@@ -42,12 +42,12 @@ export const actions: Actions = {
 
 	updateTransaction: async ({ request }) => {
 		const formData = await request.formData();
-		const assetId = getPositiveInt(formData, 'assetId');
-		const txId = getPositiveInt(formData, 'id');
-		if (!assetId || !txId) {
+		const assetId = positiveInt.safeParse(formData.get('assetId'));
+		const txId = positiveInt.safeParse(formData.get('id'));
+		if (!assetId.success || !txId.success) {
 			return fail(400, { txEditError: 'ID de lançamento ou ativo inválido.' });
 		}
-		const result = updateTransactionFromForm(getDb(), assetId, txId, formData);
+		const result = updateTransactionFromForm(getDb(), assetId.data, txId.data, formData);
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}
@@ -56,11 +56,11 @@ export const actions: Actions = {
 
 	deleteTransaction: async ({ request }) => {
 		const formData = await request.formData();
-		const txId = getPositiveInt(formData, 'id');
-		if (!txId) {
+		const txId = positiveInt.safeParse(formData.get('id'));
+		if (!txId.success) {
 			return fail(400, { txError: 'ID de lançamento inválido.' });
 		}
-		getDb().delete(transactions).where(eq(transactions.id, txId)).run();
+		getDb().delete(transactions).where(eq(transactions.id, txId.data)).run();
 		return { txSuccess: 'Lançamento removido.' };
 	}
 };

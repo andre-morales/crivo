@@ -4,7 +4,7 @@ import { d, HUNDRED } from '#lib/finance/decimal';
 import { getDb } from '#lib/server/db';
 import { brokers, INDEX_NAMES, type IndexName, projectionAssumptions } from '#lib/server/db/schema';
 import { getIndexSyncStatus } from '#lib/server/bcb/sync';
-import { getPositiveInt, safeParseFormSchema } from '#lib/server/forms';
+import { positiveInt, safeParseFormSchema } from '#lib/server/forms';
 import { getYahooBenchmarkSyncStatus } from '#lib/server/yahoo/benchmarks';
 import type { Actions, PageServerLoad } from './$types';
 import { assumptionsFormSchema, brokerFormSchema } from './schemas';
@@ -65,13 +65,13 @@ export const actions: Actions = {
 
 	deleteBroker: async ({ request }) => {
 		const formData = await request.formData();
-		const id = getPositiveInt(formData, 'id');
-		if (!id) {
+		const id = positiveInt.safeParse(formData.get('id'));
+		if (!id.success) {
 			return fail(400, { brokerError: 'ID de corretora inválido.' });
 		}
 
 		const db = getDb();
-		db.delete(brokers).where(eq(brokers.id, id)).run();
+		db.delete(brokers).where(eq(brokers.id, id.data)).run();
 		return { brokerSuccess: 'Corretora removida.' };
 	},
 

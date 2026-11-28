@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, brokers } from '#lib/server/db/schema';
-import { getPositiveInt } from '#lib/server/forms';
+import { positiveInt } from '#lib/server/forms';
 import { listAllAssets } from '#lib/server/portfolio/assets';
 import { createAssetFromForm } from '#lib/server/portfolio/mutations';
 import type { Actions, PageServerLoad } from './$types';
@@ -27,11 +27,11 @@ export const actions: Actions = {
 
 	deleteAsset: async ({ request }) => {
 		const formData = await request.formData();
-		const id = getPositiveInt(formData, 'id');
-		if (!id) {
+		const id = positiveInt.safeParse(formData.get('id'));
+		if (!id.success) {
 			return fail(400, { deleteError: 'ID de ativo inválido.' });
 		}
-		getDb().delete(assets).where(eq(assets.id, id)).run();
+		getDb().delete(assets).where(eq(assets.id, id.data)).run();
 		return { deleteSuccess: 'Ativo removido.' };
 	}
 };

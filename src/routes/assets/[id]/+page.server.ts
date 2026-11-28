@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { and, asc, eq } from 'drizzle-orm';
 import { getDb } from '#lib/server/db';
 import { assets, brokers, marketValuations, transactions } from '#lib/server/db/schema';
-import { getPositiveInt } from '#lib/server/forms';
+import { positiveInt } from '#lib/server/forms';
 import { getAssetDetail } from '#lib/server/portfolio/assets';
 import {
 	createMarketValuationFromForm,
@@ -75,11 +75,11 @@ export const actions: Actions = {
 	updateTransaction: async ({ params, request }) => {
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const txId = getPositiveInt(formData, 'id');
-		if (!txId) {
+		const txId = positiveInt.safeParse(formData.get('id'));
+		if (!txId.success) {
 			return fail(400, { txEditError: 'ID de lançamento inválido.' });
 		}
-		const result = updateTransactionFromForm(getDb(), assetId, txId, formData);
+		const result = updateTransactionFromForm(getDb(), assetId, txId.data, formData);
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}
@@ -89,13 +89,13 @@ export const actions: Actions = {
 	deleteTransaction: async ({ params, request }) => {
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const txId = getPositiveInt(formData, 'id');
-		if (!txId) {
+		const txId = positiveInt.safeParse(formData.get('id'));
+		if (!txId.success) {
 			return fail(400, { txError: 'ID de lançamento inválido.' });
 		}
 		getDb()
 			.delete(transactions)
-			.where(and(eq(transactions.id, txId), eq(transactions.assetId, assetId)))
+			.where(and(eq(transactions.id, txId.data), eq(transactions.assetId, assetId)))
 			.run();
 		return { txSuccess: 'Lançamento removido.' };
 	},
@@ -113,13 +113,13 @@ export const actions: Actions = {
 	deleteValuation: async ({ params, request }) => {
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const valId = getPositiveInt(formData, 'id');
-		if (!valId) {
+		const valId = positiveInt.safeParse(formData.get('id'));
+		if (!valId.success) {
 			return fail(400, { valError: 'ID de marcação inválido.' });
 		}
 		getDb()
 			.delete(marketValuations)
-			.where(and(eq(marketValuations.id, valId), eq(marketValuations.assetId, assetId)))
+			.where(and(eq(marketValuations.id, valId.data), eq(marketValuations.assetId, assetId)))
 			.run();
 		return { valSuccess: 'Marcação removida.' };
 	},

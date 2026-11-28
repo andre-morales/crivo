@@ -83,21 +83,12 @@ const assetClassFormSchema = z.object({
 	)
 });
 
-const optionalAnniversaryDaySchema: z.ZodType<number | null> = z.preprocess(
-	(value) => (typeof value === 'string' ? value.trim() : ''),
-	z.string().transform((raw, ctx) => {
-		if (!raw) return null;
-		const day = Number(raw);
-		if (!Number.isInteger(day) || day < 1 || day > 31) {
-			ctx.addIssue({
-				code: 'custom',
-				message: 'O dia de aniversário deve ser um número inteiro entre 1 e 31.'
-			});
-			return z.NEVER;
-		}
-		return day;
-	})
-);
+const optionalAnniversaryDaySchema: z.ZodType<number | null> = optionalString
+	.transform((raw) => (raw === null ? null : Number(raw)))
+	.refine(
+		(day) => day === null || (Number.isInteger(day) && day >= 1 && day <= 31),
+		'O dia de aniversário deve ser um número inteiro entre 1 e 31.'
+	);
 
 const fixedIncomeAssetSchema: z.ZodType<ParsedFixedIncomeAsset> = z
 	.object({
@@ -121,14 +112,9 @@ const fixedIncomeAssetSchema: z.ZodType<ParsedFixedIncomeAsset> = z
 		issueDate: optionalIsoDate('Data de emissão'),
 		maturityDate: optionalIsoDate('Data de vencimento')
 	})
-	.superRefine((data, ctx) => {
-		if (data.issueDate && data.maturityDate && data.maturityDate < data.issueDate) {
-			ctx.addIssue({
-				code: 'custom',
-				path: ['maturityDate'],
-				message: 'A data de vencimento deve ser posterior à data de emissão.'
-			});
-		}
+	.refine((data) => !data.issueDate || !data.maturityDate || data.maturityDate >= data.issueDate, {
+		path: ['maturityDate'],
+		error: 'A data de vencimento deve ser posterior à data de emissão.'
 	})
 	.transform((data) => ({
 		name: data.name,

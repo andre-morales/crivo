@@ -1,7 +1,6 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { d } from '#lib/finance/decimal';
-import { parseIsoDate } from '#lib/utils/date';
 
 export type FormParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -36,13 +35,9 @@ export function safeParseFormSchema<T extends z.ZodType>(
 }
 
 /**
- * Extract a positive integer ID from `FormData`, returning `null` if absent or invalid.
+ * Zod schema for a positive integer ID.
  */
-export function getPositiveInt(formData: FormData, key: string): number | null {
-	const value = formData.get(key);
-	const raw = typeof value === 'string' ? value.trim() : '';
-	return parsePositiveIntString(raw);
-}
+export const positiveInt: z.ZodType<number> = z.coerce.number().int().positive();
 
 /**
  * Build a Zod schema for a required non-empty trimmed string.
@@ -54,78 +49,48 @@ export function requiredString(message: string): z.ZodType<string> {
 /**
  * Zod schema for an optional trimmed string that normalizes blank values to `null`.
  */
-export const optionalString: z.ZodType<string | null> = trimmedInput().transform((value) =>
+export const optionalString = trimmedInput().transform((value) =>
 	value.length > 0 ? value : null
 );
 
 /**
  * Zod schema for an optional positive integer ID (returns `null` when blank or invalid).
  */
-export const optionalPositiveInt: z.ZodType<number | null> = trimmedInput().transform((value) =>
-	parsePositiveIntString(value)
-);
+export const optionalPositiveInt: z.ZodType<number | null> = positiveInt.nullable().catch(null);
 
 /**
  * Zod schema for an optional non-negative integer (returns `null` when blank or invalid).
  */
-export const optionalNonNegativeInt: z.ZodType<number | null> = trimmedInput().transform(
-	(value) => {
-		if (!value) return null;
-		const parsed = Number(value);
-		return Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
-	}
+export const optionalNonNegativeInt: z.ZodType<number | null> = optionalString.pipe(
+	z.string().transform(Number).pipe(z.number().int().nonnegative()).nullable().catch(null)
 );
-
-/**
- * Build a Zod schema for an optional `Decimal` field (accepting pt-BR comma decimals).
- */
-export function optionalDecimal(label: string): z.ZodType<Decimal | null> {
-	return trimmedInput().transform((raw, ctx) => {
-		if (!raw) return null;
-		return parseDecimalOrIssue(raw, label, ctx);
-	});
-}
 
 /**
  * Build a Zod schema for a required `Decimal` field (accepting pt-BR comma decimals).
  */
 export function requiredDecimal(label: string): z.ZodType<Decimal> {
-	return trimmedInput().transform((raw, ctx) => {
-		if (!raw) {
-			ctx.addIssue({
-				code: 'custom',
-				message: `Informe um valor válido para ${label}.`
-			});
-			return z.NEVER;
-		}
-		return parseDecimalOrIssue(raw, label, ctx);
-	});
+	return requiredString(`Informe um valor válido para ${label}.`).pipe(decimal(label));
 }
 
 /**
- * Build a Zod schema for an optional ISO date (`YYYY-MM-DD`).
+ * Build a Zod schema for an optional `Decimal` field (accepting pt-BR comma decimals).
  */
-export function optionalIsoDate(label: string): z.ZodType<string | null> {
-	return trimmedInput().transform((raw, ctx) => {
-		if (!raw) return null;
-		return parseIsoDateOrIssue(raw, label, ctx);
-	});
+export function optionalDecimal(label: string): z.ZodType<Decimal | null> {
+	return optionalString.pipe(decimal(label).nullable());
 }
 
 /**
  * Build a Zod schema for a required ISO date (`YYYY-MM-DD`).
  */
 export function requiredIsoDate(label: string): z.ZodType<string> {
-	return trimmedInput().transform((raw, ctx) => {
-		if (!raw) {
-			ctx.addIssue({
-				code: 'custom',
-				message: `Informe uma data válida para ${label}.`
-			});
-			return z.NEVER;
-		}
-		return parseIsoDateOrIssue(raw, label, ctx);
-	});
+	return requiredString(`Informe uma data válida para ${label}.`).pipe(isoDate(label));
+}
+
+/**
+ * Build a Zod schema for an optional ISO date (`YYYY-MM-DD`).
+ */
+export function optionalIsoDate(label: string): z.ZodType<string | null> {
+	return optionalString.pipe(isoDate(label).nullable());
 }
 
 /**
@@ -166,42 +131,26 @@ function formDataToRecord(formData: FormData): Record<string, string> {
 }
 
 /**
- * Parse a trimmed string as a positive integer, returning `null` if blank or invalid.
+ * Parse a non-empty string into a `Decimal` (accepting pt-BR comma decimals) or attach a Zod issue.
  */
-function parsePositiveIntString(raw: string): number | null {
-	if (!raw) return null;
-	const parsed = Number(raw);
-	return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+function decimal(label: string) {
+	return z.string().transform((raw, ctx) => {
+		const normalized = raw.replace(',', '.');
+		try {
+			return d(normalized);
+		} catch {
+			ctx.addIssue(`Valor numérico inválido para ${label}: "${normalized}".`);
+			return z.NEVER;
+		}
+	});
 }
 
 /**
- * Parse a normalized decimal string or attach a custom Zod issue.
+ * Validate a non-empty `YYYY-MM-DD` calendar date string.
  */
-function parseDecimalOrIssue(raw: string, label: string, ctx: z.RefinementCtx): Decimal {
-	const normalized = raw.replace(',', '.');
-	try {
-		return d(normalized);
-	} catch {
-		ctx.addIssue({
-			code: 'custom',
-			message: `Valor numérico inválido para ${label}: "${normalized}".`
-		});
-		return z.NEVER;
-	}
-}
-
-/**
- * Validate a `YYYY-MM-DD` string or attach a custom Zod issue.
- */
-function parseIsoDateOrIssue(raw: string, label: string, ctx: z.RefinementCtx): string {
-	try {
-		parseIsoDate(raw);
-		return raw;
-	} catch {
-		ctx.addIssue({
-			code: 'custom',
-			message: `Data inválida para ${label}: "${raw}".`
-		});
-		return z.NEVER;
-	}
+function isoDate(label: string) {
+	return z.iso.date({
+		error: (iss) =>
+			`Data inválida para ${label}: "${typeof iss.input === 'string' ? iss.input : ''}".`
+	});
 }
