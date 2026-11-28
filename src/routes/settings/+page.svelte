@@ -112,7 +112,7 @@
 						<strong>{res.indexName}:</strong>
 						{#if res.ok}
 							<span class="positive">
-								{res.insertedOrUpdated} registro(s) sincronizado(s) ({isoToBrDate(res.fromDate)} → {isoToBrDate(
+								{res.insertedOrUpdated} registros sincronizados ({isoToBrDate(res.fromDate)} → {isoToBrDate(
 									res.toDate
 								)})
 							</span>
@@ -193,7 +193,7 @@
 						<strong>{res.label} ({res.symbol}):</strong>
 						{#if res.ok}
 							<span class="positive">
-								{res.insertedOrUpdated} pregão(ões) sincronizado(s) ({isoToBrDate(res.fromDate)} → {isoToBrDate(
+								{res.insertedOrUpdated} pregões sincronizados ({isoToBrDate(res.fromDate)} → {isoToBrDate(
 									res.toDate
 								)})
 							</span>

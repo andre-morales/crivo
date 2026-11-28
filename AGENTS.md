@@ -12,6 +12,8 @@ File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 - **JSDoc on all functions:** Document both exported and non-exported functions with concise JSDoc comments, and explain non-obvious algorithms inline.
 - **Narrow module scope:** Keep files tightly scoped (e.g., date/formatting helpers separate from sync or business logic).
 - **UI copy in templates, not TS constants:** Keep tooltip explanations and prose directly in `.svelte` HTML templates (using Svelte 5 snippets/children), not in `.ts` constant files.
+- **No barrel `index.ts` files:** Import directly from the concrete module (e.g., `ledger/lot-fifo`, `schemas/assets`) rather than adding re-export barrels.
+- **Language split:** Write code identifiers, JSDoc, and comments in English; keep all user-facing UI copy and form validation error messages in Portuguese (pt-BR).
 
 ## Testing & Design Hygiene
 
@@ -25,7 +27,9 @@ File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 - **SvelteKit 3 conventions:** Use `#lib/*` subpath imports (not `$lib`), `Response.json()` (not deprecated `json()`), and configure adapters in `vite.config.ts`. Never import `#lib/server/*` runtime values into browser components (`import type` only).
 - **Styling:** Plain CSS using tokens and utility classes from `src/app.css`.
 - **Exact decimal math:** Zero IEEE-754 floats for money, quantities, PUs, or rates. Use `decimal.js` helpers in `src/lib/finance/decimal.ts`, store exact decimal strings (`TEXT`) in SQLite, and store all rates as decimal fractions (`7.5%` → `"0.075"`, `110% CDI` → `"1.10"`).
-- **Pure calculation engine:** Keep `src/lib/finance/` strictly pure TypeScript with zero database or Svelte runtime dependencies.
+- **Zod v4 form validation:** Use modern Zod v4 idioms (`z.iso.date()`, `z.coerce.number()`, `{ error: ... }` instead of deprecated `{ message: ... }`, plain-string `ctx.addIssue('...')`, and `.refine(...)` over manual `superRefine`/`addIssue` where possible). Build optional primitives on top of base/required schemas in `src/lib/server/forms.ts` and avoid hand-rolling validation Zod already covers.
+- **Schema placement:** Keep form schemas out of `+page.server.ts` and `mutations.ts`. Co-locate single-route schemas alongside their route (`src/routes/<route>/schemas.ts`) and split shared domain schemas into per-entity files under `src/lib/server/<domain>/schemas/` (e.g., `assets.ts`, `transactions.ts`, `valuations.ts`).
+- **Layer boundaries:** Never import from `src/routes/` inside `src/lib/server/`; keep `src/lib/finance/` strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 ## Verification
 

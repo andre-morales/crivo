@@ -82,9 +82,9 @@ export async function syncYahooBenchmark(
 	benchmarkId: MarketBenchmarkId,
 	options?: { fromDate?: string }
 ): Promise<YahooBenchmarkSyncResult> {
+	const today = getTodayIsoDate();
 	const config = YAHOO_BENCHMARKS.find((item) => item.benchmarkId === benchmarkId);
 	if (!config) {
-		const today = getTodayIsoDate();
 		return {
 			benchmarkId,
 			label: benchmarkId,
@@ -97,19 +97,19 @@ export async function syncYahooBenchmark(
 		};
 	}
 
-	const toDate = getTodayIsoDate();
-	const fromDate = resolveSyncStartDate(db, config.benchmarkId, toDate, options?.fromDate);
+	const toDate = today;
+	const fromDate = resolveSyncStartDate(db, benchmarkId, toDate, options?.fromDate);
+	const baseResponse = {
+		benchmarkId,
+		label: config.label,
+		symbol: config.symbol,
+		fromDate,
+		toDate,
+		insertedOrUpdated: 0,
+	};
 
 	if (fromDate > toDate) {
-		return {
-			benchmarkId: config.benchmarkId,
-			label: config.label,
-			symbol: config.symbol,
-			ok: true,
-			insertedOrUpdated: 0,
-			fromDate,
-			toDate
-		};
+		return {...baseResponse, ok: true };
 	}
 
 	try {
@@ -121,7 +121,7 @@ export async function syncYahooBenchmark(
 				const closePrice = config.useAdjClose ? row.adjClose : row.close;
 				tx.insert(benchmarkPrices)
 					.values({
-						benchmarkId: config.benchmarkId,
+						benchmarkId,
 						date: row.date,
 						closePrice,
 						source: 'YAHOO',
@@ -139,26 +139,10 @@ export async function syncYahooBenchmark(
 			}
 		});
 
-		return {
-			benchmarkId: config.benchmarkId,
-			label: config.label,
-			symbol: config.symbol,
-			ok: true,
-			insertedOrUpdated: rows.length,
-			fromDate,
-			toDate
-		};
+		return {...baseResponse, ok: true, insertedOrUpdated: rows.length };
 	} catch (err) {
-		return {
-			benchmarkId: config.benchmarkId,
-			label: config.label,
-			symbol: config.symbol,
-			ok: false,
-			insertedOrUpdated: 0,
-			fromDate,
-			toDate,
-			error: err instanceof Error ? err.message : 'Erro desconhecido ao consultar Yahoo Finance'
-		};
+		const errMsg = err instanceof Error ? err.message : 'Erro desconhecido ao consultar Yahoo Finance';
+		return {...baseResponse, ok: false, error: errMsg };
 	}
 }
 
