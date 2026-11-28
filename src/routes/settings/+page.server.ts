@@ -1,12 +1,13 @@
 import { fail } from '@sveltejs/kit';
 import { asc, eq } from 'drizzle-orm';
-import { d, HUNDRED, toStorageString } from '#lib/finance/decimal';
+import { d, HUNDRED } from '#lib/finance/decimal';
 import { getDb } from '#lib/server/db';
 import { brokers, INDEX_NAMES, type IndexName, projectionAssumptions } from '#lib/server/db/schema';
 import { getIndexSyncStatus } from '#lib/server/bcb/sync';
-import { getOptionalString, getTrimmedString } from '#lib/server/forms';
+import { getPositiveInt, safeParseFormSchema } from '#lib/server/forms';
 import { getYahooBenchmarkSyncStatus } from '#lib/server/yahoo/benchmarks';
 import type { Actions, PageServerLoad } from './$types';
+import { assumptionsFormSchema, brokerFormSchema } from './schemas';
 
 const DEFAULT_ASSUMPTIONS: Record<IndexName, string> = {
 	CDI: '0.115',
@@ -47,27 +48,25 @@ export const load: PageServerLoad = async () => {
 export const actions: Actions = {
 	addBroker: async ({ request }) => {
 		const formData = await request.formData();
-		const name = getTrimmedString(formData, 'name');
-		const notes = getOptionalString(formData, 'notes');
-
-		if (!name) {
-			return fail(400, { brokerError: 'Informe o nome da corretora.' });
+		const parsed = safeParseFormSchema(brokerFormSchema, formData);
+		if (!parsed.ok) {
+			return fail(400, { brokerError: parsed.error });
 		}
 
 		const db = getDb();
 		try {
-			db.insert(brokers).values({ name, notes }).run();
+			db.insert(brokers).values(parsed.data).run();
 		} catch {
-			return fail(400, { brokerError: `Corretora "${name}" já cadastrada.` });
+			return fail(400, { brokerError: `Corretora "${parsed.data.name}" já cadastrada.` });
 		}
 
-		return { brokerSuccess: `Corretora "${name}" adicionada.` };
+		return { brokerSuccess: `Corretora "${parsed.data.name}" adicionada.` };
 	},
 
 	deleteBroker: async ({ request }) => {
 		const formData = await request.formData();
-		const id = Number(formData.get('id'));
-		if (!Number.isInteger(id) || id <= 0) {
+		const id = getPositiveInt(formData, 'id');
+		if (!id) {
 			return fail(400, { brokerError: 'ID de corretora inválido.' });
 		}
 
@@ -78,40 +77,27 @@ export const actions: Actions = {
 
 	saveAssumptions: async ({ request }) => {
 		const formData = await request.formData();
+		const parsed = safeParseFormSchema(assumptionsFormSchema, formData);
+		if (!parsed.ok) {
+			return fail(400, { assumptionError: parsed.error });
+		}
+
 		const db = getDb();
 		const nowIso = new Date().toISOString();
 
-		const parsed: Array<{ indexName: IndexName; annualRate: string }> = [];
-		for (const indexName of INDEX_NAMES) {
-			const raw = getTrimmedString(formData, indexName).replace(',', '.');
-			if (!raw) {
-				return fail(400, { assumptionError: `Informe uma taxa válida para ${indexName}.` });
-			}
-			try {
-				const fraction = d(raw).div(HUNDRED);
-				if (fraction.isNegative() || fraction.gt(d('5'))) {
-					return fail(400, {
-						assumptionError: `Taxa fora do intervalo esperado para ${indexName}.`
-					});
-				}
-				parsed.push({ indexName, annualRate: toStorageString(fraction, 6) });
-			} catch {
-				return fail(400, { assumptionError: `Valor inválido para ${indexName}: "${raw}".` });
-			}
-		}
-
 		db.transaction((tx) => {
-			for (const item of parsed) {
+			for (const indexName of INDEX_NAMES) {
+				const annualRate = parsed.data[indexName];
 				tx.insert(projectionAssumptions)
 					.values({
-						indexName: item.indexName,
-						annualRate: item.annualRate,
+						indexName,
+						annualRate,
 						updatedAt: nowIso
 					})
 					.onConflictDoUpdate({
 						target: projectionAssumptions.indexName,
 						set: {
-							annualRate: item.annualRate,
+							annualRate,
 							updatedAt: nowIso
 						}
 					})

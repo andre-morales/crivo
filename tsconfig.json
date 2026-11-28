@@ -3,6 +3,7 @@
 	"include": ["src", "tests", "*", "drizzle/drizzle.config.ts"],
 	"compilerOptions": {
 		"strict": true,
+		"erasableSyntaxOnly": true,
 		"paths": {
 			"#lib/*": ["./src/lib/*"]
 		}

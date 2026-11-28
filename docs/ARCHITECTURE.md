@@ -47,7 +47,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), test DB factory (`createDb`), and migration runner (`runMigrations`).
 - `db/schema.ts` — Drizzle table definitions (`brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`) and domain enum tuples/types.
-- `forms.ts` — Concise `FormData` parsing & validation helpers (`getTrimmedString`, `getOptionalString`, `getPositiveInt`, `getNonNegativeInt`, `parseOptionalDecimal`, `parseRequiredDecimal`, `parseOptionalIsoDate`, `parseRequiredIsoDate`).
+- `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `getPositiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` wrapper (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
@@ -56,6 +56,9 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `portfolio/assets.ts` — Asset list builder (`listAllAssets`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
 - `portfolio/fixed-income.ts` — Renda Fixa detail & projection loader (`getFixedIncomeAssetDetail`).
 - `portfolio/dashboard.ts` — Dashboard summary loader (`getPortfolioDashboard`) combining consolidated metrics and TWR performance series.
+- `portfolio/schemas/assets.ts` — Zod form schemas for portfolio asset creation and editing (`parseAssetClassForm`, `parseNonRfAssetForm`, `parseFixedIncomeAssetForm`).
+- `portfolio/schemas/transactions.ts` — Zod form schema for ledger transactions (`parseTransactionForm`).
+- `portfolio/schemas/valuations.ts` — Zod form schema for manual market quotes / PU snapshots (`parseMarketValuationForm`).
 - `portfolio/mutations.ts` — Form-driven CRUD & ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `createTransactionFromForm`, `updateTransactionFromForm`, `createMarketValuationFromForm`).
 
 ---
@@ -98,5 +101,6 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `assets/[id]/+page.server.ts` / `assets/[id]/+page.svelte` — Single-asset detail view, edit form, quick transaction & valuation entry, and history tables.
 - `ledger/+page.server.ts` / `ledger/+page.svelte` — Global transaction ledger with inline edit and delete actions.
 - `settings/+page.server.ts` / `settings/+page.svelte` — BCB & Yahoo Finance sync controls, global projection assumptions, and broker management.
+- `settings/schemas.ts` — Zod form schemas for settings actions (`brokerFormSchema`, `assumptionsFormSchema`).
 - `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
 - `api/sync/yahoo/+server.ts` — `POST` endpoint triggering Yahoo Finance benchmark synchronization.
