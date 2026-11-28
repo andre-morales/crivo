@@ -11,15 +11,26 @@ export const ASSET_TABLE_COLUMNS = [
 	'marketValue',
 	'totalReturn',
 	'totalReturnPercent',
+	'xirr',
 	'brokerName'
 ] as const;
 
 export type AssetTableColumn = (typeof ASSET_TABLE_COLUMNS)[number];
 
+const ASSET_TABLE_SORT_KEYS = ['name', ...ASSET_TABLE_COLUMNS] as const;
+const SORT_DIRECTIONS = ['asc', 'desc'] as const;
+
 export const UI_STATE_SCHEMAS = {
 	'assets.hiddenColumns': {
 		schema: stringKeyListSchema(ASSET_TABLE_COLUMNS),
 		defaultValue: [] as AssetTableColumn[]
+	},
+	'assets.sort': {
+		schema: z.object({
+			key: z.enum(ASSET_TABLE_SORT_KEYS),
+			dir: z.enum(SORT_DIRECTIONS)
+		}),
+		defaultValue: { key: 'name' as const, dir: 'asc' as const }
 	}
 } as const;
 

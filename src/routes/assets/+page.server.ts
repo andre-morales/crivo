@@ -13,7 +13,8 @@ export const load: PageServerLoad = async () => {
 	return {
 		assets: listAllAssets(db),
 		brokers: db.select().from(brokers).orderBy(asc(brokers.name)).all(),
-		hiddenColumns: getUiState(db, 'assets.hiddenColumns')
+		hiddenColumns: getUiState(db, 'assets.hiddenColumns'),
+		sort: getUiState(db, 'assets.sort')
 	};
 };
 

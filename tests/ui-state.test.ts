@@ -82,4 +82,34 @@ describe('ui-state SQLite driver', () => {
 			error: 'Valor inválido para estado de interface.'
 		});
 	});
+
+	it('persists assets.sort and defaults to name ascending', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+
+		expect(getUiState(conn.db, 'assets.sort')).toEqual({ key: 'name', dir: 'asc' });
+
+		expect(setUiState(conn.db, 'assets.sort', { key: 'xirr', dir: 'desc' })).toEqual({
+			ok: true,
+			value: { key: 'xirr', dir: 'desc' }
+		});
+		expect(getUiState(conn.db, 'assets.sort')).toEqual({ key: 'xirr', dir: 'desc' });
+	});
+
+	it('falls back to default sort when stored sort is stale and rejects invalid sort payloads', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+
+		conn.db
+			.insert(uiState)
+			.values({
+				key: 'assets.sort',
+				value: JSON.stringify({ key: 'removedColumn', dir: 'asc' })
+			})
+			.run();
+		expect(getUiState(conn.db, 'assets.sort')).toEqual({ key: 'name', dir: 'asc' });
+
+		expect(setUiState(conn.db, 'assets.sort', { key: 'unknown', dir: 'asc' }).ok).toBe(false);
+		expect(setUiState(conn.db, 'assets.sort', { key: 'xirr', dir: 'sideways' }).ok).toBe(false);
+	});
 });

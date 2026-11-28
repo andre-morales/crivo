@@ -27,6 +27,7 @@
 		{ key: 'marketValue', label: 'Mercado' },
 		{ key: 'totalReturn', label: 'Lucro (R$)' },
 		{ key: 'totalReturnPercent', label: 'Lucro (%)' },
+		{ key: 'xirr', label: 'TIR (a.a.)' },
 		{ key: 'brokerName', label: 'Corretora' }
 	];
 
@@ -80,9 +81,11 @@
 			marketValue: { kind: 'decimal', value: (r) => r.marketValue },
 			totalReturn: { kind: 'decimal', value: (r) => r.totalReturn },
 			totalReturnPercent: { kind: 'decimal', value: (r) => r.totalReturnPercent },
+			xirr: { kind: 'decimal', value: (r) => r.xirr },
 			brokerName: { kind: 'text', value: (r) => r.brokerName }
 		},
-		{ key: 'name', dir: 'asc' }
+		() => data.sort,
+		async (nextSort) => saveUiState('assets.sort', nextSort)
 	);
 
 	const classCounts = $derived.by(() => {
@@ -235,6 +238,11 @@
 									Lucro&nbsp;(%)
 								</SortableTh>
 							{/if}
+							{#if !hiddenColumns.includes('xirr')}
+								<SortableTh sort={assetsSort} column="xirr" align="right">
+									TIR&nbsp;(a.a.)
+								</SortableTh>
+							{/if}
 							{#if !hiddenColumns.includes('brokerName')}
 								<SortableTh sort={assetsSort} column="brokerName">Corretora</SortableTh>
 							{/if}
@@ -314,6 +322,18 @@
 											<div><Percent value={item.totalReturnPercent} signed /></div>
 											<div class="sub muted">
 												Líq.: <Percent value={item.netTotalReturnPercent} signed />
+											</div>
+										{:else}
+											<span class="muted">—</span>
+										{/if}
+									</td>
+								{/if}
+								{#if !hiddenColumns.includes('xirr')}
+									<td class="num num-right">
+										{#if item.xirr}
+											<div><Percent value={item.xirr} signed /></div>
+											<div class="sub muted">
+												Líq.: <Percent value={item.netXirr} signed />
 											</div>
 										{:else}
 											<span class="muted">—</span>

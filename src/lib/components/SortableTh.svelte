@@ -27,9 +27,7 @@
 		type="button"
 		class="sort-btn"
 		class:sort-btn--active={isActive}
-		onclick={() => {
-			sort.toggle(column);
-		}}
+		onclick={async () => sort.toggle(column)}
 	>
 		<span>{@render children()}</span>
 		<span class="sort-icon">{sortIcon}</span>

@@ -104,6 +104,8 @@ export interface NormalizedPositionMetrics {
 	totalReturnPercentGross: Decimal | null;
 	totalReturnNet: Decimal;
 	totalReturnPercentNet: Decimal | null;
+	xirrGross: Decimal | null;
+	xirrNet: Decimal | null;
 	isEstimated: boolean;
 	priceSource: PriceSource | 'CURVE';
 }
@@ -365,6 +367,8 @@ function normalizeRfPosition(pos: FixedIncomePositionSummary): NormalizedPositio
 		totalReturnPercentGross: pos.totalReturnPercentCurve,
 		totalReturnNet: pos.netTotalReturnCurve,
 		totalReturnPercentNet: pos.netTotalReturnPercentCurve,
+		xirrGross: pos.xirrCurveGross,
+		xirrNet: pos.xirrCurveNet,
 		isEstimated: pos.curve.isEstimated,
 		priceSource: 'CURVE'
 	};
@@ -399,6 +403,8 @@ function normalizeNonRfPosition(
 		totalReturnPercentGross: pos.totalReturnPercentGross,
 		totalReturnNet: pos.totalReturnNet,
 		totalReturnPercentNet: pos.totalReturnPercentNet,
+		xirrGross: pos.xirrGross,
+		xirrNet: pos.xirrNet,
 		isEstimated: false,
 		priceSource: pos.priceSource
 	};

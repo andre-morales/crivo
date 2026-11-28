@@ -47,9 +47,9 @@
 		onSuccess?: () => void;
 	} = $props();
 
-	let rfType = $derived<RfType>(initial?.rfType ?? 'CRA');
-	let indexer = $derived<SupportedCurveIndexer>(initial?.indexer ?? 'IPCA_PLUS');
-	let taxRegime = $derived<TaxRegime>(initial?.taxRegime ?? defaultTaxRegimeForRfType('CRA'));
+	let rfType = $derived<RfType>(initial?.rfType ?? 'CDB');
+	let indexer = $derived<SupportedCurveIndexer>(initial?.indexer ?? 'CDI_PCT');
+	let taxRegime = $derived<TaxRegime>(initial?.taxRegime ?? defaultTaxRegimeForRfType('CDB'));
 	let anniversaryDay = $derived<string>(
 		initial?.anniversaryDay !== null && initial?.anniversaryDay !== undefined
 			? String(initial.anniversaryDay)

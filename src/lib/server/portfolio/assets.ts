@@ -60,6 +60,8 @@ export interface PortfolioAssetListItem {
 	totalReturnPercent: Decimal | null;
 	netTotalReturn: Decimal | null;
 	netTotalReturnPercent: Decimal | null;
+	xirr: Decimal | null;
+	netXirr: Decimal | null;
 	isEstimated: boolean;
 	priceSource: PriceSource | 'CURVE';
 	evaluationError: string | null;
@@ -196,6 +198,8 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 			totalReturnPercent: null,
 			netTotalReturn: null,
 			netTotalReturnPercent: null,
+			xirr: null,
+			netXirr: null,
 			isEstimated: false,
 			priceSource: meta.assetClass === 'RENDA_FIXA' ? 'CURVE' : 'CLOSED',
 			evaluationError: result.error
@@ -215,6 +219,8 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 		totalReturnPercent: metrics.totalReturnPercentGross,
 		netTotalReturn: metrics.totalReturnNet,
 		netTotalReturnPercent: metrics.totalReturnPercentNet,
+		xirr: metrics.xirrGross,
+		netXirr: metrics.xirrNet,
 		isEstimated: metrics.isEstimated,
 		priceSource: metrics.priceSource,
 		evaluationError: null

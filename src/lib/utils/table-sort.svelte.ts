@@ -12,7 +12,7 @@ import {
 export interface SortControl<K extends string> {
 	readonly key: K;
 	readonly dir: SortDirection;
-	toggle: (column: K) => void;
+	toggle: (column: K) => Promise<void>;
 }
 
 export interface TableSort<T, K extends string> extends SortControl<K> {
@@ -20,14 +20,18 @@ export interface TableSort<T, K extends string> extends SortControl<K> {
 }
 
 /**
- * Create a reactive table sort controller from a row getter, column map, and initial sort state.
+ * Create a reactive table sort controller from a row getter, column map, initial sort state
+ * (value or getter), and optional change callback used for persistence.
  */
 export function createTableSort<T, K extends string>(
 	getRows: () => readonly T[],
 	columns: Record<K, SortColumn<T>>,
-	initial: SortState<NoInfer<K>>
+	initial: SortState<NoInfer<K>> | (() => SortState<NoInfer<K>>),
+	onChange?: (state: SortState<NoInfer<K>>) => void | Promise<void>
 ): TableSort<T, K> {
-	let sortState = $state<SortState<K>>({ key: initial.key, dir: initial.dir });
+	let sortState = $derived<SortState<K>>(
+		typeof initial === 'function' ? initial() : { key: initial.key, dir: initial.dir }
+	);
 	const sortedRows = $derived(sortRows(getRows(), columns, sortState));
 
 	return {
@@ -40,8 +44,10 @@ export function createTableSort<T, K extends string>(
 		get rows() {
 			return sortedRows;
 		},
-		toggle(column: K) {
-			sortState = toggleSort(sortState, column, columns[column]);
+		async toggle(column: K) {
+			const next = toggleSort(sortState, column, columns[column]);
+			sortState = next;
+			await onChange?.(next);
 		}
 	};
 }
