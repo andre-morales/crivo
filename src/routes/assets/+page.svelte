@@ -191,10 +191,10 @@
 							</SortableTh>
 							<SortableTh sort={assetsSort} column="marketValue" align="right">Mercado</SortableTh>
 							<SortableTh sort={assetsSort} column="totalReturn" align="right">
-								Lucro (R$)
+								Lucro&nbsp;(R$)
 							</SortableTh>
 							<SortableTh sort={assetsSort} column="totalReturnPercent" align="right">
-								Lucro (%)
+								Lucro&nbsp;(%)
 							</SortableTh>
 							<SortableTh sort={assetsSort} column="brokerName">Corretora</SortableTh>
 						</tr>
