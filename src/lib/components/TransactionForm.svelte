@@ -125,7 +125,7 @@
 			<label class="field">
 				<span>
 					Fator de desdobramento *
-					<HelpTooltip label="Como informar desdobramento ou grupamento">
+					<HelpTooltip>
 						Informe o multiplicador sobre a quantidade atual:<br />
 						• Desdobramento 10:1 → informe <strong>10</strong><br />
 						• Grupamento 1:10 → informe <strong>0,1</strong>
@@ -145,7 +145,7 @@
 			<label class="field">
 				<span>
 					Cotas deduzidas *
-					<HelpTooltip label="Como funciona o Come-Cotas">
+					<HelpTooltip>
 						Reduz a quantidade de cotas em ordem FIFO preservando o custo investido e credita o IR
 						já recolhido para abater no resgate futuro.
 					</HelpTooltip>

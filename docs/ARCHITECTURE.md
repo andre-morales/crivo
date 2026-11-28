@@ -82,7 +82,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
 - `FixedIncomePositionView.svelte` — Renda Fixa KPI grid, estimated-curve banner, and open FIFO lots table.
-- `HelpTooltip.svelte` — Accessible hover/focus explanation popover for financial concepts.
+- `HelpTooltip.svelte` — Hover/focus explanation popover for financial concepts.
 - `Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
 - `NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
 - `NonRfPositionView.svelte` — Non-RF KPI grid and (for Fundos) open FIFO lots table.

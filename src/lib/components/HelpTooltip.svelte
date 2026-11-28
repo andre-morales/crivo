@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	const { children, label = 'Ajuda' }: { children: Snippet; label?: string } = $props();
+	const { children }: { children: Snippet } = $props();
 </script>
 
 <span class="help-tip">
-	<button type="button" class="help-tip__trigger" aria-label={label}>?</button>
-	<span class="help-tip__bubble" role="tooltip">{@render children()}</span>
+	<button type="button" class="help-tip__trigger">?</button>
+	<span class="help-tip__bubble">{@render children()}</span>
 </span>
 
 <style>

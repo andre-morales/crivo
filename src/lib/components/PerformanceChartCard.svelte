@@ -304,7 +304,7 @@
 	<div class="perf-head">
 		<div class="perf-title">
 			<h2>Rentabilidade vs. Benchmarks</h2>
-			<HelpTooltip label="Como é calculada a rentabilidade comparada">
+			<HelpTooltip>
 				Retorno acumulado ponderado pelo tempo (<strong>TWR / Cota da Carteira</strong>), incluindo
 				proventos, cupons e amortizações. Aportes e resgates ajustam a cota sem distorcer o
 				percentual.
@@ -315,12 +315,11 @@
 		</div>
 
 		<div class="perf-controls">
-			<div class="segmented segmented--sm" role="group" aria-label="Base tributária do gráfico">
+			<div class="segmented segmented--sm">
 				<button
 					type="button"
 					class="segmented__btn"
 					class:segmented__btn--active={taxBasis === 'GROSS'}
-					aria-pressed={taxBasis === 'GROSS'}
 					onclick={() => (taxBasis = 'GROSS')}
 				>
 					Bruto
@@ -329,20 +328,18 @@
 					type="button"
 					class="segmented__btn"
 					class:segmented__btn--active={taxBasis === 'NET'}
-					aria-pressed={taxBasis === 'NET'}
 					onclick={() => (taxBasis = 'NET')}
 				>
 					Líquido
 				</button>
 			</div>
 
-			<div class="pill-group tf-pills" role="group" aria-label="Janela de tempo">
+			<div class="pill-group tf-pills">
 				{#each TIMEFRAME_OPTIONS as opt (opt.id)}
 					<button
 						type="button"
 						class="pill pill--sm"
 						class:pill--active={timeframe === opt.id}
-						aria-pressed={timeframe === opt.id}
 						onclick={() => (timeframe = opt.id)}
 					>
 						{opt.label}
@@ -365,7 +362,7 @@
 		<div class="legend-row">
 			<div class="legend-strip">
 				<div class="legend-chip legend-chip--static">
-					<span class="dot dot--PORTFOLIO" aria-hidden="true"></span>
+					<span class="dot dot--PORTFOLIO"></span>
 					<span class="legend-chip__label">Carteira</span>
 					<strong class="num"><Percent value={windowed.portfolioFinal} signed /></strong>
 				</div>
@@ -377,13 +374,12 @@
 						class:legend-chip--active={bench.hasData && enabledBenchmarks[bench.id]}
 						class:legend-chip--disabled={!bench.hasData}
 						disabled={!bench.hasData}
-						aria-pressed={bench.hasData && enabledBenchmarks[bench.id]}
 						title={bench.hasData ? undefined : 'Sem dados em cache — sincronize em Configurações'}
 						onclick={() => {
 							toggleBenchmark(bench.id);
 						}}
 					>
-						<span class="dot dot--{bench.id}" aria-hidden="true"></span>
+						<span class="dot dot--{bench.id}"></span>
 						<span class="legend-chip__label">{bench.label}</span>
 						{#if bench.finalReturn}
 							<strong class="num"><Percent value={bench.finalReturn} signed /></strong>

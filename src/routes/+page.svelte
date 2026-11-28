@@ -136,12 +136,11 @@
 {:else}
 	<!-- Valuation Mode Toolbar & 6-card Consolidated KPI Grid -->
 	<div class="kpi-toolbar">
-		<div class="segmented" role="group" aria-label="Base de avaliação dos indicadores">
+		<div class="segmented">
 			<button
 				type="button"
 				class="segmented__btn"
 				class:segmented__btn--active={valuationMode === 'CURVE'}
-				aria-pressed={valuationMode === 'CURVE'}
 				onclick={() => (valuationMode = 'CURVE')}
 			>
 				Na Curva
@@ -150,7 +149,6 @@
 				type="button"
 				class="segmented__btn"
 				class:segmented__btn--active={valuationMode === 'MARKET'}
-				aria-pressed={valuationMode === 'MARKET'}
 				onclick={() => (valuationMode = 'MARKET')}
 			>
 				A Mercado
@@ -173,11 +171,7 @@
 		<article class="card kpi">
 			<span class="kpi__label">
 				Patrimônio (Bruto)
-				<HelpTooltip
-					label={valuationMode === 'CURVE'
-						? 'Como é calculado o Patrimônio na Curva'
-						: 'Como funciona a marcação parcial a mercado'}
-				>
+				<HelpTooltip>
 					{#if valuationMode === 'CURVE'}
 						Soma o valor acumulado na curva ANBIMA (252 d.u./ano) dos títulos de Renda Fixa e a
 						última cotação registrada (ou custo médio quando sem cotação) de FIIs, ETFs, Fundos e
@@ -248,7 +242,7 @@
 		<article class="card kpi">
 			<span class="kpi__label">
 				TIR (XIRR) (Bruto)
-				<HelpTooltip label="Como é calculada a TIR consolidada">
+				<HelpTooltip>
 					Taxa Interna de Retorno anualizada (base 365 dias corridos) consolidando todos os aportes,
 					cupons, proventos, amortizações, vendas e o saldo atual de toda a carteira.
 				</HelpTooltip>
@@ -298,7 +292,7 @@
 		<article class="card kpi">
 			<span class="kpi__label">
 				Segurança da Carteira
-				<HelpTooltip label="Como é calculada a Segurança da Carteira">
+				<HelpTooltip>
 					Percentual do patrimônio na curva alocado em títulos soberanos ou protegidos pelo FGC
 					(Tesouro, CDB, LCI e LCA). CRI, CRA, Debêntures e demais classes são contabilizados como
 					não protegidos.

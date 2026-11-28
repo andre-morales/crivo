@@ -16,18 +16,13 @@
 
 	const isActive = $derived(sort.key === column);
 
-	const ariaSort = $derived.by<'ascending' | 'descending' | 'none'>(() => {
-		if (!isActive) return 'none';
-		return sort.dir === 'asc' ? 'ascending' : 'descending';
-	});
-
 	const sortIcon = $derived.by(() => {
 		if (!isActive) return '⇅';
 		return sort.dir === 'asc' ? '↑' : '↓';
 	});
 </script>
 
-<th class:num-right={align === 'right'} aria-sort={ariaSort}>
+<th class:num-right={align === 'right'}>
 	<button
 		type="button"
 		class="sort-btn"
@@ -37,7 +32,7 @@
 		}}
 	>
 		<span>{@render children()}</span>
-		<span class="sort-icon" aria-hidden="true">{sortIcon}</span>
+		<span class="sort-icon">{sortIcon}</span>
 	</button>
 </th>
 

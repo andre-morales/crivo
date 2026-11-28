@@ -106,7 +106,7 @@
 		<label class="field">
 			<span>
 				Regime tributário
-				<HelpTooltip label="Como escolher o regime tributário">
+				<HelpTooltip>
 					{#if assetClass === 'FUNDO'}
 						<strong>Fundo Longo Prazo:</strong> maioria dos fundos RF e Multimercados (carteira &gt;
 						365d). IR regressivo 22,5%→15% + come-cotas 15%.

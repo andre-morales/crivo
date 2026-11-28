@@ -70,12 +70,11 @@
 
 <!-- Valuation Mode Toolbar & 6-card 3x2 KPI Grid -->
 <div class="kpi-toolbar">
-	<div class="segmented" role="group" aria-label="Base de avaliação dos indicadores">
+	<div class="segmented">
 		<button
 			type="button"
 			class="segmented__btn"
 			class:segmented__btn--active={valuationMode === 'CURVE'}
-			aria-pressed={valuationMode === 'CURVE'}
 			onclick={() => (valuationMode = 'CURVE')}
 		>
 			Na Curva
@@ -84,7 +83,6 @@
 			type="button"
 			class="segmented__btn"
 			class:segmented__btn--active={valuationMode === 'MARKET'}
-			aria-pressed={valuationMode === 'MARKET'}
 			onclick={() => (valuationMode = 'MARKET')}
 		>
 			A Mercado
@@ -107,11 +105,7 @@
 	<article class="card kpi">
 		<span class="kpi__label">
 			Valor Atual (Bruto)
-			<HelpTooltip
-				label={valuationMode === 'CURVE'
-					? 'Como é calculada a Marcação na Curva'
-					: 'Como funciona a Marcação a Mercado'}
-			>
+			<HelpTooltip>
 				{#if valuationMode === 'CURVE'}
 					Evolui cada lote pela taxa contratada em dias úteis ANBIMA (252 d.u./ano) e deduz o valor
 					integral de cupons e amortizações na data do pagamento (método TIR/fluxo descontado).
@@ -182,7 +176,7 @@
 	<article class="card kpi">
 		<span class="kpi__label">
 			TIR (XIRR) (Bruto)
-			<HelpTooltip label="O que é a TIR (XIRR)">
+			<HelpTooltip>
 				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
 				exatos de cada compra, cupom, amortização, venda e saldo atual.
 			</HelpTooltip>

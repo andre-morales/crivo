@@ -50,7 +50,7 @@
 	<article class="card kpi">
 		<span class="kpi__label">
 			Lucro Total (Bruto)
-			<HelpTooltip label="Como é calculado o Lucro Total">
+			<HelpTooltip>
 				Soma valor atual, proventos, amortizações e vendas líquidas menos o total investido
 				(incluindo taxas de corretagem).
 			</HelpTooltip>
@@ -77,7 +77,7 @@
 	<article class="card kpi">
 		<span class="kpi__label">
 			TIR (XIRR) (Bruto)
-			<HelpTooltip label="O que é a TIR (XIRR)">
+			<HelpTooltip>
 				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
 				exatos de cada aplicação, provento, amortização, venda e saldo atual.
 			</HelpTooltip>

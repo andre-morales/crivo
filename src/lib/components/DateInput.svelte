@@ -133,11 +133,10 @@
 	<button
 		type="button"
 		class="date-input__btn"
-		aria-label="Abrir calendário"
 		title="Selecionar no calendário"
 		onclick={openCalendarPicker}
 	>
-		<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+		<svg viewBox="0 0 16 16" width="15" height="15">
 			<path
 				fill="currentColor"
 				d="M4.5 1a.5.5 0 0 1 .5.5V2h6v-.5a.5.5 0 0 1 1 0V2h1a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 13 14H3a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 3 2h1v-.5a.5.5 0 0 1 .5-.5M3 5.5v7a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-7z"
@@ -149,7 +148,6 @@
 		class="date-input__picker"
 		type="date"
 		tabindex="-1"
-		aria-hidden="true"
 		value={isoValue}
 		onchange={handlePickerChange}
 	/>

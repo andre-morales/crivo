@@ -167,7 +167,7 @@
 			<label class="field">
 				<span>
 					Dia de aniversário (1-31)
-					<HelpTooltip label="Como funciona o dia de aniversário">
+					<HelpTooltip>
 						Dia do mês em que vira o ciclo do IPCA para esse título. Preencha caso o contrato do
 						título declare um dia incomum.
 						<br /><br />
@@ -188,7 +188,7 @@
 			<label class="field">
 				<span>
 					Defasagem IPCA (meses)
-					<HelpTooltip label="Como funciona a defasagem de IPCA">
+					<HelpTooltip>
 						Quantos meses voltar ao consultar o IPCA do período.<br />
 						Tesouro: Sempre 0.<br />
 						CDB/LCx: 0 ou 1.<br />

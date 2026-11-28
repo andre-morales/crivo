@@ -45,7 +45,6 @@
 							100,
 							Math.max(2, item.share.times(HUNDRED).toDecimalPlaces(2).toNumber())
 						)}
-						aria-hidden="true"
 					></progress>
 					<div class="alloc-net muted num">Líq.: <Money value={item.netValue} /></div>
 				</li>

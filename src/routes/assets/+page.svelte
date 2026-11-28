@@ -112,7 +112,7 @@
 				ativo para registrar compras, proventos, desdobramentos ou cotações.
 			</p>
 
-			<div class="pill-group class-pills" role="group" aria-label="Classe do novo ativo">
+			<div class="pill-group class-pills">
 				{#each ASSET_CLASS_OPTIONS as cls (cls)}
 					<button
 						type="button"
@@ -147,7 +147,7 @@
 	{#if data.assets.length > 0}
 		<section class="card">
 			<div class="list-toolbar">
-				<div class="pill-group class-pills" role="group" aria-label="Filtrar por classe">
+				<div class="pill-group class-pills">
 					<button
 						type="button"
 						class="pill"

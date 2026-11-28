@@ -80,7 +80,7 @@
 	{:else}
 		<div class="pie-wrap">
 			<ChartCanvas type="doughnut" data={chartData} options={chartOptions} />
-			<div class="pie-center" aria-hidden="true">
+			<div class="pie-center">
 				<strong class="pie-center__value num">100%</strong>
 				<span class="pie-center__label">{totalAssets} ativo(s)</span>
 			</div>
@@ -91,8 +91,7 @@
 				<li class="alloc-item">
 					<div class="alloc-row">
 						<div class="alloc-label">
-							<span class="legend-dot slice--{item.key} slice--idx-{idx % 6}" aria-hidden="true"
-							></span>
+							<span class="legend-dot slice--{item.key} slice--idx-{idx % 6}"></span>
 							<strong>{item.label}</strong>
 							<span class="badge">{item.assetCount}</span>
 						</div>

@@ -37,7 +37,7 @@
 		<div>
 			<h2 class="proj-title">
 				Projeção na Curva
-				<HelpTooltip label="Como funciona a projeção">
+				<HelpTooltip>
 					Projeta o saldo atual na curva em dias úteis ANBIMA (252 d.u./ano) usando as premissas
 					macro globais e recalcula o IR regressivo de cada lote para a data-alvo.
 					<br /><br />

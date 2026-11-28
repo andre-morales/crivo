@@ -25,7 +25,7 @@
 				<span class="badge badge--accent">Protótipo</span>
 			</a>
 
-			<nav class="nav" aria-label="Navegação principal">
+			<nav class="nav">
 				{#each navItems as item (item.href)}
 					<a href={item.href} class="nav__link" class:nav__link--active={isActive(item.href)}>
 						{item.label}
