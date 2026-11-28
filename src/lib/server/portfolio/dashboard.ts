@@ -26,10 +26,10 @@ import {
 import type { CrivoDb } from '#lib/server/db';
 import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
+	type CompletePositionMetrics,
 	evaluatePortfolioAssets,
 	type LoadedPortfolioAsset,
-	loadMarketDataContext,
-	type NormalizedPositionMetrics
+	loadMarketDataContext
 } from '#lib/server/portfolio/loader';
 import { getTodayIsoDate } from '#lib/utils/date';
 
@@ -78,7 +78,7 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 	const results = evaluatePortfolioAssets(db, asOfDate);
 	const snapshots: PortfolioAssetSnapshot[] = [];
 	const perfAssets: PerformanceAssetInput[] = [];
-	const openRows: Array<Omit<DashboardPositionRow, 'portfolioShare'>> = [];
+	const openRows: DashboardPositionRow[] = [];
 	const evaluationErrors: Array<{ assetId: number; assetName: string; error: string }> = [];
 
 	for (const result of results) {
@@ -110,14 +110,7 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 					benchmarkPrices: marketData.benchmarkPrices
 				})
 			: null;
-	const openPositions = openRows
-		.sort((a, b) => b.curveGross.comparedTo(a.curveGross))
-		.map((row) => ({
-			...row,
-			portfolioShare: summary.curveGrossValue.gt(ZERO)
-				? row.curveGross.div(summary.curveGrossValue)
-				: ZERO
-		}));
+	const openPositions = openRows.sort((a, b) => b.curveGross.comparedTo(a.curveGross));
 
 	return {
 		...summary,
@@ -169,10 +162,10 @@ function toPerformanceAssetInput(loaded: LoadedPortfolioAsset): PerformanceAsset
  */
 function toDashboardEntry(
 	loaded: LoadedPortfolioAsset,
-	metrics: NormalizedPositionMetrics
+	metrics: CompletePositionMetrics
 ): {
 	snapshot: PortfolioAssetSnapshot;
-	openRow: Omit<DashboardPositionRow, 'portfolioShare'> | null;
+	openRow: DashboardPositionRow | null;
 } {
 	const { asset, terms, brokerName, transactions: assetTxs } = loaded;
 
@@ -215,6 +208,7 @@ function toDashboardEntry(
 					totalReturnCurve: metrics.totalReturnGross,
 					totalReturnPercentCurve: metrics.totalReturnPercentGross,
 					netTotalReturnCurve: metrics.totalReturnNet,
+					portfolioShare: metrics.portfolioShare ?? ZERO,
 					isEstimated: metrics.isEstimated
 				}
 			: null

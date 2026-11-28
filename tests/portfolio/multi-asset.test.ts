@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { sum, ZERO } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { getAssetDetail, listAllAssets } from '#lib/server/portfolio/assets';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
@@ -205,6 +206,13 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		expect(fiiItem?.netTotalReturnPercent?.lt(fiiItem.totalReturnPercent!)).toBe(true);
 		expect(etfItem?.marketValue).toBeNull();
 		expect(etfItem?.remainingCostBasis?.eq('15000')).toBe(true);
+
+		for (const item of all) {
+			expect(item.holdingDays).toBeGreaterThan(0);
+			expect(item.buyDate).not.toBeNull();
+		}
+		const totalShare = sum(all.map((item) => item.portfolioShare ?? ZERO));
+		expect(totalShare.toDecimalPlaces(8).eq(1)).toBe(true);
 
 		const dashboard = getPortfolioDashboard(conn.db, '2025-06-01');
 		expect(dashboard.evaluationErrors).toEqual([]);

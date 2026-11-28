@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 export const ASSET_TABLE_COLUMNS = [
 	'type',
+	'holdingDays',
 	'maturityDate',
 	'remainingCostBasis',
 	'currentValue',
@@ -12,6 +13,7 @@ export const ASSET_TABLE_COLUMNS = [
 	'totalReturn',
 	'totalReturnPercent',
 	'xirr',
+	'portfolioShare',
 	'brokerName'
 ] as const;
 

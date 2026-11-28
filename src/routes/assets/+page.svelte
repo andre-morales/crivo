@@ -21,6 +21,7 @@
 
 	const TOGGLEABLE_COLUMNS: ReadonlyArray<{ key: AssetTableColumn; label: string }> = [
 		{ key: 'type', label: 'Classe / Taxa' },
+		{ key: 'holdingDays', label: 'Idade' },
 		{ key: 'maturityDate', label: 'Vencimento' },
 		{ key: 'remainingCostBasis', label: 'Custo Restante' },
 		{ key: 'currentValue', label: 'Valor Atual (Curva / Cota)' },
@@ -28,6 +29,7 @@
 		{ key: 'totalReturn', label: 'Lucro (R$)' },
 		{ key: 'totalReturnPercent', label: 'Lucro (%)' },
 		{ key: 'xirr', label: 'TIR (a.a.)' },
+		{ key: 'portfolioShare', label: '% Carteira' },
 		{ key: 'brokerName', label: 'Corretora' }
 	];
 
@@ -75,6 +77,10 @@
 		{
 			name: { kind: 'text', value: (r) => r.name },
 			type: { kind: 'text', value: formatAssetTypeSortValue },
+			holdingDays: {
+				kind: 'decimal',
+				value: (r) => (r.holdingDays === null ? null : String(r.holdingDays))
+			},
 			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
 			remainingCostBasis: { kind: 'decimal', value: (r) => r.remainingCostBasis },
 			currentValue: { kind: 'decimal', value: (r) => r.currentValue },
@@ -82,6 +88,7 @@
 			totalReturn: { kind: 'decimal', value: (r) => r.totalReturn },
 			totalReturnPercent: { kind: 'decimal', value: (r) => r.totalReturnPercent },
 			xirr: { kind: 'decimal', value: (r) => r.xirr },
+			portfolioShare: { kind: 'decimal', value: (r) => r.portfolioShare },
 			brokerName: { kind: 'text', value: (r) => r.brokerName }
 		},
 		() => data.sort,
@@ -210,6 +217,9 @@
 							{#if !hiddenColumns.includes('type')}
 								<SortableTh sort={assetsSort} column="type">Classe / Taxa</SortableTh>
 							{/if}
+							{#if !hiddenColumns.includes('holdingDays')}
+								<SortableTh sort={assetsSort} column="holdingDays">Idade</SortableTh>
+							{/if}
 							{#if !hiddenColumns.includes('maturityDate')}
 								<SortableTh sort={assetsSort} column="maturityDate">Vencimento</SortableTh>
 							{/if}
@@ -241,6 +251,11 @@
 							{#if !hiddenColumns.includes('xirr')}
 								<SortableTh sort={assetsSort} column="xirr" align="right">
 									TIR&nbsp;(a.a.)
+								</SortableTh>
+							{/if}
+							{#if !hiddenColumns.includes('portfolioShare')}
+								<SortableTh sort={assetsSort} column="portfolioShare" align="right">
+									% Carteira
 								</SortableTh>
 							{/if}
 							{#if !hiddenColumns.includes('brokerName')}
@@ -277,6 +292,18 @@
 												<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
 											{/if}
 										</div>
+									</td>
+								{/if}
+								{#if !hiddenColumns.includes('holdingDays')}
+									<td class="num">
+										{#if item.holdingDays !== null}
+											<div>{item.holdingDays}d</div>
+											{#if item.buyDate}
+												<div class="sub muted">{isoToBrDate(item.buyDate)}</div>
+											{/if}
+										{:else}
+											<span class="muted">—</span>
+										{/if}
 									</td>
 								{/if}
 								{#if !hiddenColumns.includes('maturityDate')}
@@ -335,6 +362,15 @@
 											<div class="sub muted">
 												Líq.: <Percent value={item.netXirr} signed />
 											</div>
+										{:else}
+											<span class="muted">—</span>
+										{/if}
+									</td>
+								{/if}
+								{#if !hiddenColumns.includes('portfolioShare')}
+									<td class="num num-right">
+										{#if item.portfolioShare}
+											<Percent value={item.portfolioShare} decimals={1} />
 										{:else}
 											<span class="muted">—</span>
 										{/if}

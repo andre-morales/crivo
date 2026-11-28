@@ -41,6 +41,8 @@ export interface VariableIncomePositionSummary {
 	totalReturnPercentNet: Decimal | null;
 	xirrGross: Decimal | null;
 	xirrNet: Decimal | null;
+	firstBuyDate: string | null;
+	daysHeld: number | null;
 }
 
 /**
@@ -81,7 +83,8 @@ export function evaluateVariableIncomePosition(params: {
 		}
 	}
 
-	const firstBuyDate = findEarliestBuyDate(transactions, asOfDate) ?? asOfDate;
+	const earliestBuyDate = findEarliestBuyDate(transactions, asOfDate);
+	const firstBuyDate = earliestBuyDate ?? asOfDate;
 	const taxSummary = ledger.openQuantity.gt(ZERO)
 		? estimatePositionTax(
 				[
@@ -134,7 +137,9 @@ export function evaluateVariableIncomePosition(params: {
 		totalReturnNet: returns.netTotalReturn,
 		totalReturnPercentNet: returns.netTotalReturnPercent,
 		xirrGross,
-		xirrNet
+		xirrNet,
+		firstBuyDate: ledger.openQuantity.gt(ZERO) ? earliestBuyDate : null,
+		daysHeld: taxSummary?.lots[0]?.daysHeld ?? null
 	};
 }
 

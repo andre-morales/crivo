@@ -7,7 +7,7 @@
  */
 import type Decimal from 'decimal.js';
 import { asc, desc, eq } from 'drizzle-orm';
-import { ZERO } from '#lib/finance/decimal';
+import { sum, ZERO } from '#lib/finance/decimal';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/fixed-income/curve';
 import {
 	evaluateFixedIncomePosition,
@@ -83,7 +83,7 @@ export interface LoadedPortfolioAsset {
 	valuations: Array<typeof marketValuations.$inferSelect>;
 }
 
-export interface NormalizedPositionMetrics {
+interface PositionMetrics {
 	isOpen: boolean;
 	openQuantity: Decimal;
 	totalInvested: Decimal;
@@ -106,15 +106,21 @@ export interface NormalizedPositionMetrics {
 	totalReturnPercentNet: Decimal | null;
 	xirrGross: Decimal | null;
 	xirrNet: Decimal | null;
+	buyDate: string | null;
+	holdingDays: number | null;
 	isEstimated: boolean;
 	priceSource: PriceSource | 'CURVE';
+}
+
+export interface CompletePositionMetrics extends PositionMetrics {
+	portfolioShare: Decimal | null;
 }
 
 export type EvaluatedAssetResult =
 	| {
 			ok: true;
 			loaded: LoadedPortfolioAsset;
-			metrics: NormalizedPositionMetrics;
+			metrics: CompletePositionMetrics;
 	  }
 	| {
 			ok: false;
@@ -142,7 +148,7 @@ export function evaluatePortfolioAssets(db: CrivoDb, asOfDate: string): Evaluate
 	const txsByAsset = groupByAssetId(db.select().from(transactions).all());
 	const valsByAsset = groupByAssetId(db.select().from(marketValuations).all());
 
-	return rows.map(({ asset, terms }) => {
+	const rawResults = rows.map(({ asset, terms }) => {
 		const loaded: LoadedPortfolioAsset = {
 			asset,
 			terms,
@@ -153,17 +159,34 @@ export function evaluatePortfolioAssets(db: CrivoDb, asOfDate: string): Evaluate
 
 		try {
 			return {
-				ok: true,
+				ok: true as const,
 				loaded,
 				metrics: evaluateSingleAsset(loaded, asOfDate, marketData)
 			};
 		} catch (err) {
 			return {
-				ok: false,
+				ok: false as const,
 				loaded,
 				error: err instanceof Error ? err.message : 'Erro ao avaliar posição.'
 			};
 		}
+	});
+
+	const totalOpenGross = sum(
+		rawResults.flatMap((res) => (res.ok && res.metrics.isOpen ? [res.metrics.grossValue] : []))
+	);
+
+	return rawResults.map((res) => {
+		if (!res.ok) return res;
+		const portfolioShare =
+			res.metrics.isOpen && totalOpenGross.gt(ZERO)
+				? res.metrics.grossValue.div(totalOpenGross)
+				: null;
+		return {
+			ok: true,
+			loaded: res.loaded,
+			metrics: { ...res.metrics, portfolioShare }
+		};
 	});
 }
 
@@ -296,7 +319,7 @@ function evaluateSingleAsset(
 	loaded: LoadedPortfolioAsset,
 	asOfDate: string,
 	marketData: MarketDataContext
-): NormalizedPositionMetrics {
+): PositionMetrics {
 	const { asset, terms, transactions: assetTxs, valuations: assetVals } = loaded;
 
 	if (asset.assetClass === 'RENDA_FIXA' && terms) {
@@ -343,7 +366,8 @@ function evaluateSingleAsset(
 /**
  * Normalize a Renda Fixa position summary into uniform portfolio metrics.
  */
-function normalizeRfPosition(pos: FixedIncomePositionSummary): NormalizedPositionMetrics {
+function normalizeRfPosition(pos: FixedIncomePositionSummary): PositionMetrics {
+	const oldestLot = pos.lots.length > 0 ? pos.lots[0] : null;
 	return {
 		isOpen: pos.ledger.openQuantity.gt(ZERO),
 		openQuantity: pos.ledger.openQuantity,
@@ -369,6 +393,8 @@ function normalizeRfPosition(pos: FixedIncomePositionSummary): NormalizedPositio
 		totalReturnPercentNet: pos.netTotalReturnPercentCurve,
 		xirrGross: pos.xirrCurveGross,
 		xirrNet: pos.xirrCurveNet,
+		buyDate: oldestLot?.date ?? null,
+		holdingDays: oldestLot?.daysHeld ?? null,
 		isEstimated: pos.curve.isEstimated,
 		priceSource: 'CURVE'
 	};
@@ -379,7 +405,14 @@ function normalizeRfPosition(pos: FixedIncomePositionSummary): NormalizedPositio
  */
 function normalizeNonRfPosition(
 	pos: FundPositionSummary | VariableIncomePositionSummary
-): NormalizedPositionMetrics {
+): PositionMetrics {
+	const buyInfo =
+		'lots' in pos
+			? {
+					buyDate: pos.lots.length > 0 ? pos.lots[0].date : null,
+					holdingDays: pos.lots.length > 0 ? pos.lots[0].daysHeld : null
+				}
+			: { buyDate: pos.firstBuyDate, holdingDays: pos.daysHeld };
 	return {
 		isOpen: pos.ledger.openQuantity.gt(ZERO),
 		openQuantity: pos.ledger.openQuantity,
@@ -405,6 +438,7 @@ function normalizeNonRfPosition(
 		totalReturnPercentNet: pos.totalReturnPercentNet,
 		xirrGross: pos.xirrGross,
 		xirrNet: pos.xirrNet,
+		...buyInfo,
 		isEstimated: false,
 		priceSource: pos.priceSource
 	};
