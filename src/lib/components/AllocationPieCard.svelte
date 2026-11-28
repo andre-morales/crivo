@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ChartConfiguration, TooltipItem } from 'chart.js';
+	import type { ChartData, ChartOptions, TooltipItem } from 'chart.js';
 	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import Percent from '#lib/components/Percent.svelte';
@@ -18,54 +18,48 @@
 
 	const totalAssets = $derived(items.reduce((acc, item) => acc + item.assetCount, 0));
 
-	const chartAriaLabel = $derived(
-		`${title}: ${items.map((item) => `${item.label} ${formatPercent(item.share, 1)}`).join(', ')}`
-	);
+	const chartData = $derived<ChartData<'doughnut'>>({
+		labels: items.map((item) => item.label),
+		datasets: [
+			{
+				data: items.map((item) => item.share.times(HUNDRED).toDecimalPlaces(2).toNumber()),
+				backgroundColor: items.map((item, idx) => getAllocationSliceColor(item.key, idx)),
+				borderColor: '#ffffff',
+				borderWidth: items.length > 1 ? 2 : 0,
+				hoverOffset: 5
+			}
+		]
+	});
 
-	const config = $derived<ChartConfiguration<'doughnut'>>({
-		type: 'doughnut',
-		data: {
-			labels: items.map((item) => item.label),
-			datasets: [
-				{
-					data: items.map((item) => item.share.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-					backgroundColor: items.map((item, idx) => getAllocationSliceColor(item.key, idx)),
-					borderColor: '#ffffff',
-					borderWidth: items.length > 1 ? 2 : 0,
-					hoverOffset: 5
-				}
-			]
+	const chartOptions = $derived<ChartOptions<'doughnut'>>({
+		responsive: true,
+		maintainAspectRatio: false,
+		layout: {
+			padding: 8
 		},
-		options: {
-			responsive: true,
-			maintainAspectRatio: false,
-			layout: {
-				padding: 8
+		cutout: '66%',
+		animation: {
+			duration: 260
+		},
+		plugins: {
+			legend: {
+				display: false
 			},
-			cutout: '66%',
-			animation: {
-				duration: 260
-			},
-			plugins: {
-				legend: {
-					display: false
-				},
-				tooltip: {
-					padding: 10,
-					cornerRadius: 6,
-					callbacks: {
-						title: (tooltipItems: Array<TooltipItem<'doughnut'>>) => {
-							if (tooltipItems.length === 0) return '';
-							const slice = items[tooltipItems[0].dataIndex];
-							return `${slice.label} (${formatPercent(slice.share, 1)})`;
-						},
-						label: (ctx: TooltipItem<'doughnut'>) => {
-							const slice = items[ctx.dataIndex];
-							return [
-								` Bruto: ${formatBRL(slice.grossValue)}`,
-								` Líq.: ${formatBRL(slice.netValue)}`
-							];
-						}
+			tooltip: {
+				padding: 10,
+				cornerRadius: 6,
+				callbacks: {
+					title: (tooltipItems: Array<TooltipItem<'doughnut'>>) => {
+						if (tooltipItems.length === 0) return '';
+						const slice = items[tooltipItems[0].dataIndex];
+						return `${slice.label} (${formatPercent(slice.share, 1)})`;
+					},
+					label: (ctx: TooltipItem<'doughnut'>) => {
+						const slice = items[ctx.dataIndex];
+						return [
+							` Bruto: ${formatBRL(slice.grossValue)}`,
+							` Líq.: ${formatBRL(slice.netValue)}`
+						];
 					}
 				}
 			}
@@ -85,7 +79,7 @@
 		<p class="muted empty">{emptyMessage}</p>
 	{:else}
 		<div class="pie-wrap">
-			<ChartCanvas {config} ariaLabel={chartAriaLabel} />
+			<ChartCanvas type="doughnut" data={chartData} options={chartOptions} />
 			<div class="pie-center" aria-hidden="true">
 				<strong class="pie-center__value num">100%</strong>
 				<span class="pie-center__label">{totalAssets} ativo(s)</span>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ChartConfiguration, ChartDataset, TooltipItem } from 'chart.js';
+	import type { ChartData, ChartDataset, ChartOptions, TooltipItem } from 'chart.js';
 	import type Decimal from 'decimal.js';
 	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
@@ -172,15 +172,10 @@
 		windowed?.benchmarks.find((b) => b.id === 'IPCA' && enabledBenchmarks.IPCA) ?? null
 	);
 
-	const chartAriaLabel = $derived.by(() => {
-		if (!windowed) return 'Gráfico de rentabilidade comparada aos benchmarks';
-		return `Rentabilidade da carteira no período: ${formatPercent(windowed.portfolioFinal, 2)}`;
-	});
-
-	const config = $derived.by<ChartConfiguration<'line'>>(() => {
+	const chartData = $derived.by<ChartData<'line'>>(() => {
 		const w = windowed;
 		if (!w) {
-			return { type: 'line', data: { labels: [], datasets: [] } };
+			return { labels: [], datasets: [] };
 		}
 
 		const datasets: Array<ChartDataset<'line', number[]>> = [
@@ -198,7 +193,7 @@
 		];
 
 		for (const bench of w.benchmarks) {
-			if (!bench.hasData || !enabledBenchmarks[bench.id]) continue;
+			if (!bench.hasData) continue;
 			datasets.push({
 				label: bench.label,
 				data: bench.returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
@@ -208,84 +203,88 @@
 				fill: false,
 				tension: 0.12,
 				pointRadius: 0,
-				pointHoverRadius: 3
+				pointHoverRadius: 3,
+				hidden: !enabledBenchmarks[bench.id]
 			});
 		}
 
 		return {
-			type: 'line',
-			data: {
-				labels: w.labels,
-				datasets
+			labels: w.labels,
+			datasets
+		};
+	});
+
+	const chartOptions = $derived.by<ChartOptions<'line'>>(() => {
+		const w = windowed;
+		if (!w) return {};
+
+		return {
+			responsive: true,
+			maintainAspectRatio: false,
+			animation: {
+				duration: 220
 			},
-			options: {
-				responsive: true,
-				maintainAspectRatio: false,
-				animation: {
-					duration: 220
+			interaction: {
+				mode: 'index',
+				intersect: false
+			},
+			plugins: {
+				legend: {
+					display: false
 				},
-				interaction: {
-					mode: 'index',
-					intersect: false
-				},
-				plugins: {
-					legend: {
+				tooltip: {
+					padding: 10,
+					cornerRadius: 6,
+					callbacks: {
+						title: (items: Array<TooltipItem<'line'>>) => {
+							if (items.length === 0) return '';
+							return isoToBrDate(w.dates[items[0].dataIndex]);
+						},
+						label: (ctx: TooltipItem<'line'>) => {
+							const rawPct = ctx.parsed.y ?? 0;
+							const sign = rawPct > 0 ? '+' : '';
+							return ` ${ctx.dataset.label ?? ''}: ${sign}${formatPercent(d(rawPct).div(HUNDRED), 2)}`;
+						},
+						afterBody: (items: Array<TooltipItem<'line'>>) => {
+							if (items.length === 0 || !w.cdiReturns) return [];
+							const idx = items[0].dataIndex;
+							const cdiAtIdx = w.cdiReturns[idx];
+							if (!cdiAtIdx.gt('0.0001')) return [];
+							const portAtIdx = w.portfolioReturns[idx];
+							const ratio = portAtIdx.div(cdiAtIdx);
+							return [` % do CDI: ${formatPercent(ratio, 2)}`];
+						}
+					}
+				}
+			},
+			scales: {
+				x: {
+					grid: {
 						display: false
 					},
-					tooltip: {
-						padding: 10,
-						cornerRadius: 6,
-						callbacks: {
-							title: (items: Array<TooltipItem<'line'>>) => {
-								if (items.length === 0) return '';
-								return isoToBrDate(w.dates[items[0].dataIndex]);
-							},
-							label: (ctx: TooltipItem<'line'>) => {
-								const rawPct = ctx.parsed.y ?? 0;
-								const sign = rawPct > 0 ? '+' : '';
-								return ` ${ctx.dataset.label ?? ''}: ${sign}${formatPercent(d(rawPct).div(HUNDRED), 2)}`;
-							},
-							afterBody: (items: Array<TooltipItem<'line'>>) => {
-								if (items.length === 0 || !w.cdiReturns) return [];
-								const idx = items[0].dataIndex;
-								const cdiAtIdx = w.cdiReturns[idx];
-								if (!cdiAtIdx.gt('0.0001')) return [];
-								const portAtIdx = w.portfolioReturns[idx];
-								const ratio = portAtIdx.div(cdiAtIdx);
-								return [` % do CDI: ${formatPercent(ratio, 2)}`];
-							}
+					ticks: {
+						maxRotation: 0,
+						autoSkip: true,
+						maxTicksLimit: 8,
+						color: '#64748b',
+						font: {
+							size: 11
 						}
 					}
 				},
-				scales: {
-					x: {
-						grid: {
-							display: false
-						},
-						ticks: {
-							maxRotation: 0,
-							autoSkip: true,
-							maxTicksLimit: 8,
-							color: '#64748b',
-							font: {
-								size: 11
-							}
-						}
+				y: {
+					grid: {
+						color: '#e2e8f0'
 					},
-					y: {
-						grid: {
-							color: '#e2e8f0'
+					ticks: {
+						color: '#64748b',
+						font: {
+							size: 11
 						},
-						ticks: {
-							color: '#64748b',
-							font: {
-								size: 11
-							},
-							callback: (value: string | number) => {
-								const num = typeof value === 'number' ? value : Number(value);
-								const prefix = num > 0 ? '+' : '';
-								return `${prefix}${num.toFixed(1).replace('.', ',')}%`;
-							}
+						callback: (value: string | number) => {
+							const num = typeof value === 'number' ? value : Number(value);
+							const prefix = num > 0 ? '+' : '';
+							return `${prefix}${num.toFixed(1).replace('.', ',')}%`;
 						}
 					}
 				}
@@ -406,7 +405,7 @@
 		</div>
 
 		<div class="perf-chart-wrap">
-			<ChartCanvas {config} ariaLabel={chartAriaLabel} />
+			<ChartCanvas type="line" data={chartData} options={chartOptions} />
 		</div>
 
 		{#if ipcaBench?.isEstimated}

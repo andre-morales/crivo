@@ -5,6 +5,8 @@ import {
 	ArcElement,
 	CategoryScale,
 	Chart,
+	type ChartData,
+	type ChartType,
 	DoughnutController,
 	Filler,
 	LinearScale,
@@ -65,4 +67,48 @@ export function getAllocationSliceColor(key: string, index: number): string {
  */
 export function getPerformanceSeriesColor(key: string): string {
 	return PERFORMANCE_SERIES_COLORS[key] ?? '#475569';
+}
+
+/**
+ * Create a shallow clone of `ChartData` with cloned dataset objects so Chart.js owns mutable references.
+ */
+export function cloneChartData<TType extends ChartType>(data: ChartData<TType>): ChartData<TType> {
+	return {
+		...data,
+		datasets: data.datasets.map((dataset) => ({ ...dataset }))
+	};
+}
+
+/**
+ * Sync incoming `ChartData` into an existing Chart.js `data` object in place.
+ * Preserves existing dataset object references so Chart.js keeps dataset controllers alive across updates.
+ */
+export function syncChartData<TType extends ChartType>(
+	target: ChartData<TType>,
+	next: ChartData<TType>
+): void {
+	target.labels = next.labels;
+
+	const existing = target.datasets;
+	const incoming = next.datasets;
+
+	for (let i = 0; i < incoming.length; i++) {
+		const source = incoming[i];
+		if (i < existing.length) {
+			// Mutate in place because Chart.js matches dataset references to existing controllers
+			const current = existing[i];
+			for (const key of Object.keys(current)) {
+				if (!key.startsWith('_') && !Object.hasOwn(source, key)) {
+					Reflect.deleteProperty(current, key);
+				}
+			}
+			Object.assign(current, source);
+		} else {
+			existing.push({ ...source });
+		}
+	}
+
+	if (existing.length > incoming.length) {
+		existing.splice(incoming.length);
+	}
 }

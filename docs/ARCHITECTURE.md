@@ -66,7 +66,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 ## Shared Utilities (`src/lib/utils/`)
 
 - `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
-- `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales).
+- `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
 - `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
 - `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
 
@@ -77,7 +77,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
 - `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
 - `AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
-- `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper.
+- `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
 - `DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
