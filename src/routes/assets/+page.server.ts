@@ -5,13 +5,15 @@ import { assets, brokers } from '#lib/server/db/schema';
 import { positiveInt } from '#lib/server/forms';
 import { listAllAssets } from '#lib/server/portfolio/assets';
 import { createAssetFromForm } from '#lib/server/portfolio/mutations';
+import { getUiState } from '#lib/server/ui-state';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {
 	const db = getDb();
 	return {
 		assets: listAllAssets(db),
-		brokers: db.select().from(brokers).orderBy(asc(brokers.name)).all()
+		brokers: db.select().from(brokers).orderBy(asc(brokers.name)).all(),
+		hiddenColumns: getUiState(db, 'assets.hiddenColumns')
 	};
 };
 

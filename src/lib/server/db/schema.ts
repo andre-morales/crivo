@@ -176,3 +176,8 @@ export const benchmarkPrices = sqliteTable(
 	},
 	(table) => [uniqueIndex('benchmark_prices_id_date_uidx').on(table.benchmarkId, table.date)]
 );
+
+export const uiState = sqliteTable('ui_state', {
+	key: text('key').primaryKey(),
+	value: text('value').notNull()
+});

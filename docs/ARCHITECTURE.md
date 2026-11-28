@@ -60,6 +60,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `portfolio/schemas/transactions.ts` — Zod form schema for ledger transactions (`parseTransactionForm`).
 - `portfolio/schemas/valuations.ts` — Zod form schema for manual market quotes / PU snapshots (`parseMarketValuationForm`).
 - `portfolio/mutations.ts` — Form-driven CRUD & ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `createTransactionFromForm`, `updateTransactionFromForm`, `createMarketValuationFromForm`).
+- `ui-state.ts` — SQLite persistence driver for transient UI state (`getUiState`, `setUiState`).
 
 ---
 
@@ -69,6 +70,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
 - `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
 - `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
+- `ui-state.ts` — Shared UI state key registry, Zod schemas, and `saveUiState` client helper (`UI_STATE_SCHEMAS`, `ASSET_TABLE_COLUMNS`, `isUiStateKey`, `saveUiState`).
 
 ---
 
@@ -78,6 +80,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
 - `AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
 - `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
+- `ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
 - `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
 - `DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
@@ -104,3 +107,4 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `settings/schemas.ts` — Zod form schemas for settings actions (`brokerFormSchema`, `assumptionsFormSchema`).
 - `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
 - `api/sync/yahoo/+server.ts` — `POST` endpoint triggering Yahoo Finance benchmark synchronization.
+- `api/ui-state/+server.ts` — `PUT` endpoint validating and persisting transient UI state entries.
