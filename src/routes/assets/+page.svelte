@@ -87,7 +87,7 @@
 			marketValue: { kind: 'decimal', value: (r) => r.marketValue },
 			totalReturn: { kind: 'decimal', value: (r) => r.totalReturn },
 			totalReturnPercent: { kind: 'decimal', value: (r) => r.totalReturnPercent },
-			xirr: { kind: 'decimal', value: (r) => r.xirr },
+			xirr: { kind: 'decimal', value: (r) => r.netXirr },
 			portfolioShare: { kind: 'decimal', value: (r) => r.portfolioShare },
 			brokerName: { kind: 'text', value: (r) => r.brokerName }
 		},
