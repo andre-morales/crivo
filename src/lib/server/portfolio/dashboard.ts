@@ -23,7 +23,7 @@ import {
 	type ConsolidatedPortfolioSummary,
 	type PortfolioAssetSnapshot
 } from '#lib/finance/portfolio';
-import type { CrivoDb } from '#lib/server/db';
+import type { UserDb } from '#lib/server/db';
 import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
 	type CompletePositionMetrics,
@@ -74,8 +74,8 @@ export interface DashboardSummary extends Omit<
  * Evaluate all portfolio assets as of `asOfDate` and return consolidated KPIs,
  * allocation breakdowns, and open position summaries for the Dashboard.
  */
-export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate()): DashboardSummary {
-	const results = evaluatePortfolioAssets(db, asOfDate);
+export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate()): DashboardSummary {
+	const results = evaluatePortfolioAssets(ctx, asOfDate);
 	const snapshots: PortfolioAssetSnapshot[] = [];
 	const perfAssets: PerformanceAssetInput[] = [];
 	const openRows: DashboardPositionRow[] = [];
@@ -99,7 +99,7 @@ export function getPortfolioDashboard(db: CrivoDb, asOfDate = getTodayIsoDate())
 	}
 
 	const summary = aggregatePortfolio(snapshots, asOfDate);
-	const marketData = loadMarketDataContext(db);
+	const marketData = loadMarketDataContext(ctx);
 	const performance =
 		perfAssets.length > 0
 			? calculatePortfolioPerformance({

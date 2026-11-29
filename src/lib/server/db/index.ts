@@ -5,7 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as schema from './schema';
 
-export type CrivoDb = BetterSQLite3Database<typeof schema>;
+export type CrivoDb = BetterSQLite3Database<typeof schema> & { $client: Database.Database };
+
+export interface UserDb {
+	db: CrivoDb;
+	userId: number;
+}
 
 export interface DbConnection {
 	sqlite: Database.Database;
@@ -28,9 +33,15 @@ export function createDb(dbPath: string): DbConnection {
 
 /**
  * Run Drizzle migrations from the project's drizzle/ directory.
+ * Disables foreign keys outside Drizzle's transaction so SQLite table rebuilds succeed.
  */
 export function runMigrations(db: CrivoDb, migrationsFolder = path.resolve('drizzle')): void {
-	migrate(db, { migrationsFolder });
+	db.$client.pragma('foreign_keys = OFF');
+	try {
+		migrate(db, { migrationsFolder });
+	} finally {
+		db.$client.pragma('foreign_keys = ON');
+	}
 }
 
 let cachedConnection: DbConnection | null = null;

@@ -1,7 +1,7 @@
 /**
  * Renda Fixa detail and maturity/target-date projection loader.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { ZERO } from '#lib/finance/decimal';
 import {
 	evaluateFixedIncomePosition,
@@ -12,7 +12,7 @@ import {
 	projectFixedIncomePosition
 } from '#lib/finance/fixed-income/projection';
 import { resolveAnniversaryConfig, type ResolvedAnniversaryConfig } from '#lib/finance/labels';
-import type { CrivoDb } from '#lib/server/db';
+import type { UserDb } from '#lib/server/db';
 import {
 	assets,
 	fixedIncomeTerms,
@@ -66,16 +66,16 @@ export interface FixedIncomeAssetDetail {
  * open lots, forward projection, transaction history, and market valuation snapshots.
  */
 export function getFixedIncomeAssetDetail(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	asOfDate = getTodayIsoDate(),
 	projectToDate?: string | null
 ): FixedIncomeAssetDetail | null {
-	const row = db
+	const row = ctx.db
 		.select({ asset: assets, terms: fixedIncomeTerms })
 		.from(assets)
 		.innerJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
-		.where(eq(assets.id, assetId))
+		.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
 		.get();
 
 	if (!row) return null;
@@ -84,9 +84,9 @@ export function getFixedIncomeAssetDetail(
 		brokerName,
 		transactions: assetTxs,
 		valuations: assetVals
-	} = loadAssetRelations(db, assetId, row.asset.brokerId);
+	} = loadAssetRelations(ctx, assetId, row.asset.brokerId);
 
-	const marketData = loadMarketDataContext(db);
+	const marketData = loadMarketDataContext(ctx);
 	const annConfig = resolveAnniversaryConfig({
 		rfType: row.asset.rfType,
 		indexer: row.terms.indexer,

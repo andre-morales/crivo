@@ -1,40 +1,43 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { asc, eq } from 'drizzle-orm';
-import { getDb } from '#lib/server/db';
-import { assets, brokers } from '#lib/server/db/schema';
+import { requireUserDb } from '#lib/server/auth/session';
 import { positiveInt } from '#lib/server/forms';
 import { listAllAssets } from '#lib/server/portfolio/assets';
-import { createAssetFromForm } from '#lib/server/portfolio/mutations';
+import { createAssetFromForm, deleteAsset } from '#lib/server/portfolio/mutations';
+import { listBrokers } from '#lib/server/portfolio/settings';
 import { getUiState } from '#lib/server/ui-state';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => {
-	const db = getDb();
+export const load: PageServerLoad = async ({ locals }) => {
+	const ctx = requireUserDb(locals);
 	return {
-		assets: listAllAssets(db),
-		brokers: db.select().from(brokers).orderBy(asc(brokers.name)).all(),
-		hiddenColumns: getUiState(db, 'assets.hiddenColumns'),
-		sort: getUiState(db, 'assets.sort')
+		assets: listAllAssets(ctx),
+		brokers: listBrokers(ctx),
+		hiddenColumns: getUiState(ctx, 'assets.hiddenColumns'),
+		sort: getUiState(ctx, 'assets.sort')
 	};
 };
 
 export const actions: Actions = {
-	createAsset: async ({ request }) => {
+	createAsset: async ({ locals, request }) => {
+		const ctx = requireUserDb(locals);
 		const formData = await request.formData();
-		const result = createAssetFromForm(getDb(), formData);
+		const result = createAssetFromForm(ctx, formData);
 		if (!result.ok) {
 			return fail(400, { createError: result.error });
 		}
 		throw redirect(303, `/assets/${result.data.id}`);
 	},
 
-	deleteAsset: async ({ request }) => {
+	deleteAsset: async ({ locals, request }) => {
+		const ctx = requireUserDb(locals);
 		const formData = await request.formData();
 		const id = positiveInt.safeParse(formData.get('id'));
 		if (!id.success) {
 			return fail(400, { deleteError: 'ID de ativo inválido.' });
 		}
-		getDb().delete(assets).where(eq(assets.id, id.data)).run();
+		if (!deleteAsset(ctx, id.data)) {
+			return fail(404, { deleteError: 'Ativo não encontrado.' });
+		}
 		return { deleteSuccess: 'Ativo removido.' };
 	}
 };

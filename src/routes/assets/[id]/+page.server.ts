@@ -1,15 +1,17 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { and, asc, eq } from 'drizzle-orm';
-import { getDb } from '#lib/server/db';
-import { assets, brokers, marketValuations, transactions } from '#lib/server/db/schema';
+import { requireUserDb } from '#lib/server/auth/session';
 import { positiveInt } from '#lib/server/forms';
 import { getAssetDetail } from '#lib/server/portfolio/assets';
 import {
 	createMarketValuationFromForm,
 	createTransactionFromForm,
+	deleteAsset,
+	deleteMarketValuation,
+	deleteTransaction,
 	updateAssetFromForm,
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { listBrokers } from '#lib/server/portfolio/settings';
 import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -38,105 +40,110 @@ function parseOptionalIsoParam(url: URL, name: string): string | null {
 	}
 }
 
-export const load: PageServerLoad = async ({ params, url }) => {
+export const load: PageServerLoad = async ({ locals, params, url }) => {
 	const assetId = parseAssetIdParam(params.id);
 	const asOfParam = parseOptionalIsoParam(url, 'asOf');
 	const asOfDate = asOfParam ?? getTodayIsoDate();
 	const projectToDate = parseOptionalIsoParam(url, 'projectTo');
-	const db = getDb();
+	const ctx = requireUserDb(locals);
 
-	const detail = getAssetDetail(db, assetId, asOfDate, projectToDate);
+	const detail = getAssetDetail(ctx, assetId, asOfDate, projectToDate);
 	if (!detail) {
 		throw error(404, 'Ativo não encontrado.');
 	}
-
-	const brokerList = db.select().from(brokers).orderBy(asc(brokers.name)).all();
 
 	return {
 		...detail,
 		asOfDate,
 		hasCustomAsOf: asOfParam !== null,
 		todayIso: getTodayIsoDate(),
-		brokers: brokerList
+		brokers: listBrokers(ctx)
 	};
 };
 
 export const actions: Actions = {
-	addTransaction: async ({ params, request }) => {
+	addTransaction: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const result = createTransactionFromForm(getDb(), assetId, formData);
+		const result = createTransactionFromForm(ctx, assetId, formData);
 		if (!result.ok) {
 			return fail(400, { txError: result.error });
 		}
 		return { txSuccess: 'Lançamento registrado.' };
 	},
 
-	updateTransaction: async ({ params, request }) => {
+	updateTransaction: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
 		const txId = positiveInt.safeParse(formData.get('id'));
 		if (!txId.success) {
 			return fail(400, { txEditError: 'ID de lançamento inválido.' });
 		}
-		const result = updateTransactionFromForm(getDb(), assetId, txId.data, formData);
+		const result = updateTransactionFromForm(ctx, assetId, txId.data, formData);
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}
 		return { txEditSuccess: 'Lançamento atualizado.' };
 	},
 
-	deleteTransaction: async ({ params, request }) => {
+	deleteTransaction: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
 		const txId = positiveInt.safeParse(formData.get('id'));
 		if (!txId.success) {
 			return fail(400, { txError: 'ID de lançamento inválido.' });
 		}
-		getDb()
-			.delete(transactions)
-			.where(and(eq(transactions.id, txId.data), eq(transactions.assetId, assetId)))
-			.run();
+		if (!deleteTransaction(ctx, txId.data, assetId)) {
+			return fail(404, { txError: 'Lançamento não encontrado.' });
+		}
 		return { txSuccess: 'Lançamento removido.' };
 	},
 
-	addValuation: async ({ params, request }) => {
+	addValuation: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const result = createMarketValuationFromForm(getDb(), assetId, formData);
+		const result = createMarketValuationFromForm(ctx, assetId, formData);
 		if (!result.ok) {
 			return fail(400, { valError: result.error });
 		}
 		return { valSuccess: 'Cotação / marcação registrada.' };
 	},
 
-	deleteValuation: async ({ params, request }) => {
+	deleteValuation: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
 		const valId = positiveInt.safeParse(formData.get('id'));
 		if (!valId.success) {
 			return fail(400, { valError: 'ID de marcação inválido.' });
 		}
-		getDb()
-			.delete(marketValuations)
-			.where(and(eq(marketValuations.id, valId.data), eq(marketValuations.assetId, assetId)))
-			.run();
+		if (!deleteMarketValuation(ctx, valId.data, assetId)) {
+			return fail(404, { valError: 'Marcação não encontrada.' });
+		}
 		return { valSuccess: 'Marcação removida.' };
 	},
 
-	updateAsset: async ({ params, request }) => {
+	updateAsset: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const formData = await request.formData();
-		const result = updateAssetFromForm(getDb(), assetId, formData);
+		const result = updateAssetFromForm(ctx, assetId, formData);
 		if (!result.ok) {
 			return fail(400, { editError: result.error });
 		}
 		return { editSuccess: 'Ativo atualizado.' };
 	},
 
-	deleteAsset: async ({ params }) => {
+	deleteAsset: async ({ locals, params }) => {
+		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
-		getDb().delete(assets).where(eq(assets.id, assetId)).run();
+		if (!deleteAsset(ctx, assetId)) {
+			throw error(404, 'Ativo não encontrado.');
+		}
 		throw redirect(303, '/assets');
 	}
 };

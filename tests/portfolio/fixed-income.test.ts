@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
-import { brokers, indexRates } from '#lib/server/db/schema';
+import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
+import { brokers, indexRates, users } from '#lib/server/db/schema';
 import { getFixedIncomeAssetDetail } from '#lib/server/portfolio/fixed-income';
 import { listAllAssets, listGlobalTransactions } from '#lib/server/portfolio/assets';
 import {
@@ -24,10 +24,17 @@ function makeFormData(entries: Record<string, string>): FormData {
 
 describe('Fixed income vertical slice integration', () => {
 	let conn: DbConnection;
+	let ctx: UserDb;
 
 	beforeEach(() => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
+		const user = conn.db
+			.insert(users)
+			.values({ username: 'tester', passwordHash: 'scrypt:00:00' })
+			.returning({ id: users.id })
+			.get();
+		ctx = { db: conn.db, userId: user.id };
 	});
 
 	afterEach(() => {
@@ -37,7 +44,7 @@ describe('Fixed income vertical slice integration', () => {
 	it('creates a CRA IPCA+ asset, logs BUY/AMORTIZATION/COUPON/valuation, and computes Curva vs Mercado', () => {
 		const broker = conn.db
 			.insert(brokers)
-			.values({ name: 'BTG Pactual' })
+			.values({ userId: ctx.userId, name: 'BTG Pactual' })
 			.returning({ id: brokers.id })
 			.get();
 
@@ -64,7 +71,7 @@ describe('Fixed income vertical slice integration', () => {
 			.run();
 
 		const created = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CRA JBS 2030',
 				brokerId: String(broker.id),
@@ -83,7 +90,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// BUY 10 units @ 1000 = 10,000 (derived grossAmount from qty * PU)
 		const buyRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			assetId,
 			makeFormData({
 				type: 'BUY',
@@ -96,7 +103,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// AMORTIZATION of R$ 2,000 and COUPON of R$ 100 mid-month
 		const amortRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			assetId,
 			makeFormData({
 				type: 'AMORTIZATION',
@@ -107,7 +114,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(amortRes.ok).toBe(true);
 
 		const couponRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			assetId,
 			makeFormData({
 				type: 'COUPON',
@@ -119,7 +126,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// Oversell must be rejected before insert
 		const badSell = createTransactionFromForm(
-			conn.db,
+			ctx,
 			assetId,
 			makeFormData({
 				type: 'SELL',
@@ -132,7 +139,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// Market PU on 2025-02-28: R$ 820 -> market value = R$ 8,200
 		const valRes = createMarketValuationFromForm(
-			conn.db,
+			ctx,
 			assetId,
 			makeFormData({
 				date: '2025-02-28',
@@ -142,7 +149,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(valRes.ok).toBe(true);
 
-		const detail = getFixedIncomeAssetDetail(conn.db, assetId, '2025-02-28');
+		const detail = getFixedIncomeAssetDetail(ctx, assetId, '2025-02-28');
 		expect(detail).not.toBeNull();
 		expect(detail!.asset.taxRegime).toBe('EXEMPT');
 		expect(detail!.terms.rate).toBe('0.065');
@@ -162,18 +169,18 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.projection!.targetDate).toBe('2030-05-15');
 		expect(detail!.projection!.assumedIndex?.indexName).toBe('IPCA');
 
-		const list = listAllAssets(conn.db, '2025-02-28');
+		const list = listAllAssets(ctx, '2025-02-28');
 		expect(list).toHaveLength(1);
 		expect(list[0].brokerName).toBe('BTG Pactual');
 		expect(list[0].marketValue?.eq('8200')).toBe(true);
 
-		const globalTxs = listGlobalTransactions(conn.db);
+		const globalTxs = listGlobalTransactions(ctx);
 		expect(globalTxs).toHaveLength(3);
 		expect(globalTxs[0].assetName).toBe('CRA JBS 2030');
 
 		// Full in-place asset update preserves existing transactions and valuations
 		const updateRes = updateFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			assetId,
 			makeFormData({
 				name: 'CRA JBS 2030 (Atualizado)',
@@ -188,7 +195,7 @@ describe('Fixed income vertical slice integration', () => {
 			})
 		);
 		expect(updateRes.ok).toBe(true);
-		const updatedDetail = getFixedIncomeAssetDetail(conn.db, assetId, '2025-02-28');
+		const updatedDetail = getFixedIncomeAssetDetail(ctx, assetId, '2025-02-28');
 		expect(updatedDetail!.asset.name).toBe('CRA JBS 2030 (Atualizado)');
 		expect(updatedDetail!.terms.rate).toBe('0.0675');
 		expect(updatedDetail!.terms.anniversaryDay).toBe(15);
@@ -198,7 +205,7 @@ describe('Fixed income vertical slice integration', () => {
 
 	it('derives anniversaryDay dynamically from BUY date on a CDB IPCA+ without mutating DB', () => {
 		const created = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CDB Banco X IPCA+',
 				rfType: 'CDB',
@@ -209,12 +216,12 @@ describe('Fixed income vertical slice integration', () => {
 		expect(created.ok).toBe(true);
 		if (!created.ok) return;
 
-		const beforeBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
+		const beforeBuy = getFixedIncomeAssetDetail(ctx, created.data.id, '2026-07-09');
 		expect(beforeBuy!.terms.anniversaryDay).toBeNull();
 		expect(beforeBuy!.terms.effectiveAnniversaryLabel).toBe('mês civil (fallback)');
 
 		const buyRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			makeFormData({
 				type: 'BUY',
@@ -225,7 +232,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(buyRes.ok).toBe(true);
 
-		const afterBuy = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-09');
+		const afterBuy = getFixedIncomeAssetDetail(ctx, created.data.id, '2026-07-09');
 		expect(afterBuy!.terms.anniversaryDay).toBeNull();
 		expect(afterBuy!.terms.effectiveAnniversaryLabel).toBe('dia 9 (auto — compra)');
 		expect(afterBuy!.terms.indexLagMonths).toBe(0);
@@ -233,7 +240,7 @@ describe('Fixed income vertical slice integration', () => {
 		// Edit the BUY in place and also verify editing cannot create an invalid oversell
 		const buyTxId = afterBuy!.transactions[0].id;
 		const sellRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			makeFormData({
 				type: 'SELL',
@@ -246,7 +253,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// Reducing BUY quantity below already-sold 0.5 must be rejected
 		const invalidEdit = updateTransactionFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			buyTxId,
 			makeFormData({
@@ -260,7 +267,7 @@ describe('Fixed income vertical slice integration', () => {
 
 		// Valid edit updates date, grossAmount & notes, and dynamically updates derived anniversary day
 		const validEdit = updateTransactionFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			buyTxId,
 			makeFormData({
@@ -273,7 +280,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(validEdit.ok).toBe(true);
 
-		const afterEdit = getFixedIncomeAssetDetail(conn.db, created.data.id, '2026-07-12');
+		const afterEdit = getFixedIncomeAssetDetail(ctx, created.data.id, '2026-07-12');
 		expect(afterEdit!.position!.ledger.totalInvested.eq('4700')).toBe(true);
 		expect(afterEdit!.terms.effectiveAnniversaryLabel).toBe('dia 12 (auto — compra)');
 		expect(afterEdit!.transactions.find((t) => t.id === buyTxId)?.notes).toBe('Valor ajustado');
@@ -294,7 +301,7 @@ describe('Fixed income vertical slice integration', () => {
 			.run();
 
 		const created = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CDB Banco Inter CDI+2%',
 				rfType: 'CDB',
@@ -307,7 +314,7 @@ describe('Fixed income vertical slice integration', () => {
 		if (!created.ok) return;
 
 		const buyRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			makeFormData({
 				type: 'BUY',
@@ -319,7 +326,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(buyRes.ok).toBe(true);
 
 		const valRes = createMarketValuationFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			makeFormData({
 				date: '2025-06-01',
@@ -328,7 +335,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(valRes.ok).toBe(true);
 
-		const detail = getFixedIncomeAssetDetail(conn.db, created.data.id, '2025-06-01');
+		const detail = getFixedIncomeAssetDetail(ctx, created.data.id, '2025-06-01');
 		expect(detail?.position).not.toBeNull();
 		// 150 days -> 22.5% IR; Market = 11,000, IR = 225, Net = 10,775
 		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
@@ -336,13 +343,13 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.market!.netValue.eq('10775')).toBe(true);
 		expect(detail!.position!.netCurveValue.eq(detail!.position!.curve.totalCurveValue)).toBe(false);
 
-		const list = listAllAssets(conn.db, '2025-06-01');
+		const list = listAllAssets(ctx, '2025-06-01');
 		expect(list[0].netMarketValue?.eq('10775')).toBe(true);
 	});
 
 	it('projects forward to maturity with regressive IR step-down and supports custom target dates', () => {
 		const created = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CDB Pré 12% 2028',
 				rfType: 'CDB',
@@ -356,7 +363,7 @@ describe('Fixed income vertical slice integration', () => {
 		if (!created.ok) return;
 
 		const buyRes = createTransactionFromForm(
-			conn.db,
+			ctx,
 			created.data.id,
 			makeFormData({
 				type: 'BUY',
@@ -368,7 +375,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(buyRes.ok).toBe(true);
 
 		// Held 150 days on 2025-06-01 (22.5% today), but > 720 days at maturity (15.0%)
-		const detail = getFixedIncomeAssetDetail(conn.db, created.data.id, '2025-06-01');
+		const detail = getFixedIncomeAssetDetail(ctx, created.data.id, '2025-06-01');
 		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
 		expect(detail!.isCustomProjectionTarget).toBe(false);
 		expect(detail!.projection).not.toBeNull();
@@ -378,7 +385,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 
 		const customDetail = getFixedIncomeAssetDetail(
-			conn.db,
+			ctx,
 			created.data.id,
 			'2025-06-01',
 			'2026-06-01'
@@ -387,12 +394,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(customDetail!.projection!.targetDate).toBe('2026-06-01');
 		expect(customDetail!.projection!.lots[0].irRateAtTarget.eq('0.175')).toBe(true);
 
-		const pastTarget = getFixedIncomeAssetDetail(
-			conn.db,
-			created.data.id,
-			'2025-06-01',
-			'2025-06-01'
-		);
+		const pastTarget = getFixedIncomeAssetDetail(ctx, created.data.id, '2025-06-01', '2025-06-01');
 		expect(pastTarget!.projection).toBeNull();
 	});
 });

@@ -1,10 +1,14 @@
+/**
+ * Tenant-scoped form-driven CRUD and ledger dry-run validation for portfolio entities.
+ */
 import { and, eq } from 'drizzle-orm';
 import { replayLotFifoLedger } from '#lib/finance/ledger/lot-fifo';
 import { replayWeightedAverageLedger } from '#lib/finance/ledger/weighted-average';
-import type { CrivoDb } from '#lib/server/db';
+import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,
 	assets,
+	brokers,
 	fixedIncomeTerms,
 	marketValuations,
 	transactions
@@ -24,22 +28,25 @@ export type MutationResult<T = undefined> =
  * Validate and insert a new portfolio asset (Renda Fixa, FII, ETF, Fundo, or Ação).
  */
 export function createAssetFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	formData: FormData
 ): MutationResult<{ id: number; name: string; assetClass: AssetClass }> {
 	try {
 		const assetClass = parseAssetClassForm(formData);
 
 		if (assetClass === 'RENDA_FIXA') {
-			const res = createFixedIncomeAssetFromForm(db, formData);
+			const res = createFixedIncomeAssetFromForm(ctx, formData);
 			if (!res.ok) return res;
 			return { ok: true, data: { ...res.data, assetClass: 'RENDA_FIXA' } };
 		}
 
 		const parsed = parseNonRfAssetForm(assetClass, formData);
-		const inserted = db
+		assertBrokerOwned(ctx, parsed.brokerId);
+
+		const inserted = ctx.db
 			.insert(assets)
 			.values({
+				userId: ctx.userId,
 				name: parsed.name,
 				ticker: parsed.ticker,
 				brokerId: parsed.brokerId,
@@ -66,26 +73,29 @@ export function createAssetFromForm(
  * and all associated transactions and market valuations.
  */
 export function updateAssetFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	formData: FormData
 ): MutationResult {
 	try {
-		const existing = db
+		const existing = ctx.db
 			.select({ id: assets.id, assetClass: assets.assetClass })
 			.from(assets)
-			.where(eq(assets.id, assetId))
+			.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
 			.get();
 		if (!existing) {
 			return { ok: false, error: 'Ativo não encontrado.' };
 		}
 
 		if (existing.assetClass === 'RENDA_FIXA') {
-			return updateFixedIncomeAssetFromForm(db, assetId, formData);
+			return updateFixedIncomeAssetFromForm(ctx, assetId, formData);
 		}
 
 		const parsed = parseNonRfAssetForm(existing.assetClass, formData);
-		db.update(assets)
+		assertBrokerOwned(ctx, parsed.brokerId);
+
+		ctx.db
+			.update(assets)
 			.set({
 				name: parsed.name,
 				ticker: parsed.ticker,
@@ -94,7 +104,7 @@ export function updateAssetFromForm(
 				issuer: parsed.issuer,
 				notes: parsed.notes
 			})
-			.where(eq(assets.id, assetId))
+			.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
 			.run();
 
 		return { ok: true };
@@ -107,19 +117,32 @@ export function updateAssetFromForm(
 }
 
 /**
+ * Delete an asset owned by the current user, cascading to terms, transactions, and valuations.
+ */
+export function deleteAsset(ctx: UserDb, assetId: number): boolean {
+	const result = ctx.db
+		.delete(assets)
+		.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
+		.run();
+	return result.changes > 0;
+}
+
+/**
  * Validate and insert a new Renda Fixa asset along with its fixed_income_terms row.
  */
 export function createFixedIncomeAssetFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	formData: FormData
 ): MutationResult<{ id: number; name: string }> {
 	try {
 		const parsed = parseFixedIncomeAssetForm(formData);
+		assertBrokerOwned(ctx, parsed.brokerId);
 
-		const createdId = db.transaction((tx) => {
+		const createdId = ctx.db.transaction((tx) => {
 			const inserted = tx
 				.insert(assets)
 				.values({
+					userId: ctx.userId,
 					name: parsed.name,
 					ticker: parsed.ticker,
 					brokerId: parsed.brokerId,
@@ -161,14 +184,20 @@ export function createFixedIncomeAssetFromForm(
  * preserving all associated transactions and market valuations.
  */
 export function updateFixedIncomeAssetFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	formData: FormData
 ): MutationResult {
 	try {
-		const parsed = parseFixedIncomeAssetForm(formData);
+		const existing = assertAssetOwned(ctx, assetId);
+		if (!existing) {
+			return { ok: false, error: 'Ativo não encontrado.' };
+		}
 
-		db.transaction((tx) => {
+		const parsed = parseFixedIncomeAssetForm(formData);
+		assertBrokerOwned(ctx, parsed.brokerId);
+
+		ctx.db.transaction((tx) => {
 			tx.update(assets)
 				.set({
 					name: parsed.name,
@@ -179,7 +208,7 @@ export function updateFixedIncomeAssetFromForm(
 					issuer: parsed.issuer,
 					notes: parsed.notes
 				})
-				.where(eq(assets.id, assetId))
+				.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
 				.run();
 
 			tx.update(fixedIncomeTerms)
@@ -209,22 +238,18 @@ export function updateFixedIncomeAssetFromForm(
  * replay to prevent oversells/out-of-order errors) and insert it into `transactions`.
  */
 export function createTransactionFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	formData: FormData
 ): MutationResult {
 	try {
-		const assetRow = db
-			.select({ assetClass: assets.assetClass })
-			.from(assets)
-			.where(eq(assets.id, assetId))
-			.get();
+		const assetRow = assertAssetOwned(ctx, assetId);
 		if (!assetRow) {
 			return { ok: false, error: 'Ativo não encontrado.' };
 		}
 
 		const candidate = parseTransactionForm(assetId, assetRow.assetClass, formData);
-		const existingTxs = db
+		const existingTxs = ctx.db
 			.select()
 			.from(transactions)
 			.where(eq(transactions.assetId, assetId))
@@ -235,7 +260,7 @@ export function createTransactionFromForm(
 			{ id: Number.MAX_SAFE_INTEGER, ...candidate }
 		]);
 
-		db.insert(transactions).values(candidate).run();
+		ctx.db.insert(transactions).values(candidate).run();
 		return { ok: true };
 	} catch (err) {
 		return {
@@ -250,22 +275,18 @@ export function createTransactionFromForm(
  * dry-running the asset's full ledger first so edits cannot introduce invalid oversells.
  */
 export function updateTransactionFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	txId: number,
 	formData: FormData
 ): MutationResult {
 	try {
-		const assetRow = db
-			.select({ assetClass: assets.assetClass })
-			.from(assets)
-			.where(eq(assets.id, assetId))
-			.get();
+		const assetRow = assertAssetOwned(ctx, assetId);
 		if (!assetRow) {
 			return { ok: false, error: 'Ativo não encontrado.' };
 		}
 
-		const existingTxs = db
+		const existingTxs = ctx.db
 			.select()
 			.from(transactions)
 			.where(eq(transactions.assetId, assetId))
@@ -280,7 +301,8 @@ export function updateTransactionFromForm(
 		);
 		dryRunLedger(assetRow.assetClass, proposedLedger);
 
-		db.update(transactions)
+		ctx.db
+			.update(transactions)
 			.set({
 				type: candidate.type,
 				date: candidate.date,
@@ -306,17 +328,48 @@ export function updateTransactionFromForm(
 }
 
 /**
- * Validate and record a manual market quote / PU valuation snapshot for an asset.
+ * Delete a transaction owned by the current user (optionally scoped to `assetId`).
+ */
+export function deleteTransaction(ctx: UserDb, txId: number, assetId?: number): boolean {
+	const condition =
+		assetId !== undefined
+			? and(
+					eq(transactions.id, txId),
+					eq(transactions.assetId, assetId),
+					eq(assets.userId, ctx.userId)
+				)
+			: and(eq(transactions.id, txId), eq(assets.userId, ctx.userId));
+
+	const owned = ctx.db
+		.select({ id: transactions.id })
+		.from(transactions)
+		.innerJoin(assets, eq(transactions.assetId, assets.id))
+		.where(condition)
+		.get();
+	if (!owned) return false;
+
+	const result = ctx.db.delete(transactions).where(eq(transactions.id, owned.id)).run();
+	return result.changes > 0;
+}
+
+/**
+ * Validate and record a manual market quote / PU valuation snapshot for an owned asset.
  */
 export function createMarketValuationFromForm(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	formData: FormData
 ): MutationResult {
 	try {
+		const assetRow = assertAssetOwned(ctx, assetId);
+		if (!assetRow) {
+			return { ok: false, error: 'Ativo não encontrado.' };
+		}
+
 		const parsed = parseMarketValuationForm(formData);
 
-		db.insert(marketValuations)
+		ctx.db
+			.insert(marketValuations)
 			.values({
 				assetId,
 				date: parsed.date,
@@ -332,6 +385,56 @@ export function createMarketValuationFromForm(
 			ok: false,
 			error: err instanceof Error ? err.message : 'Erro ao registrar marcação a mercado.'
 		};
+	}
+}
+
+/**
+ * Delete a market valuation snapshot owned by the current user for the given asset.
+ */
+export function deleteMarketValuation(ctx: UserDb, valuationId: number, assetId: number): boolean {
+	const owned = ctx.db
+		.select({ id: marketValuations.id })
+		.from(marketValuations)
+		.innerJoin(assets, eq(marketValuations.assetId, assets.id))
+		.where(
+			and(
+				eq(marketValuations.id, valuationId),
+				eq(marketValuations.assetId, assetId),
+				eq(assets.userId, ctx.userId)
+			)
+		)
+		.get();
+	if (!owned) return false;
+
+	const result = ctx.db.delete(marketValuations).where(eq(marketValuations.id, owned.id)).run();
+	return result.changes > 0;
+}
+
+/**
+ * Verify that an asset belongs to the current user and return its assetClass.
+ */
+function assertAssetOwned(ctx: UserDb, assetId: number): { assetClass: AssetClass } | null {
+	return (
+		ctx.db
+			.select({ assetClass: assets.assetClass })
+			.from(assets)
+			.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
+			.get() ?? null
+	);
+}
+
+/**
+ * Verify that a non-null brokerId belongs to the current user before linking it to an asset.
+ */
+function assertBrokerOwned(ctx: UserDb, brokerId: number | null): void {
+	if (brokerId === null) return;
+	const row = ctx.db
+		.select({ id: brokers.id })
+		.from(brokers)
+		.where(and(eq(brokers.id, brokerId), eq(brokers.userId, ctx.userId)))
+		.get();
+	if (!row) {
+		throw new Error('Corretora não encontrada.');
 	}
 }
 

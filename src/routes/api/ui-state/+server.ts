@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDb } from '#lib/server/db';
+import { requireUserDb } from '#lib/server/auth/session';
 import { setUiState } from '#lib/server/ui-state';
 import { isUiStateKey } from '#lib/utils/ui-state';
 import type { RequestHandler } from './$types';
@@ -9,7 +9,7 @@ const bodySchema = z.object({
 	value: z.unknown()
 });
 
-export const PUT: RequestHandler = async ({ request }) => {
+export const PUT: RequestHandler = async ({ locals, request }) => {
 	let rawBody: unknown;
 	try {
 		rawBody = await request.json();
@@ -25,7 +25,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 		);
 	}
 
-	const result = setUiState(getDb(), parsed.data.key, parsed.data.value);
+	const result = setUiState(requireUserDb(locals), parsed.data.key, parsed.data.value);
 	if (!result.ok) {
 		return Response.json(result, { status: 400 });
 	}

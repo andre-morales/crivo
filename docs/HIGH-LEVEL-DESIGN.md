@@ -306,6 +306,7 @@ crivo/
    - Extend Asset creation, Ledger entry, Asset Detail, and Dashboard views to cover all asset classes.
 
 Future ideas:
-  - Build `/valuations` for fast batch updating of Market PUs / prices across all open positions.
-  - Polish stale-data warnings, empty states, form validation, and UX rough edges.
-  - Bank statement / nota de corretagem parsers, CSV import/export, Tesouro Direto PU sync, predictive payment schedules.
+
+- Build `/valuations` for fast batch updating of Market PUs / prices across all open positions.
+- Polish stale-data warnings, empty states, form validation, and UX rough edges.
+- Bank statement / nota de corretagem parsers, CSV import/export, Tesouro Direto PU sync, predictive payment schedules.

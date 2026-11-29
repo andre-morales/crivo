@@ -36,6 +36,13 @@
       "when": 1795905520846,
       "tag": "0004_add_ui_state",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1795911319124,
+      "tag": "0005_add_multiuser_auth",
+      "breakpoints": true
     }
   ]
 }

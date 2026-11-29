@@ -105,11 +105,11 @@ export async function syncYahooBenchmark(
 		symbol: config.symbol,
 		fromDate,
 		toDate,
-		insertedOrUpdated: 0,
+		insertedOrUpdated: 0
 	};
 
 	if (fromDate > toDate) {
-		return {...baseResponse, ok: true };
+		return { ...baseResponse, ok: true };
 	}
 
 	try {
@@ -139,10 +139,11 @@ export async function syncYahooBenchmark(
 			}
 		});
 
-		return {...baseResponse, ok: true, insertedOrUpdated: rows.length };
+		return { ...baseResponse, ok: true, insertedOrUpdated: rows.length };
 	} catch (err) {
-		const errMsg = err instanceof Error ? err.message : 'Erro desconhecido ao consultar Yahoo Finance';
-		return {...baseResponse, ok: false, error: errMsg };
+		const errMsg =
+			err instanceof Error ? err.message : 'Erro desconhecido ao consultar Yahoo Finance';
+		return { ...baseResponse, ok: false, error: errMsg };
 	}
 }
 

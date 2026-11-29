@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
-import { indexRates } from '#lib/server/db/schema';
+import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
+import { indexRates, users } from '#lib/server/db/schema';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
 import {
 	createFixedIncomeAssetFromForm,
@@ -21,10 +21,17 @@ function makeFormData(entries: Record<string, string>): FormData {
 
 describe('getPortfolioDashboard integration', () => {
 	let conn: DbConnection;
+	let ctx: UserDb;
 
 	beforeEach(() => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
+		const user = conn.db
+			.insert(users)
+			.values({ username: 'tester', passwordHash: 'scrypt:00:00' })
+			.returning({ id: users.id })
+			.get();
+		ctx = { db: conn.db, userId: user.id };
 	});
 
 	afterEach(() => {
@@ -32,7 +39,7 @@ describe('getPortfolioDashboard integration', () => {
 	});
 
 	it('returns an empty dashboard cleanly when no assets exist', () => {
-		const dashboard = getPortfolioDashboard(conn.db, '2026-01-01');
+		const dashboard = getPortfolioDashboard(ctx, '2026-01-01');
 		expect(dashboard.totalAssetCount).toBe(0);
 		expect(dashboard.openPositionCount).toBe(0);
 		expect(dashboard.curveGrossValue.eq(0)).toBe(true);
@@ -64,7 +71,7 @@ describe('getPortfolioDashboard integration', () => {
 
 		// 1. Open CRA IPCA+ (EXEMPT) with coupon & amortization, no market valuation
 		const cra = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CRA JBS 2030',
 				rfType: 'CRA',
@@ -78,24 +85,24 @@ describe('getPortfolioDashboard integration', () => {
 		if (!cra.ok) return;
 
 		createTransactionFromForm(
-			conn.db,
+			ctx,
 			cra.data.id,
 			makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '20', grossAmount: '20000' })
 		);
 		createTransactionFromForm(
-			conn.db,
+			ctx,
 			cra.data.id,
 			makeFormData({ type: 'AMORTIZATION', date: '2025-02-14', grossAmount: '2000' })
 		);
 		createTransactionFromForm(
-			conn.db,
+			ctx,
 			cra.data.id,
 			makeFormData({ type: 'COUPON', date: '2025-02-14', grossAmount: '200' })
 		);
 
 		// 2. Open CDB PRE (REGRESSIVE_RF) with market valuation
 		const cdb = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CDB Pré 12%',
 				rfType: 'CDB',
@@ -109,19 +116,19 @@ describe('getPortfolioDashboard integration', () => {
 		if (!cdb.ok) return;
 
 		createTransactionFromForm(
-			conn.db,
+			ctx,
 			cdb.data.id,
 			makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' })
 		);
 		createMarketValuationFromForm(
-			conn.db,
+			ctx,
 			cdb.data.id,
 			makeFormData({ date: '2025-06-01', unitPrice: '1100' })
 		);
 
 		// 3. Matured CDB PRE (should contribute to totals/XIRR, but NOT openPositions)
 		const matured = createFixedIncomeAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				name: 'CDB Vencido',
 				rfType: 'CDB',
@@ -135,17 +142,17 @@ describe('getPortfolioDashboard integration', () => {
 		if (!matured.ok) return;
 
 		createTransactionFromForm(
-			conn.db,
+			ctx,
 			matured.data.id,
 			makeFormData({ type: 'BUY', date: '2024-04-01', quantity: '5', grossAmount: '5000' })
 		);
 		createTransactionFromForm(
-			conn.db,
+			ctx,
 			matured.data.id,
 			makeFormData({ type: 'MATURITY', date: '2025-04-01', grossAmount: '5500' })
 		);
 
-		const dashboard = getPortfolioDashboard(conn.db, '2025-06-01');
+		const dashboard = getPortfolioDashboard(ctx, '2025-06-01');
 		expect(dashboard.evaluationErrors).toEqual([]);
 		expect(dashboard.totalAssetCount).toBe(3);
 		expect(dashboard.openPositionCount).toBe(2);

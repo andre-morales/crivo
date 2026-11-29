@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sum, ZERO } from '#lib/finance/decimal';
-import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
+import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
+import { users } from '#lib/server/db/schema';
 import { getAssetDetail, listAllAssets } from '#lib/server/portfolio/assets';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
 import {
@@ -23,10 +24,17 @@ function makeFormData(entries: Record<string, string>): FormData {
 
 describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 	let conn: DbConnection;
+	let ctx: UserDb;
 
 	beforeEach(() => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
+		const user = conn.db
+			.insert(users)
+			.values({ username: 'tester', passwordHash: 'scrypt:00:00' })
+			.returning({ id: users.id })
+			.get();
+		ctx = { db: conn.db, userId: user.id };
 	});
 
 	afterEach(() => {
@@ -36,7 +44,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 	it('creates FII, ETF, Fundo (with come-cotas), and Ação (with split & JCP) and consolidates on Dashboard', () => {
 		// 1. FII (HGLG11)
 		const fii = createAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				assetClass: 'FII',
 				name: 'CSHG Logística',
@@ -48,21 +56,21 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				fii.data.id,
 				makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '100', unitPrice: '150' })
 			).ok
 		).toBe(true);
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				fii.data.id,
 				makeFormData({ type: 'DIVIDEND', date: '2025-02-15', grossAmount: '110' })
 			).ok
 		).toBe(true);
 		expect(
 			createMarketValuationFromForm(
-				conn.db,
+				ctx,
 				fii.data.id,
 				makeFormData({ date: '2025-06-01', unitPrice: '160' })
 			).ok
@@ -70,7 +78,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		// 2. ETF (IVVB11)
 		const etf = createAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				assetClass: 'ETF',
 				name: 'iShares S&P 500',
@@ -82,7 +90,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				etf.data.id,
 				makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '50', grossAmount: '15000' })
 			).ok
@@ -90,7 +98,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		// 3. Fundo (with COME_COTAS)
 		const fundo = createAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				assetClass: 'FUNDO',
 				name: 'Fundo Multimercado XYZ',
@@ -102,14 +110,14 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				fundo.data.id,
 				makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '1000', grossAmount: '10000' })
 			).ok
 		).toBe(true);
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				fundo.data.id,
 				makeFormData({
 					type: 'COME_COTAS',
@@ -122,7 +130,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		// 4. Ação (with SPLIT & JCP)
 		const acao = createAssetFromForm(
-			conn.db,
+			ctx,
 			makeFormData({
 				assetClass: 'ACAO',
 				name: 'Itaú Unibanco',
@@ -134,21 +142,21 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				acao.data.id,
 				makeFormData({ type: 'BUY', date: '2025-01-02', quantity: '100', grossAmount: '3000' })
 			).ok
 		).toBe(true);
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				acao.data.id,
 				makeFormData({ type: 'SPLIT', date: '2025-03-01', splitRatio: '2' })
 			).ok
 		).toBe(true);
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				acao.data.id,
 				makeFormData({ type: 'JCP', date: '2025-04-01', grossAmount: '100', taxAmount: '15' })
 			).ok
@@ -157,14 +165,14 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		// Invalid transaction type for FII (COUPON) must be rejected
 		expect(
 			createTransactionFromForm(
-				conn.db,
+				ctx,
 				fii.data.id,
 				makeFormData({ type: 'COUPON', date: '2025-03-01', grossAmount: '50' })
 			).ok
 		).toBe(false);
 
 		// Detail checks
-		const fiiDetail = getAssetDetail(conn.db, fii.data.id, '2025-06-01');
+		const fiiDetail = getAssetDetail(ctx, fii.data.id, '2025-06-01');
 		expect(fiiDetail?.kind).toBe('VARIABLE');
 		if (fiiDetail?.kind === 'VARIABLE') {
 			expect(fiiDetail.asset.ticker).toBe('HGLG11');
@@ -172,14 +180,14 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 			expect(fiiDetail.position!.estimatedIr.eq('200')).toBe(true); // 20% of 1000
 		}
 
-		const fundoDetail = getAssetDetail(conn.db, fundo.data.id, '2025-06-01');
+		const fundoDetail = getAssetDetail(ctx, fundo.data.id, '2025-06-01');
 		expect(fundoDetail?.kind).toBe('FUNDO');
 		if (fundoDetail?.kind === 'FUNDO') {
 			expect(fundoDetail.position!.ledger.openQuantity.eq('980')).toBe(true);
 			expect(fundoDetail.position!.totalTaxAlreadyPaid.eq('220')).toBe(true);
 		}
 
-		const acaoDetail = getAssetDetail(conn.db, acao.data.id, '2025-06-01');
+		const acaoDetail = getAssetDetail(ctx, acao.data.id, '2025-06-01');
 		expect(acaoDetail?.kind).toBe('VARIABLE');
 		if (acaoDetail?.kind === 'VARIABLE') {
 			expect(acaoDetail.position!.ledger.openQuantity.eq('200')).toBe(true); // 100 * 2 split
@@ -189,13 +197,13 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		// Update asset preserves class and transactions
 		expect(
 			updateAssetFromForm(
-				conn.db,
+				ctx,
 				etf.data.id,
 				makeFormData({ name: 'IVVB11 S&P 500', ticker: 'ivvb11', taxRegime: 'EQUITY' })
 			).ok
 		).toBe(true);
 
-		const all = listAllAssets(conn.db, '2025-06-01');
+		const all = listAllAssets(ctx, '2025-06-01');
 		expect(all).toHaveLength(4);
 		const fiiItem = all.find((item) => item.assetClass === 'FII');
 		const etfItem = all.find((item) => item.assetClass === 'ETF');
@@ -214,7 +222,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		const totalShare = sum(all.map((item) => item.portfolioShare ?? ZERO));
 		expect(totalShare.toDecimalPlaces(8).eq(1)).toBe(true);
 
-		const dashboard = getPortfolioDashboard(conn.db, '2025-06-01');
+		const dashboard = getPortfolioDashboard(ctx, '2025-06-01');
 		expect(dashboard.evaluationErrors).toEqual([]);
 		expect(dashboard.openPositionCount).toBe(4);
 		expect(dashboard.byAssetClass).toHaveLength(4);

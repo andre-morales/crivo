@@ -7,8 +7,10 @@ Quick-reference map of every folder and file under `src/`. Consult this before c
 ## Root & Styling (`src/`, `src/styles/`)
 
 - `src/app.css` — Entry stylesheet importing all `src/styles/*` layers in order.
+- `src/app.d.ts` — SvelteKit `App.Locals` type declarations (`user`, `sessionId`).
 - `src/app.html` — SvelteKit HTML shell.
-- `src/hooks.ts` — SvelteKit hooks (request/lifecycle hooks if needed).
+- `src/hooks.ts` — SvelteKit universal transport hooks (lossless `Decimal` serialization).
+- `src/hooks.server.ts` — Server request hook resolving session cookies and guarding authenticated routes.
 - `src/styles/tokens.css` — CSS custom properties (colors, surfaces, borders, radii, semantic status tones).
 - `src/styles/base.css` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.css` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
@@ -45,22 +47,26 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 ## Server Layer (`src/lib/server/`)
 
-- `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), test DB factory (`createDb`), and migration runner (`runMigrations`).
-- `db/schema.ts` — Drizzle table definitions (`brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`) and domain enum tuples/types.
+- `auth/password.ts` — Node `crypto` `scrypt` password hashing and timing-safe verification (`hashPassword`, `verifyPassword`).
+- `auth/schemas.ts` — Zod validation schemas for login and registration forms (`parseLoginForm`, `parseRegisterForm`).
+- `auth/session.ts` — User registration/login, SQLite-backed sliding sessions, cookie helpers, and `requireUserDb`.
+- `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), `UserDb` tenant context, test DB factory (`createDb`), and migration runner (`runMigrations`).
+- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`, `uiState`) and domain enum tuples/types.
 - `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` wrapper (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
 - `yahoo/benchmarks.ts` — Yahoo Finance benchmark sync (`syncAllYahooBenchmarks`, `syncYahooBenchmark`, `getYahooBenchmarkSyncStatus`) for `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`).
 - `portfolio/loader.ts` — Shared DB loader & position evaluator (`evaluatePortfolioAssets`, `loadAssetRelations`, `loadMarketDataContext`, row mappers `toTransactionRow`/`toValuationRow`).
-- `portfolio/assets.ts` — Asset list builder (`listAllAssets`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
+- `portfolio/assets.ts` — Asset list builder (`listAllAssets`, `listAssetOptions`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
 - `portfolio/fixed-income.ts` — Renda Fixa detail & projection loader (`getFixedIncomeAssetDetail`).
 - `portfolio/dashboard.ts` — Dashboard summary loader (`getPortfolioDashboard`) combining consolidated metrics and TWR performance series.
+- `portfolio/settings.ts` — Tenant-scoped CRUD for user brokers and macro projection assumptions (`listBrokers`, `createBroker`, `deleteBroker`, `listProjectionAssumptions`, `saveProjectionAssumptions`).
 - `portfolio/schemas/assets.ts` — Zod form schemas for portfolio asset creation and editing (`parseAssetClassForm`, `parseNonRfAssetForm`, `parseFixedIncomeAssetForm`).
 - `portfolio/schemas/transactions.ts` — Zod form schema for ledger transactions (`parseTransactionForm`).
 - `portfolio/schemas/valuations.ts` — Zod form schema for manual market quotes / PU snapshots (`parseMarketValuationForm`).
-- `portfolio/mutations.ts` — Form-driven CRUD & ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `createTransactionFromForm`, `updateTransactionFromForm`, `createMarketValuationFromForm`).
-- `ui-state.ts` — SQLite persistence driver for transient UI state (`getUiState`, `setUiState`).
+- `portfolio/mutations.ts` — Tenant-scoped form-driven CRUD, deletions, and ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `deleteAsset`, `createTransactionFromForm`, `updateTransactionFromForm`, `deleteTransaction`, `createMarketValuationFromForm`, `deleteMarketValuation`).
+- `ui-state.ts` — Tenant-scoped SQLite persistence driver for transient UI state (`getUiState`, `setUiState`).
 
 ---
 
@@ -79,6 +85,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
 - `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
 - `AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
+- `AuthCard.svelte` — Centered authentication card shell for login and registration pages.
 - `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
 - `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
@@ -98,8 +105,12 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 ## Routes (`src/routes/`)
 
-- `+layout.svelte` — Top navigation shell (`Painel`, `Ativos`, `Lançamentos`, `Configurações`).
+- `+layout.server.ts` — Exposes authenticated `user` to the layout shell.
+- `+layout.svelte` — Top navigation shell (`Dashboard`, `Ativos`, `Lançamentos`, `Configurações`, user badge + logout).
 - `+page.server.ts` / `+page.svelte` — Portfolio dashboard (`Na Curva | A Mercado` KPIs, `PerformanceChartCard`, allocation cards, positions table).
+- `login/+page.server.ts` / `login/+page.svelte` — Username/password sign-in page.
+- `register/+page.server.ts` / `register/+page.svelte` — New user registration page.
+- `logout/+page.server.ts` — Session invalidation and cookie-clearing `POST` action.
 - `assets/+page.server.ts` / `assets/+page.svelte` — Asset creation drawer, class filter pills, and sortable portfolio asset list.
 - `assets/[id]/+page.server.ts` / `assets/[id]/+page.svelte` — Single-asset detail view, edit form, quick transaction & valuation entry, and history tables.
 - `ledger/+page.server.ts` / `ledger/+page.svelte` — Global transaction ledger with inline edit and delete actions.

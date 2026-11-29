@@ -1,8 +1,9 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
+	import type { LayoutProps } from './$types';
 
-	const { children } = $props();
+	const { children, data }: LayoutProps = $props();
 
 	const navItems = [
 		{ href: '/', label: 'Dashboard' },
@@ -25,13 +26,24 @@
 				<span class="badge badge--accent">Protótipo</span>
 			</a>
 
-			<nav class="nav">
-				{#each navItems as item (item.href)}
-					<a href={item.href} class="nav__link" class:nav__link--active={isActive(item.href)}>
-						{item.label}
-					</a>
-				{/each}
-			</nav>
+			{#if data.user}
+				<div class="topbar__right">
+					<nav class="nav">
+						{#each navItems as item (item.href)}
+							<a href={item.href} class="nav__link" class:nav__link--active={isActive(item.href)}>
+								{item.label}
+							</a>
+						{/each}
+					</nav>
+
+					<div class="user-menu">
+						<span class="badge">{data.user.username}</span>
+						<form method="POST" action="/logout">
+							<button class="btn btn--text btn--sm" type="submit">Sair</button>
+						</form>
+					</div>
+				</div>
+			{/if}
 		</div>
 	</header>
 
@@ -60,6 +72,13 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 1.5rem;
+		flex-wrap: wrap;
+	}
+
+	.topbar__right {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
 		flex-wrap: wrap;
 	}
 
@@ -101,6 +120,14 @@
 	.nav__link--active {
 		background: var(--accent-soft);
 		color: var(--accent);
+	}
+
+	.user-menu {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding-left: 0.75rem;
+		border-left: 1px solid var(--border);
 	}
 
 	.container {

@@ -1,4 +1,4 @@
-import { getDb } from '#lib/server/db';
+import { requireUserDb } from '#lib/server/auth/session';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
 import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 import type { PageServerLoad } from './$types';
@@ -17,9 +17,9 @@ function resolveAsOfDate(url: URL): string {
 	}
 }
 
-export const load: PageServerLoad = async ({ url }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
 	const asOfDate = resolveAsOfDate(url);
-	const dashboard = getPortfolioDashboard(getDb(), asOfDate);
+	const dashboard = getPortfolioDashboard(requireUserDb(locals), asOfDate);
 
 	return {
 		dashboard,

@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import {
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 export const ASSET_CLASSES = ['RENDA_FIXA', 'FII', 'ACAO', 'ETF', 'FUNDO'] as const;
 export type AssetClass = (typeof ASSET_CLASSES)[number];
@@ -60,29 +67,67 @@ export type MarketBenchmarkId = (typeof MARKET_BENCHMARK_IDS)[number];
 export const MARKET_BENCHMARK_SOURCES = ['YAHOO', 'MANUAL'] as const;
 export type MarketBenchmarkSource = (typeof MARKET_BENCHMARK_SOURCES)[number];
 
-export const brokers = sqliteTable('brokers', {
+export const users = sqliteTable('users', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
-	name: text('name').notNull().unique(),
-	notes: text('notes'),
+	username: text('username').notNull().unique(),
+	passwordHash: text('password_hash').notNull(),
 	createdAt: text('created_at')
 		.notNull()
 		.default(sql`CURRENT_TIMESTAMP`)
 });
 
-export const assets = sqliteTable('assets', {
-	id: integer('id').primaryKey({ autoIncrement: true }),
-	name: text('name').notNull(),
-	ticker: text('ticker'),
-	brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
-	assetClass: text('asset_class', { enum: ASSET_CLASSES }).notNull(),
-	rfType: text('rf_type', { enum: RF_TYPES }),
-	taxRegime: text('tax_regime', { enum: TAX_REGIMES }).notNull(),
-	issuer: text('issuer'),
-	notes: text('notes'),
-	createdAt: text('created_at')
-		.notNull()
-		.default(sql`CURRENT_TIMESTAMP`)
-});
+export const sessions = sqliteTable(
+	'sessions',
+	{
+		id: text('id').primaryKey(),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		expiresAt: text('expires_at').notNull(),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('sessions_user_id_idx').on(table.userId)]
+);
+
+export const brokers = sqliteTable(
+	'brokers',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [uniqueIndex('brokers_user_name_uidx').on(table.userId, table.name)]
+);
+
+export const assets = sqliteTable(
+	'assets',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		ticker: text('ticker'),
+		brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
+		assetClass: text('asset_class', { enum: ASSET_CLASSES }).notNull(),
+		rfType: text('rf_type', { enum: RF_TYPES }),
+		taxRegime: text('tax_regime', { enum: TAX_REGIMES }).notNull(),
+		issuer: text('issuer'),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('assets_user_id_idx').on(table.userId)]
+);
 
 export const fixedIncomeTerms = sqliteTable('fixed_income_terms', {
 	assetId: integer('asset_id')
@@ -154,13 +199,20 @@ export const indexRates = sqliteTable(
 	(table) => [uniqueIndex('index_rates_name_date_uidx').on(table.indexName, table.date)]
 );
 
-export const projectionAssumptions = sqliteTable('projection_assumptions', {
-	indexName: text('index_name', { enum: INDEX_NAMES }).primaryKey(),
-	annualRate: text('annual_rate').notNull(),
-	updatedAt: text('updated_at')
-		.notNull()
-		.default(sql`CURRENT_TIMESTAMP`)
-});
+export const projectionAssumptions = sqliteTable(
+	'projection_assumptions',
+	{
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		indexName: text('index_name', { enum: INDEX_NAMES }).notNull(),
+		annualRate: text('annual_rate').notNull(),
+		updatedAt: text('updated_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.indexName] })]
+);
 
 export const benchmarkPrices = sqliteTable(
 	'benchmark_prices',
@@ -177,7 +229,14 @@ export const benchmarkPrices = sqliteTable(
 	(table) => [uniqueIndex('benchmark_prices_id_date_uidx').on(table.benchmarkId, table.date)]
 );
 
-export const uiState = sqliteTable('ui_state', {
-	key: text('key').primaryKey(),
-	value: text('value').notNull()
-});
+export const uiState = sqliteTable(
+	'ui_state',
+	{
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		value: text('value').notNull()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.key] })]
+);

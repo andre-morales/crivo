@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { verifyPassword } from '#lib/server/auth/password';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import {
 	assets,
@@ -8,7 +11,10 @@ import {
 	indexRates,
 	marketValuations,
 	projectionAssumptions,
-	transactions
+	sessions,
+	transactions,
+	uiState,
+	users
 } from '#lib/server/db/schema';
 
 describe('sqlite schema & migrations', () => {
@@ -23,12 +29,23 @@ describe('sqlite schema & migrations', () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 
-		const [broker] = conn.db.insert(brokers).values({ name: 'BTG Pactual' }).returning().all();
+		const [user] = conn.db
+			.insert(users)
+			.values({ username: 'tester', passwordHash: 'scrypt:00:00' })
+			.returning()
+			.all();
+
+		const [broker] = conn.db
+			.insert(brokers)
+			.values({ userId: user.id, name: 'BTG Pactual' })
+			.returning()
+			.all();
 		expect(broker.id).toBeGreaterThan(0);
 
 		const [cra] = conn.db
 			.insert(assets)
 			.values({
+				userId: user.id,
 				name: 'CRA Exemplo 2030',
 				ticker: 'CRA02300ABC',
 				brokerId: broker.id,
@@ -95,6 +112,7 @@ describe('sqlite schema & migrations', () => {
 		conn.db
 			.insert(projectionAssumptions)
 			.values({
+				userId: user.id,
 				indexName: 'IPCA',
 				annualRate: '0.045'
 			})
@@ -118,6 +136,136 @@ describe('sqlite schema & migrations', () => {
 		expect(conn.db.select().from(fixedIncomeTerms).all()).toHaveLength(0);
 		expect(conn.db.select().from(transactions).all()).toHaveLength(0);
 		expect(conn.db.select().from(marketValuations).all()).toHaveLength(0);
+	});
+
+	it('enforces per-user broker name uniqueness and cascades user deletion', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+
+		const [alice] = conn.db
+			.insert(users)
+			.values({ username: 'alice', passwordHash: 'hash-a' })
+			.returning()
+			.all();
+		const [bob] = conn.db
+			.insert(users)
+			.values({ username: 'bob', passwordHash: 'hash-b' })
+			.returning()
+			.all();
+
+		const [aliceBroker] = conn.db
+			.insert(brokers)
+			.values({ userId: alice.id, name: 'BTG Pactual' })
+			.returning()
+			.all();
+		conn.db.insert(brokers).values({ userId: bob.id, name: 'BTG Pactual' }).run();
+
+		expect(() => {
+			conn!.db.insert(brokers).values({ userId: alice.id, name: 'BTG Pactual' }).run();
+		}).toThrow();
+
+		const [aliceAsset] = conn.db
+			.insert(assets)
+			.values({
+				userId: alice.id,
+				name: 'CDB Alice',
+				brokerId: aliceBroker.id,
+				assetClass: 'RENDA_FIXA',
+				rfType: 'CDB',
+				taxRegime: 'REGRESSIVE_RF'
+			})
+			.returning()
+			.all();
+		conn.db
+			.insert(fixedIncomeTerms)
+			.values({ assetId: aliceAsset.id, indexer: 'PRE', rate: '0.12' })
+			.run();
+		conn.db
+			.insert(transactions)
+			.values({ assetId: aliceAsset.id, type: 'BUY', date: '2025-01-02', grossAmount: '1000' })
+			.run();
+		conn.db
+			.insert(marketValuations)
+			.values({ assetId: aliceAsset.id, date: '2025-02-01', unitPrice: '1010' })
+			.run();
+		conn.db
+			.insert(projectionAssumptions)
+			.values({ userId: alice.id, indexName: 'CDI', annualRate: '0.11' })
+			.run();
+		conn.db
+			.insert(uiState)
+			.values({ userId: alice.id, key: 'assets.hiddenColumns', value: '[]' })
+			.run();
+		conn.db
+			.insert(sessions)
+			.values({ id: 'sess-alice', userId: alice.id, expiresAt: '2099-01-01T00:00:00.000Z' })
+			.run();
+
+		conn.db.delete(users).where(eq(users.id, alice.id)).run();
+
+		expect(conn.db.select().from(sessions).all()).toHaveLength(0);
+		expect(conn.db.select().from(brokers).all()).toHaveLength(1);
+		expect(conn.db.select().from(assets).all()).toHaveLength(0);
+		expect(conn.db.select().from(fixedIncomeTerms).all()).toHaveLength(0);
+		expect(conn.db.select().from(transactions).all()).toHaveLength(0);
+		expect(conn.db.select().from(marketValuations).all()).toHaveLength(0);
+		expect(conn.db.select().from(projectionAssumptions).all()).toHaveLength(0);
+		expect(conn.db.select().from(uiState).all()).toHaveLength(0);
+	});
+
+	it('migrates legacy 0000..0004 data under admin user while passing foreign_key_check', () => {
+		conn = createDb(':memory:');
+		const drizzleDir = path.resolve('drizzle');
+		const legacyFiles = [
+			'0000_hesitant_supernaut.sql',
+			'0001_collapse_tesouro_rf_type.sql',
+			'0002_move_broker_id_to_assets.sql',
+			'0003_add_benchmark_prices.sql',
+			'0004_add_ui_state.sql'
+		];
+
+		for (const file of legacyFiles) {
+			const sqlText = fs.readFileSync(path.join(drizzleDir, file), 'utf8');
+			for (const stmt of sqlText.split('--> statement-breakpoint')) {
+				const trimmed = stmt.trim();
+				if (trimmed) conn.sqlite.exec(trimmed);
+			}
+		}
+
+		// Seed legacy single-user rows
+		conn.sqlite.exec(`
+			INSERT INTO brokers (id, name) VALUES (1, 'XP');
+			INSERT INTO assets (id, name, broker_id, asset_class, rf_type, tax_regime)
+			VALUES (10, 'Tesouro Selic 2029', 1, 'RENDA_FIXA', 'TESOURO', 'REGRESSIVE_RF');
+			INSERT INTO fixed_income_terms (asset_id, indexer, rate) VALUES (10, 'SELIC_PLUS', '0.001');
+			INSERT INTO transactions (asset_id, type, date, quantity, gross_amount)
+			VALUES (10, 'BUY', '2025-01-02', '1', '15000');
+			INSERT INTO projection_assumptions (index_name, annual_rate) VALUES ('CDI', '0.12');
+			INSERT INTO ui_state (key, value) VALUES ('assets.hiddenColumns', '["brokerName"]');
+		`);
+
+		// Apply 0005 migration with foreign_keys disabled outside the transaction
+		const mig0005 = fs.readFileSync(path.join(drizzleDir, '0005_add_multiuser_auth.sql'), 'utf8');
+		conn.sqlite.pragma('foreign_keys = OFF');
+		conn.sqlite.exec('BEGIN');
+		for (const stmt of mig0005.split('--> statement-breakpoint')) {
+			const trimmed = stmt.trim();
+			if (trimmed) conn.sqlite.exec(trimmed);
+		}
+		conn.sqlite.exec('COMMIT');
+		conn.sqlite.pragma('foreign_keys = ON');
+
+		expect(conn.sqlite.pragma('foreign_key_check')).toEqual([]);
+
+		const adminRow = conn.db.select().from(users).where(eq(users.username, 'admin')).get();
+		expect(adminRow).toBeDefined();
+		expect(adminRow!.id).toBe(1);
+		expect(verifyPassword('admin', adminRow!.passwordHash)).toBe(true);
+		expect(conn.db.select().from(brokers).all()).toHaveLength(1);
+		expect(conn.db.select().from(assets).all()).toHaveLength(1);
+		expect(conn.db.select().from(transactions).all()).toHaveLength(1);
+		expect(conn.db.select().from(projectionAssumptions).all()).toHaveLength(1);
+		expect(conn.db.select().from(uiState).all()).toHaveLength(1);
 	});
 
 	it('enforces unique (index_name, date) on index_rates', () => {

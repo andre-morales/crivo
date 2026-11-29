@@ -6,7 +6,7 @@
  * into a uniform shape shared by listing, detail, and dashboard routes.
  */
 import type Decimal from 'decimal.js';
-import { asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { sum, ZERO } from '#lib/finance/decimal';
 import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/fixed-income/curve';
 import {
@@ -20,7 +20,7 @@ import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
 } from '#lib/finance/variable-income/position';
-import type { CrivoDb } from '#lib/server/db';
+import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,
 	assets,
@@ -28,7 +28,6 @@ import {
 	brokers,
 	fixedIncomeTerms,
 	type Indexer,
-	type IndexName,
 	indexRates,
 	type MarketBenchmarkId,
 	marketValuations,
@@ -36,12 +35,7 @@ import {
 	transactions,
 	type TransactionType
 } from '#lib/server/db/schema';
-
-const DEFAULT_ASSUMPTIONS: Record<IndexName, string> = {
-	CDI: '0.115',
-	SELIC: '0.1175',
-	IPCA: '0.045'
-};
+import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
 
 export interface MarketDataContext {
 	indexRates: IndexRateLookup;
@@ -130,23 +124,29 @@ export type EvaluatedAssetResult =
 
 /**
  * Load all portfolio assets, transactions, valuations, brokers, and BCB market data
- * in flat queries and evaluate each asset as of `asOfDate`.
+ * for the current user in flat queries and evaluate each asset as of `asOfDate`.
  */
-export function evaluatePortfolioAssets(db: CrivoDb, asOfDate: string): EvaluatedAssetResult[] {
-	const rows = db
+export function evaluatePortfolioAssets(ctx: UserDb, asOfDate: string): EvaluatedAssetResult[] {
+	const rows = ctx.db
 		.select({ asset: assets, terms: fixedIncomeTerms })
 		.from(assets)
 		.leftJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
+		.where(eq(assets.userId, ctx.userId))
 		.orderBy(asc(assets.name))
 		.all();
 
 	if (rows.length === 0) return [];
 
-	const marketData = loadMarketDataContext(db);
-	const brokerRows = db.select().from(brokers).all();
+	const assetIds = rows.map((row) => row.asset.id);
+	const marketData = loadMarketDataContext(ctx);
+	const brokerRows = ctx.db.select().from(brokers).where(eq(brokers.userId, ctx.userId)).all();
 	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
-	const txsByAsset = groupByAssetId(db.select().from(transactions).all());
-	const valsByAsset = groupByAssetId(db.select().from(marketValuations).all());
+	const txsByAsset = groupByAssetId(
+		ctx.db.select().from(transactions).where(inArray(transactions.assetId, assetIds)).all()
+	);
+	const valsByAsset = groupByAssetId(
+		ctx.db.select().from(marketValuations).where(inArray(marketValuations.assetId, assetIds)).all()
+	);
 
 	const rawResults = rows.map(({ asset, terms }) => {
 		const loaded: LoadedPortfolioAsset = {
@@ -201,22 +201,26 @@ interface AssetRelations {
  * for single-asset detail views.
  */
 export function loadAssetRelations(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	brokerId: number | null
 ): AssetRelations {
 	const brokerRow = brokerId
-		? db.select({ name: brokers.name }).from(brokers).where(eq(brokers.id, brokerId)).get()
+		? ctx.db
+				.select({ name: brokers.name })
+				.from(brokers)
+				.where(and(eq(brokers.id, brokerId), eq(brokers.userId, ctx.userId)))
+				.get()
 		: null;
 
-	const assetTxs = db
+	const assetTxs = ctx.db
 		.select()
 		.from(transactions)
 		.where(eq(transactions.assetId, assetId))
 		.orderBy(desc(transactions.date), desc(transactions.id))
 		.all();
 
-	const assetVals = db
+	const assetVals = ctx.db
 		.select()
 		.from(marketValuations)
 		.where(eq(marketValuations.assetId, assetId))
@@ -231,11 +235,11 @@ export function loadAssetRelations(
 }
 
 /**
- * Load cached BCB index rates and global projection assumptions from SQLite
+ * Load cached BCB index rates and user projection assumptions from SQLite
  * into the pure structures consumed by the curve engine.
  */
-export function loadMarketDataContext(db: CrivoDb): MarketDataContext {
-	const rateRows = db.select().from(indexRates).all();
+export function loadMarketDataContext(ctx: UserDb): MarketDataContext {
+	const rateRows = ctx.db.select().from(indexRates).all();
 	const cdi = new Map<string, string>();
 	const selic = new Map<string, string>();
 	const ipca = new Map<string, string>();
@@ -246,13 +250,17 @@ export function loadMarketDataContext(db: CrivoDb): MarketDataContext {
 		else ipca.set(row.date, row.value);
 	}
 
-	const assumptionRows = db.select().from(projectionAssumptions).all();
-	const assumptions: ProjectionAssumptionsInput = { ...DEFAULT_ASSUMPTIONS };
+	const assumptionRows = ctx.db
+		.select()
+		.from(projectionAssumptions)
+		.where(eq(projectionAssumptions.userId, ctx.userId))
+		.all();
+	const assumptions: ProjectionAssumptionsInput = { ...DEFAULT_PROJECTION_ASSUMPTIONS };
 	for (const row of assumptionRows) {
 		assumptions[row.indexName] = row.annualRate;
 	}
 
-	const priceRows = db.select().from(benchmarkPrices).all();
+	const priceRows = ctx.db.select().from(benchmarkPrices).all();
 	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<string, string>>> = {};
 	for (const row of priceRows) {
 		let map = pricesByBenchmark[row.benchmarkId];

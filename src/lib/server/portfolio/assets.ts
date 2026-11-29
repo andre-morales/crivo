@@ -3,7 +3,7 @@
  * listing services covering Renda Fixa, FIIs, ETFs, Fundos, and Ações.
  */
 import type Decimal from 'decimal.js';
-import { desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { ZERO } from '#lib/finance/decimal';
 import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
 import type { PriceSource } from '#lib/finance/valuation';
@@ -11,7 +11,7 @@ import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
 } from '#lib/finance/variable-income/position';
-import type { CrivoDb } from '#lib/server/db';
+import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,
 	assets,
@@ -104,24 +104,42 @@ export type AssetDetail =
 /**
  * List all portfolio assets across every class with evaluated position metrics.
  */
-export function listAllAssets(db: CrivoDb, asOfDate = getTodayIsoDate()): PortfolioAssetListItem[] {
-	return evaluatePortfolioAssets(db, asOfDate).map(toAssetListItem);
+export function listAllAssets(ctx: UserDb, asOfDate = getTodayIsoDate()): PortfolioAssetListItem[] {
+	return evaluatePortfolioAssets(ctx, asOfDate).map(toAssetListItem);
+}
+
+/**
+ * List minimal asset metadata for dropdowns owned by the current user.
+ */
+export function listAssetOptions(
+	ctx: UserDb
+): Array<{ id: number; name: string; assetClass: AssetClass }> {
+	return ctx.db
+		.select({ id: assets.id, name: assets.name, assetClass: assets.assetClass })
+		.from(assets)
+		.where(eq(assets.userId, ctx.userId))
+		.orderBy(asc(assets.name))
+		.all();
 }
 
 /**
  * Load full detail for any portfolio asset (Renda Fixa, Fundo, FII, ETF, or Ação).
  */
 export function getAssetDetail(
-	db: CrivoDb,
+	ctx: UserDb,
 	assetId: number,
 	asOfDate = getTodayIsoDate(),
 	projectToDate?: string | null
 ): AssetDetail | null {
-	const assetRow = db.select().from(assets).where(eq(assets.id, assetId)).get();
+	const assetRow = ctx.db
+		.select()
+		.from(assets)
+		.where(and(eq(assets.id, assetId), eq(assets.userId, ctx.userId)))
+		.get();
 	if (!assetRow) return null;
 
 	if (assetRow.assetClass === 'RENDA_FIXA') {
-		const rfDetail = getFixedIncomeAssetDetail(db, assetId, asOfDate, projectToDate);
+		const rfDetail = getFixedIncomeAssetDetail(ctx, assetId, asOfDate, projectToDate);
 		return rfDetail ? { kind: 'RENDA_FIXA', ...rfDetail } : null;
 	}
 
@@ -129,7 +147,7 @@ export function getAssetDetail(
 		brokerName,
 		transactions: assetTxs,
 		valuations: assetVals
-	} = loadAssetRelations(db, assetId, assetRow.brokerId);
+	} = loadAssetRelations(ctx, assetId, assetRow.brokerId);
 
 	const header: NonRfAssetHeader = {
 		id: assetRow.id,
@@ -239,8 +257,8 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 /**
  * List all transactions across the portfolio ordered newest-first for the global Ledger view.
  */
-export function listGlobalTransactions(db: CrivoDb): TransactionRow[] {
-	const rows = db
+export function listGlobalTransactions(ctx: UserDb): TransactionRow[] {
+	const rows = ctx.db
 		.select({
 			tx: transactions,
 			assetName: assets.name,
@@ -250,6 +268,7 @@ export function listGlobalTransactions(db: CrivoDb): TransactionRow[] {
 		.from(transactions)
 		.innerJoin(assets, eq(transactions.assetId, assets.id))
 		.leftJoin(fixedIncomeTerms, eq(assets.id, fixedIncomeTerms.assetId))
+		.where(eq(assets.userId, ctx.userId))
 		.orderBy(desc(transactions.date), desc(transactions.id))
 		.all();
 
