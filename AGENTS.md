@@ -1,6 +1,6 @@
 # Crivo — Project Conventions & Agent Guidelines
 
-Master architecture and phased roadmap live in `docs/HIGH-LEVEL-DESIGN.md`.
+Project overview, domain design, and local setup live in `README.md`.
 File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 
 ## Code Structure & Style
@@ -31,6 +31,8 @@ File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 - **Zod v4 form validation:** Use modern Zod v4 idioms (`z.iso.date()`, `z.coerce.number()`, `{ error: ... }` instead of deprecated `{ message: ... }`, plain-string `ctx.addIssue('...')`, and `.refine(...)` over manual `superRefine`/`addIssue` where possible). Build optional primitives on top of base/required schemas in `src/lib/server/forms.ts` and avoid hand-rolling validation Zod already covers.
 - **Schema placement:** Keep form schemas out of `+page.server.ts` and `mutations.ts`. Co-locate single-route schemas alongside their route (`src/routes/<route>/schemas.ts`) and split shared domain schemas into per-entity files under `src/lib/server/<domain>/schemas/` (e.g., `assets.ts`, `transactions.ts`, `valuations.ts`).
 - **Layer boundaries:** Never import from `src/routes/` inside `src/lib/server/`; keep `src/lib/finance/` strictly pure TypeScript with zero database or Svelte runtime dependencies.
+- **Multi-user auth (intentional):** SQLite-backed users, sessions, and `UserDb` tenant scoping are intentional so separate portfolios (e.g., family or demo accounts) can be hosted and demoed cleanly without sharing data.
+- **SQLite-backed UI state (intentional):** Transient UI preferences (`ui_state`, `/api/ui-state`) are persisted in SQLite rather than `localStorage` so user preferences are available on SSR first render (avoiding layout/column flash) and stay synced across devices.
 
 ## Verification
 
