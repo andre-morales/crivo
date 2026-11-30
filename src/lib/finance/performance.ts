@@ -8,22 +8,14 @@
 import type Decimal from 'decimal.js';
 import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
 import { addCalendarDays } from '#lib/utils/date';
-import {
-	type BenchmarkPriceLookup,
-	type BenchmarkSeriesResult,
-	computeBenchmarkSeries
-} from './benchmarks';
+import { type BenchmarkSeriesResult, computeBenchmarkSeries } from './benchmarks';
 import { d, dOrZero, ONE, ZERO, zeroArray } from './decimal';
 import { listBusinessDays } from './fixed-income/calendar';
-import {
-	type FixedIncomeTermsInput,
-	type IndexRateLookup,
-	type ProjectionAssumptionsInput,
-	sampleFixedIncomeCurve
-} from './fixed-income/curve';
+import { type FixedIncomeTermsInput, sampleFixedIncomeCurve } from './fixed-income/curve';
 import type { LedgerTransaction } from './ledger/core';
 import { sampleLotFifoOpenLots } from './ledger/lot-fifo';
 import { sampleWeightedAverageStates } from './ledger/weighted-average';
+import type { MarketData } from './market-data';
 import { estimatePositionTax } from './tax';
 import { adjustQuoteForSubsequentSplits, type MarketValuationSnapshot } from './valuation';
 
@@ -70,11 +62,9 @@ interface DailyPortfolioTotals {
 export function calculatePortfolioPerformance(params: {
 	assets: readonly PerformanceAssetInput[];
 	asOfDate: string;
-	indexRates?: IndexRateLookup;
-	assumptions?: ProjectionAssumptionsInput;
-	benchmarkPrices?: BenchmarkPriceLookup;
+	marketData?: MarketData;
 }): PortfolioPerformanceSeries | null {
-	const { assets, asOfDate, indexRates, assumptions, benchmarkPrices } = params;
+	const { assets, asOfDate, marketData } = params;
 	const dates = buildPerformanceTimeline(assets, asOfDate);
 	if (dates.length < 2) return null;
 
@@ -97,7 +87,7 @@ export function calculatePortfolioPerformance(params: {
 
 	for (const asset of assets) {
 		accumulateAssetCashFlows(asset.transactions, dateIndexByIso, asOfDate, totals);
-		accumulateAssetDailyValues(asset, dates, totals, indexRates, assumptions);
+		accumulateAssetDailyValues(asset, dates, totals, marketData);
 	}
 
 	const series: PortfolioPerformanceSeries = {
@@ -108,7 +98,7 @@ export function calculatePortfolioPerformance(params: {
 		marketNetLevels: computeTwrLevels(totals.marketNet, totals.cashIn, totals.cashOutNet),
 		hasMarketData: totals.hasMarketData,
 		isPortfolioEstimated: totals.isPortfolioEstimated,
-		benchmarks: computeBenchmarkSeries({ dates, indexRates, assumptions, benchmarkPrices })
+		benchmarks: computeBenchmarkSeries({ dates, marketData })
 	};
 
 	return downsamplePerformanceSeries(series);
@@ -201,13 +191,12 @@ function accumulateAssetDailyValues(
 	asset: PerformanceAssetInput,
 	dates: readonly string[],
 	totals: DailyPortfolioTotals,
-	indexRates?: IndexRateLookup,
-	assumptions?: ProjectionAssumptionsInput
+	marketData?: MarketData
 ): void {
 	const valuations = new ValuationCursor(asset.marketValuations);
 
 	if (asset.assetClass === 'RENDA_FIXA' && asset.terms) {
-		accumulateRfDailyValues(asset, valuations, dates, totals, indexRates, assumptions);
+		accumulateRfDailyValues(asset, valuations, dates, totals, marketData);
 		return;
 	}
 	if (asset.assetClass === 'FUNDO') {
@@ -225,15 +214,13 @@ function accumulateRfDailyValues(
 	valuations: ValuationCursor,
 	dates: readonly string[],
 	totals: DailyPortfolioTotals,
-	indexRates?: IndexRateLookup,
-	assumptions?: ProjectionAssumptionsInput
+	marketData?: MarketData
 ): void {
 	const curveSamples = sampleFixedIncomeCurve({
 		terms: asset.terms!,
 		transactions: asset.transactions,
 		dates,
-		indexRates,
-		assumptions
+		marketData
 	});
 	const lotSamples = sampleLotFifoOpenLots(asset.transactions, dates);
 

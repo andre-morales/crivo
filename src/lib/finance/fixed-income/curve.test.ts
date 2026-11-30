@@ -3,6 +3,7 @@ import { countBusinessDays, listBusinessDays } from './calendar';
 import { calculateFixedIncomeCurve, sampleFixedIncomeCurve } from './curve';
 import { d, roundMoney } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
+import { MarketData } from '../market-data';
 
 describe('calculateFixedIncomeCurve', () => {
 	it('accrues PRE exactly by (1 + rate)^(du / 252) and ignores brokerage fees in principal', () => {
@@ -70,7 +71,7 @@ describe('calculateFixedIncomeCurve', () => {
 			terms: { indexer: 'CDI_PCT', rate: '1.10' },
 			transactions: txs,
 			asOfDate: '2025-01-06',
-			indexRates: { dailyRates: { CDI: cdiRates } }
+			marketData: new MarketData({ dailyRates: { CDI: cdiRates } })
 		});
 		const expectedExact = d('10000').times(d(1).plus(d('0.0005').times('1.10')).pow(2));
 		expect(exact.isEstimated).toBe(false);
@@ -82,7 +83,7 @@ describe('calculateFixedIncomeCurve', () => {
 			terms: { indexer: 'CDI_PCT', rate: '1.10' },
 			transactions: txs,
 			asOfDate: '2025-01-07',
-			indexRates: { dailyRates: { CDI: cdiRates } }
+			marketData: new MarketData({ dailyRates: { CDI: cdiRates } })
 		});
 		const expectedStale = d('10000').times(d(1).plus(d('0.0005').times('1.10')).pow(3));
 		expect(stale.isEstimated).toBe(true);
@@ -99,7 +100,7 @@ describe('calculateFixedIncomeCurve', () => {
 			terms: { indexer: 'CDI_PCT', rate: '1.00' },
 			transactions: txs,
 			asOfDate: '2025-01-03', // 1 business day
-			assumptions: { CDI: '0.12' }
+			marketData: new MarketData({ assumptions: { CDI: '0.12' } })
 		});
 
 		const expected = d('10000').times(d('1.12').pow(d(1).div(252)));
@@ -122,7 +123,7 @@ describe('calculateFixedIncomeCurve', () => {
 			terms: { indexer: 'IPCA_PLUS', rate: '0.06', indexLagMonths: 1 },
 			transactions: txs,
 			asOfDate: '2025-02-28',
-			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
 		});
 
 		const expected = d('10000')
@@ -223,7 +224,7 @@ describe('calculateFixedIncomeCurve', () => {
 			terms: { indexer: 'IPCA_PLUS', rate: '0.065', indexLagMonths: 0, anniversaryDay: 15 },
 			transactions: txs,
 			asOfDate: '2025-03-15',
-			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
 		});
 
 		const totalDu = countBusinessDays('2025-01-15', '2025-03-15');
@@ -242,7 +243,7 @@ describe('calculateFixedIncomeCurve', () => {
 				{ id: 1, type: 'BUY', date: '2025-01-31', quantity: '1', grossAmount: '10000' }
 			],
 			asOfDate: '2025-02-28',
-			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
 		});
 		const duClamped = countBusinessDays('2025-01-31', '2025-02-28');
 		const expectedClamped = d('10000')
@@ -264,7 +265,7 @@ describe('calculateFixedIncomeCurve', () => {
 				{ id: 2, type: 'BUY', date: '2025-01-15', quantity: '1', grossAmount: '10000' }
 			],
 			asOfDate: '2025-02-15',
-			indexRates: { monthlyRates: { IPCA: ipcaRates } }
+			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
 		});
 		// Lot 2 held exactly (2025-01-15, 2025-02-15] -> exact Jan IPCA (1.004) * spread
 		const duLot2 = countBusinessDays('2025-01-15', '2025-02-15');
@@ -311,7 +312,7 @@ describe('calculateFixedIncomeCurve', () => {
 				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '1', grossAmount: '10000' }
 			],
 			asOfDate: '2025-01-07',
-			indexRates: { dailyRates: { CDI: cdiRates } }
+			marketData: new MarketData({ dailyRates: { CDI: cdiRates } })
 		});
 
 		const spreadDaily = d('1.02').pow(d('1').div(252));
@@ -338,7 +339,7 @@ describe('calculateFixedIncomeCurve', () => {
 				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '1', grossAmount: '5000' }
 			],
 			asOfDate: '2025-01-07',
-			indexRates: { dailyRates: { SELIC: selicRates } }
+			marketData: new MarketData({ dailyRates: { SELIC: selicRates } })
 		});
 
 		const spreadDaily = d('1.0015').pow(d('1').div(252));
@@ -381,11 +382,12 @@ describe('sampleFixedIncomeCurve', () => {
 		];
 
 		const sampledDates = ['2025-01-06', '2025-01-08', '2025-01-10'];
+		const marketData = new MarketData({ dailyRates: { CDI: cdiRates } });
 		const samples = sampleFixedIncomeCurve({
 			terms: { indexer: 'CDI_PCT', rate: '1.10' },
 			transactions: txs,
 			dates: sampledDates,
-			indexRates: { dailyRates: { CDI: cdiRates } }
+			marketData
 		});
 
 		expect(samples).toHaveLength(sampledDates.length);
@@ -400,7 +402,7 @@ describe('sampleFixedIncomeCurve', () => {
 				terms: { indexer: 'CDI_PCT', rate: '1.10' },
 				transactions: txs,
 				asOfDate: sampledDates[i],
-				indexRates: { dailyRates: { CDI: cdiRates } }
+				marketData
 			});
 
 			expect(samples[i].totalCurveValue.toFixed(10)).toBe(pointEval.totalCurveValue.toFixed(10));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { listBusinessDays } from './calendar';
 import { d } from '../decimal';
+import { MarketData } from '../market-data';
 import { projectFixedIncomePosition } from './projection';
 
 describe('projectFixedIncomePosition', () => {
@@ -24,8 +25,7 @@ describe('projectFixedIncomePosition', () => {
 					rate: '0.12',
 					curveValue: '10500'
 				}
-			],
-			assumptions: {}
+			]
 		});
 
 		expect(result.businessDays).toBe(252);
@@ -56,7 +56,7 @@ describe('projectFixedIncomePosition', () => {
 			asOfDate: '2025-01-02',
 			targetDate,
 			lots: [{ ...baseLot, rate: '1.10' }],
-			assumptions: { CDI: '0.10' }
+			marketData: new MarketData({ assumptions: { CDI: '0.10' } })
 		});
 		expect(cdiPct.assumedIndex?.indexName).toBe('CDI');
 		const dailyCdi = d('1.10').pow(d(1).div(252)).minus(1);
@@ -71,7 +71,7 @@ describe('projectFixedIncomePosition', () => {
 			asOfDate: '2025-01-02',
 			targetDate,
 			lots: [{ ...baseLot, rate: '0.02' }],
-			assumptions: { CDI: '0.10' }
+			marketData: new MarketData({ assumptions: { CDI: '0.10' } })
 		});
 		// 1.10 * 1.02 = 1.122 -> 12.20% a.a.
 		expect(cdiPlus.projectedGrossValue.toFixed(2)).toBe('11220.00');
@@ -83,7 +83,7 @@ describe('projectFixedIncomePosition', () => {
 			asOfDate: '2025-01-02',
 			targetDate,
 			lots: [{ ...baseLot, rate: '0.005' }],
-			assumptions: { SELIC: '0.12' }
+			marketData: new MarketData({ assumptions: { SELIC: '0.12' } })
 		});
 		// 1.12 * 1.005 = 1.1256
 		expect(selicPlus.assumedIndex?.indexName).toBe('SELIC');
@@ -95,7 +95,7 @@ describe('projectFixedIncomePosition', () => {
 			asOfDate: '2025-01-02',
 			targetDate,
 			lots: [{ ...baseLot, rate: '0.06' }],
-			assumptions: { IPCA: '0.045' }
+			marketData: new MarketData({ assumptions: { IPCA: '0.045' } })
 		});
 		// 1.045 * 1.06 = 1.1077
 		expect(ipcaPlus.assumedIndex?.indexName).toBe('IPCA');
@@ -126,7 +126,6 @@ describe('projectFixedIncomePosition', () => {
 					curveValue: '5000'
 				}
 			],
-			assumptions: {},
 			totalInvested: '10000',
 			returnedCashNet: '1500'
 		});
@@ -159,8 +158,7 @@ describe('projectFixedIncomePosition', () => {
 					rate: '0.12',
 					curveValue: '1120'
 				}
-			],
-			assumptions: {}
+			]
 		});
 
 		expect(sameDay.businessDays).toBe(0);
@@ -174,8 +172,7 @@ describe('projectFixedIncomePosition', () => {
 				taxRegime: 'EXEMPT',
 				asOfDate: '2026-01-02',
 				targetDate: '2027-01-02',
-				lots: [],
-				assumptions: {}
+				lots: []
 			})
 		).toThrow('Premissa global ausente para projeção de IPCA');
 	});

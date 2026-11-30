@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BENCHMARK_REGISTRY, computeBenchmarkSeries } from './benchmarks';
 import { ONE } from './decimal';
+import { MarketData } from './market-data';
 
 describe('benchmarks engine', () => {
 	it('registers CDI, SELIC, IPCA, IBOV, IFIX, IVVB11 in BENCHMARK_REGISTRY', () => {
@@ -26,7 +27,7 @@ describe('benchmarks engine', () => {
 
 		const series = computeBenchmarkSeries({
 			dates: ['2025-01-02', '2025-01-03', '2025-01-04', '2025-01-06'],
-			indexRates: { dailyRates: { CDI: cdi, SELIC: selic } }
+			marketData: new MarketData({ dailyRates: { CDI: cdi, SELIC: selic } })
 		});
 
 		expect(series.map((s) => s.id)).toEqual(['CDI', 'IPCA', 'SELIC', 'IBOV', 'IFIX', 'IVVB11']);
@@ -62,8 +63,10 @@ describe('benchmarks engine', () => {
 
 		const series = computeBenchmarkSeries({
 			dates: ['2026-10-01', '2026-10-30', '2026-11-26'],
-			indexRates: { monthlyRates: { IPCA: ipca } },
-			assumptions: { IPCA: '0.045' }
+			marketData: new MarketData({
+				monthlyRates: { IPCA: ipca },
+				assumptions: { IPCA: '0.045' }
+			})
 		});
 
 		const ipcaRes = series.find((s) => s.id === 'IPCA')!;
@@ -81,7 +84,7 @@ describe('benchmarks engine', () => {
 
 		const series = computeBenchmarkSeries({
 			dates: ['2025-01-02', '2025-01-03', '2025-01-04'],
-			benchmarkPrices: { IBOV: ibovPrices }
+			marketData: new MarketData({ benchmarkPrices: { IBOV: ibovPrices } })
 		});
 
 		const ibovRes = series.find((s) => s.id === 'IBOV');

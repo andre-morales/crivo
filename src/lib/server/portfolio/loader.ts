@@ -1,14 +1,13 @@
 /**
  * Shared server-side portfolio data loader and per-asset evaluator.
  *
- * Centralizes flat SQLite loading, single-asset relation queries, market data
- * context, row mapping, and normalizing each asset's pure finance engine output
- * into a uniform shape shared by listing, detail, and dashboard routes.
+ * Centralizes flat SQLite loading, single-asset relation queries, row mapping,
+ * and normalizing each asset's pure finance engine output into a uniform shape
+ * shared by listing, detail, and dashboard routes.
  */
 import type Decimal from 'decimal.js';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { sum, ZERO } from '#lib/finance/decimal';
-import type { IndexRateLookup, ProjectionAssumptionsInput } from '#lib/finance/fixed-income/curve';
 import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
@@ -24,24 +23,15 @@ import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,
 	assets,
-	benchmarkPrices,
 	brokers,
 	fixedIncomeTerms,
 	type Indexer,
-	indexRates,
-	type MarketBenchmarkId,
 	marketValuations,
-	projectionAssumptions,
 	transactions,
 	type TransactionType
 } from '#lib/server/db/schema';
-import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
-
-export interface MarketDataContext {
-	indexRates: IndexRateLookup;
-	assumptions: ProjectionAssumptionsInput;
-	benchmarkPrices: Partial<Record<MarketBenchmarkId, Map<string, string>>>;
-}
+import { MarketDataProvider } from '#lib/server/portfolio/market-data';
+import type { IsoDate } from '#lib/utils/date';
 
 export interface TransactionRow {
 	id: number;
@@ -126,7 +116,12 @@ export type EvaluatedAssetResult =
  * Load all portfolio assets, transactions, valuations, brokers, and BCB market data
  * for the current user in flat queries and evaluate each asset as of `asOfDate`.
  */
-export function evaluatePortfolioAssets(ctx: UserDb, asOfDate: string): EvaluatedAssetResult[] {
+export function evaluatePortfolioAssets(
+	ctx: UserDb,
+	asOfDate: IsoDate,
+	marketProvider?: MarketDataProvider
+): EvaluatedAssetResult[] {
+	// Fetch ALL of the user's assets
 	const rows = ctx.db
 		.select({ asset: assets, terms: fixedIncomeTerms })
 		.from(assets)
@@ -137,8 +132,8 @@ export function evaluatePortfolioAssets(ctx: UserDb, asOfDate: string): Evaluate
 
 	if (rows.length === 0) return [];
 
+	// Enrich the assets with all their transactions and valuations ever
 	const assetIds = rows.map((row) => row.asset.id);
-	const marketData = loadMarketDataContext(ctx);
 	const brokerRows = ctx.db.select().from(brokers).where(eq(brokers.userId, ctx.userId)).all();
 	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
 	const txsByAsset = groupByAssetId(
@@ -148,6 +143,7 @@ export function evaluatePortfolioAssets(ctx: UserDb, asOfDate: string): Evaluate
 		ctx.db.select().from(marketValuations).where(inArray(marketValuations.assetId, assetIds)).all()
 	);
 
+	const provider = marketProvider ?? new MarketDataProvider(ctx);
 	const rawResults = rows.map(({ asset, terms }) => {
 		const loaded: LoadedPortfolioAsset = {
 			asset,
@@ -161,7 +157,7 @@ export function evaluatePortfolioAssets(ctx: UserDb, asOfDate: string): Evaluate
 			return {
 				ok: true as const,
 				loaded,
-				metrics: evaluateSingleAsset(loaded, asOfDate, marketData)
+				metrics: evaluateSingleAsset(loaded, asOfDate, provider)
 			};
 		} catch (err) {
 			return {
@@ -235,53 +231,6 @@ export function loadAssetRelations(
 }
 
 /**
- * Load cached BCB index rates and user projection assumptions from SQLite
- * into the pure structures consumed by the curve engine.
- */
-export function loadMarketDataContext(ctx: UserDb): MarketDataContext {
-	const rateRows = ctx.db.select().from(indexRates).all();
-	const cdi = new Map<string, string>();
-	const selic = new Map<string, string>();
-	const ipca = new Map<string, string>();
-
-	for (const row of rateRows) {
-		if (row.indexName === 'CDI') cdi.set(row.date, row.value);
-		else if (row.indexName === 'SELIC') selic.set(row.date, row.value);
-		else ipca.set(row.date, row.value);
-	}
-
-	const assumptionRows = ctx.db
-		.select()
-		.from(projectionAssumptions)
-		.where(eq(projectionAssumptions.userId, ctx.userId))
-		.all();
-	const assumptions: ProjectionAssumptionsInput = { ...DEFAULT_PROJECTION_ASSUMPTIONS };
-	for (const row of assumptionRows) {
-		assumptions[row.indexName] = row.annualRate;
-	}
-
-	const priceRows = ctx.db.select().from(benchmarkPrices).all();
-	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<string, string>>> = {};
-	for (const row of priceRows) {
-		let map = pricesByBenchmark[row.benchmarkId];
-		if (!map) {
-			map = new Map<string, string>();
-			pricesByBenchmark[row.benchmarkId] = map;
-		}
-		map.set(row.date, row.closePrice);
-	}
-
-	return {
-		indexRates: {
-			dailyRates: { CDI: cdi, SELIC: selic },
-			monthlyRates: { IPCA: ipca }
-		},
-		assumptions,
-		benchmarkPrices: pricesByBenchmark
-	};
-}
-
-/**
  * Map a raw SQLite transaction row into a plain serializable TransactionRow.
  */
 export function toTransactionRow(
@@ -325,8 +274,8 @@ export function toValuationRow(val: typeof marketValuations.$inferSelect): Valua
  */
 function evaluateSingleAsset(
 	loaded: LoadedPortfolioAsset,
-	asOfDate: string,
-	marketData: MarketDataContext
+	asOfDate: IsoDate,
+	marketProvider: MarketDataProvider
 ): PositionMetrics {
 	const { asset, terms, transactions: assetTxs, valuations: assetVals } = loaded;
 
@@ -347,8 +296,7 @@ function evaluateSingleAsset(
 			transactions: assetTxs,
 			marketValuations: assetVals,
 			asOfDate,
-			indexRates: marketData.indexRates,
-			assumptions: marketData.assumptions
+			marketData: marketProvider.getBcbRates()
 		});
 		return normalizeRfPosition(pos);
 	}

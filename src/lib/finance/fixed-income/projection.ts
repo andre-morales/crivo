@@ -2,8 +2,8 @@ import Decimal from 'decimal.js';
 import type { Indexer, IndexName, TaxRegime } from '#lib/server/db/schema';
 import { calendarDaysBetween } from '#lib/utils/date';
 import { countBusinessDays } from './calendar';
-import type { ProjectionAssumptionsInput } from './curve';
 import { d, type DecimalInput, dOrZero, ONE, sum, ZERO } from '../decimal';
+import { MarketData } from '../market-data';
 import { ANBIMA_BUSINESS_DAYS_PER_YEAR } from '../rates';
 import { estimatePositionTax } from '../tax';
 
@@ -23,7 +23,7 @@ export interface ProjectFixedIncomeParams {
 	asOfDate: string;
 	targetDate: string;
 	lots: readonly ProjectionLotInput[];
-	assumptions: ProjectionAssumptionsInput;
+	marketData?: MarketData;
 	totalInvested?: DecimalInput;
 	returnedCashNet?: DecimalInput;
 }
@@ -77,14 +77,14 @@ export function projectFixedIncomePosition(
 		asOfDate,
 		targetDate,
 		lots,
-		assumptions,
+		marketData = new MarketData(),
 		totalInvested: totalInvestedInput,
 		returnedCashNet: returnedCashNetInput
 	} = params;
 
 	const businessDays = countBusinessDays(asOfDate, targetDate);
 	const calendarDays = Math.max(0, calendarDaysBetween(asOfDate, targetDate));
-	const assumedIndex = resolveRequiredAssumption(indexer, assumptions);
+	const assumedIndex = resolveRequiredAssumption(indexer, marketData);
 
 	const projectedRawLots = lots.map((lot) => {
 		const rate = d(lot.rate);
@@ -198,7 +198,7 @@ export function projectFixedIncomePosition(
  */
 function resolveRequiredAssumption(
 	indexer: Indexer,
-	assumptions: ProjectionAssumptionsInput
+	marketData: MarketData
 ): { indexName: IndexName; annualRate: Decimal } | null {
 	let indexName: IndexName | null = null;
 	switch (indexer) {
@@ -216,11 +216,11 @@ function resolveRequiredAssumption(
 			break;
 	}
 
-	const raw = assumptions[indexName];
-	if (raw === undefined) {
+	const annualRate = marketData.getAssumption(indexName);
+	if (annualRate === null) {
 		throw new Error(`Premissa global ausente para projeção de ${indexName}`);
 	}
-	return { indexName, annualRate: d(raw) };
+	return { indexName, annualRate };
 }
 
 /**

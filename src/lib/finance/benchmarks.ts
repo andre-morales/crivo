@@ -5,15 +5,12 @@
  */
 import type Decimal from 'decimal.js';
 import { formatIsoDate, parseIsoDate } from '#lib/utils/date';
-import { d, type DecimalInput, ONE, ZERO } from './decimal';
+import { ONE, ZERO } from './decimal';
 import { businessDaysInMonth, listBusinessDays } from './fixed-income/calendar';
-import type { IndexRateLookup, ProjectionAssumptionsInput } from './fixed-income/curve';
-import { annualToDailyRate, annualToMonthlyRate, RateSeries } from './rates';
+import { MarketData } from './market-data';
+import { annualToDailyRate, annualToMonthlyRate, type RateSeries } from './rates';
 
 export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | 'IBOV' | 'IFIX' | 'IVVB11';
-export type BenchmarkPriceLookup = Partial<
-	Record<AvailableBenchmarkId, ReadonlyMap<string, DecimalInput>>
->;
 
 export interface BenchmarkDefinition {
 	id: AvailableBenchmarkId;
@@ -77,29 +74,45 @@ export interface BenchmarkSeriesResult {
  */
 export function computeBenchmarkSeries(params: {
 	dates: readonly string[];
-	indexRates?: IndexRateLookup;
-	assumptions?: ProjectionAssumptionsInput;
-	benchmarkPrices?: BenchmarkPriceLookup;
+	marketData?: MarketData;
 }): BenchmarkSeriesResult[] {
-	const { dates, indexRates, assumptions = {}, benchmarkPrices = {} } = params;
+	const { dates, marketData = new MarketData() } = params;
 	if (dates.length === 0) return [];
 
-	const cdiSeries = new RateSeries(indexRates?.dailyRates?.CDI);
-	const selicSeries = new RateSeries(indexRates?.dailyRates?.SELIC);
-	const ipcaSeries = new RateSeries(indexRates?.monthlyRates?.IPCA);
 	const monthDuCache = new Map<string, number>();
 
 	const results: BenchmarkSeriesResult[] = [];
 	for (const def of BENCHMARK_REGISTRY) {
 		if (def.id === 'CDI') {
-			results.push(buildDailyRateBenchmark(def, dates, cdiSeries, assumptions.CDI));
+			results.push(
+				buildDailyRateBenchmark(
+					def,
+					dates,
+					marketData.getDailyIndex('CDI'),
+					marketData.getAssumption('CDI')
+				)
+			);
 		} else if (def.id === 'SELIC') {
-			results.push(buildDailyRateBenchmark(def, dates, selicSeries, assumptions.SELIC));
+			results.push(
+				buildDailyRateBenchmark(
+					def,
+					dates,
+					marketData.getDailyIndex('SELIC'),
+					marketData.getAssumption('SELIC')
+				)
+			);
 		} else if (def.id === 'IPCA') {
-			results.push(buildIpcaBenchmark(def, dates, ipcaSeries, assumptions.IPCA, monthDuCache));
+			results.push(
+				buildIpcaBenchmark(
+					def,
+					dates,
+					marketData.getMonthlyIndex('IPCA'),
+					marketData.getAssumption('IPCA'),
+					monthDuCache
+				)
+			);
 		} else {
-			const priceSeries = new RateSeries(benchmarkPrices[def.id]);
-			results.push(buildPriceLevelBenchmark(def, dates, priceSeries));
+			results.push(buildPriceLevelBenchmark(def, dates, marketData.getBenchmark(def.id)));
 		}
 	}
 
@@ -114,10 +127,9 @@ function buildDailyRateBenchmark(
 	def: BenchmarkDefinition,
 	dates: readonly string[],
 	series: RateSeries,
-	assumptionAnnual?: DecimalInput
+	assumptionAnnual: Decimal | null
 ): BenchmarkSeriesResult {
-	const fallbackDaily =
-		assumptionAnnual !== undefined ? annualToDailyRate(d(assumptionAnnual)) : ZERO;
+	const fallbackDaily = assumptionAnnual !== null ? annualToDailyRate(assumptionAnnual) : ZERO;
 	const levels: Decimal[] = [ONE];
 	let level = ONE;
 	let isEstimated = false;
@@ -155,11 +167,11 @@ function buildIpcaBenchmark(
 	def: BenchmarkDefinition,
 	dates: readonly string[],
 	series: RateSeries,
-	assumptionAnnual: DecimalInput | undefined,
+	assumptionAnnual: Decimal | null,
 	monthDuCache: Map<string, number>
 ): BenchmarkSeriesResult {
 	const assumptionMonthly =
-		assumptionAnnual !== undefined ? annualToMonthlyRate(d(assumptionAnnual)) : null;
+		assumptionAnnual !== null ? annualToMonthlyRate(assumptionAnnual) : null;
 	const levels: Decimal[] = [ONE];
 	let level = ONE;
 	let isEstimated = false;

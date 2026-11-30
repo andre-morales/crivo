@@ -28,9 +28,9 @@ import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
 	type CompletePositionMetrics,
 	evaluatePortfolioAssets,
-	type LoadedPortfolioAsset,
-	loadMarketDataContext
+	type LoadedPortfolioAsset
 } from '#lib/server/portfolio/loader';
+import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { getTodayIsoDate } from '#lib/utils/date';
 
 export type DashboardAllocationSlice<K extends string = string> = AllocationSlice<K> & {
@@ -75,7 +75,8 @@ export interface DashboardSummary extends Omit<
  * allocation breakdowns, and open position summaries for the Dashboard.
  */
 export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate()): DashboardSummary {
-	const results = evaluatePortfolioAssets(ctx, asOfDate);
+	const marketProvider = new MarketDataProvider(ctx);
+	const results = evaluatePortfolioAssets(ctx, asOfDate, marketProvider);
 	const snapshots: PortfolioAssetSnapshot[] = [];
 	const perfAssets: PerformanceAssetInput[] = [];
 	const openRows: DashboardPositionRow[] = [];
@@ -90,6 +91,7 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
 			});
 			continue;
 		}
+
 		const mapped = toDashboardEntry(result.loaded, result.metrics);
 		snapshots.push(mapped.snapshot);
 		perfAssets.push(toPerformanceAssetInput(result.loaded));
@@ -99,15 +101,12 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
 	}
 
 	const summary = aggregatePortfolio(snapshots, asOfDate);
-	const marketData = loadMarketDataContext(ctx);
 	const performance =
 		perfAssets.length > 0
 			? calculatePortfolioPerformance({
 					assets: perfAssets,
 					asOfDate,
-					indexRates: marketData.indexRates,
-					assumptions: marketData.assumptions,
-					benchmarkPrices: marketData.benchmarkPrices
+					marketData: marketProvider.getAllRates()
 				})
 			: null;
 	const openPositions = openRows.sort((a, b) => b.curveGross.comparedTo(a.curveGross));

@@ -3,13 +3,12 @@ import type { TaxRegime } from '#lib/server/db/schema';
 import {
 	calculateFixedIncomeCurve,
 	type CurveValuationResult,
-	type FixedIncomeTermsInput,
-	type IndexRateLookup,
-	type ProjectionAssumptionsInput
+	type FixedIncomeTermsInput
 } from './curve';
 import { d, ZERO } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
 import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
+import type { MarketData } from '../market-data';
 import { computePositionReturns } from '../returns';
 import { estimatePositionTax, type PositionTaxSummary } from '../tax';
 import { findLatestValuationOnOrBefore, type MarketValuationSnapshot } from '../valuation';
@@ -78,8 +77,7 @@ export interface EvaluateFixedIncomePositionParams {
 	transactions: readonly LedgerTransaction[];
 	marketValuations?: readonly MarketValuationSnapshot[];
 	asOfDate: string;
-	indexRates?: IndexRateLookup;
-	assumptions?: ProjectionAssumptionsInput;
+	marketData?: MarketData;
 }
 
 /**
@@ -98,8 +96,7 @@ export function evaluateFixedIncomePosition(
 		transactions,
 		marketValuations = [],
 		asOfDate,
-		indexRates,
-		assumptions
+		marketData
 	} = params;
 
 	const ledger = replayLotFifoLedger(transactions, asOfDate);
@@ -107,8 +104,7 @@ export function evaluateFixedIncomePosition(
 		terms,
 		transactions,
 		asOfDate,
-		indexRates,
-		assumptions
+		marketData
 	});
 
 	const curveUnitPrice = ledger.openQuantity.gt(ZERO)

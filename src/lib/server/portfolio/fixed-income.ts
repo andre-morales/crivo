@@ -23,12 +23,12 @@ import {
 } from '#lib/server/db/schema';
 import {
 	loadAssetRelations,
-	loadMarketDataContext,
 	toTransactionRow,
 	toValuationRow,
 	type TransactionRow,
 	type ValuationRow
 } from '#lib/server/portfolio/loader';
+import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
 
 export interface FixedIncomeAssetDetail {
@@ -86,7 +86,7 @@ export function getFixedIncomeAssetDetail(
 		valuations: assetVals
 	} = loadAssetRelations(ctx, assetId, row.asset.brokerId);
 
-	const marketData = loadMarketDataContext(ctx);
+	const marketData = new MarketDataProvider(ctx).getBcbRates();
 	const annConfig = resolveAnniversaryConfig({
 		rfType: row.asset.rfType,
 		indexer: row.terms.indexer,
@@ -114,8 +114,7 @@ export function getFixedIncomeAssetDetail(
 			transactions: assetTxs,
 			marketValuations: assetVals,
 			asOfDate,
-			indexRates: marketData.indexRates,
-			assumptions: marketData.assumptions
+			marketData
 		});
 		position = evaluated;
 
@@ -141,7 +140,7 @@ export function getFixedIncomeAssetDetail(
 					curveValue: lot.curveValue,
 					taxAlreadyPaid: taxPaidByTxId.get(lot.txId) ?? ZERO
 				})),
-				assumptions: marketData.assumptions,
+				marketData,
 				totalInvested: evaluated.ledger.totalInvested,
 				returnedCashNet: evaluated.ledger.totalCashReceivedNet.plus(evaluated.ledger.totalSalesNet)
 			});

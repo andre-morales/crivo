@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import type { Indexer, IndexName } from '#lib/server/db/schema';
+import type { Indexer } from '#lib/server/db/schema';
 import { addMonths, formatIsoDate, parseIsoDate } from '#lib/utils/date';
 import { businessDaysInMonth, countBusinessDays, listBusinessDays } from './calendar';
 import { d, type DecimalInput, dOrZero, maxZero, ONE, ZERO } from '../decimal';
@@ -8,11 +8,12 @@ import {
 	resolveDisposalQuantity,
 	sortTransactionsChronologically
 } from '../ledger/core';
+import { MarketData } from '../market-data';
 import {
 	ANBIMA_BUSINESS_DAYS_PER_YEAR,
 	annualToDailyRate,
 	annualToMonthlyRate,
-	RateSeries
+	type RateSeries
 } from '../rates';
 
 export interface FixedIncomeTermsInput {
@@ -22,13 +23,6 @@ export interface FixedIncomeTermsInput {
 	anniversaryDay?: number | null;
 	useLotDateAnniversary?: boolean;
 }
-
-export interface IndexRateLookup {
-	dailyRates?: Partial<Record<'CDI' | 'SELIC', ReadonlyMap<string, DecimalInput>>>;
-	monthlyRates?: Partial<Record<'IPCA', ReadonlyMap<string, DecimalInput>>>;
-}
-
-export type ProjectionAssumptionsInput = Partial<Record<IndexName, DecimalInput>>;
 
 export interface CurveLotValuation {
 	txId: number;
@@ -56,8 +50,7 @@ export interface CalculateFixedIncomeCurveParams {
 	terms: FixedIncomeTermsInput;
 	transactions: readonly LedgerTransaction[];
 	asOfDate: string;
-	indexRates?: IndexRateLookup;
-	assumptions?: ProjectionAssumptionsInput;
+	marketData?: MarketData;
 }
 
 /**
@@ -70,8 +63,8 @@ export interface CalculateFixedIncomeCurveParams {
 export function calculateFixedIncomeCurve(
 	params: CalculateFixedIncomeCurveParams
 ): CurveValuationResult {
-	const { terms, transactions, asOfDate, indexRates, assumptions = {} } = params;
-	const cursor = new CurveCursor(terms, transactions, asOfDate, indexRates, assumptions);
+	const { terms, transactions, asOfDate, marketData = new MarketData() } = params;
+	const cursor = new CurveCursor(terms, transactions, asOfDate, marketData);
 	cursor.advanceTo(asOfDate);
 	return cursor.toValuationResult(asOfDate);
 }
@@ -84,19 +77,12 @@ export function sampleFixedIncomeCurve(params: {
 	terms: FixedIncomeTermsInput;
 	transactions: readonly LedgerTransaction[];
 	dates: readonly string[];
-	indexRates?: IndexRateLookup;
-	assumptions?: ProjectionAssumptionsInput;
+	marketData?: MarketData;
 }): FixedIncomeCurveSample[] {
-	const { terms, transactions, dates, indexRates, assumptions = {} } = params;
+	const { terms, transactions, dates, marketData = new MarketData() } = params;
 	if (dates.length === 0) return [];
 
-	const cursor = new CurveCursor(
-		terms,
-		transactions,
-		dates[dates.length - 1],
-		indexRates,
-		assumptions
-	);
+	const cursor = new CurveCursor(terms, transactions, dates[dates.length - 1], marketData);
 
 	return dates.map((targetDate) => {
 		cursor.advanceTo(targetDate);
@@ -114,10 +100,7 @@ class CurveCursor {
 	private readonly indexLagMonths: number;
 	private readonly anniversaryDay: number | null;
 	private readonly useLotDateAnniversary: boolean;
-	private readonly cdiSeries: RateSeries;
-	private readonly selicSeries: RateSeries;
-	private readonly ipcaSeries: RateSeries;
-	private readonly assumptions: ProjectionAssumptionsInput;
+	private readonly marketData: MarketData;
 	private readonly periodBusinessDaysCache = new Map<string, number>();
 	private readonly eventsByDate: Map<string, LedgerTransaction[]>;
 	private readonly eventDates: string[];
@@ -128,24 +111,20 @@ class CurveCursor {
 
 	/**
 	 * Initialize a curve cursor from contract terms, ledger transactions up to `maxDate`,
-	 * market index series, and projection assumptions.
+	 * and a `MarketData` snapshot.
 	 */
 	public constructor(
 		terms: FixedIncomeTermsInput,
 		transactions: readonly LedgerTransaction[],
 		maxDate: string,
-		indexRates: IndexRateLookup | undefined,
-		assumptions: ProjectionAssumptionsInput
+		marketData: MarketData
 	) {
 		this.indexer = terms.indexer;
 		this.defaultRate = d(terms.rate);
 		this.indexLagMonths = terms.indexLagMonths ?? 0;
 		this.anniversaryDay = terms.anniversaryDay ?? null;
 		this.useLotDateAnniversary = terms.useLotDateAnniversary ?? false;
-		this.cdiSeries = new RateSeries(indexRates?.dailyRates?.CDI);
-		this.selicSeries = new RateSeries(indexRates?.dailyRates?.SELIC);
-		this.ipcaSeries = new RateSeries(indexRates?.monthlyRates?.IPCA);
-		this.assumptions = assumptions;
+		this.marketData = marketData;
 
 		const sorted = sortTransactionsChronologically(transactions, maxDate);
 		this.eventsByDate = groupEventsByDate(sorted);
@@ -223,15 +202,15 @@ class CurveCursor {
 				return accrueIndexPlusSpread(
 					this.openLots,
 					businessDays,
-					this.cdiSeries,
-					this.assumptions.CDI
+					this.marketData.getDailyIndex('CDI'),
+					this.marketData.getAssumption('CDI')
 				);
 			case 'SELIC_PLUS':
 				return accrueIndexPlusSpread(
 					this.openLots,
 					businessDays,
-					this.selicSeries,
-					this.assumptions.SELIC
+					this.marketData.getDailyIndex('SELIC'),
+					this.marketData.getAssumption('SELIC')
 				);
 		}
 	}
@@ -242,14 +221,15 @@ class CurveCursor {
 	 */
 	private accrueCdiPct(businessDays: readonly string[]): boolean {
 		let usedFallback = false;
-		const fallbackDaily =
-			this.assumptions.CDI !== undefined ? annualToDailyRate(d(this.assumptions.CDI)) : ZERO;
+		const cdiSeries = this.marketData.getDailyIndex('CDI');
+		const cdiAssumption = this.marketData.getAssumption('CDI');
+		const fallbackDaily = cdiAssumption !== null ? annualToDailyRate(cdiAssumption) : ZERO;
 
 		for (const dayIso of businessDays) {
-			let dailyCdi = this.cdiSeries.get(dayIso);
+			let dailyCdi = cdiSeries.get(dayIso);
 			if (dailyCdi === undefined) {
 				usedFallback = true;
-				dailyCdi = this.cdiSeries.latestOnOrBefore(dayIso) ?? fallbackDaily;
+				dailyCdi = cdiSeries.latestOnOrBefore(dayIso) ?? fallbackDaily;
 			}
 
 			for (const lot of this.openLots) {
@@ -266,8 +246,9 @@ class CurveCursor {
 	 */
 	private accrueIpcaPlus(businessDays: readonly string[]): boolean {
 		let usedFallback = false;
-		const fallbackMonthly =
-			this.assumptions.IPCA !== undefined ? annualToMonthlyRate(d(this.assumptions.IPCA)) : ZERO;
+		const ipcaSeries = this.marketData.getMonthlyIndex('IPCA');
+		const ipcaAssumption = this.marketData.getAssumption('IPCA');
+		const fallbackMonthly = ipcaAssumption !== null ? annualToMonthlyRate(ipcaAssumption) : ZERO;
 
 		const dailySpreadExponent = ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR);
 		const lotDailySpreadFactors = this.openLots.map((lot) =>
@@ -285,10 +266,10 @@ class CurveCursor {
 					lotAnniversaryDays[i]
 				);
 
-				let monthlyIpca = this.ipcaSeries.get(refMonthKey);
+				let monthlyIpca = ipcaSeries.get(refMonthKey);
 				if (monthlyIpca === undefined) {
 					usedFallback = true;
-					monthlyIpca = this.ipcaSeries.latestOnOrBefore(refMonthKey) ?? fallbackMonthly;
+					monthlyIpca = ipcaSeries.latestOnOrBefore(refMonthKey) ?? fallbackMonthly;
 				}
 
 				const dailyInflationFactor = ONE.plus(monthlyIpca).pow(ONE.div(duInPeriod));
@@ -405,11 +386,11 @@ class CurveCursor {
 		switch (this.indexer) {
 			case 'CDI_PCT':
 			case 'CDI_PLUS':
-				return this.cdiSeries.latestDate;
+				return this.marketData.getDailyIndex('CDI').latestDate;
 			case 'SELIC_PLUS':
-				return this.selicSeries.latestDate;
+				return this.marketData.getDailyIndex('SELIC').latestDate;
 			case 'IPCA_PLUS':
-				return this.ipcaSeries.latestDate;
+				return this.marketData.getMonthlyIndex('IPCA').latestDate;
 			case 'PRE':
 				return null;
 		}
@@ -460,11 +441,10 @@ function accrueIndexPlusSpread(
 	openLots: CurveLotValuation[],
 	businessDays: readonly string[],
 	series: RateSeries,
-	assumptionAnnual?: DecimalInput
+	assumptionAnnual: Decimal | null
 ): boolean {
 	let usedFallback = false;
-	const fallbackDaily =
-		assumptionAnnual !== undefined ? annualToDailyRate(d(assumptionAnnual)) : ZERO;
+	const fallbackDaily = assumptionAnnual !== null ? annualToDailyRate(assumptionAnnual) : ZERO;
 	const dailySpreadExponent = ONE.div(ANBIMA_BUSINESS_DAYS_PER_YEAR);
 	const lotDailySpreadFactors = openLots.map((lot) => ONE.plus(lot.rate).pow(dailySpreadExponent));
 
