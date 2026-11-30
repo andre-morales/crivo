@@ -10,6 +10,7 @@ import {
 	updateFixedIncomeAssetFromForm,
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { toIsoDate } from '#lib/utils/date.ts';
 
 /**
  * Helper to build FormData from a plain key/value object in integration tests.
@@ -149,7 +150,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(valRes.ok).toBe(true);
 
-		const detail = getFixedIncomeAssetDetail(ctx, assetId, '2025-02-28');
+		const detail = getFixedIncomeAssetDetail(ctx, assetId, toIsoDate('2025-02-28'));
 		expect(detail).not.toBeNull();
 		expect(detail!.asset.taxRegime).toBe('EXEMPT');
 		expect(detail!.terms.rate).toBe('0.065');
@@ -169,7 +170,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.projection!.targetDate).toBe('2030-05-15');
 		expect(detail!.projection!.assumedIndex?.indexName).toBe('IPCA');
 
-		const list = listAllAssets(ctx, '2025-02-28');
+		const list = listAllAssets(ctx, toIsoDate('2025-02-28'));
 		expect(list).toHaveLength(1);
 		expect(list[0].brokerName).toBe('BTG Pactual');
 		expect(list[0].marketValue?.eq('8200')).toBe(true);
@@ -195,7 +196,7 @@ describe('Fixed income vertical slice integration', () => {
 			})
 		);
 		expect(updateRes.ok).toBe(true);
-		const updatedDetail = getFixedIncomeAssetDetail(ctx, assetId, '2025-02-28');
+		const updatedDetail = getFixedIncomeAssetDetail(ctx, assetId, toIsoDate('2025-02-28'));
 		expect(updatedDetail!.asset.name).toBe('CRA JBS 2030 (Atualizado)');
 		expect(updatedDetail!.terms.rate).toBe('0.0675');
 		expect(updatedDetail!.terms.anniversaryDay).toBe(15);
@@ -216,7 +217,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(created.ok).toBe(true);
 		if (!created.ok) return;
 
-		const beforeBuy = getFixedIncomeAssetDetail(ctx, created.data.id, '2026-07-09');
+		const beforeBuy = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2026-07-09'));
 		expect(beforeBuy!.terms.anniversaryDay).toBeNull();
 		expect(beforeBuy!.terms.effectiveAnniversaryLabel).toBe('mês civil (fallback)');
 
@@ -232,7 +233,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(buyRes.ok).toBe(true);
 
-		const afterBuy = getFixedIncomeAssetDetail(ctx, created.data.id, '2026-07-09');
+		const afterBuy = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2026-07-09'));
 		expect(afterBuy!.terms.anniversaryDay).toBeNull();
 		expect(afterBuy!.terms.effectiveAnniversaryLabel).toBe('dia 9 (auto — compra)');
 		expect(afterBuy!.terms.indexLagMonths).toBe(0);
@@ -280,7 +281,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(validEdit.ok).toBe(true);
 
-		const afterEdit = getFixedIncomeAssetDetail(ctx, created.data.id, '2026-07-12');
+		const afterEdit = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2026-07-12'));
 		expect(afterEdit!.position!.ledger.totalInvested.eq('4700')).toBe(true);
 		expect(afterEdit!.terms.effectiveAnniversaryLabel).toBe('dia 12 (auto — compra)');
 		expect(afterEdit!.transactions.find((t) => t.id === buyTxId)?.notes).toBe('Valor ajustado');
@@ -335,7 +336,7 @@ describe('Fixed income vertical slice integration', () => {
 		);
 		expect(valRes.ok).toBe(true);
 
-		const detail = getFixedIncomeAssetDetail(ctx, created.data.id, '2025-06-01');
+		const detail = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2025-06-01'));
 		expect(detail?.position).not.toBeNull();
 		// 150 days -> 22.5% IR; Market = 11,000, IR = 225, Net = 10,775
 		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
@@ -343,7 +344,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.market!.netValue.eq('10775')).toBe(true);
 		expect(detail!.position!.netCurveValue.eq(detail!.position!.curve.totalCurveValue)).toBe(false);
 
-		const list = listAllAssets(ctx, '2025-06-01');
+		const list = listAllAssets(ctx, toIsoDate('2025-06-01'));
 		expect(list[0].netMarketValue?.eq('10775')).toBe(true);
 	});
 
@@ -375,7 +376,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(buyRes.ok).toBe(true);
 
 		// Held 150 days on 2025-06-01 (22.5% today), but > 720 days at maturity (15.0%)
-		const detail = getFixedIncomeAssetDetail(ctx, created.data.id, '2025-06-01');
+		const detail = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2025-06-01'));
 		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
 		expect(detail!.isCustomProjectionTarget).toBe(false);
 		expect(detail!.projection).not.toBeNull();
@@ -387,14 +388,14 @@ describe('Fixed income vertical slice integration', () => {
 		const customDetail = getFixedIncomeAssetDetail(
 			ctx,
 			created.data.id,
-			'2025-06-01',
+			toIsoDate('2025-06-01'),
 			'2026-06-01'
 		);
 		expect(customDetail!.isCustomProjectionTarget).toBe(true);
 		expect(customDetail!.projection!.targetDate).toBe('2026-06-01');
 		expect(customDetail!.projection!.lots[0].irRateAtTarget.eq('0.175')).toBe(true);
 
-		const pastTarget = getFixedIncomeAssetDetail(ctx, created.data.id, '2025-06-01', '2025-06-01');
+		const pastTarget = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2025-06-01'), toIsoDate('2025-06-01'));
 		expect(pastTarget!.projection).toBeNull();
 	});
 });

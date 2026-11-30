@@ -1,13 +1,23 @@
+declare const isoDateBrand: unique symbol;
+export type IsoDate = string & {
+	readonly [isoDateBrand]: true;
+};
+
 export interface DateParts {
 	year: number;
 	month: number; // 1..12
 	day: number; // 1..31
 }
 
+export function toIsoDate(iso: string): IsoDate {
+	const {year, month, day} = parseIsoDate(iso);
+	return formatIsoDate(year, month, day);
+}
+
 /**
  * Return today's local calendar date formatted as YYYY-MM-DD.
  */
-export function getTodayIsoDate(): string {
+export function getTodayIsoDate(): IsoDate {
 	const now = new Date();
 	return formatIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
@@ -105,6 +115,7 @@ export function parseIsoDate(iso: string): DateParts {
 /**
  * Format numeric year, month (1..12), day (1..31) as YYYY-MM-DD.
  */
-export function formatIsoDate(year: number, month: number, day: number): string {
-	return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+export function formatIsoDate(year: number, month: number, day: number): IsoDate {
+	const str = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+	return str as IsoDate;
 }

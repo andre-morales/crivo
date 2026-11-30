@@ -1,17 +1,16 @@
 import { requireUserDb } from '#lib/server/auth/session';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
-import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, parseIsoDate, toIsoDate, type IsoDate } from '#lib/utils/date';
 import type { PageServerLoad } from './$types';
 
 /**
  * Resolve optional ?asOf=YYYY-MM-DD query parameter, falling back to today.
  */
-function resolveAsOfDate(url: URL): string {
+function resolveAsOfDate(url: URL): IsoDate {
 	const raw = url.searchParams.get('asOf')?.trim();
 	if (!raw) return getTodayIsoDate();
 	try {
-		parseIsoDate(raw);
-		return raw;
+		return toIsoDate(raw);
 	} catch {
 		return getTodayIsoDate();
 	}

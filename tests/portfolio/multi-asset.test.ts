@@ -10,6 +10,7 @@ import {
 	createTransactionFromForm,
 	updateAssetFromForm
 } from '#lib/server/portfolio/mutations';
+import { toIsoDate } from '#lib/utils/date.ts';
 
 /**
  * Helper to build FormData from a plain key/value object in integration tests.
@@ -172,7 +173,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		).toBe(false);
 
 		// Detail checks
-		const fiiDetail = getAssetDetail(ctx, fii.data.id, '2025-06-01');
+		const fiiDetail = getAssetDetail(ctx, fii.data.id, toIsoDate('2025-06-01'));
 		expect(fiiDetail?.kind).toBe('VARIABLE');
 		if (fiiDetail?.kind === 'VARIABLE') {
 			expect(fiiDetail.asset.ticker).toBe('HGLG11');
@@ -180,14 +181,14 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 			expect(fiiDetail.position!.estimatedIr.eq('200')).toBe(true); // 20% of 1000
 		}
 
-		const fundoDetail = getAssetDetail(ctx, fundo.data.id, '2025-06-01');
+		const fundoDetail = getAssetDetail(ctx, fundo.data.id, toIsoDate('2025-06-01'));
 		expect(fundoDetail?.kind).toBe('FUNDO');
 		if (fundoDetail?.kind === 'FUNDO') {
 			expect(fundoDetail.position!.ledger.openQuantity.eq('980')).toBe(true);
 			expect(fundoDetail.position!.totalTaxAlreadyPaid.eq('220')).toBe(true);
 		}
 
-		const acaoDetail = getAssetDetail(ctx, acao.data.id, '2025-06-01');
+		const acaoDetail = getAssetDetail(ctx, acao.data.id, toIsoDate('2025-06-01'));
 		expect(acaoDetail?.kind).toBe('VARIABLE');
 		if (acaoDetail?.kind === 'VARIABLE') {
 			expect(acaoDetail.position!.ledger.openQuantity.eq('200')).toBe(true); // 100 * 2 split
@@ -203,7 +204,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 			).ok
 		).toBe(true);
 
-		const all = listAllAssets(ctx, '2025-06-01');
+		const all = listAllAssets(ctx, toIsoDate('2025-06-01'));
 		expect(all).toHaveLength(4);
 		const fiiItem = all.find((item) => item.assetClass === 'FII');
 		const etfItem = all.find((item) => item.assetClass === 'ETF');
@@ -222,7 +223,7 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		const totalShare = sum(all.map((item) => item.portfolioShare ?? ZERO));
 		expect(totalShare.toDecimalPlaces(8).eq(1)).toBe(true);
 
-		const dashboard = getPortfolioDashboard(ctx, '2025-06-01');
+		const dashboard = getPortfolioDashboard(ctx, toIsoDate('2025-06-01'));
 		expect(dashboard.evaluationErrors).toEqual([]);
 		expect(dashboard.openPositionCount).toBe(4);
 		expect(dashboard.byAssetClass).toHaveLength(4);

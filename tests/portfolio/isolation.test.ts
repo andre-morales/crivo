@@ -28,6 +28,7 @@ import {
 	listProjectionAssumptions,
 	saveProjectionAssumptions
 } from '#lib/server/portfolio/settings';
+import { toIsoDate } from '#lib/utils/date.ts';
 
 /**
  * Helper to build FormData from a plain key/value object.
@@ -128,19 +129,19 @@ describe('multi-user portfolio isolation', () => {
 		saveProjectionAssumptions(alice, { CDI: '0.13', SELIC: '0.1325', IPCA: '0.05' });
 
 		// Bob sees zero of Alice's portfolio data and keeps default assumptions
-		expect(listAllAssets(bob, '2025-06-01')).toEqual([]);
+		expect(listAllAssets(bob, toIsoDate('2025-06-01'))).toEqual([]);
 		expect(listAssetOptions(bob)).toEqual([]);
 		expect(listGlobalTransactions(bob)).toEqual([]);
-		expect(getPortfolioDashboard(bob, '2025-06-01').totalAssetCount).toBe(0);
-		expect(getAssetDetail(bob, aliceRf.data.id, '2025-06-01')).toBeNull();
-		expect(getAssetDetail(bob, aliceFii.data.id, '2025-06-01')).toBeNull();
-		expect(getFixedIncomeAssetDetail(bob, aliceRf.data.id, '2025-06-01')).toBeNull();
+		expect(getPortfolioDashboard(bob, toIsoDate('2025-06-01')).totalAssetCount).toBe(0);
+		expect(getAssetDetail(bob, aliceRf.data.id, toIsoDate('2025-06-01'))).toBeNull();
+		expect(getAssetDetail(bob, aliceFii.data.id, toIsoDate('2025-06-01'))).toBeNull();
+		expect(getFixedIncomeAssetDetail(bob, aliceRf.data.id, toIsoDate('2025-06-01'))).toBeNull();
 		expect(listProjectionAssumptions(bob).find((a) => a.indexName === 'CDI')?.annualRate).toBe(
 			'0.115'
 		);
 
 		const aliceTxs = listGlobalTransactions(alice);
-		const aliceFiiDetail = getAssetDetail(alice, aliceFii.data.id, '2025-06-01');
+		const aliceFiiDetail = getAssetDetail(alice, aliceFii.data.id, toIsoDate('2025-06-01'));
 		expect(aliceTxs).toHaveLength(1);
 		expect(aliceFiiDetail?.valuations).toHaveLength(1);
 		const txId = aliceTxs[0].id;
@@ -196,8 +197,8 @@ describe('multi-user portfolio isolation', () => {
 		expect(deleteAsset(bob, aliceRf.data.id)).toBe(false);
 
 		// Alice's data remains completely intact
-		expect(listAllAssets(alice, '2025-06-01')).toHaveLength(2);
+		expect(listAllAssets(alice, toIsoDate('2025-06-01'))).toHaveLength(2);
 		expect(listGlobalTransactions(alice)).toHaveLength(1);
-		expect(getAssetDetail(alice, aliceFii.data.id, '2025-06-01')?.valuations).toHaveLength(1);
+		expect(getAssetDetail(alice, aliceFii.data.id, toIsoDate('2025-06-01'))?.valuations).toHaveLength(1);
 	});
 });

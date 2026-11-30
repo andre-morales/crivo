@@ -7,6 +7,7 @@ import {
 	createMarketValuationFromForm,
 	createTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { toIsoDate } from '#lib/utils/date.ts';
 
 /**
  * Helper to build FormData from a plain key/value object in integration tests.
@@ -39,7 +40,7 @@ describe('getPortfolioDashboard integration', () => {
 	});
 
 	it('returns an empty dashboard cleanly when no assets exist', () => {
-		const dashboard = getPortfolioDashboard(ctx, '2026-01-01');
+		const dashboard = getPortfolioDashboard(ctx, toIsoDate('2026-01-01'));
 		expect(dashboard.totalAssetCount).toBe(0);
 		expect(dashboard.openPositionCount).toBe(0);
 		expect(dashboard.curveGrossValue.eq(0)).toBe(true);
@@ -152,7 +153,7 @@ describe('getPortfolioDashboard integration', () => {
 			makeFormData({ type: 'MATURITY', date: '2025-04-01', grossAmount: '5500' })
 		);
 
-		const dashboard = getPortfolioDashboard(ctx, '2025-06-01');
+		const dashboard = getPortfolioDashboard(ctx, toIsoDate('2025-06-01'));
 		expect(dashboard.evaluationErrors).toEqual([]);
 		expect(dashboard.totalAssetCount).toBe(3);
 		expect(dashboard.openPositionCount).toBe(2);

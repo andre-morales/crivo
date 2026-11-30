@@ -115,7 +115,7 @@
 {#if d.estimatedPositionCount > 0}
 	<p class="alert alert--warning">
 		<strong>Curva estimada:</strong>
-		{d.estimatedPositionCount} posição(ões) em aberto utilizam taxas estimadas para dias sem histórico
+		{d.estimatedPositionCount} posições em aberto utilizam taxas estimadas para dias sem histórico
 		do BCB.
 		<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
 	</p>

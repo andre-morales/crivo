@@ -12,7 +12,7 @@ import {
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 import { listBrokers } from '#lib/server/portfolio/settings';
-import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, parseIsoDate, toIsoDate, type IsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -29,12 +29,11 @@ function parseAssetIdParam(rawId: string): number {
 /**
  * Parse an optional ?name=YYYY-MM-DD query parameter, returning null if absent or invalid.
  */
-function parseOptionalIsoParam(url: URL, name: string): string | null {
+function parseOptionalIsoParam(url: URL, name: string): IsoDate | null {
 	const raw = url.searchParams.get(name)?.trim();
 	if (!raw) return null;
 	try {
-		parseIsoDate(raw);
-		return raw;
+		return toIsoDate(raw);
 	} catch {
 		return null;
 	}
