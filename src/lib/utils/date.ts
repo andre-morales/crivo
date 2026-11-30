@@ -10,7 +10,7 @@ export interface DateParts {
 }
 
 export function toIsoDate(iso: string): IsoDate {
-	const {year, month, day} = parseIsoDate(iso);
+	const { year, month, day } = parseIsoDate(iso);
 	return formatIsoDate(year, month, day);
 }
 

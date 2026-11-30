@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { HUNDRED, toStorageString, ZERO } from '#lib/finance/decimal';
+import { HUNDRED, ZERO } from '#lib/finance/decimal';
 import { TRANSACTION_TYPES_BY_ASSET_CLASS } from '#lib/finance/labels';
 import type { AssetClass, TransactionType } from '#lib/server/db/schema';
 import {
@@ -16,13 +16,13 @@ interface ParsedTransaction {
 	assetId: number;
 	type: TransactionType;
 	date: IsoDate;
-	quantity: string | null;
-	unitPrice: string | null;
-	grossAmount: string;
-	taxAmount: string;
-	feeAmount: string;
-	contractedRate: string | null;
-	splitRatio: string | null;
+	quantity: Decimal | null;
+	unitPrice: Decimal | null;
+	grossAmount: Decimal;
+	taxAmount: Decimal;
+	feeAmount: Decimal;
+	contractedRate: Decimal | null;
+	splitRatio: Decimal | null;
 	notes: string | null;
 }
 
@@ -105,11 +105,11 @@ function buildParsedTransaction(
 			date: data.date,
 			quantity: null,
 			unitPrice: null,
-			grossAmount: '0',
-			taxAmount: '0',
-			feeAmount: '0',
+			grossAmount: ZERO,
+			taxAmount: ZERO,
+			feeAmount: ZERO,
 			contractedRate: null,
-			splitRatio: toStorageString(data.splitRatio, 8),
+			splitRatio: data.splitRatio.toDecimalPlaces(8),
 			notes: data.notes
 		};
 	}
@@ -129,11 +129,11 @@ function buildParsedTransaction(
 			assetId,
 			type: data.type,
 			date: data.date,
-			quantity: toStorageString(data.quantity, 8),
+			quantity: data.quantity.toDecimalPlaces(8),
 			unitPrice: null,
-			grossAmount: '0',
-			taxAmount: toStorageString(taxAmount, 8),
-			feeAmount: '0',
+			grossAmount: ZERO,
+			taxAmount: taxAmount.toDecimalPlaces(8),
+			feeAmount: ZERO,
 			contractedRate: null,
 			splitRatio: null,
 			notes: data.notes
@@ -165,21 +165,21 @@ function buildParsedTransaction(
 
 	const derivedUnitPrice =
 		data.unitPrice ?? (data.quantity?.gt(ZERO) ? grossAmount.div(data.quantity) : null);
-	const contractedRateStorage =
+	const contractedRate =
 		assetClass === 'RENDA_FIXA' && data.type === 'BUY' && data.contractedRatePercent
-			? toStorageString(data.contractedRatePercent.div(HUNDRED), 8)
+			? data.contractedRatePercent.div(HUNDRED).toDecimalPlaces(8)
 			: null;
 
 	return {
 		assetId,
 		type: data.type,
 		date: data.date,
-		quantity: data.quantity ? toStorageString(data.quantity, 8) : null,
-		unitPrice: derivedUnitPrice ? toStorageString(derivedUnitPrice, 8) : null,
-		grossAmount: toStorageString(grossAmount, 8),
-		taxAmount: toStorageString(taxAmount, 8),
-		feeAmount: toStorageString(feeAmount, 8),
-		contractedRate: contractedRateStorage,
+		quantity: data.quantity ? data.quantity.toDecimalPlaces(8) : null,
+		unitPrice: derivedUnitPrice ? derivedUnitPrice.toDecimalPlaces(8) : null,
+		grossAmount: grossAmount.toDecimalPlaces(8),
+		taxAmount: taxAmount.toDecimalPlaces(8),
+		feeAmount: feeAmount.toDecimalPlaces(8),
+		contractedRate,
 		splitRatio: null,
 		notes: data.notes
 	};

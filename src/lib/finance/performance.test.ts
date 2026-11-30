@@ -1,26 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
-import { ONE } from './decimal';
+import { d, ONE } from './decimal';
 import { calculateFixedIncomeCurve, sampleFixedIncomeCurve } from './fixed-income/curve';
 import { calculatePortfolioPerformance } from './performance';
 
 describe('portfolio performance (TWR)', () => {
 	it('matches calculateFixedIncomeCurve on the final date and ignores mid-period deposits', () => {
-		const terms = { indexer: 'PRE' as const, rate: '0.12' };
+		const terms = { indexer: 'PRE' as const, rate: d('0.12') };
 		const transactions = [
 			{
 				id: 1,
 				type: 'BUY' as const,
 				date: toIsoDate('2025-01-02'),
-				quantity: '10',
-				grossAmount: '10000'
+				quantity: d('10'),
+				grossAmount: d('10000')
 			},
 			{
 				id: 2,
 				type: 'BUY' as const,
 				date: toIsoDate('2025-02-03'),
-				quantity: '20',
-				grossAmount: '20000'
+				quantity: d('20'),
+				grossAmount: d('20000')
 			}
 		];
 
@@ -87,14 +87,14 @@ describe('portfolio performance (TWR)', () => {
 							id: 1,
 							type: 'BUY',
 							date: toIsoDate('2025-01-02'),
-							quantity: '100',
-							grossAmount: '10000'
+							quantity: d('100'),
+							grossAmount: d('10000')
 						},
 						{
 							id: 2,
 							type: 'DIVIDEND',
 							date: toIsoDate('2025-01-15'),
-							grossAmount: '100'
+							grossAmount: d('100')
 						}
 					],
 					marketValuations: []
@@ -103,21 +103,21 @@ describe('portfolio performance (TWR)', () => {
 					assetId: 2,
 					assetClass: 'RENDA_FIXA',
 					taxRegime: 'REGRESSIVE_RF',
-					terms: { indexer: 'PRE', rate: '0.12' },
+					terms: { indexer: 'PRE', rate: d('0.12') },
 					transactions: [
 						{
 							id: 3,
 							type: 'BUY',
 							date: toIsoDate('2025-01-02'),
-							quantity: '10',
-							grossAmount: '10000'
+							quantity: d('10'),
+							grossAmount: d('10000')
 						},
 						{
 							id: 4,
 							type: 'COUPON',
 							date: toIsoDate('2025-01-20'),
-							grossAmount: '200',
-							taxAmount: '45'
+							grossAmount: d('200'),
+							taxAmount: d('45')
 						}
 					],
 					marketValuations: []
@@ -142,17 +142,17 @@ describe('portfolio performance (TWR)', () => {
 					assetId: 1,
 					assetClass: 'RENDA_FIXA',
 					taxRegime: 'REGRESSIVE_RF',
-					terms: { indexer: 'PRE', rate: '0.12' },
+					terms: { indexer: 'PRE', rate: d('0.12') },
 					transactions: [
 						{
 							id: 1,
 							type: 'BUY',
 							date: toIsoDate('2025-01-02'),
-							quantity: '10',
-							grossAmount: '10000'
+							quantity: d('10'),
+							grossAmount: d('10000')
 						}
 					],
-					marketValuations: [{ date: toIsoDate('2025-07-05'), unitPrice: '1120' }]
+					marketValuations: [{ date: toIsoDate('2025-07-05'), unitPrice: d('1120') }]
 				}
 			],
 			asOfDate: toIsoDate('2025-07-05')

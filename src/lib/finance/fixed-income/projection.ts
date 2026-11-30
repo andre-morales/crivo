@@ -2,7 +2,7 @@ import Decimal from 'decimal.js';
 import type { Indexer, IndexName, TaxRegime } from '#lib/server/db/schema';
 import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { countBusinessDays } from './calendar';
-import { d, type DecimalInput, dOrZero, ONE, sum, ZERO } from '../decimal';
+import { ONE, sum, ZERO } from '../decimal';
 import { MarketData } from '../market-data';
 import { ANBIMA_BUSINESS_DAYS_PER_YEAR } from '../rates';
 import { estimatePositionTax } from '../tax';
@@ -10,11 +10,11 @@ import { estimatePositionTax } from '../tax';
 export interface ProjectionLotInput {
 	txId: number;
 	date: IsoDate;
-	quantity: DecimalInput;
-	costBasis: DecimalInput;
-	rate: DecimalInput;
-	curveValue: DecimalInput;
-	taxAlreadyPaid?: DecimalInput;
+	quantity: Decimal;
+	costBasis: Decimal;
+	rate: Decimal;
+	curveValue: Decimal;
+	taxAlreadyPaid?: Decimal;
 }
 
 export interface ProjectFixedIncomeParams {
@@ -24,8 +24,8 @@ export interface ProjectFixedIncomeParams {
 	targetDate: IsoDate;
 	lots: readonly ProjectionLotInput[];
 	marketData?: MarketData;
-	totalInvested?: DecimalInput;
-	returnedCashNet?: DecimalInput;
+	totalInvested?: Decimal;
+	returnedCashNet?: Decimal;
 }
 
 export interface ProjectedLot {
@@ -87,8 +87,8 @@ export function projectFixedIncomePosition(
 	const assumedIndex = resolveRequiredAssumption(indexer, marketData);
 
 	const projectedRawLots = lots.map((lot) => {
-		const rate = d(lot.rate);
-		const currentCurveValue = d(lot.curveValue);
+		const rate = lot.rate;
+		const currentCurveValue = lot.curveValue;
 		const effectiveAnnualRate = computeLotEffectiveAnnualRate(
 			indexer,
 			rate,
@@ -102,13 +102,13 @@ export function projectFixedIncomePosition(
 		return {
 			txId: lot.txId,
 			date: lot.date,
-			quantity: d(lot.quantity),
-			costBasis: d(lot.costBasis),
+			quantity: lot.quantity,
+			costBasis: lot.costBasis,
 			rate,
 			effectiveAnnualRate,
 			currentCurveValue,
 			projectedGrossValue: currentCurveValue.times(factor),
-			taxAlreadyPaid: dOrZero(lot.taxAlreadyPaid)
+			taxAlreadyPaid: lot.taxAlreadyPaid ?? ZERO
 		};
 	});
 
@@ -157,9 +157,8 @@ export function projectFixedIncomePosition(
 					.minus(ONE)
 			: null;
 
-	const totalInvested =
-		totalInvestedInput !== undefined ? d(totalInvestedInput) : remainingCostBasis;
-	const returnedCashNet = returnedCashNetInput !== undefined ? d(returnedCashNetInput) : ZERO;
+	const totalInvested = totalInvestedInput ?? remainingCostBasis;
+	const returnedCashNet = returnedCashNetInput ?? ZERO;
 
 	const projectedTotalReturnGross = projectedGrossValue.plus(returnedCashNet).minus(totalInvested);
 	const projectedTotalReturnNet = taxSummary.totalNetValue

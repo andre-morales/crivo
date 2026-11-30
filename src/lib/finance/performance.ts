@@ -9,7 +9,7 @@ import type Decimal from 'decimal.js';
 import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
 import { addCalendarDays, type IsoDate } from '#lib/utils/date';
 import { type BenchmarkSeriesResult, computeBenchmarkSeries } from './benchmarks';
-import { d, dOrZero, ONE, ZERO, zeroArray } from './decimal';
+import { ONE, ZERO, zeroArray } from './decimal';
 import { listBusinessDays } from './fixed-income/calendar';
 import { type FixedIncomeTermsInput, sampleFixedIncomeCurve } from './fixed-income/curve';
 import type { LedgerTransaction } from './ledger/core';
@@ -157,9 +157,9 @@ function accumulateAssetCashFlows(
 		const idx = dateIndexByIso.get(tx.date);
 		if (idx === undefined) continue;
 
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
+		const gross = tx.grossAmount;
+		const tax = tx.taxAmount ?? ZERO;
+		const fee = tx.feeAmount ?? ZERO;
 
 		switch (tx.type) {
 			case 'BUY':
@@ -251,7 +251,7 @@ function accumulateRfDailyValues(
 
 		if (latestVal && openLots.length > 0) {
 			totals.hasMarketData = true;
-			const unitPrice = d(latestVal.unitPrice);
+			const unitPrice = latestVal.unitPrice;
 			const marketTax = estimatePositionTax(
 				openLots.map((lot) => ({
 					txId: lot.txId,
@@ -291,7 +291,7 @@ function accumulateFundDailyValues(
 		const openLots = lotSamples[i];
 		if (openLots.length === 0) continue;
 
-		const unitPrice = latestVal ? d(latestVal.unitPrice) : null;
+		const unitPrice = latestVal ? latestVal.unitPrice : null;
 		if (unitPrice !== null) totals.hasMarketData = true;
 
 		let gross = ZERO;

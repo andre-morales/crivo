@@ -9,7 +9,7 @@
 	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
 	import NonRfPositionView from '#lib/components/NonRfPositionView.svelte';
 	import TransactionForm from '#lib/components/TransactionForm.svelte';
-	import { d, formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
+	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import {
 		ASSET_CLASS_LABELS,
 		formatIndexerRate,
@@ -40,7 +40,7 @@
 					issuer: data.asset.issuer,
 					notes: data.asset.notes,
 					indexer: data.terms.indexer,
-					ratePercentInput: formatQuantity(d(data.terms.rate).times(HUNDRED)),
+					ratePercentInput: formatQuantity(data.terms.rate.times(HUNDRED)),
 					indexLagMonths: data.terms.indexLagMonths,
 					anniversaryDay: data.terms.anniversaryDay,
 					issueDate: data.terms.issueDate,

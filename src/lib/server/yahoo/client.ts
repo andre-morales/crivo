@@ -2,8 +2,9 @@
  * Yahoo Finance driver powered by `yahoo-finance2` for fetching daily
  * historical closing prices (handling cookies, crumbs, and retries).
  */
+import type Decimal from 'decimal.js';
 import YahooFinance from 'yahoo-finance2';
-import { d, toStorageString } from '#lib/finance/decimal';
+import { d } from '#lib/finance/decimal';
 import { addCalendarDays, type IsoDate } from '#lib/utils/date';
 
 const yahooClient = new YahooFinance({
@@ -12,8 +13,8 @@ const yahooClient = new YahooFinance({
 
 export interface YahooDailyPrice {
 	date: IsoDate;
-	close: string;
-	adjClose: string;
+	close: Decimal;
+	adjClose: Decimal;
 }
 
 interface YahooChartBar {
@@ -81,8 +82,8 @@ function normalizeYahooChartQuotes(
 
 		byDate.set(dateIso, {
 			date: dateIso,
-			close: toStorageString(d(rawClose), 6),
-			adjClose: toStorageString(d(validAdj), 6)
+			close: d(rawClose).toDecimalPlaces(6),
+			adjClose: d(validAdj).toDecimalPlaces(6)
 		});
 	}
 

@@ -4,7 +4,7 @@
  */
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
-import { d, ZERO } from '../decimal';
+import { ZERO } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
 import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
 import { computePositionReturns } from '../returns';
@@ -70,7 +70,7 @@ export function evaluateFundPosition(params: {
 	const { taxRegime, transactions, marketValuations = [], asOfDate } = params;
 	const ledger = replayLotFifoLedger(transactions, asOfDate);
 	const latestSnapshot = findLatestValuationOnOrBefore(marketValuations, asOfDate);
-	const snapshotPrice = latestSnapshot ? d(latestSnapshot.unitPrice) : null;
+	const snapshotPrice = latestSnapshot ? latestSnapshot.unitPrice : null;
 
 	let priceSource: PriceSource = 'CLOSED';
 	let hasMarketValuation = false;

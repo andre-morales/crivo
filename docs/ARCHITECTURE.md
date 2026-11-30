@@ -23,7 +23,7 @@ Quick-reference map of every folder and file under `src/`. Consult this before c
 
 Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
-- `decimal.ts` — `decimal.js` wrapper (`d`, `dOrZero`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `toStorageString`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
+- `decimal.ts` — `decimal.js` wrapper (`d`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
 - `rates.ts` — Shared ANBIMA 252-day rate conversions (`ANBIMA_BUSINESS_DAYS_PER_YEAR`, `annualToDailyRate`, `annualToMonthlyRate`) and binary-search `RateSeries` class.
 - `market-data.ts` — Immutable `MarketData` snapshot container holding pre-indexed BCB `RateSeries`, external benchmark series, and normalized `Decimal` macro assumptions.
 - `returns.ts` — Amortization-safe gross/net total return identity (`computePositionReturns`).
@@ -52,7 +52,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `auth/schemas.ts` — Zod validation schemas for login and registration forms (`parseLoginForm`, `parseRegisterForm`).
 - `auth/session.ts` — User registration/login, SQLite-backed sliding sessions, cookie helpers, and `requireUserDb`.
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), `UserDb` tenant context, test DB factory (`createDb`), and migration runner (`runMigrations`).
-- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`, `uiState`) and domain enum tuples/types.
+- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`, `uiState`), `decimalText` custom column mapping, and domain enum tuples/types.
 - `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).

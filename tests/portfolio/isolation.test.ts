@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { d } from '#lib/finance/decimal';
 import { registerUser } from '#lib/server/auth/session';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import {
@@ -126,7 +127,7 @@ describe('multi-user portfolio isolation', () => {
 			).ok
 		).toBe(true);
 
-		saveProjectionAssumptions(alice, { CDI: '0.13', SELIC: '0.1325', IPCA: '0.05' });
+		saveProjectionAssumptions(alice, { CDI: d('0.13'), SELIC: d('0.1325'), IPCA: d('0.05') });
 
 		// Bob sees zero of Alice's portfolio data and keeps default assumptions
 		expect(listAllAssets(bob, toIsoDate('2025-06-01'))).toEqual([]);
@@ -136,9 +137,11 @@ describe('multi-user portfolio isolation', () => {
 		expect(getAssetDetail(bob, aliceRf.data.id, toIsoDate('2025-06-01'))).toBeNull();
 		expect(getAssetDetail(bob, aliceFii.data.id, toIsoDate('2025-06-01'))).toBeNull();
 		expect(getFixedIncomeAssetDetail(bob, aliceRf.data.id, toIsoDate('2025-06-01'))).toBeNull();
-		expect(listProjectionAssumptions(bob).find((a) => a.indexName === 'CDI')?.annualRate).toBe(
-			'0.115'
-		);
+		expect(
+			listProjectionAssumptions(bob)
+				.find((a) => a.indexName === 'CDI')
+				?.annualRate.toFixed()
+		).toBe('0.115');
 
 		const aliceTxs = listGlobalTransactions(alice);
 		const aliceFiiDetail = getAssetDetail(alice, aliceFii.data.id, toIsoDate('2025-06-01'));
@@ -199,6 +202,8 @@ describe('multi-user portfolio isolation', () => {
 		// Alice's data remains completely intact
 		expect(listAllAssets(alice, toIsoDate('2025-06-01'))).toHaveLength(2);
 		expect(listGlobalTransactions(alice)).toHaveLength(1);
-		expect(getAssetDetail(alice, aliceFii.data.id, toIsoDate('2025-06-01'))?.valuations).toHaveLength(1);
+		expect(
+			getAssetDetail(alice, aliceFii.data.id, toIsoDate('2025-06-01'))?.valuations
+		).toHaveLength(1);
 	});
 });

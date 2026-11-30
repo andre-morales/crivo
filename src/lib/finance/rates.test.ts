@@ -15,9 +15,9 @@ describe('RateSeries', () => {
 	it('supports exact lookups and binary-search latestOnOrBefore across unsorted entries', () => {
 		const series = new RateSeries(
 			new Map([
-				[toIsoDate('2025-01-10'), '0.0005'],
-				[toIsoDate('2025-01-02'), '0.0004'],
-				[toIsoDate('2025-01-06'), '0.00045']
+				[toIsoDate('2025-01-10'), d('0.0005')],
+				[toIsoDate('2025-01-02'), d('0.0004')],
+				[toIsoDate('2025-01-06'), d('0.00045')]
 			])
 		);
 

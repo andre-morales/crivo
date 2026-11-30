@@ -159,7 +159,7 @@ export function createFixedIncomeAssetFromForm(
 				.values({
 					assetId: inserted.id,
 					indexer: parsed.indexer,
-					rate: parsed.rateStorage,
+					rate: parsed.rate,
 					indexLagMonths: parsed.indexLagMonths,
 					anniversaryDay: parsed.anniversaryDay,
 					issueDate: parsed.issueDate,
@@ -214,7 +214,7 @@ export function updateFixedIncomeAssetFromForm(
 			tx.update(fixedIncomeTerms)
 				.set({
 					indexer: parsed.indexer,
-					rate: parsed.rateStorage,
+					rate: parsed.rate,
 					indexLagMonths: parsed.indexLagMonths,
 					anniversaryDay: parsed.anniversaryDay,
 					issueDate: parsed.issueDate,

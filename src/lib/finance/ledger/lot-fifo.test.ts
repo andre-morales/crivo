@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
-import { roundMoney } from '../decimal';
+import { d, roundMoney, ZERO } from '../decimal';
 import type { LedgerTransaction } from './core';
 import { replayLotFifoLedger, sampleLotFifoOpenLots } from './lot-fifo';
 
@@ -11,11 +11,11 @@ describe('replayLotFifoLedger', () => {
 				id: 1,
 				type: 'BUY',
 				date: toIsoDate('2025-01-10'),
-				quantity: '10',
-				unitPrice: '1000',
-				grossAmount: '10000',
-				feeAmount: '25',
-				contractedRate: '0.075'
+				quantity: d('10'),
+				unitPrice: d('1000'),
+				grossAmount: d('10000'),
+				feeAmount: d('25'),
+				contractedRate: d('0.075')
 			}
 		];
 
@@ -39,24 +39,24 @@ describe('replayLotFifoLedger', () => {
 				id: 1,
 				type: 'BUY',
 				date: toIsoDate('2025-01-02'),
-				quantity: '10',
-				grossAmount: '10000'
+				quantity: d('10'),
+				grossAmount: d('10000')
 			},
 			{
 				id: 2,
 				type: 'BUY',
 				date: toIsoDate('2025-03-03'),
-				quantity: '10',
-				grossAmount: '11000'
+				quantity: d('10'),
+				grossAmount: d('11000')
 			},
 			{
 				id: 3,
 				type: 'SELL',
 				date: toIsoDate('2025-06-02'),
-				quantity: '15',
-				grossAmount: '18000',
-				taxAmount: '450',
-				feeAmount: '10'
+				quantity: d('15'),
+				grossAmount: d('18000'),
+				taxAmount: d('450'),
+				feeAmount: d('10')
 			}
 		];
 
@@ -78,14 +78,26 @@ describe('replayLotFifoLedger', () => {
 
 	it('closes all remaining lots on MATURITY even when quantity is omitted', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2024-01-02'), quantity: '5', grossAmount: '5000' },
-			{ id: 2, type: 'BUY', date: toIsoDate('2024-06-03'), quantity: '5', grossAmount: '5200' },
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2024-01-02'),
+				quantity: d('5'),
+				grossAmount: d('5000')
+			},
+			{
+				id: 2,
+				type: 'BUY',
+				date: toIsoDate('2024-06-03'),
+				quantity: d('5'),
+				grossAmount: d('5200')
+			},
 			{
 				id: 3,
 				type: 'MATURITY',
 				date: toIsoDate('2026-01-02'),
-				grossAmount: '12500',
-				taxAmount: '345'
+				grossAmount: d('12500'),
+				taxAmount: d('345')
 			}
 		];
 
@@ -101,12 +113,24 @@ describe('replayLotFifoLedger', () => {
 
 	it('reduces cost basis proportionally on AMORTIZATION without changing quantity, and floors at zero', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2024-01-02'), quantity: '10', grossAmount: '10000' },
-			{ id: 2, type: 'BUY', date: toIsoDate('2024-02-01'), quantity: '10', grossAmount: '30000' },
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2024-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
+			{
+				id: 2,
+				type: 'BUY',
+				date: toIsoDate('2024-02-01'),
+				quantity: d('10'),
+				grossAmount: d('30000')
+			},
 			// 25% of total cost basis (40000): reduces lot 1 by 2500 and lot 2 by 7500
-			{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-01-02'), grossAmount: '10000' },
+			{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-01-02'), grossAmount: d('10000') },
 			// Exceeds remaining 30000 cost basis by 5000 -> floors at 0 and books 5000 realized gain
-			{ id: 4, type: 'AMORTIZATION', date: toIsoDate('2025-07-02'), grossAmount: '35000' }
+			{ id: 4, type: 'AMORTIZATION', date: toIsoDate('2025-07-02'), grossAmount: d('35000') }
 		];
 
 		const afterFirst = replayLotFifoLedger(txs, toIsoDate('2025-01-02'));
@@ -128,14 +152,20 @@ describe('replayLotFifoLedger', () => {
 
 	it('records COUPON income without modifying lot quantity or cost basis', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
 			{
 				id: 2,
 				type: 'COUPON',
 				date: toIsoDate('2025-07-02'),
-				grossAmount: '600',
-				taxAmount: '120',
-				feeAmount: '0'
+				grossAmount: d('600'),
+				taxAmount: d('120'),
+				feeAmount: ZERO
 			}
 		];
 
@@ -153,9 +183,21 @@ describe('replayLotFifoLedger', () => {
 	it('filters by asOfDate and orders same-day events deterministically', () => {
 		const txs: LedgerTransaction[] = [
 			// Deliberately out of order on the same day
-			{ id: 2, type: 'SELL', date: toIsoDate('2025-01-02'), quantity: '4', grossAmount: '4200' },
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
-			{ id: 3, type: 'COUPON', date: toIsoDate('2025-06-02'), grossAmount: '300' }
+			{
+				id: 2,
+				type: 'SELL',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('4'),
+				grossAmount: d('4200')
+			},
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
+			{ id: 3, type: 'COUPON', date: toIsoDate('2025-06-02'), grossAmount: d('300') }
 		];
 
 		const res = replayLotFifoLedger(txs, toIsoDate('2025-01-02'));
@@ -166,8 +208,20 @@ describe('replayLotFifoLedger', () => {
 
 	it('throws when trying to sell more than open quantity', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '5', grossAmount: '5000' },
-			{ id: 2, type: 'SELL', date: toIsoDate('2025-02-03'), quantity: '6', grossAmount: '6100' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('5'),
+				grossAmount: d('5000')
+			},
+			{
+				id: 2,
+				type: 'SELL',
+				date: toIsoDate('2025-02-03'),
+				quantity: d('6'),
+				grossAmount: d('6100')
+			}
 		];
 
 		expect(() => replayLotFifoLedger(txs)).toThrow(/Insufficient open quantity/);
@@ -175,22 +229,28 @@ describe('replayLotFifoLedger', () => {
 
 	it('applies COME_COTAS on Fundos preserving costBasis and tracking prepaid IR credit', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '100', grossAmount: '10000' },
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('100'),
+				grossAmount: d('10000')
+			},
 			{
 				id: 2,
 				type: 'COME_COTAS',
 				date: toIsoDate('2025-05-30'),
-				quantity: '2',
-				grossAmount: '0',
-				taxAmount: '220'
+				quantity: d('2'),
+				grossAmount: ZERO,
+				taxAmount: d('220')
 			},
 			{
 				id: 3,
 				type: 'SELL',
 				date: toIsoDate('2025-08-01'),
-				quantity: '49',
-				grossAmount: '5500',
-				taxAmount: '50'
+				quantity: d('49'),
+				grossAmount: d('5500'),
+				taxAmount: d('50')
 			}
 		];
 
@@ -211,7 +271,15 @@ describe('replayLotFifoLedger', () => {
 describe('sampleLotFifoOpenLots', () => {
 	it('returns an empty array when dates is empty', () => {
 		const res = sampleLotFifoOpenLots(
-			[{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '1000' }],
+			[
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-02'),
+					quantity: d('10'),
+					grossAmount: d('1000')
+				}
+			],
 			[]
 		);
 		expect(res).toEqual([]);
@@ -219,16 +287,28 @@ describe('sampleLotFifoOpenLots', () => {
 
 	it('samples open FIFO lots across dates without mutating earlier snapshots', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '100', grossAmount: '10000' },
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('100'),
+				grossAmount: d('10000')
+			},
 			{
 				id: 2,
 				type: 'COME_COTAS',
 				date: toIsoDate('2025-05-30'),
-				quantity: '2',
-				grossAmount: '0',
-				taxAmount: '220'
+				quantity: d('2'),
+				grossAmount: ZERO,
+				taxAmount: d('220')
 			},
-			{ id: 3, type: 'SELL', date: toIsoDate('2025-08-01'), quantity: '49', grossAmount: '5500' }
+			{
+				id: 3,
+				type: 'SELL',
+				date: toIsoDate('2025-08-01'),
+				quantity: d('49'),
+				grossAmount: d('5500')
+			}
 		];
 
 		const samples = sampleLotFifoOpenLots(txs, [

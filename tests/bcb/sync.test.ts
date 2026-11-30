@@ -63,7 +63,7 @@ describe('BCB SGS sync integration', () => {
 		const cdiRows = conn.db.select().from(indexRates).where(eq(indexRates.indexName, 'CDI')).all();
 		expect(cdiRows).toHaveLength(2);
 		expect(cdiRows[0].date).toBe('2025-01-02');
-		expect(cdiRows[0].value).toBe('0.00045513');
+		expect(cdiRows[0].value.toFixed()).toBe('0.00045513');
 
 		const ipcaRows = conn.db
 			.select()
@@ -71,7 +71,7 @@ describe('BCB SGS sync integration', () => {
 			.where(eq(indexRates.indexName, 'IPCA'))
 			.all();
 		expect(ipcaRows).toHaveLength(1);
-		expect(ipcaRows[0].value).toBe('0.0016');
+		expect(ipcaRows[0].value.toFixed()).toBe('0.0016');
 
 		// Delta sync on CDI starts after 2025-01-03
 		requestedUrls.length = 0;

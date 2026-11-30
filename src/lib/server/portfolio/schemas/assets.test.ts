@@ -65,14 +65,14 @@ describe('parseFixedIncomeAssetForm', () => {
 
 	it('parses pt-BR decimals and clears anniversaryDay unless indexer is IPCA_PLUS', () => {
 		const cdi = parseFixedIncomeAssetForm(makeForm(validBase));
-		expect(cdi.rateStorage).toBe('1.105');
+		expect(cdi.rate.toFixed()).toBe('1.105');
 		expect(cdi.anniversaryDay).toBeNull();
 		expect(cdi.indexLagMonths).toBe(2);
 
 		const ipca = parseFixedIncomeAssetForm(
 			makeForm({ ...validBase, indexer: 'IPCA_PLUS', ratePercent: '6,25' })
 		);
-		expect(ipca.rateStorage).toBe('0.0625');
+		expect(ipca.rate.toFixed()).toBe('0.0625');
 		expect(ipca.anniversaryDay).toBe(15);
 	});
 

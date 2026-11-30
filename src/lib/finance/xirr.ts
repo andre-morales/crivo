@@ -7,7 +7,7 @@
  */
 import Decimal from 'decimal.js';
 import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
-import { d, type DecimalInput, dOrZero, ONE, ZERO } from './decimal';
+import { ONE, ZERO } from './decimal';
 import type { LedgerTransaction } from './ledger/core';
 
 const DAYS_PER_YEAR = new Decimal(365);
@@ -47,7 +47,7 @@ const BISECTION_GRID = [
 
 export interface CashFlow {
 	date: IsoDate;
-	amount: DecimalInput;
+	amount: Decimal;
 }
 
 interface NormalizedFlow {
@@ -99,16 +99,16 @@ export function calculateXirr(cashFlows: readonly CashFlow[]): Decimal | null {
 export function buildLedgerCashFlows(
 	transactions: readonly LedgerTransaction[],
 	asOfDate: IsoDate,
-	terminalValue?: DecimalInput | null
+	terminalValue?: Decimal | null
 ): CashFlow[] {
 	const flows: CashFlow[] = [];
 
 	for (const tx of transactions) {
 		if (tx.date > asOfDate) continue;
 
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
+		const gross = tx.grossAmount;
+		const tax = tx.taxAmount ?? ZERO;
+		const fee = tx.feeAmount ?? ZERO;
 
 		switch (tx.type) {
 			case 'BUY':
@@ -128,11 +128,8 @@ export function buildLedgerCashFlows(
 		}
 	}
 
-	if (terminalValue !== null && terminalValue !== undefined) {
-		const terminal = d(terminalValue);
-		if (terminal.gt(ZERO)) {
-			flows.push({ date: asOfDate, amount: terminal });
-		}
+	if (terminalValue?.gt(ZERO)) {
+		flows.push({ date: asOfDate, amount: terminalValue });
 	}
 
 	return flows;
@@ -145,7 +142,7 @@ export function buildLedgerCashFlows(
 function prepareNormalizedFlows(cashFlows: readonly CashFlow[]): NormalizedFlow[] | null {
 	const byDate = new Map<IsoDate, Decimal>();
 	for (const cf of cashFlows) {
-		const amount = d(cf.amount);
+		const amount = cf.amount;
 		if (amount.isZero()) continue;
 		const existing = byDate.get(cf.date);
 		byDate.set(cf.date, existing ? existing.plus(amount) : amount);

@@ -18,14 +18,14 @@ describe('calculateFixedIncomeCurve', () => {
 				id: 1,
 				type: 'BUY',
 				date: toIsoDate('2025-01-02'),
-				quantity: '10',
-				grossAmount: '10000',
-				feeAmount: '50'
+				quantity: d('10'),
+				grossAmount: d('10000'),
+				feeAmount: d('50')
 			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: txs,
 			asOfDate: dateAfter252Du
 		});
@@ -37,18 +37,24 @@ describe('calculateFixedIncomeCurve', () => {
 
 	it('returns exact principal with zero accrual on the purchase date or over a weekend', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-03'), quantity: '1', grossAmount: '5000' } // Friday
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-03'),
+				quantity: d('1'),
+				grossAmount: d('5000')
+			} // Friday
 		];
 
 		const sameDay = calculateFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.10' },
+			terms: { indexer: 'PRE', rate: d('0.10') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-03')
 		});
 		expect(sameDay.totalCurveValue.toFixed()).toBe('5000');
 
 		const sunday = calculateFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.10' },
+			terms: { indexer: 'PRE', rate: d('0.10') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-05')
 		});
@@ -58,18 +64,24 @@ describe('calculateFixedIncomeCurve', () => {
 	it('accrues CDI_PCT across known daily CDI rates and flags stale tail fallback', () => {
 		// Business days in (2025-01-02, 2025-01-07]: Fri Jan 3, Mon Jan 6, Tue Jan 7 (3 business days)
 		const cdiRates = new Map([
-			[toIsoDate('2025-01-03'), '0.0005'],
-			[toIsoDate('2025-01-06'), '0.0005']
+			[toIsoDate('2025-01-03'), d('0.0005')],
+			[toIsoDate('2025-01-06'), d('0.0005')]
 			// 2025-01-07 intentionally missing to verify fallback to last known rate
 		]);
 
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '1', grossAmount: '10000' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('1'),
+				grossAmount: d('10000')
+			}
 		];
 
 		// Exact data up to 2025-01-06 -> not estimated
 		const exact = calculateFixedIncomeCurve({
-			terms: { indexer: 'CDI_PCT', rate: '1.10' },
+			terms: { indexer: 'CDI_PCT', rate: d('1.10') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-06'),
 			marketData: new MarketData({ dailyRates: { CDI: cdiRates } })
@@ -81,7 +93,7 @@ describe('calculateFixedIncomeCurve', () => {
 
 		// One missing day (2025-01-07) -> falls back to 2025-01-06 rate and sets isEstimated = true
 		const stale = calculateFixedIncomeCurve({
-			terms: { indexer: 'CDI_PCT', rate: '1.10' },
+			terms: { indexer: 'CDI_PCT', rate: d('1.10') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-07'),
 			marketData: new MarketData({ dailyRates: { CDI: cdiRates } })
@@ -94,14 +106,20 @@ describe('calculateFixedIncomeCurve', () => {
 
 	it('falls back to global projection assumption when no CDI history exists', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '1', grossAmount: '10000' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('1'),
+				grossAmount: d('10000')
+			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'CDI_PCT', rate: '1.00' },
+			terms: { indexer: 'CDI_PCT', rate: d('1.00') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-03'), // 1 business day
-			marketData: new MarketData({ assumptions: { CDI: '0.12' } })
+			marketData: new MarketData({ assumptions: { CDI: d('0.12') } })
 		});
 
 		const expected = d('10000').times(d('1.12').pow(d(1).div(252)));
@@ -114,14 +132,20 @@ describe('calculateFixedIncomeCurve', () => {
 		// All business days of February 2025: (2025-01-31, 2025-02-28]
 		const duFeb = countBusinessDays(toIsoDate('2025-01-31'), toIsoDate('2025-02-28'));
 		// With indexLagMonths = 1, February 2025 uses January 2025 IPCA ('2025-01-01')
-		const ipcaRates = new Map([[toIsoDate('2025-01-01'), '0.005']]);
+		const ipcaRates = new Map([[toIsoDate('2025-01-01'), d('0.005')]]);
 
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-31'), quantity: '1', grossAmount: '10000' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-31'),
+				quantity: d('1'),
+				grossAmount: d('10000')
+			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'IPCA_PLUS', rate: '0.06', indexLagMonths: 1 },
+			terms: { indexer: 'IPCA_PLUS', rate: d('0.06'), indexLagMonths: 1 },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-02-28'),
 			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
@@ -143,22 +167,22 @@ describe('calculateFixedIncomeCurve', () => {
 				id: 1,
 				type: 'BUY',
 				date: toIsoDate('2025-01-02'),
-				quantity: '1',
-				grossAmount: '10000',
-				contractedRate: '0.10'
+				quantity: d('1'),
+				grossAmount: d('10000'),
+				contractedRate: d('0.10')
 			},
 			{
 				id: 2,
 				type: 'BUY',
 				date: toIsoDate('2025-01-02'),
-				quantity: '1',
-				grossAmount: '10000',
-				contractedRate: '0.14'
+				quantity: d('1'),
+				grossAmount: d('10000'),
+				contractedRate: d('0.14')
 			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-06')
 		});
@@ -181,19 +205,31 @@ describe('calculateFixedIncomeCurve', () => {
 		// 2025-01-07 (1 du later): BUY Lot 2 (10,000)
 		// 2025-01-08 (1 du later): evaluate
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
 			{
 				id: 2,
 				type: 'COUPON',
 				date: toIsoDate('2025-01-06'),
-				grossAmount: '500',
-				taxAmount: '75'
+				grossAmount: d('500'),
+				taxAmount: d('75')
 			},
-			{ id: 3, type: 'BUY', date: toIsoDate('2025-01-07'), quantity: '10', grossAmount: '10000' }
+			{
+				id: 3,
+				type: 'BUY',
+				date: toIsoDate('2025-01-07'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-08')
 		});
@@ -213,16 +249,22 @@ describe('calculateFixedIncomeCurve', () => {
 		// Period (2025-01-15, 2025-02-15] uses Jan 2025 IPCA (lag=0)
 		// Period (2025-02-15, 2025-03-15] uses Feb 2025 IPCA (lag=0)
 		const ipcaRates = new Map([
-			[toIsoDate('2025-01-01'), '0.004'],
-			[toIsoDate('2025-02-01'), '0.006']
+			[toIsoDate('2025-01-01'), d('0.004')],
+			[toIsoDate('2025-02-01'), d('0.006')]
 		]);
 
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-15'), quantity: '1', grossAmount: '10000' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-15'),
+				quantity: d('1'),
+				grossAmount: d('10000')
+			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'IPCA_PLUS', rate: '0.065', indexLagMonths: 0, anniversaryDay: 15 },
+			terms: { indexer: 'IPCA_PLUS', rate: d('0.065'), indexLagMonths: 0, anniversaryDay: 15 },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-03-15'),
 			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
@@ -239,9 +281,15 @@ describe('calculateFixedIncomeCurve', () => {
 
 		// Anniversary day 31 clamps cleanly to Feb 28: (2025-01-31, 2025-02-28] = exact 1.004 * spread
 		const clampedRes = calculateFixedIncomeCurve({
-			terms: { indexer: 'IPCA_PLUS', rate: '0.06', indexLagMonths: 0, anniversaryDay: 31 },
+			terms: { indexer: 'IPCA_PLUS', rate: d('0.06'), indexLagMonths: 0, anniversaryDay: 31 },
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-31'), quantity: '1', grossAmount: '10000' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-31'),
+					quantity: d('1'),
+					grossAmount: d('10000')
+				}
 			],
 			asOfDate: toIsoDate('2025-02-28'),
 			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
@@ -256,14 +304,26 @@ describe('calculateFixedIncomeCurve', () => {
 		const perLotRes = calculateFixedIncomeCurve({
 			terms: {
 				indexer: 'IPCA_PLUS',
-				rate: '0.06',
+				rate: d('0.06'),
 				indexLagMonths: 0,
 				anniversaryDay: null,
 				useLotDateAnniversary: true
 			},
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-10'), quantity: '1', grossAmount: '10000' },
-				{ id: 2, type: 'BUY', date: toIsoDate('2025-01-15'), quantity: '1', grossAmount: '10000' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-10'),
+					quantity: d('1'),
+					grossAmount: d('10000')
+				},
+				{
+					id: 2,
+					type: 'BUY',
+					date: toIsoDate('2025-01-15'),
+					quantity: d('1'),
+					grossAmount: d('10000')
+				}
 			],
 			asOfDate: toIsoDate('2025-02-15'),
 			marketData: new MarketData({ monthlyRates: { IPCA: ipcaRates } })
@@ -283,12 +343,24 @@ describe('calculateFixedIncomeCurve', () => {
 		// 2025-01-06 (2 du): SELL 4 units -> 60% of lot remains
 		// 2025-01-07 (1 du): evaluate
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
-			{ id: 2, type: 'SELL', date: toIsoDate('2025-01-06'), quantity: '4', grossAmount: '4100' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
+			{
+				id: 2,
+				type: 'SELL',
+				date: toIsoDate('2025-01-06'),
+				quantity: d('4'),
+				grossAmount: d('4100')
+			}
 		];
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: txs,
 			asOfDate: toIsoDate('2025-01-07')
 		});
@@ -303,14 +375,20 @@ describe('calculateFixedIncomeCurve', () => {
 	it('accrues CDI_PLUS by (1 + daily_cdi) * (1 + spread)^(1/252) with fallback', () => {
 		// Business days in (2025-01-02, 2025-01-07]: Fri Jan 3, Mon Jan 6, Tue Jan 7 (3 business days)
 		const cdiRates = new Map([
-			[toIsoDate('2025-01-03'), '0.0005'],
-			[toIsoDate('2025-01-06'), '0.0005']
+			[toIsoDate('2025-01-03'), d('0.0005')],
+			[toIsoDate('2025-01-06'), d('0.0005')]
 		]);
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'CDI_PLUS', rate: '0.02' },
+			terms: { indexer: 'CDI_PLUS', rate: d('0.02') },
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '1', grossAmount: '10000' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-02'),
+					quantity: d('1'),
+					grossAmount: d('10000')
+				}
 			],
 			asOfDate: toIsoDate('2025-01-07'),
 			marketData: new MarketData({ dailyRates: { CDI: cdiRates } })
@@ -329,15 +407,21 @@ describe('calculateFixedIncomeCurve', () => {
 
 	it('accrues SELIC_PLUS by (1 + daily_selic) * (1 + spread)^(1/252) and tracks SELIC availability', () => {
 		const selicRates = new Map([
-			[toIsoDate('2025-01-03'), '0.00045'],
-			[toIsoDate('2025-01-06'), '0.00045'],
-			[toIsoDate('2025-01-07'), '0.00045']
+			[toIsoDate('2025-01-03'), d('0.00045')],
+			[toIsoDate('2025-01-06'), d('0.00045')],
+			[toIsoDate('2025-01-07'), d('0.00045')]
 		]);
 
 		const res = calculateFixedIncomeCurve({
-			terms: { indexer: 'SELIC_PLUS', rate: '0.0015' },
+			terms: { indexer: 'SELIC_PLUS', rate: d('0.0015') },
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '1', grossAmount: '5000' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-02'),
+					quantity: d('1'),
+					grossAmount: d('5000')
+				}
 			],
 			asOfDate: toIsoDate('2025-01-07'),
 			marketData: new MarketData({ dailyRates: { SELIC: selicRates } })
@@ -355,9 +439,15 @@ describe('calculateFixedIncomeCurve', () => {
 describe('sampleFixedIncomeCurve', () => {
 	it('returns an empty array when dates is empty', () => {
 		const res = sampleFixedIncomeCurve({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '1', grossAmount: '10000' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-02'),
+					quantity: d('1'),
+					grossAmount: d('10000')
+				}
 			],
 			dates: []
 		});
@@ -367,19 +457,37 @@ describe('sampleFixedIncomeCurve', () => {
 
 	it('matches calculateFixedIncomeCurve across pre-window, on-date, and between-sample events without mutating prior snapshots', () => {
 		const cdiRates = new Map([
-			[toIsoDate('2025-01-03'), '0.0005'],
-			[toIsoDate('2025-01-06'), '0.0005'],
-			[toIsoDate('2025-01-07'), '0.0005'],
-			[toIsoDate('2025-01-08'), '0.0005'],
-			[toIsoDate('2025-01-09'), '0.0005']
+			[toIsoDate('2025-01-03'), d('0.0005')],
+			[toIsoDate('2025-01-06'), d('0.0005')],
+			[toIsoDate('2025-01-07'), d('0.0005')],
+			[toIsoDate('2025-01-08'), d('0.0005')],
+			[toIsoDate('2025-01-09'), d('0.0005')]
 			// 2025-01-10 intentionally missing to verify isEstimated flips mid-pass
 		]);
 
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
-			{ id: 2, type: 'BUY', date: toIsoDate('2025-01-06'), quantity: '5', grossAmount: '5000' },
-			{ id: 3, type: 'COUPON', date: toIsoDate('2025-01-07'), grossAmount: '300' },
-			{ id: 4, type: 'SELL', date: toIsoDate('2025-01-08'), quantity: '4', grossAmount: '4100' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
+			{
+				id: 2,
+				type: 'BUY',
+				date: toIsoDate('2025-01-06'),
+				quantity: d('5'),
+				grossAmount: d('5000')
+			},
+			{ id: 3, type: 'COUPON', date: toIsoDate('2025-01-07'), grossAmount: d('300') },
+			{
+				id: 4,
+				type: 'SELL',
+				date: toIsoDate('2025-01-08'),
+				quantity: d('4'),
+				grossAmount: d('4100')
+			}
 		];
 
 		const sampledDates = [
@@ -389,7 +497,7 @@ describe('sampleFixedIncomeCurve', () => {
 		];
 		const marketData = new MarketData({ dailyRates: { CDI: cdiRates } });
 		const samples = sampleFixedIncomeCurve({
-			terms: { indexer: 'CDI_PCT', rate: '1.10' },
+			terms: { indexer: 'CDI_PCT', rate: d('1.10') },
 			transactions: txs,
 			dates: sampledDates,
 			marketData
@@ -404,7 +512,7 @@ describe('sampleFixedIncomeCurve', () => {
 
 		for (let i = 0; i < sampledDates.length; i++) {
 			const pointEval = calculateFixedIncomeCurve({
-				terms: { indexer: 'CDI_PCT', rate: '1.10' },
+				terms: { indexer: 'CDI_PCT', rate: d('1.10') },
 				transactions: txs,
 				asOfDate: sampledDates[i],
 				marketData

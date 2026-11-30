@@ -1,5 +1,6 @@
+import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { HUNDRED, toStorageString } from '#lib/finance/decimal';
+import { HUNDRED } from '#lib/finance/decimal';
 import {
 	defaultTaxRegimeForAssetClass,
 	defaultTaxRegimeForRfType,
@@ -37,7 +38,7 @@ interface ParsedFixedIncomeAsset {
 	issuer: string | null;
 	notes: string | null;
 	indexer: SupportedCurveIndexer;
-	rateStorage: string;
+	rate: Decimal;
 	indexLagMonths: number;
 	anniversaryDay: number | null;
 	issueDate: IsoDate | null;
@@ -128,7 +129,7 @@ const fixedIncomeAssetSchema: z.ZodType<ParsedFixedIncomeAsset> = z
 		issuer: data.issuer,
 		notes: data.notes,
 		indexer: data.indexer,
-		rateStorage: toStorageString(data.ratePercent.div(HUNDRED), 8),
+		rate: data.ratePercent.div(HUNDRED).toDecimalPlaces(8),
 		indexLagMonths: data.indexLagMonths ?? 0,
 		anniversaryDay: data.indexer === 'IPCA_PLUS' ? data.anniversaryDay : null,
 		issueDate: data.issueDate,

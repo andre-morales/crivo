@@ -2,13 +2,13 @@
  * Shared market valuation snapshot types and lookup helpers.
  */
 import type Decimal from 'decimal.js';
-import { d, type DecimalInput, ONE } from './decimal';
+import type { IsoDate } from '#lib/utils/date';
+import { ONE } from './decimal';
 import type { LedgerTransaction } from './ledger/core';
-import type { IsoDate } from '#lib/utils/date.ts';
 
 export interface MarketValuationSnapshot {
-	date: IsoDate; // YYYY-MM-DD
-	unitPrice: DecimalInput;
+	date: IsoDate;
+	unitPrice: Decimal;
 }
 
 export type PriceSource = 'MARKET' | 'COST_BASIS' | 'CLOSED';
@@ -44,8 +44,8 @@ export function adjustQuoteForSubsequentSplits(
 	for (const tx of transactions) {
 		if (tx.type !== 'SPLIT') continue;
 		if (tx.date > snapshot.date && tx.date <= asOfDate && tx.splitRatio) {
-			cumulativeSplit = cumulativeSplit.times(d(tx.splitRatio));
+			cumulativeSplit = cumulativeSplit.times(tx.splitRatio);
 		}
 	}
-	return d(snapshot.unitPrice).div(cumulativeSplit);
+	return snapshot.unitPrice.div(cumulativeSplit);
 }

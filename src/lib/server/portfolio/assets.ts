@@ -48,7 +48,7 @@ export interface PortfolioAssetListItem {
 	taxRegime: TaxRegime;
 	issuer: string | null;
 	indexer: Indexer | null;
-	rate: string | null;
+	rate: Decimal | null;
 	maturityDate: IsoDate | null;
 	openQuantity: Decimal;
 	remainingCostBasis: Decimal | null;

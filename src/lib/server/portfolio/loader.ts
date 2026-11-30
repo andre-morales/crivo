@@ -41,20 +41,20 @@ export interface TransactionRow {
 	indexer?: Indexer | null;
 	type: TransactionType;
 	date: IsoDate;
-	quantity: string | null;
-	unitPrice: string | null;
-	grossAmount: string;
-	taxAmount: string;
-	feeAmount: string;
-	contractedRate: string | null;
-	splitRatio: string | null;
+	quantity: Decimal | null;
+	unitPrice: Decimal | null;
+	grossAmount: Decimal;
+	taxAmount: Decimal;
+	feeAmount: Decimal;
+	contractedRate: Decimal | null;
+	splitRatio: Decimal | null;
 	notes: string | null;
 }
 
 export interface ValuationRow {
 	id: number;
 	date: IsoDate;
-	unitPrice: string;
+	unitPrice: Decimal;
 	source: string;
 	notes: string | null;
 }

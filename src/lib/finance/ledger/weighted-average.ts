@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
-import { d, dOrZero, maxZero, ZERO } from '../decimal';
+import { maxZero, ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
 	type ReplayableAccount,
@@ -89,9 +89,9 @@ class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapsho
 	 * Apply a single chronological transaction to this WEIGHTED_AVERAGE account.
 	 */
 	public apply(tx: LedgerTransaction): void {
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
+		const gross = tx.grossAmount;
+		const tax = tx.taxAmount ?? ZERO;
+		const fee = tx.feeAmount ?? ZERO;
 
 		switch (tx.type) {
 			case 'BUY':
@@ -159,7 +159,7 @@ class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapsho
 	 * Apply a BUY event by adding gross + fees to cost basis and recalculating average cost.
 	 */
 	private applyBuy(tx: LedgerTransaction, gross: Decimal, fee: Decimal): void {
-		const qty = dOrZero(tx.quantity);
+		const qty = tx.quantity ?? ZERO;
 		if (qty.lte(ZERO)) {
 			throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
 		}
@@ -178,7 +178,7 @@ class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapsho
 	 * and recording realized capital gain/loss.
 	 */
 	private applySell(tx: LedgerTransaction, gross: Decimal, tax: Decimal, fee: Decimal): void {
-		const qty = dOrZero(tx.quantity);
+		const qty = tx.quantity ?? ZERO;
 		if (qty.lte(ZERO)) {
 			throw new Error(`SELL transaction #${tx.id} must have a positive quantity`);
 		}
@@ -252,7 +252,7 @@ class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapsho
 	 * while preserving total remainingCostBasis.
 	 */
 	private applySplit(tx: LedgerTransaction): void {
-		const ratio = dOrZero(tx.splitRatio);
+		const ratio = tx.splitRatio ?? ZERO;
 		if (ratio.lte(ZERO)) {
 			throw new Error(`SPLIT transaction #${tx.id} must have a positive split ratio`);
 		}

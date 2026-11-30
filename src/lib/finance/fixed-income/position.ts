@@ -5,7 +5,7 @@ import {
 	type CurveValuationResult,
 	type FixedIncomeTermsInput
 } from './curve';
-import { d, ZERO } from '../decimal';
+import { ZERO } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
 import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
 import type { MarketData } from '../market-data';
@@ -113,7 +113,7 @@ export function evaluateFixedIncomePosition(
 		: null;
 
 	const latestSnapshot = findLatestValuationOnOrBefore(marketValuations, asOfDate);
-	const marketUnitPrice = latestSnapshot ? d(latestSnapshot.unitPrice) : null;
+	const marketUnitPrice = latestSnapshot ? latestSnapshot.unitPrice : null;
 
 	const curveByTxId = new Map(curve.lots.map((lot) => [lot.txId, lot]));
 	const curveTax = estimatePositionTax(
@@ -201,7 +201,7 @@ function buildMarketSummary(
 	transactions: readonly LedgerTransaction[],
 	asOfDate: IsoDate
 ): MarketPositionSummary {
-	const unitPrice = d(snapshot.unitPrice);
+	const unitPrice = snapshot.unitPrice;
 	const totalValue = ledger.openQuantity.times(unitPrice);
 	const deltaVsCurve = totalValue.minus(curve.totalCurveValue);
 	const deltaPercentVsCurve = curve.totalCurveValue.gt(ZERO)

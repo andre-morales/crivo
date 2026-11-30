@@ -1,6 +1,7 @@
-import type { IsoDate } from '#lib/utils/date.ts';
+import type Decimal from 'decimal.js';
 import { sql } from 'drizzle-orm';
 import {
+	customType,
 	index,
 	integer,
 	primaryKey,
@@ -8,6 +9,20 @@ import {
 	text,
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import { d } from '#lib/finance/decimal';
+import type { IsoDate } from '#lib/utils/date';
+
+const decimalText = customType<{ data: Decimal; driverData: string }>({
+	dataType() {
+		return 'text';
+	},
+	toDriver(value: Decimal): string {
+		return value.toFixed();
+	},
+	fromDriver(value: string): Decimal {
+		return d(value);
+	}
+});
 
 export const ASSET_CLASSES = ['RENDA_FIXA', 'FII', 'ACAO', 'ETF', 'FUNDO'] as const;
 export type AssetClass = (typeof ASSET_CLASSES)[number];
@@ -135,7 +150,7 @@ export const fixedIncomeTerms = sqliteTable('fixed_income_terms', {
 		.primaryKey()
 		.references(() => assets.id, { onDelete: 'cascade' }),
 	indexer: text('indexer', { enum: INDEXERS }).notNull(),
-	rate: text('rate').notNull(),
+	rate: decimalText('rate').notNull(),
 	indexLagMonths: integer('index_lag_months').notNull().default(0),
 	anniversaryDay: integer('anniversary_day'),
 	issueDate: text('issue_date').$type<IsoDate>(),
@@ -151,13 +166,17 @@ export const transactions = sqliteTable(
 			.references(() => assets.id, { onDelete: 'cascade' }),
 		type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
 		date: text('date').notNull().$type<IsoDate>(),
-		quantity: text('quantity'),
-		unitPrice: text('unit_price'),
-		grossAmount: text('gross_amount').notNull(),
-		taxAmount: text('tax_amount').notNull().default('0'),
-		feeAmount: text('fee_amount').notNull().default('0'),
-		contractedRate: text('contracted_rate'),
-		splitRatio: text('split_ratio'),
+		quantity: decimalText('quantity'),
+		unitPrice: decimalText('unit_price'),
+		grossAmount: decimalText('gross_amount').notNull(),
+		taxAmount: decimalText('tax_amount')
+			.notNull()
+			.default(sql`'0'`),
+		feeAmount: decimalText('fee_amount')
+			.notNull()
+			.default(sql`'0'`),
+		contractedRate: decimalText('contracted_rate'),
+		splitRatio: decimalText('split_ratio'),
 		notes: text('notes'),
 		createdAt: text('created_at')
 			.notNull()
@@ -174,7 +193,7 @@ export const marketValuations = sqliteTable(
 			.notNull()
 			.references(() => assets.id, { onDelete: 'cascade' }),
 		date: text('date').notNull().$type<IsoDate>(),
-		unitPrice: text('unit_price').notNull(),
+		unitPrice: decimalText('unit_price').notNull(),
 		source: text('source', { enum: VALUATION_SOURCES }).notNull().default('MANUAL'),
 		notes: text('notes'),
 		createdAt: text('created_at')
@@ -190,7 +209,7 @@ export const indexRates = sqliteTable(
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		indexName: text('index_name', { enum: INDEX_NAMES }).notNull(),
 		date: text('date').notNull().$type<IsoDate>(),
-		value: text('value').notNull(),
+		value: decimalText('value').notNull(),
 		periodType: text('period_type', { enum: INDEX_PERIOD_TYPES }).notNull(),
 		source: text('source', { enum: INDEX_SOURCES }).notNull().default('BCB_SGS'),
 		fetchedAt: text('fetched_at')
@@ -207,7 +226,7 @@ export const projectionAssumptions = sqliteTable(
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
 		indexName: text('index_name', { enum: INDEX_NAMES }).notNull(),
-		annualRate: text('annual_rate').notNull(),
+		annualRate: decimalText('annual_rate').notNull(),
 		updatedAt: text('updated_at')
 			.notNull()
 			.default(sql`CURRENT_TIMESTAMP`)
@@ -221,7 +240,7 @@ export const benchmarkPrices = sqliteTable(
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		benchmarkId: text('benchmark_id', { enum: MARKET_BENCHMARK_IDS }).notNull(),
 		date: text('date').notNull().$type<IsoDate>(),
-		closePrice: text('close_price').notNull(),
+		closePrice: decimalText('close_price').notNull(),
 		source: text('source', { enum: MARKET_BENCHMARK_SOURCES }).notNull().default('YAHOO'),
 		fetchedAt: text('fetched_at')
 			.notNull()

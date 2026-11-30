@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { d, ZERO } from '#lib/finance/decimal';
 import { verifyPassword } from '#lib/server/auth/password';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import {
@@ -63,7 +64,7 @@ describe('sqlite schema & migrations', () => {
 			.values({
 				assetId: cra.id,
 				indexer: 'IPCA_PLUS',
-				rate: '0.075',
+				rate: d('0.075'),
 				indexLagMonths: 1,
 				anniversaryDay: 15,
 				maturityDate: toIsoDate('2030-06-15')
@@ -77,15 +78,15 @@ describe('sqlite schema & migrations', () => {
 					assetId: cra.id,
 					type: 'BUY',
 					date: toIsoDate('2024-01-10'),
-					quantity: '10',
-					unitPrice: '1000.00',
-					grossAmount: '10000.00'
+					quantity: d('10'),
+					unitPrice: d('1000.00'),
+					grossAmount: d('10000.00')
 				},
 				{
 					assetId: cra.id,
 					type: 'AMORTIZATION',
 					date: toIsoDate('2025-01-15'),
-					grossAmount: '2000.00'
+					grossAmount: d('2000.00')
 				}
 			])
 			.run();
@@ -95,7 +96,7 @@ describe('sqlite schema & migrations', () => {
 			.values({
 				assetId: cra.id,
 				date: toIsoDate('2025-02-01'),
-				unitPrice: '850.123456'
+				unitPrice: d('850.123456')
 			})
 			.run();
 
@@ -104,7 +105,7 @@ describe('sqlite schema & migrations', () => {
 			.values({
 				indexName: 'IPCA',
 				date: toIsoDate('2025-01-01'),
-				value: '0.0016',
+				value: d('0.0016'),
 				periodType: 'MONTHLY',
 				source: 'BCB_SGS'
 			})
@@ -115,7 +116,7 @@ describe('sqlite schema & migrations', () => {
 			.values({
 				userId: user.id,
 				indexName: 'IPCA',
-				annualRate: '0.045'
+				annualRate: d('0.045')
 			})
 			.run();
 
@@ -125,6 +126,9 @@ describe('sqlite schema & migrations', () => {
 			.where(eq(transactions.assetId, cra.id))
 			.all();
 		expect(assetTx).toHaveLength(2);
+		expect(assetTx[0].grossAmount.eq(d('10000'))).toBe(true);
+		expect(assetTx[0].taxAmount.eq(ZERO)).toBe(true);
+		expect(assetTx[0].feeAmount.eq(ZERO)).toBe(true);
 
 		// Deleting broker sets asset.brokerId to null without deleting the asset or its transactions
 		conn.db.delete(brokers).where(eq(brokers.id, broker.id)).run();
@@ -179,19 +183,24 @@ describe('sqlite schema & migrations', () => {
 			.all();
 		conn.db
 			.insert(fixedIncomeTerms)
-			.values({ assetId: aliceAsset.id, indexer: 'PRE', rate: '0.12' })
+			.values({ assetId: aliceAsset.id, indexer: 'PRE', rate: d('0.12') })
 			.run();
 		conn.db
 			.insert(transactions)
-			.values({ assetId: aliceAsset.id, type: 'BUY', date: toIsoDate('2025-01-02'), grossAmount: '1000' })
+			.values({
+				assetId: aliceAsset.id,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				grossAmount: d('1000')
+			})
 			.run();
 		conn.db
 			.insert(marketValuations)
-			.values({ assetId: aliceAsset.id, date: toIsoDate('2025-02-01'), unitPrice: '1010' })
+			.values({ assetId: aliceAsset.id, date: toIsoDate('2025-02-01'), unitPrice: d('1010') })
 			.run();
 		conn.db
 			.insert(projectionAssumptions)
-			.values({ userId: alice.id, indexName: 'CDI', annualRate: '0.11' })
+			.values({ userId: alice.id, indexName: 'CDI', annualRate: d('0.11') })
 			.run();
 		conn.db
 			.insert(uiState)
@@ -278,7 +287,7 @@ describe('sqlite schema & migrations', () => {
 			.values({
 				indexName: 'CDI',
 				date: toIsoDate('2025-01-02'),
-				value: '0.000455',
+				value: d('0.000455'),
 				periodType: 'DAILY',
 				source: 'BCB_SGS'
 			})
@@ -290,7 +299,7 @@ describe('sqlite schema & migrations', () => {
 				.values({
 					indexName: 'CDI',
 					date: toIsoDate('2025-01-02'),
-					value: '0.000460',
+					value: d('0.000460'),
 					periodType: 'DAILY',
 					source: 'MANUAL'
 				})

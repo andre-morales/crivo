@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
+import { d } from './decimal';
 import { MarketData } from './market-data';
 import { RateSeries } from './rates';
 
@@ -19,12 +20,12 @@ describe('MarketData', () => {
 	});
 
 	it('normalizes raw maps and assumptions while reusing pre-built RateSeries instances', () => {
-		const prebuiltCdi = new RateSeries(new Map([[toIsoDate('2025-01-02'), '0.0004']]));
+		const prebuiltCdi = new RateSeries(new Map([[toIsoDate('2025-01-02'), d('0.0004')]]));
 		const md = new MarketData({
 			dailyRates: { CDI: prebuiltCdi },
-			monthlyRates: { IPCA: new Map([[toIsoDate('2025-01-01'), '0.005']]) },
-			assumptions: { CDI: '0.115', IPCA: '0.045' },
-			benchmarkPrices: { IBOV: new Map([[toIsoDate('2025-01-02'), '120000']]) }
+			monthlyRates: { IPCA: new Map([[toIsoDate('2025-01-01'), d('0.005')]]) },
+			assumptions: { CDI: d('0.115'), IPCA: d('0.045') },
+			benchmarkPrices: { IBOV: new Map([[toIsoDate('2025-01-02'), d('120000')]]) }
 		});
 
 		expect(md.getDailyIndex('CDI')).toBe(prebuiltCdi);

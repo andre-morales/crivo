@@ -2,6 +2,7 @@
  * Request-scoped server provider that lazily loads and memoizes BCB index rates,
  * tenant projection assumptions, and Yahoo benchmark prices into `MarketData`.
  */
+import type Decimal from 'decimal.js';
 import { eq } from 'drizzle-orm';
 import { MarketData } from '#lib/finance/market-data';
 import type { UserDb } from '#lib/server/db';
@@ -81,14 +82,14 @@ export class MarketDataProvider {
  * Query all cached BCB daily and monthly index observations from SQLite.
  */
 function queryIndexRates(ctx: UserDb): {
-	cdi: Map<IsoDate, string>;
-	selic: Map<IsoDate, string>;
-	ipca: Map<IsoDate, string>;
+	cdi: Map<IsoDate, Decimal>;
+	selic: Map<IsoDate, Decimal>;
+	ipca: Map<IsoDate, Decimal>;
 } {
 	const rows = ctx.db.select().from(indexRates).all();
-	const cdi = new Map<IsoDate, string>();
-	const selic = new Map<IsoDate, string>();
-	const ipca = new Map<IsoDate, string>();
+	const cdi = new Map<IsoDate, Decimal>();
+	const selic = new Map<IsoDate, Decimal>();
+	const ipca = new Map<IsoDate, Decimal>();
 
 	for (const row of rows) {
 		if (row.indexName === 'CDI') cdi.set(row.date, row.value);
@@ -102,14 +103,14 @@ function queryIndexRates(ctx: UserDb): {
 /**
  * Query tenant-scoped projection assumptions merged over system defaults.
  */
-function queryAssumptions(ctx: UserDb): Record<IndexName, string> {
+function queryAssumptions(ctx: UserDb): Record<IndexName, Decimal> {
 	const rows = ctx.db
 		.select()
 		.from(projectionAssumptions)
 		.where(eq(projectionAssumptions.userId, ctx.userId))
 		.all();
 
-	const assumptions: Record<IndexName, string> = { ...DEFAULT_PROJECTION_ASSUMPTIONS };
+	const assumptions: Record<IndexName, Decimal> = { ...DEFAULT_PROJECTION_ASSUMPTIONS };
 	for (const row of rows) {
 		assumptions[row.indexName] = row.annualRate;
 	}
@@ -121,14 +122,14 @@ function queryAssumptions(ctx: UserDb): Record<IndexName, string> {
  */
 function queryBenchmarkPrices(
 	ctx: UserDb
-): Partial<Record<MarketBenchmarkId, Map<IsoDate, string>>> {
+): Partial<Record<MarketBenchmarkId, Map<IsoDate, Decimal>>> {
 	const rows = ctx.db.select().from(benchmarkPrices).all();
-	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<IsoDate, string>>> = {};
+	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<IsoDate, Decimal>>> = {};
 
 	for (const row of rows) {
 		let map = pricesByBenchmark[row.benchmarkId];
 		if (!map) {
-			map = new Map<IsoDate, string>();
+			map = new Map<IsoDate, Decimal>();
 			pricesByBenchmark[row.benchmarkId] = map;
 		}
 		map.set(row.date, row.closePrice);

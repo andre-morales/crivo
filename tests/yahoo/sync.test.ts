@@ -68,9 +68,9 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			.all();
 		expect(rows).toHaveLength(2);
 		expect(rows[0].date).toBe('2025-01-02');
-		expect(rows[0].closePrice).toBe('120123.45');
+		expect(rows[0].closePrice.toFixed()).toBe('120123.45');
 		expect(rows[1].date).toBe('2025-01-03');
-		expect(rows[1].closePrice).toBe('121500');
+		expect(rows[1].closePrice.toFixed()).toBe('121500');
 
 		// Incremental delta sync uses 3-day overlap from 2025-01-03 -> 2024-12-31
 		const deltaResult = await syncYahooBenchmark(conn.db, 'IBOV');

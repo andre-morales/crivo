@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { brokers, indexRates, users } from '#lib/server/db/schema';
 import { getFixedIncomeAssetDetail } from '#lib/server/portfolio/fixed-income';
@@ -57,14 +58,14 @@ describe('Fixed income vertical slice integration', () => {
 				{
 					indexName: 'IPCA',
 					date: toIsoDate('2024-12-01'),
-					value: '0.004',
+					value: d('0.004'),
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				},
 				{
 					indexName: 'IPCA',
 					date: toIsoDate('2025-01-01'),
-					value: '0.005',
+					value: d('0.005'),
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				}
@@ -153,7 +154,7 @@ describe('Fixed income vertical slice integration', () => {
 		const detail = getFixedIncomeAssetDetail(ctx, assetId, toIsoDate('2025-02-28'));
 		expect(detail).not.toBeNull();
 		expect(detail!.asset.taxRegime).toBe('EXEMPT');
-		expect(detail!.terms.rate).toBe('0.065');
+		expect(detail!.terms.rate.toFixed()).toBe('0.065');
 		expect(detail!.terms.anniversaryDay).toBeNull();
 		expect(detail!.terms.effectiveAnniversaryLabel).toBe('dia 15 (auto)');
 		expect(detail!.position).not.toBeNull();
@@ -198,7 +199,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(updateRes.ok).toBe(true);
 		const updatedDetail = getFixedIncomeAssetDetail(ctx, assetId, toIsoDate('2025-02-28'));
 		expect(updatedDetail!.asset.name).toBe('CRA JBS 2030 (Atualizado)');
-		expect(updatedDetail!.terms.rate).toBe('0.0675');
+		expect(updatedDetail!.terms.rate.toFixed()).toBe('0.0675');
 		expect(updatedDetail!.terms.anniversaryDay).toBe(15);
 		expect(updatedDetail!.terms.indexLagMonths).toBe(0);
 		expect(updatedDetail!.transactions).toHaveLength(3);
@@ -294,7 +295,7 @@ describe('Fixed income vertical slice integration', () => {
 				{
 					indexName: 'CDI',
 					date: toIsoDate('2025-01-03'),
-					value: '0.0005',
+					value: d('0.0005'),
 					periodType: 'DAILY',
 					source: 'BCB_SGS'
 				}

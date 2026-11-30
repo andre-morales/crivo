@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { indexRates, users } from '#lib/server/db/schema';
 import { getPortfolioDashboard } from '#lib/server/portfolio/dashboard';
@@ -56,14 +57,14 @@ describe('getPortfolioDashboard integration', () => {
 				{
 					indexName: 'IPCA',
 					date: toIsoDate('2024-12-01'),
-					value: '0.005',
+					value: d('0.005'),
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				},
 				{
 					indexName: 'IPCA',
 					date: toIsoDate('2025-01-01'),
-					value: '0.005',
+					value: d('0.005'),
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				}

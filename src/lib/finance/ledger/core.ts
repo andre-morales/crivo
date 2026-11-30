@@ -1,19 +1,19 @@
 import type Decimal from 'decimal.js';
 import type { TransactionType } from '#lib/server/db/schema';
-import { type DecimalInput, dOrZero, ZERO } from '../decimal';
-import type { IsoDate } from '#lib/utils/date.ts';
+import type { IsoDate } from '#lib/utils/date';
+import { ZERO } from '../decimal';
 
 export interface LedgerTransaction {
 	id: number;
 	type: TransactionType;
 	date: IsoDate;
-	quantity?: DecimalInput | null;
-	unitPrice?: DecimalInput | null;
-	grossAmount: DecimalInput;
-	taxAmount?: DecimalInput | null;
-	feeAmount?: DecimalInput | null;
-	contractedRate?: DecimalInput | null;
-	splitRatio?: DecimalInput | null;
+	quantity?: Decimal | null;
+	unitPrice?: Decimal | null;
+	grossAmount: Decimal;
+	taxAmount?: Decimal | null;
+	feeAmount?: Decimal | null;
+	contractedRate?: Decimal | null;
+	splitRatio?: Decimal | null;
 }
 
 export interface OpenLot {
@@ -79,7 +79,7 @@ export function resolveDisposalQuantity(
 
 	const qty = isImplicitFullMaturity
 		? openLots.reduce((acc, lot) => acc.plus(lot.quantity), ZERO)
-		: dOrZero(tx.quantity);
+		: (tx.quantity ?? ZERO);
 
 	if (qty.lte(ZERO)) {
 		throw new Error(`${tx.type} transaction #${tx.id} must have a positive quantity`);

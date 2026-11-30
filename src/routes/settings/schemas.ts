@@ -1,5 +1,6 @@
+import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { d, HUNDRED, toStorageString } from '#lib/finance/decimal';
+import { d, HUNDRED } from '#lib/finance/decimal';
 import type { IndexName } from '#lib/server/db/schema';
 import { optionalString, requiredDecimal, requiredString } from '#lib/server/forms';
 
@@ -15,14 +16,14 @@ export const assumptionsFormSchema = z.object({
 });
 
 /**
- * Build a Zod schema validating an annual assumption rate (%) for an index and normalizing it to storage format.
+ * Build a Zod schema validating an annual assumption rate (%) for an index and normalizing it to a decimal fraction.
  */
-function assumptionRateSchema(indexName: IndexName): z.ZodType<string> {
+function assumptionRateSchema(indexName: IndexName): z.ZodType<Decimal> {
 	return requiredDecimal(indexName)
 		.transform((value) => value.div(HUNDRED))
 		.refine(
 			(fraction) => !fraction.isNegative() && fraction.lte(d('5')),
 			`Taxa fora do intervalo esperado para ${indexName}.`
 		)
-		.transform((fraction) => toStorageString(fraction, 6));
+		.transform((fraction) => fraction.toDecimalPlaces(6));
 }

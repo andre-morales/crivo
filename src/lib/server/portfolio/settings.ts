@@ -1,16 +1,17 @@
 /**
  * Tenant-scoped CRUD for user portfolio settings: brokers and projection assumptions.
  */
+import type Decimal from 'decimal.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { d, HUNDRED } from '#lib/finance/decimal';
 import type { UserDb } from '#lib/server/db';
 import { brokers, INDEX_NAMES, type IndexName, projectionAssumptions } from '#lib/server/db/schema';
 import type { MutationResult } from '#lib/server/portfolio/mutations';
 
-export const DEFAULT_PROJECTION_ASSUMPTIONS: Record<IndexName, string> = {
-	CDI: '0.115',
-	SELIC: '0.1175',
-	IPCA: '0.045'
+export const DEFAULT_PROJECTION_ASSUMPTIONS: Record<IndexName, Decimal> = {
+	CDI: d('0.115'),
+	SELIC: d('0.1175'),
+	IPCA: d('0.045')
 };
 
 export interface BrokerSummary {
@@ -21,7 +22,7 @@ export interface BrokerSummary {
 
 export interface ProjectionAssumptionRow {
 	indexName: IndexName;
-	annualRate: string;
+	annualRate: Decimal;
 	percentDisplay: string;
 	isSaved: boolean;
 	updatedAt: string | null;
@@ -90,7 +91,7 @@ export function listProjectionAssumptions(ctx: UserDb): ProjectionAssumptionRow[
 	return INDEX_NAMES.map((indexName) => {
 		const row = byIndex.get(indexName);
 		const annualFraction = row?.annualRate ?? DEFAULT_PROJECTION_ASSUMPTIONS[indexName];
-		const percentDisplay = d(annualFraction).times(HUNDRED).toDecimalPlaces(2).toFixed(2);
+		const percentDisplay = annualFraction.times(HUNDRED).toDecimalPlaces(2).toFixed(2);
 		return {
 			indexName,
 			annualRate: annualFraction,
@@ -104,7 +105,7 @@ export function listProjectionAssumptions(ctx: UserDb): ProjectionAssumptionRow[
 /**
  * Upsert all macro projection assumptions for the current user in a single transaction.
  */
-export function saveProjectionAssumptions(ctx: UserDb, rates: Record<IndexName, string>): void {
+export function saveProjectionAssumptions(ctx: UserDb, rates: Record<IndexName, Decimal>): void {
 	const nowIso = new Date().toISOString();
 
 	ctx.db.transaction((tx) => {

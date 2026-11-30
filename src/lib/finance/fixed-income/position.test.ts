@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { listBusinessDays } from './calendar';
-import { roundMoney } from '../decimal';
+import { d, roundMoney } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
 import { evaluateFixedIncomePosition } from './position';
 
@@ -15,17 +15,23 @@ describe('evaluateFixedIncomePosition', () => {
 		const endDate = allDays[251];
 
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
-			{ id: 2, type: 'AMORTIZATION', date: midDate, grossAmount: '4000' },
-			{ id: 3, type: 'COUPON', date: midDate, grossAmount: '500' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			},
+			{ id: 2, type: 'AMORTIZATION', date: midDate, grossAmount: d('4000') },
+			{ id: 3, type: 'COUPON', date: midDate, grossAmount: d('500') }
 		];
 
 		const pos = evaluateFixedIncomePosition({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: txs,
 			marketValuations: [
-				{ date: midDate, unitPrice: '600' },
-				{ date: endDate, unitPrice: '650' }
+				{ date: midDate, unitPrice: d('600') },
+				{ date: endDate, unitPrice: d('650') }
 			],
 			asOfDate: endDate
 		});
@@ -56,13 +62,19 @@ describe('evaluateFixedIncomePosition', () => {
 
 	it('handles missing or future-only market valuations cleanly', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '5', grossAmount: '5000' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('5'),
+				grossAmount: d('5000')
+			}
 		];
 
 		const pos = evaluateFixedIncomePosition({
-			terms: { indexer: 'PRE', rate: '0.10' },
+			terms: { indexer: 'PRE', rate: d('0.10') },
 			transactions: txs,
-			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: '1050' }],
+			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: d('1050') }],
 			asOfDate: toIsoDate('2025-02-03')
 		});
 
@@ -74,15 +86,21 @@ describe('evaluateFixedIncomePosition', () => {
 
 	it('computes Líquido na Curva and Líquido a Mercado using regressive IR per lot', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' }
+			{
+				id: 1,
+				type: 'BUY',
+				date: toIsoDate('2025-01-02'),
+				quantity: d('10'),
+				grossAmount: d('10000')
+			}
 		];
 
 		// Held 150 days (<= 180 -> 22.5% IR), Market PU = 1100 (Market = 11,000, gain = 1,000 -> IR = 225, Net = 10,775)
 		const pos = evaluateFixedIncomePosition({
-			terms: { indexer: 'PRE', rate: '0.10' },
+			terms: { indexer: 'PRE', rate: d('0.10') },
 			taxRegime: 'REGRESSIVE_RF',
 			transactions: txs,
-			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: '1100' }],
+			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: d('1100') }],
 			asOfDate: toIsoDate('2025-06-01')
 		});
 
@@ -104,9 +122,15 @@ describe('evaluateFixedIncomePosition', () => {
 
 	it('computes realized XIRR for matured positions and returns null on same-day BUY', () => {
 		const sameDay = evaluateFixedIncomePosition({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-02'),
+					quantity: d('10'),
+					grossAmount: d('10000')
+				}
 			],
 			asOfDate: toIsoDate('2025-01-02')
 		});
@@ -114,11 +138,17 @@ describe('evaluateFixedIncomePosition', () => {
 		expect(sameDay.xirrCurveNet).toBeNull();
 
 		const matured = evaluateFixedIncomePosition({
-			terms: { indexer: 'PRE', rate: '0.12' },
+			terms: { indexer: 'PRE', rate: d('0.12') },
 			taxRegime: 'EXEMPT',
 			transactions: [
-				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-01'), quantity: '10', grossAmount: '10000' },
-				{ id: 2, type: 'MATURITY', date: toIsoDate('2026-01-01'), grossAmount: '11200' }
+				{
+					id: 1,
+					type: 'BUY',
+					date: toIsoDate('2025-01-01'),
+					quantity: d('10'),
+					grossAmount: d('10000')
+				},
+				{ id: 2, type: 'MATURITY', date: toIsoDate('2026-01-01'), grossAmount: d('11200') }
 			],
 			asOfDate: toIsoDate('2026-01-15')
 		});

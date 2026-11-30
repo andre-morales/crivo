@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { d, dOrZero, maxZero, ZERO } from '../decimal';
+import { maxZero, ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
 	type OpenLot,
@@ -82,9 +82,9 @@ class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	 * Apply a single chronological transaction to this LOT_FIFO account.
 	 */
 	public apply(tx: LedgerTransaction): void {
-		const gross = d(tx.grossAmount);
-		const tax = dOrZero(tx.taxAmount);
-		const fee = dOrZero(tx.feeAmount);
+		const gross = tx.grossAmount;
+		const tax = tx.taxAmount ?? ZERO;
+		const fee = tx.feeAmount ?? ZERO;
 
 		switch (tx.type) {
 			case 'BUY':
@@ -160,7 +160,7 @@ class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	 * Apply a BUY transaction by opening a new FIFO lot and adding to totalInvested.
 	 */
 	private applyBuy(tx: LedgerTransaction, gross: Decimal, fee: Decimal): void {
-		const qty = dOrZero(tx.quantity);
+		const qty = tx.quantity ?? ZERO;
 		if (qty.lte(ZERO)) {
 			throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
 		}
@@ -169,8 +169,7 @@ class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 		this.openLots.push({
 			txId: tx.id,
 			date: tx.date,
-			contractedRate:
-				tx.contractedRate !== null && tx.contractedRate !== undefined ? d(tx.contractedRate) : null,
+			contractedRate: tx.contractedRate ?? null,
 			originalQuantity: qty,
 			quantity: qty,
 			originalCostBasis: costBasis,
@@ -249,7 +248,7 @@ class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	 * while preserving original lot costBasis and crediting prepaid IR (`taxAlreadyPaid`).
 	 */
 	private applyComeCotas(tx: LedgerTransaction, tax: Decimal): void {
-		const qtyToDeduct = dOrZero(tx.quantity);
+		const qtyToDeduct = tx.quantity ?? ZERO;
 		if (qtyToDeduct.lte(ZERO)) {
 			throw new Error(`COME_COTAS transaction #${tx.id} must have a positive quantity`);
 		}

@@ -1,6 +1,7 @@
 /**
  * Renda Fixa detail and maturity/target-date projection loader.
  */
+import type Decimal from 'decimal.js';
 import { and, eq } from 'drizzle-orm';
 import { ZERO } from '#lib/finance/decimal';
 import {
@@ -45,7 +46,7 @@ export interface FixedIncomeAssetDetail {
 	};
 	terms: {
 		indexer: Indexer;
-		rate: string;
+		rate: Decimal;
 		indexLagMonths: number;
 		anniversaryDay: number | null;
 		effectiveAnniversaryLabel: string | null;

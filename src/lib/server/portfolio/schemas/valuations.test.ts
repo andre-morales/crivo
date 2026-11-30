@@ -14,11 +14,9 @@ describe('parseMarketValuationForm', () => {
 		const ok = parseMarketValuationForm(
 			makeForm({ date: '2025-06-01', unitPrice: '42,75', notes: ' Fechamento ' })
 		);
-		expect(ok).toEqual({
-			date: '2025-06-01',
-			unitPrice: '42.75',
-			notes: 'Fechamento'
-		});
+		expect(ok.date).toBe('2025-06-01');
+		expect(ok.unitPrice.toFixed()).toBe('42.75');
+		expect(ok.notes).toBe('Fechamento');
 
 		expect(() =>
 			parseMarketValuationForm(makeForm({ date: '2025-06-01', unitPrice: '0' }))

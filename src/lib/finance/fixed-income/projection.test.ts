@@ -21,10 +21,10 @@ describe('projectFixedIncomePosition', () => {
 				{
 					txId: 1,
 					date: toIsoDate('2025-01-02'),
-					quantity: '10',
-					costBasis: '10000',
-					rate: '0.12',
-					curveValue: '10500'
+					quantity: d('10'),
+					costBasis: d('10000'),
+					rate: d('0.12'),
+					curveValue: d('10500')
 				}
 			]
 		});
@@ -46,9 +46,9 @@ describe('projectFixedIncomePosition', () => {
 		const baseLot = {
 			txId: 1,
 			date: toIsoDate('2025-01-02'),
-			quantity: '1',
-			costBasis: '10000',
-			curveValue: '10000'
+			quantity: d('1'),
+			costBasis: d('10000'),
+			curveValue: d('10000')
 		};
 
 		const cdiPct = projectFixedIncomePosition({
@@ -56,8 +56,8 @@ describe('projectFixedIncomePosition', () => {
 			taxRegime: 'EXEMPT',
 			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
-			lots: [{ ...baseLot, rate: '1.10' }],
-			marketData: new MarketData({ assumptions: { CDI: '0.10' } })
+			lots: [{ ...baseLot, rate: d('1.10') }],
+			marketData: new MarketData({ assumptions: { CDI: d('0.10') } })
 		});
 		expect(cdiPct.assumedIndex?.indexName).toBe('CDI');
 		const dailyCdi = d('1.10').pow(d(1).div(252)).minus(1);
@@ -71,8 +71,8 @@ describe('projectFixedIncomePosition', () => {
 			taxRegime: 'REGRESSIVE_RF',
 			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
-			lots: [{ ...baseLot, rate: '0.02' }],
-			marketData: new MarketData({ assumptions: { CDI: '0.10' } })
+			lots: [{ ...baseLot, rate: d('0.02') }],
+			marketData: new MarketData({ assumptions: { CDI: d('0.10') } })
 		});
 		// 1.10 * 1.02 = 1.122 -> 12.20% a.a.
 		expect(cdiPlus.projectedGrossValue.toFixed(2)).toBe('11220.00');
@@ -83,8 +83,8 @@ describe('projectFixedIncomePosition', () => {
 			taxRegime: 'REGRESSIVE_RF',
 			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
-			lots: [{ ...baseLot, rate: '0.005' }],
-			marketData: new MarketData({ assumptions: { SELIC: '0.12' } })
+			lots: [{ ...baseLot, rate: d('0.005') }],
+			marketData: new MarketData({ assumptions: { SELIC: d('0.12') } })
 		});
 		// 1.12 * 1.005 = 1.1256
 		expect(selicPlus.assumedIndex?.indexName).toBe('SELIC');
@@ -95,8 +95,8 @@ describe('projectFixedIncomePosition', () => {
 			taxRegime: 'EXEMPT',
 			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
-			lots: [{ ...baseLot, rate: '0.06' }],
-			marketData: new MarketData({ assumptions: { IPCA: '0.045' } })
+			lots: [{ ...baseLot, rate: d('0.06') }],
+			marketData: new MarketData({ assumptions: { IPCA: d('0.045') } })
 		});
 		// 1.045 * 1.06 = 1.1077
 		expect(ipcaPlus.assumedIndex?.indexName).toBe('IPCA');
@@ -113,22 +113,22 @@ describe('projectFixedIncomePosition', () => {
 				{
 					txId: 1,
 					date: toIsoDate('2024-01-02'), // > 720d by 2028 -> 15%
-					quantity: '5',
-					costBasis: '4000', // amortized from 5000
-					rate: '0.10',
-					curveValue: '4800'
+					quantity: d('5'),
+					costBasis: d('4000'), // amortized from 5000
+					rate: d('0.10'),
+					curveValue: d('4800')
 				},
 				{
 					txId: 2,
 					date: toIsoDate('2026-07-01'), // ~551d on 2028-01-03 -> 17.5%
-					quantity: '5',
-					costBasis: '5000',
-					rate: '0.12',
-					curveValue: '5000'
+					quantity: d('5'),
+					costBasis: d('5000'),
+					rate: d('0.12'),
+					curveValue: d('5000')
 				}
 			],
-			totalInvested: '10000',
-			returnedCashNet: '1500'
+			totalInvested: d('10000'),
+			returnedCashNet: d('1500')
 		});
 
 		expect(result.lots[0].irRateAtTarget.toFixed(3)).toBe('0.150');
@@ -154,10 +154,10 @@ describe('projectFixedIncomePosition', () => {
 				{
 					txId: 1,
 					date: toIsoDate('2025-01-02'),
-					quantity: '1',
-					costBasis: '1000',
-					rate: '0.12',
-					curveValue: '1120'
+					quantity: d('1'),
+					costBasis: d('1000'),
+					rate: d('0.12'),
+					curveValue: d('1120')
 				}
 			]
 		});

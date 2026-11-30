@@ -5,12 +5,11 @@
 import type Decimal from 'decimal.js';
 import type { IndexName, MarketBenchmarkId } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
-import { d, type DecimalInput } from './decimal';
 import { RateSeries } from './rates';
 
 type DailyIndexName = 'CDI' | 'SELIC';
 type MonthlyIndexName = 'IPCA';
-type SeriesInput = ReadonlyMap<IsoDate, DecimalInput> | RateSeries;
+type SeriesInput = ReadonlyMap<IsoDate, Decimal> | RateSeries;
 
 const EMPTY_RATE_SERIES = new RateSeries();
 
@@ -31,7 +30,7 @@ export class MarketData {
 		raw: {
 			dailyRates?: Partial<Record<DailyIndexName, SeriesInput>>;
 			monthlyRates?: Partial<Record<MonthlyIndexName, SeriesInput>>;
-			assumptions?: Partial<Record<IndexName, DecimalInput>>;
+			assumptions?: Partial<Record<IndexName, Decimal>>;
 			benchmarkPrices?: Partial<Record<MarketBenchmarkId, SeriesInput>>;
 		} = {}
 	) {
@@ -58,10 +57,10 @@ export class MarketData {
 		const normalizedAssumptions: Partial<Record<IndexName, Decimal>> = {};
 		if (raw.assumptions) {
 			for (const [name, value] of Object.entries(raw.assumptions) as Array<
-				[IndexName, DecimalInput | undefined]
+				[IndexName, Decimal | undefined]
 			>) {
 				if (value !== undefined) {
-					normalizedAssumptions[name] = d(value);
+					normalizedAssumptions[name] = value;
 				}
 			}
 		}

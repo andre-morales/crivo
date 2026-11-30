@@ -1,5 +1,6 @@
+import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { toStorageString, ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/finance/decimal';
 import {
 	optionalString,
 	parseFormSchema,
@@ -10,7 +11,7 @@ import type { IsoDate } from '#lib/utils/date';
 
 interface ParsedMarketValuation {
 	date: IsoDate;
-	unitPrice: string;
+	unitPrice: Decimal;
 	notes: string | null;
 }
 
@@ -32,6 +33,6 @@ const marketValuationSchema: z.ZodType<ParsedMarketValuation> = z
 	})
 	.transform((data) => ({
 		date: data.date,
-		unitPrice: toStorageString(data.unitPrice, 8),
+		unitPrice: data.unitPrice.toDecimalPlaces(8),
 		notes: data.notes
 	}));

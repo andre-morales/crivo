@@ -45,7 +45,7 @@ export interface DashboardPositionRow {
 	assetClass: AssetClass;
 	rfType: RfType | null;
 	indexer: Indexer | null;
-	rate: string | null;
+	rate: Decimal | null;
 	maturityDate: IsoDate | null;
 	curveGross: Decimal;
 	curveNet: Decimal;

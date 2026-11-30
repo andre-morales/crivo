@@ -1,4 +1,14 @@
+import type Decimal from 'decimal.js';
 import { asc, desc, eq, sql } from 'drizzle-orm';
+import { d, HUNDRED } from '#lib/finance/decimal';
+import type { CrivoDb } from '#lib/server/db';
+import {
+	INDEX_NAMES,
+	type IndexName,
+	type IndexPeriodType,
+	indexRates,
+	transactions
+} from '#lib/server/db/schema';
 import {
 	addCalendarDays,
 	brDateToIso,
@@ -8,15 +18,6 @@ import {
 	parseIsoDate,
 	utcDateToIso
 } from '#lib/utils/date';
-import { d, HUNDRED, toStorageString } from '#lib/finance/decimal';
-import type { CrivoDb } from '#lib/server/db';
-import {
-	INDEX_NAMES,
-	type IndexName,
-	type IndexPeriodType,
-	indexRates,
-	transactions
-} from '#lib/server/db/schema';
 import { buildDateChunks } from './format';
 
 interface BcbSeriesConfig {
@@ -56,7 +57,7 @@ export interface IndexSyncStatus {
 
 interface NormalizedRateRow {
 	date: IsoDate;
-	value: string;
+	value: Decimal;
 }
 
 const MAX_CHUNK_DAYS = 730; // ~2 years to avoid BCB SGS timeouts / 10y rejection
@@ -300,6 +301,6 @@ function upsertIndexRates(
  * Normalize a raw BCB percentage string (e.g. "0.043739" = 0.043739%)
  * into a decimal fraction string ("0.00043739").
  */
-function normalizeBcbValue(rawPercent: string): string {
-	return toStorageString(d(rawPercent.trim()).div(HUNDRED), 10);
+function normalizeBcbValue(rawPercent: string): Decimal {
+	return d(rawPercent.trim()).div(HUNDRED).toDecimalPlaces(10);
 }

@@ -1,3 +1,4 @@
+import type Decimal from 'decimal.js';
 import type {
 	AssetClass,
 	Indexer,
@@ -6,7 +7,7 @@ import type {
 	TransactionType
 } from '#lib/server/db/schema';
 import { parseIsoDate } from '#lib/utils/date';
-import { type DecimalInput, formatPercent } from './decimal';
+import { formatPercent } from './decimal';
 
 export const SUPPORTED_CURVE_INDEXERS = [
 	'PRE',
@@ -216,7 +217,7 @@ export function resolveAnniversaryConfig(params: {
  * Format a fixed-income indexer and decimal-fraction rate into human-readable pt-BR notation
  * (e.g. PRE 0.125 -> "12,50% a.a.", CDI_PCT 1.1 -> "110,00% CDI", IPCA_PLUS 0.065 -> "IPCA + 6,50% a.a.").
  */
-export function formatIndexerRate(indexer: Indexer, rateFraction: DecimalInput): string {
+export function formatIndexerRate(indexer: Indexer, rateFraction: Decimal): string {
 	const pct = formatPercent(rateFraction, 2);
 	switch (indexer) {
 		case 'PRE':

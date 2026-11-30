@@ -22,9 +22,9 @@ describe('parseTransactionForm', () => {
 				contractedRatePercent: '112,5'
 			})
 		);
-		expect(parsed.grossAmount).toBe('2001');
-		expect(parsed.unitPrice).toBe('1000.5');
-		expect(parsed.contractedRate).toBe('1.125');
+		expect(parsed.grossAmount.toFixed()).toBe('2001');
+		expect(parsed.unitPrice?.toFixed()).toBe('1000.5');
+		expect(parsed.contractedRate?.toFixed()).toBe('1.125');
 	});
 
 	it('handles SPLIT and COME_COTAS branches with dedicated validations', () => {
@@ -33,16 +33,16 @@ describe('parseTransactionForm', () => {
 			'ACAO',
 			makeForm({ type: 'SPLIT', date: '2025-03-01', splitRatio: '2' })
 		);
-		expect(split.splitRatio).toBe('2');
-		expect(split.grossAmount).toBe('0');
+		expect(split.splitRatio?.toFixed()).toBe('2');
+		expect(split.grossAmount.toFixed()).toBe('0');
 
 		const comeCotas = parseTransactionForm(
 			4,
 			'FUNDO',
 			makeForm({ type: 'COME_COTAS', date: '2025-05-31', quantity: '1,25', taxAmount: '150' })
 		);
-		expect(comeCotas.quantity).toBe('1.25');
-		expect(comeCotas.taxAmount).toBe('150');
+		expect(comeCotas.quantity?.toFixed()).toBe('1.25');
+		expect(comeCotas.taxAmount.toFixed()).toBe('150');
 	});
 
 	it('rejects transaction types disallowed for the asset class', () => {

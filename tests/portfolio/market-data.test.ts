@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { benchmarkPrices, indexRates, projectionAssumptions, users } from '#lib/server/db/schema';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
@@ -32,14 +33,14 @@ describe('MarketDataProvider integration', () => {
 				{
 					indexName: 'CDI',
 					date: toIsoDate('2025-01-02'),
-					value: '0.0005',
+					value: d('0.0005'),
 					periodType: 'DAILY',
 					source: 'BCB_SGS'
 				},
 				{
 					indexName: 'IPCA',
 					date: toIsoDate('2025-01-01'),
-					value: '0.004',
+					value: d('0.004'),
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				}
@@ -51,7 +52,7 @@ describe('MarketDataProvider integration', () => {
 			.values({
 				benchmarkId: 'IBOV',
 				date: toIsoDate('2025-01-02'),
-				closePrice: '125000',
+				closePrice: d('125000'),
 				source: 'YAHOO'
 			})
 			.run();
@@ -61,7 +62,7 @@ describe('MarketDataProvider integration', () => {
 			.values({
 				userId: alice.userId,
 				indexName: 'CDI',
-				annualRate: '0.1325'
+				annualRate: d('0.1325')
 			})
 			.run();
 	});
@@ -82,8 +83,12 @@ describe('MarketDataProvider integration', () => {
 		expect(aliceBcb.getBenchmark('IBOV').earliestDate).toBeNull();
 
 		expect(aliceBcb.getAssumption('CDI')?.toFixed()).toBe('0.1325');
-		expect(aliceBcb.getAssumption('IPCA')?.toFixed()).toBe(DEFAULT_PROJECTION_ASSUMPTIONS.IPCA);
-		expect(bobBcb.getAssumption('CDI')?.toFixed()).toBe(DEFAULT_PROJECTION_ASSUMPTIONS.CDI);
+		expect(aliceBcb.getAssumption('IPCA')?.toFixed()).toBe(
+			DEFAULT_PROJECTION_ASSUMPTIONS.IPCA.toFixed()
+		);
+		expect(bobBcb.getAssumption('CDI')?.toFixed()).toBe(
+			DEFAULT_PROJECTION_ASSUMPTIONS.CDI.toFixed()
+		);
 	});
 
 	it('memoizes getBcbRates and getAllRates per provider and reuses BCB series', () => {

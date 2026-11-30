@@ -2,7 +2,7 @@ import Decimal from 'decimal.js';
 import type { Indexer } from '#lib/server/db/schema';
 import { addMonths, formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { businessDaysInMonth, countBusinessDays, listBusinessDays } from './calendar';
-import { d, type DecimalInput, dOrZero, maxZero, ONE, ZERO } from '../decimal';
+import { maxZero, ONE, ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
 	resolveDisposalQuantity,
@@ -18,7 +18,7 @@ import {
 
 export interface FixedIncomeTermsInput {
 	indexer: Indexer;
-	rate: DecimalInput;
+	rate: Decimal;
 	indexLagMonths?: number;
 	anniversaryDay?: number | null;
 	useLotDateAnniversary?: boolean;
@@ -120,7 +120,7 @@ class CurveCursor {
 		marketData: MarketData
 	) {
 		this.indexer = terms.indexer;
-		this.defaultRate = d(terms.rate);
+		this.defaultRate = terms.rate;
 		this.indexLagMonths = terms.indexLagMonths ?? 0;
 		this.anniversaryDay = terms.anniversaryDay ?? null;
 		this.useLotDateAnniversary = terms.useLotDateAnniversary ?? false;
@@ -340,10 +340,10 @@ class CurveCursor {
 	 */
 	private applyDayEvents(dayEvents: readonly LedgerTransaction[]): void {
 		for (const tx of dayEvents) {
-			const gross = d(tx.grossAmount);
+			const gross = tx.grossAmount;
 			switch (tx.type) {
 				case 'BUY': {
-					const qty = dOrZero(tx.quantity);
+					const qty = tx.quantity ?? ZERO;
 					if (qty.lte(ZERO)) {
 						throw new Error(`BUY transaction #${tx.id} must have a positive quantity`);
 					}
@@ -351,10 +351,7 @@ class CurveCursor {
 						txId: tx.id,
 						date: tx.date,
 						quantity: qty,
-						rate:
-							tx.contractedRate !== null && tx.contractedRate !== undefined
-								? d(tx.contractedRate)
-								: this.defaultRate,
+						rate: tx.contractedRate ?? this.defaultRate,
 						curveValue: gross
 					});
 					break;
@@ -407,7 +404,9 @@ class CurveCursor {
 /**
  * Group chronologically sorted transactions by their ISO date key.
  */
-function groupEventsByDate(sorted: readonly LedgerTransaction[]): Map<IsoDate, LedgerTransaction[]> {
+function groupEventsByDate(
+	sorted: readonly LedgerTransaction[]
+): Map<IsoDate, LedgerTransaction[]> {
 	const eventsByDate = new Map<IsoDate, LedgerTransaction[]>();
 	for (const tx of sorted) {
 		const list = eventsByDate.get(tx.date);

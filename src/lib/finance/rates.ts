@@ -2,8 +2,8 @@
  * Shared rate conversion and historical time-series lookup utilities.
  */
 import Decimal from 'decimal.js';
-import { d, type DecimalInput, ONE } from './decimal';
-import type { IsoDate } from '#lib/utils/date.ts';
+import type { IsoDate } from '#lib/utils/date';
+import { ONE } from './decimal';
 
 export const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 const MONTHS_PER_YEAR = new Decimal(12);
@@ -22,13 +22,8 @@ export class RateSeries {
 	 * Normalize an optional ReadonlyMap of raw rate/price strings or numbers into
 	 * a sorted, binary-searchable Decimal series.
 	 */
-	public constructor(raw?: ReadonlyMap<IsoDate, DecimalInput>) {
-		this.rates = new Map<IsoDate, Decimal>();
-		if (raw) {
-			for (const [date, value] of raw.entries()) {
-				this.rates.set(date, d(value));
-			}
-		}
+	public constructor(raw?: ReadonlyMap<IsoDate, Decimal>) {
+		this.rates = new Map<IsoDate, Decimal>(raw);
 
 		this.sortedDates = [...this.rates.keys()].sort();
 		this.earliestDate = this.sortedDates.length > 0 ? this.sortedDates[0] : null;

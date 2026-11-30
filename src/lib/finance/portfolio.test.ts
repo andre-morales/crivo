@@ -49,8 +49,8 @@ describe('aggregatePortfolio', () => {
 						id: 1,
 						type: 'BUY',
 						date: toIsoDate('2025-01-01'),
-						quantity: '10',
-						grossAmount: '10000'
+						quantity: d('10'),
+						grossAmount: d('10000')
 					}
 				]
 			},
@@ -77,11 +77,11 @@ describe('aggregatePortfolio', () => {
 						id: 2,
 						type: 'BUY',
 						date: toIsoDate('2025-01-01'),
-						quantity: '20',
-						grossAmount: '20000'
+						quantity: d('20'),
+						grossAmount: d('20000')
 					},
-					{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-07-01'), grossAmount: '5000' },
-					{ id: 4, type: 'COUPON', date: toIsoDate('2025-07-01'), grossAmount: '500' }
+					{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-07-01'), grossAmount: d('5000') },
+					{ id: 4, type: 'COUPON', date: toIsoDate('2025-07-01'), grossAmount: d('500') }
 				]
 			}
 		];
@@ -148,10 +148,10 @@ describe('aggregatePortfolio', () => {
 						id: 1,
 						type: 'BUY',
 						date: toIsoDate('2024-12-01'),
-						quantity: '10',
-						grossAmount: '10000'
+						quantity: d('10'),
+						grossAmount: d('10000')
 					},
-					{ id: 2, type: 'MATURITY', date: toIsoDate('2025-12-01'), grossAmount: '11200' }
+					{ id: 2, type: 'MATURITY', date: toIsoDate('2025-12-01'), grossAmount: d('11200') }
 				]
 			}
 		];
@@ -188,7 +188,7 @@ describe('aggregatePortfolio', () => {
 			curveNetValue: d('1000'),
 			market: null,
 			transactions: [
-				{ id, type: 'BUY', date: toIsoDate('2025-01-01'), quantity: '1', grossAmount: '1000' }
+				{ id, type: 'BUY', date: toIsoDate('2025-01-01'), quantity: d('1'), grossAmount: d('1000') }
 			]
 		});
 
