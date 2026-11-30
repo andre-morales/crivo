@@ -67,6 +67,18 @@ export interface LoadedPortfolioAsset {
 	valuations: Array<typeof marketValuations.$inferSelect>;
 }
 
+interface PositionValuationMetrics {
+	grossValue: Decimal;
+	estimatedIr: Decimal;
+	netValue: Decimal;
+	totalReturnGross: Decimal;
+	totalReturnPercentGross: Decimal | null;
+	totalReturnNet: Decimal;
+	totalReturnPercentNet: Decimal | null;
+	xirrGross: Decimal | null;
+	xirrNet: Decimal | null;
+}
+
 interface PositionMetrics {
 	isOpen: boolean;
 	openQuantity: Decimal;
@@ -76,20 +88,8 @@ interface PositionMetrics {
 	totalAmortizationsNet: Decimal;
 	totalSalesNet: Decimal;
 	totalCashReceivedNet: Decimal;
-	grossValue: Decimal;
-	estimatedIr: Decimal;
-	netValue: Decimal;
-	market: {
-		grossValue: Decimal;
-		estimatedIr: Decimal;
-		netValue: Decimal;
-	} | null;
-	totalReturnGross: Decimal;
-	totalReturnPercentGross: Decimal | null;
-	totalReturnNet: Decimal;
-	totalReturnPercentNet: Decimal | null;
-	xirrGross: Decimal | null;
-	xirrNet: Decimal | null;
+	curve: PositionValuationMetrics;
+	market: PositionValuationMetrics | null;
 	buyDate: IsoDate | null;
 	holdingDays: number | null;
 	isEstimated: boolean;
@@ -169,14 +169,16 @@ export function evaluatePortfolioAssets(
 	});
 
 	const totalOpenGross = sum(
-		rawResults.flatMap((res) => (res.ok && res.metrics.isOpen ? [res.metrics.grossValue] : []))
+		rawResults.flatMap((res) =>
+			res.ok && res.metrics.isOpen ? [res.metrics.curve.grossValue] : []
+		)
 	);
 
 	return rawResults.map((res) => {
 		if (!res.ok) return res;
 		const portfolioShare =
 			res.metrics.isOpen && totalOpenGross.gt(ZERO)
-				? res.metrics.grossValue.div(totalOpenGross)
+				? res.metrics.curve.grossValue.div(totalOpenGross)
 				: null;
 		return {
 			ok: true,
@@ -333,22 +335,30 @@ function normalizeRfPosition(pos: FixedIncomePositionSummary): PositionMetrics {
 		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
 		totalSalesNet: pos.ledger.totalSalesNet,
 		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-		grossValue: pos.curve.totalCurveValue,
-		estimatedIr: pos.estimatedIrCurve,
-		netValue: pos.netCurveValue,
+		curve: {
+			grossValue: pos.curve.totalCurveValue,
+			estimatedIr: pos.estimatedIrCurve,
+			netValue: pos.netCurveValue,
+			totalReturnGross: pos.totalReturnCurve,
+			totalReturnPercentGross: pos.totalReturnPercentCurve,
+			totalReturnNet: pos.netTotalReturnCurve,
+			totalReturnPercentNet: pos.netTotalReturnPercentCurve,
+			xirrGross: pos.xirrCurveGross,
+			xirrNet: pos.xirrCurveNet
+		},
 		market: pos.market
 			? {
 					grossValue: pos.market.totalValue,
 					estimatedIr: pos.market.estimatedIr,
-					netValue: pos.market.netValue
+					netValue: pos.market.netValue,
+					totalReturnGross: pos.market.totalReturn,
+					totalReturnPercentGross: pos.market.totalReturnPercent,
+					totalReturnNet: pos.market.netTotalReturn,
+					totalReturnPercentNet: pos.market.netTotalReturnPercent,
+					xirrGross: pos.market.xirrGross,
+					xirrNet: pos.market.xirrNet
 				}
 			: null,
-		totalReturnGross: pos.totalReturnCurve,
-		totalReturnPercentGross: pos.totalReturnPercentCurve,
-		totalReturnNet: pos.netTotalReturnCurve,
-		totalReturnPercentNet: pos.netTotalReturnPercentCurve,
-		xirrGross: pos.xirrCurveGross,
-		xirrNet: pos.xirrCurveNet,
 		buyDate: oldestLot?.date ?? null,
 		holdingDays: oldestLot?.daysHeld ?? null,
 		isEstimated: pos.curve.isEstimated,
@@ -378,22 +388,30 @@ function normalizeNonRfPosition(
 		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
 		totalSalesNet: pos.ledger.totalSalesNet,
 		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-		grossValue: pos.currentGrossValue,
-		estimatedIr: pos.estimatedIr,
-		netValue: pos.currentNetValue,
+		curve: {
+			grossValue: pos.currentGrossValue,
+			estimatedIr: pos.estimatedIr,
+			netValue: pos.currentNetValue,
+			totalReturnGross: pos.totalReturnGross,
+			totalReturnPercentGross: pos.totalReturnPercentGross,
+			totalReturnNet: pos.totalReturnNet,
+			totalReturnPercentNet: pos.totalReturnPercentNet,
+			xirrGross: pos.xirrGross,
+			xirrNet: pos.xirrNet
+		},
 		market: pos.hasMarketValuation
 			? {
 					grossValue: pos.currentGrossValue,
 					estimatedIr: pos.estimatedIr,
-					netValue: pos.currentNetValue
+					netValue: pos.currentNetValue,
+					totalReturnGross: pos.totalReturnGross,
+					totalReturnPercentGross: pos.totalReturnPercentGross,
+					totalReturnNet: pos.totalReturnNet,
+					totalReturnPercentNet: pos.totalReturnPercentNet,
+					xirrGross: pos.xirrGross,
+					xirrNet: pos.xirrNet
 				}
 			: null,
-		totalReturnGross: pos.totalReturnGross,
-		totalReturnPercentGross: pos.totalReturnPercentGross,
-		totalReturnNet: pos.totalReturnNet,
-		totalReturnPercentNet: pos.totalReturnPercentNet,
-		xirrGross: pos.xirrGross,
-		xirrNet: pos.xirrNet,
 		...buyInfo,
 		isEstimated: false,
 		priceSource: pos.priceSource

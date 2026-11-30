@@ -13,6 +13,20 @@ import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from './label
 import type { LedgerTransaction } from './ledger/core';
 import { calculateGrossAndNetXirr } from './xirr';
 
+export interface AllocationSlice<K extends string = string> {
+	key: K;
+	grossValue: Decimal;
+	netValue: Decimal;
+	share: Decimal;
+	assetCount: number;
+}
+
+export interface PortfolioValuationValues {
+	grossValue: Decimal;
+	estimatedIr: Decimal;
+	netValue: Decimal;
+}
+
 export interface PortfolioAssetSnapshot {
 	assetId: number;
 	assetClass: AssetClass;
@@ -27,32 +41,12 @@ export interface PortfolioAssetSnapshot {
 	totalAmortizationsNet: Decimal;
 	totalSalesNet: Decimal;
 	totalCashReceivedNet: Decimal;
-	curveGrossValue: Decimal;
-	curveEstimatedIr: Decimal;
-	curveNetValue: Decimal;
-	market: {
-		grossValue: Decimal;
-		estimatedIr: Decimal;
-		netValue: Decimal;
-	} | null;
+	curve: PortfolioValuationValues;
+	market: PortfolioValuationValues | null;
 	transactions: readonly LedgerTransaction[];
 }
 
-export interface AllocationSlice<K extends string = string> {
-	key: K;
-	grossValue: Decimal;
-	netValue: Decimal;
-	share: Decimal;
-	assetCount: number;
-}
-
-export interface ConsolidatedMarketSummary {
-	grossValue: Decimal;
-	estimatedIr: Decimal;
-	netValue: Decimal;
-	deltaVsCurveGross: Decimal;
-	deltaPercentVsCurve: Decimal | null;
-	deltaVsCurveNet: Decimal;
+export interface PortfolioValuationSummary extends PortfolioValuationValues {
 	unrealizedGain: Decimal;
 	totalReturnGross: Decimal;
 	totalReturnPercentGross: Decimal | null;
@@ -60,6 +54,14 @@ export interface ConsolidatedMarketSummary {
 	totalReturnPercentNet: Decimal | null;
 	xirrGross: Decimal | null;
 	xirrNet: Decimal | null;
+}
+
+export interface PortfolioCurveSummary extends PortfolioValuationSummary {}
+
+export interface PortfolioMarketSummary extends PortfolioValuationSummary {
+	deltaVsCurveGross: Decimal;
+	deltaPercentVsCurve: Decimal | null;
+	deltaVsCurveNet: Decimal;
 	markedToMarketCount: number;
 	openPositionCount: number;
 }
@@ -83,17 +85,8 @@ export interface ConsolidatedPortfolioSummary {
 	totalAmortizationsNet: Decimal;
 	totalSalesNet: Decimal;
 	totalCashReceivedNet: Decimal;
-	curveGrossValue: Decimal;
-	curveEstimatedIr: Decimal;
-	curveNetValue: Decimal;
-	unrealizedGainCurve: Decimal;
-	totalReturnCurveGross: Decimal;
-	totalReturnCurvePercentGross: Decimal | null;
-	totalReturnCurveNet: Decimal;
-	totalReturnCurvePercentNet: Decimal | null;
-	xirrCurveGross: Decimal | null;
-	xirrCurveNet: Decimal | null;
-	market: ConsolidatedMarketSummary | null;
+	curve: PortfolioCurveSummary;
+	market: PortfolioMarketSummary | null;
 	safety: PortfolioSafetySummary;
 	byAssetClass: Array<AllocationSlice<AssetClass>>;
 	byIndexer: Array<AllocationSlice<Indexer>>;
@@ -118,9 +111,9 @@ export function aggregatePortfolio(
 	const totalSalesNet = sum(positions.map((pos) => pos.totalSalesNet));
 	const totalCashReceivedNet = sum(positions.map((pos) => pos.totalCashReceivedNet));
 
-	const curveGrossValue = sum(positions.map((pos) => pos.curveGrossValue));
-	const curveEstimatedIr = sum(positions.map((pos) => pos.curveEstimatedIr));
-	const curveNetValue = sum(positions.map((pos) => pos.curveNetValue));
+	const curveGrossValue = sum(positions.map((pos) => pos.curve.grossValue));
+	const curveEstimatedIr = sum(positions.map((pos) => pos.curve.estimatedIr));
+	const curveNetValue = sum(positions.map((pos) => pos.curve.netValue));
 	const unrealizedGainCurve = curveGrossValue.minus(remainingCostBasis);
 
 	const returnedCash = totalCashReceivedNet.plus(totalSalesNet);
@@ -147,7 +140,7 @@ export function aggregatePortfolio(
 		asOfDate
 	});
 
-	const positiveOpenPositions = openPositions.filter((pos) => pos.curveGrossValue.gt(ZERO));
+	const positiveOpenPositions = openPositions.filter((pos) => pos.curve.grossValue.gt(ZERO));
 	const safety = buildSafetySummary(positiveOpenPositions);
 	const byAssetClass = buildGroupedSlices(positiveOpenPositions, (pos) => pos.assetClass);
 	const byIndexer = buildGroupedSlices(
@@ -172,20 +165,21 @@ export function aggregatePortfolio(
 		totalAmortizationsNet,
 		totalSalesNet,
 		totalCashReceivedNet,
-		curveGrossValue,
-		curveEstimatedIr,
-		curveNetValue,
-		unrealizedGainCurve,
-		totalReturnCurveGross,
-		totalReturnCurvePercentGross: totalInvested.gt(ZERO)
-			? totalReturnCurveGross.div(totalInvested)
-			: null,
-		totalReturnCurveNet,
-		totalReturnCurvePercentNet: totalInvested.gt(ZERO)
-			? totalReturnCurveNet.div(totalInvested)
-			: null,
-		xirrCurveGross,
-		xirrCurveNet,
+		curve: {
+			grossValue: curveGrossValue,
+			estimatedIr: curveEstimatedIr,
+			netValue: curveNetValue,
+			// Unrealized gain excludes cash already received; total return includes it.
+			unrealizedGain: unrealizedGainCurve,
+			totalReturnGross: totalReturnCurveGross,
+			totalReturnPercentGross: totalInvested.gt(ZERO)
+				? totalReturnCurveGross.div(totalInvested)
+				: null,
+			totalReturnNet: totalReturnCurveNet,
+			totalReturnPercentNet: totalInvested.gt(ZERO) ? totalReturnCurveNet.div(totalInvested) : null,
+			xirrGross: xirrCurveGross,
+			xirrNet: xirrCurveNet
+		},
 		market,
 		safety,
 		byAssetClass,
@@ -208,10 +202,10 @@ function buildSafetySummary(
 
 	for (const pos of openPositions) {
 		if (isProtectedAsset(pos.assetClass, pos.rfType)) {
-			protectedGrossValue = protectedGrossValue.plus(pos.curveGrossValue);
+			protectedGrossValue = protectedGrossValue.plus(pos.curve.grossValue);
 			protectedAssetCount += 1;
 		} else {
-			unprotectedGrossValue = unprotectedGrossValue.plus(pos.curveGrossValue);
+			unprotectedGrossValue = unprotectedGrossValue.plus(pos.curve.grossValue);
 			unprotectedAssetCount += 1;
 		}
 	}
@@ -240,7 +234,7 @@ function buildConsolidatedMarket(params: {
 	curveNetValue: Decimal;
 	allTransactions: readonly LedgerTransaction[];
 	asOfDate: IsoDate;
-}): ConsolidatedMarketSummary | null {
+}): PortfolioMarketSummary | null {
 	const {
 		openPositions,
 		remainingCostBasis,
@@ -264,9 +258,9 @@ function buildConsolidatedMarket(params: {
 			estimatedIr = estimatedIr.plus(pos.market.estimatedIr);
 			netValue = netValue.plus(pos.market.netValue);
 		} else {
-			grossValue = grossValue.plus(pos.curveGrossValue);
-			estimatedIr = estimatedIr.plus(pos.curveEstimatedIr);
-			netValue = netValue.plus(pos.curveNetValue);
+			grossValue = grossValue.plus(pos.curve.grossValue);
+			estimatedIr = estimatedIr.plus(pos.curve.estimatedIr);
+			netValue = netValue.plus(pos.curve.netValue);
 		}
 	}
 
@@ -361,13 +355,13 @@ function accumulateBuckets<T extends PortfolioAssetSnapshot, K extends string>(
 		const key = keyFn(pos);
 		const existing = buckets.get(key);
 		if (existing) {
-			existing.grossValue = existing.grossValue.plus(pos.curveGrossValue);
-			existing.netValue = existing.netValue.plus(pos.curveNetValue);
+			existing.grossValue = existing.grossValue.plus(pos.curve.grossValue);
+			existing.netValue = existing.netValue.plus(pos.curve.netValue);
 			existing.assetCount += 1;
 		} else {
 			buckets.set(key, {
-				grossValue: pos.curveGrossValue,
-				netValue: pos.curveNetValue,
+				grossValue: pos.curve.grossValue,
+				netValue: pos.curve.netValue,
 				assetCount: 1
 			});
 		}

@@ -59,6 +59,7 @@ export default defineConfig(
 			'@typescript-eslint/consistent-return': 'off',
 			'@typescript-eslint/max-params': 'off',
 			'@typescript-eslint/prefer-destructuring': 'off',
+			'@typescript-eslint/no-empty-object-type': 'off',
 
 			// -- JS lint rules --
 			'max-lines-per-function': ['error', { max: 300 }],

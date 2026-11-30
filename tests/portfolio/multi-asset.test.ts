@@ -208,12 +208,14 @@ describe('Multi-class portfolio integration (FII, ETF, Fundo, Ação)', () => {
 		expect(all).toHaveLength(4);
 		const fiiItem = all.find((item) => item.assetClass === 'FII');
 		const etfItem = all.find((item) => item.assetClass === 'ETF');
-		expect(fiiItem?.marketValue?.eq('16000')).toBe(true);
-		expect(fiiItem?.totalReturn?.eq('1110')).toBe(true);
-		expect(fiiItem?.totalReturnPercent).not.toBeNull();
-		expect(fiiItem?.netTotalReturnPercent).not.toBeNull();
-		expect(fiiItem?.netTotalReturnPercent?.lt(fiiItem.totalReturnPercent!)).toBe(true);
-		expect(etfItem?.marketValue).toBeNull();
+		expect(fiiItem?.market!.grossValue.eq('16000')).toBe(true);
+		expect(fiiItem?.curve!.totalReturnGross.eq('1110')).toBe(true);
+		expect(fiiItem?.curve!.totalReturnPercentGross).not.toBeNull();
+		expect(fiiItem?.curve!.totalReturnPercentNet).not.toBeNull();
+		expect(fiiItem?.curve!.totalReturnPercentNet!.lt(fiiItem.curve!.totalReturnPercentGross!)).toBe(
+			true
+		);
+		expect(etfItem?.market).toBeNull();
 		expect(etfItem?.remainingCostBasis?.eq('15000')).toBe(true);
 
 		for (const item of all) {

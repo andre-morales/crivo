@@ -52,16 +52,17 @@ export interface PortfolioAssetListItem {
 	maturityDate: IsoDate | null;
 	openQuantity: Decimal;
 	remainingCostBasis: Decimal | null;
-	currentValue: Decimal | null;
-	netCurrentValue: Decimal | null;
-	marketValue: Decimal | null;
-	netMarketValue: Decimal | null;
-	totalReturn: Decimal | null;
-	totalReturnPercent: Decimal | null;
-	netTotalReturn: Decimal | null;
-	netTotalReturnPercent: Decimal | null;
-	xirr: Decimal | null;
-	netXirr: Decimal | null;
+	curve: {
+		grossValue: Decimal;
+		netValue: Decimal;
+		totalReturnGross: Decimal;
+		totalReturnPercentGross: Decimal | null;
+		totalReturnNet: Decimal;
+		totalReturnPercentNet: Decimal | null;
+		xirrGross: Decimal | null;
+		xirrNet: Decimal | null;
+	} | null;
+	market: { grossValue: Decimal; netValue: Decimal } | null;
 	buyDate: IsoDate | null;
 	holdingDays: number | null;
 	portfolioShare: Decimal | null;
@@ -211,16 +212,8 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 			...meta,
 			openQuantity: ZERO,
 			remainingCostBasis: null,
-			currentValue: null,
-			netCurrentValue: null,
-			marketValue: null,
-			netMarketValue: null,
-			totalReturn: null,
-			totalReturnPercent: null,
-			netTotalReturn: null,
-			netTotalReturnPercent: null,
-			xirr: null,
-			netXirr: null,
+			curve: null,
+			market: null,
 			buyDate: null,
 			holdingDays: null,
 			portfolioShare: null,
@@ -235,16 +228,8 @@ function toAssetListItem(result: EvaluatedAssetResult): PortfolioAssetListItem {
 		...meta,
 		openQuantity: metrics.openQuantity,
 		remainingCostBasis: metrics.remainingCostBasis,
-		currentValue: metrics.grossValue,
-		netCurrentValue: metrics.netValue,
-		marketValue: metrics.market?.grossValue ?? null,
-		netMarketValue: metrics.market?.netValue ?? null,
-		totalReturn: metrics.totalReturnGross,
-		totalReturnPercent: metrics.totalReturnPercentGross,
-		netTotalReturn: metrics.totalReturnNet,
-		netTotalReturnPercent: metrics.totalReturnPercentNet,
-		xirr: metrics.xirrGross,
-		netXirr: metrics.xirrNet,
+		curve: metrics.curve,
+		market: metrics.market,
 		buyDate: metrics.buyDate,
 		holdingDays: metrics.holdingDays,
 		portfolioShare: metrics.portfolioShare,

@@ -34,35 +34,7 @@
 
 	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
 
-	const activeValuation = $derived.by(() => {
-		if (valuationMode === 'CURVE') {
-			return {
-				grossValue: d.curveGrossValue,
-				netValue: d.curveNetValue,
-				estimatedIr: d.curveEstimatedIr,
-				unrealizedGain: d.unrealizedGainCurve,
-				totalReturnGross: d.totalReturnCurveGross,
-				totalReturnPercentGross: d.totalReturnCurvePercentGross,
-				totalReturnNet: d.totalReturnCurveNet,
-				totalReturnPercentNet: d.totalReturnCurvePercentNet,
-				xirrGross: d.xirrCurveGross,
-				xirrNet: d.xirrCurveNet
-			};
-		}
-		if (!d.market) return null;
-		return {
-			grossValue: d.market.grossValue,
-			netValue: d.market.netValue,
-			estimatedIr: d.market.estimatedIr,
-			unrealizedGain: d.market.unrealizedGain,
-			totalReturnGross: d.market.totalReturnGross,
-			totalReturnPercentGross: d.market.totalReturnPercentGross,
-			totalReturnNet: d.market.totalReturnNet,
-			totalReturnPercentNet: d.market.totalReturnPercentNet,
-			xirrGross: d.market.xirrGross,
-			xirrNet: d.market.xirrNet
-		};
-	});
+	const valuation = $derived(valuationMode === 'CURVE' ? d.curve : d.market);
 
 	const openPositionsSort = createTableSort(
 		() => d.openPositions,
@@ -70,9 +42,9 @@
 			name: { kind: 'text', value: (r) => r.name },
 			type: { kind: 'text', value: formatPositionTypeSortValue },
 			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
-			curveGross: { kind: 'decimal', value: (r) => r.curveGross },
-			marketGross: { kind: 'decimal', value: (r) => r.marketGross },
-			totalReturnCurve: { kind: 'decimal', value: (r) => r.totalReturnCurve },
+			curveGross: { kind: 'decimal', value: (r) => r.curve.grossValue },
+			marketGross: { kind: 'decimal', value: (r) => r.market.grossValue },
+			totalReturnCurve: { kind: 'decimal', value: (r) => r.curve.totalReturnGross },
 			portfolioShare: { kind: 'decimal', value: (r) => r.portfolioShare }
 		},
 		{ key: 'portfolioShare', dir: 'desc' }
@@ -185,13 +157,13 @@
 					<span class="badge badge--warning">Estimado</span>
 				{/if}
 			</span>
-			{#if activeValuation}
-				<strong class="kpi__value"><Money value={activeValuation.grossValue} /></strong>
+			{#if valuation}
+				<strong class="kpi__value"><Money value={valuation.grossValue} /></strong>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<strong><Money value={activeValuation.netValue} /></strong>
+					<strong><Money value={valuation.netValue} /></strong>
 					<span class="muted">· IR est.:</span>
-					<Money value={activeValuation.estimatedIr} />
+					<Money value={valuation.estimatedIr} />
 				</span>
 				<span class="kpi__sub">
 					{#if valuationMode === 'MARKET' && d.market}
@@ -202,7 +174,7 @@
 						{/if}
 					{:else}
 						<span class="muted">Em aberto:</span>
-						<Money value={activeValuation.unrealizedGain} signed />
+						<Money value={valuation.unrealizedGain} signed />
 					{/if}
 				</span>
 			{:else}
@@ -215,22 +187,22 @@
 
 		<article class="card kpi">
 			<span class="kpi__label">Lucro Total (Bruto)</span>
-			{#if activeValuation}
+			{#if valuation}
 				<div class="kpi__value-row">
 					<strong class="kpi__value">
-						<Money value={activeValuation.totalReturnGross} signed />
+						<Money value={valuation.totalReturnGross} signed />
 					</strong>
-					{#if activeValuation.totalReturnPercentGross}
+					{#if valuation.totalReturnPercentGross}
 						<span class="kpi__value-pct">
-							(<Percent value={activeValuation.totalReturnPercentGross} signed />)
+							(<Percent value={valuation.totalReturnPercentGross} signed />)
 						</span>
 					{/if}
 				</div>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<strong><Money value={activeValuation.totalReturnNet} signed /></strong>
-					{#if activeValuation.totalReturnPercentNet}
-						(<Percent value={activeValuation.totalReturnPercentNet} signed />)
+					<strong><Money value={valuation.totalReturnNet} signed /></strong>
+					{#if valuation.totalReturnPercentNet}
+						(<Percent value={valuation.totalReturnPercentNet} signed />)
 					{/if}
 				</span>
 			{:else}
@@ -247,15 +219,15 @@
 					cupons, proventos, amortizações, vendas e o saldo atual de toda a carteira.
 				</HelpTooltip>
 			</span>
-			{#if activeValuation?.xirrGross}
+			{#if valuation?.xirrGross}
 				<strong class="kpi__value">
-					<Percent value={activeValuation.xirrGross} signed suffix=" a.a." />
+					<Percent value={valuation.xirrGross} signed suffix=" a.a." />
 				</strong>
 				<span class="kpi__sub">
 					<span class="muted">Líquido:</span>
-					<strong><Percent value={activeValuation.xirrNet} signed suffix=" a.a." /></strong>
+					<strong><Percent value={valuation.xirrNet} signed suffix=" a.a." /></strong>
 				</span>
-			{:else if !activeValuation}
+			{:else if !valuation}
 				<strong class="kpi__value muted">—</strong>
 				<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
 			{:else}
@@ -393,27 +365,27 @@
 								</td>
 								<td class="num num-right">
 									<div class:estimated-value={item.isEstimated}>
-										<Money value={item.curveGross} prefix={item.isEstimated ? '~' : ''} />
+										<Money value={item.curve.grossValue} prefix={item.isEstimated ? '~' : ''} />
 									</div>
-									<div class="sub muted">Líq.: <Money value={item.curveNet} /></div>
+									<div class="sub muted">Líq.: <Money value={item.curve.netValue} /></div>
 								</td>
 								<td class="num num-right">
-									{#if item.marketGross}
-										<div><Money value={item.marketGross} /></div>
-										<div class="sub muted">Líq.: <Money value={item.marketNet} /></div>
+									{#if item.market.grossValue}
+										<div><Money value={item.market.grossValue} /></div>
+										<div class="sub muted">Líq.: <Money value={item.market.netValue} /></div>
 									{:else}
 										<span class="muted">—</span>
 									{/if}
 								</td>
 								<td class="num num-right">
-									<Money value={item.totalReturnCurve} signed />
-									{#if item.totalReturnPercentCurve}
+									<Money value={item.curve.totalReturnGross} signed />
+									{#if item.curve.totalReturnPercentGross}
 										<div class="sub">
-											<Percent value={item.totalReturnPercentCurve} signed />
+											<Percent value={item.curve.totalReturnPercentGross} signed />
 											<span class="muted">bruto</span>
 										</div>
 									{/if}
-									<div class="sub muted">Líq.: <Money value={item.netTotalReturnCurve} /></div>
+									<div class="sub muted">Líq.: <Money value={item.curve.totalReturnNet} /></div>
 								</td>
 								<td class="num num-right">
 									<strong><Percent value={item.portfolioShare} decimals={1} /></strong>

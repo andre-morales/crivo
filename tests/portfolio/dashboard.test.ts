@@ -44,7 +44,7 @@ describe('getPortfolioDashboard integration', () => {
 		const dashboard = getPortfolioDashboard(ctx, toIsoDate('2026-01-01'));
 		expect(dashboard.totalAssetCount).toBe(0);
 		expect(dashboard.openPositionCount).toBe(0);
-		expect(dashboard.curveGrossValue.eq(0)).toBe(true);
+		expect(dashboard.curve.grossValue.eq(0)).toBe(true);
 		expect(dashboard.market).toBeNull();
 		expect(dashboard.safety.protectedShare).toBeNull();
 		expect(dashboard.openPositions).toEqual([]);
@@ -162,8 +162,8 @@ describe('getPortfolioDashboard integration', () => {
 		expect(dashboard.remainingCostBasis.eq('28000')).toBe(true);
 		expect(dashboard.totalSalesNet.eq('5500')).toBe(true);
 		expect(dashboard.totalCashReceivedNet.eq('2200')).toBe(true);
-		expect(dashboard.xirrCurveGross).not.toBeNull();
-		expect(dashboard.xirrCurveNet).not.toBeNull();
+		expect(dashboard.curve.xirrGross).not.toBeNull();
+		expect(dashboard.curve.xirrNet).not.toBeNull();
 
 		// Partial mark-to-market: 1 of 2 open positions marked
 		expect(dashboard.market).not.toBeNull();
@@ -174,11 +174,11 @@ describe('getPortfolioDashboard integration', () => {
 		// Open positions sorted descending by curve value (CRA ~18k > CDB ~10.4k; matured excluded)
 		expect(dashboard.openPositions).toHaveLength(2);
 		expect(dashboard.openPositions[0].name).toBe('CRA JBS 2030');
-		expect(dashboard.openPositions[0].marketGross).toBeNull();
-		expect(dashboard.openPositions[0].curveGross.gt(18000)).toBe(true);
+		expect(dashboard.openPositions[0].market.grossValue).toBeNull();
+		expect(dashboard.openPositions[0].curve.grossValue.gt(18000)).toBe(true);
 		expect(dashboard.openPositions[0].portfolioShare.gt(0.5)).toBe(true);
 		expect(dashboard.openPositions[1].name).toBe('CDB Pré 12%');
-		expect(dashboard.openPositions[1].marketGross?.eq('11000')).toBe(true);
+		expect(dashboard.openPositions[1].market.grossValue?.eq('11000')).toBe(true);
 
 		// Breakdowns & safety
 		expect(dashboard.safety.protectedAssetCount).toBe(1);

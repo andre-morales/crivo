@@ -9,8 +9,8 @@ describe('aggregatePortfolio', () => {
 
 		expect(summary.totalAssetCount).toBe(0);
 		expect(summary.openPositionCount).toBe(0);
-		expect(summary.curveGrossValue.isZero()).toBe(true);
-		expect(summary.xirrCurveGross).toBeNull();
+		expect(summary.curve.grossValue.isZero()).toBe(true);
+		expect(summary.curve.xirrGross).toBeNull();
 		expect(summary.market).toBeNull();
 		expect(summary.safety.protectedShare).toBeNull();
 		expect(summary.safety.protectedAssetCount).toBe(0);
@@ -36,9 +36,11 @@ describe('aggregatePortfolio', () => {
 				totalAmortizationsNet: ZERO,
 				totalSalesNet: ZERO,
 				totalCashReceivedNet: ZERO,
-				curveGrossValue: d('11200'),
-				curveEstimatedIr: d('210'), // 17.5% on 1200
-				curveNetValue: d('10990'),
+				curve: {
+					grossValue: d('11200'),
+					estimatedIr: d('210'), // 17.5% on 1200
+					netValue: d('10990')
+				},
 				market: {
 					grossValue: d('11500'),
 					estimatedIr: d('262.50'),
@@ -68,9 +70,11 @@ describe('aggregatePortfolio', () => {
 				totalAmortizationsNet: d('5000'),
 				totalSalesNet: ZERO,
 				totalCashReceivedNet: d('5500'),
-				curveGrossValue: d('16500'),
-				curveEstimatedIr: ZERO,
-				curveNetValue: d('16500'),
+				curve: {
+					grossValue: d('16500'),
+					estimatedIr: ZERO,
+					netValue: d('16500')
+				},
 				market: null, // unmarked -> should fall back to curve in consolidated market
 				transactions: [
 					{
@@ -94,12 +98,12 @@ describe('aggregatePortfolio', () => {
 		expect(summary.totalInvested.toFixed(2)).toBe('30000.00');
 		expect(summary.remainingCostBasis.toFixed(2)).toBe('25000.00');
 		expect(summary.totalCashReceivedNet.toFixed(2)).toBe('5500.00');
-		expect(summary.curveGrossValue.toFixed(2)).toBe('27700.00');
-		expect(summary.curveNetValue.toFixed(2)).toBe('27490.00');
+		expect(summary.curve.grossValue.toFixed(2)).toBe('27700.00');
+		expect(summary.curve.netValue.toFixed(2)).toBe('27490.00');
 		// Total return = 27700 + 5500 - 30000 = 3200
-		expect(summary.totalReturnCurveGross.toFixed(2)).toBe('3200.00');
-		expect(summary.xirrCurveGross).not.toBeNull();
-		expect(summary.xirrCurveNet!.lt(summary.xirrCurveGross!)).toBe(true);
+		expect(summary.curve.totalReturnGross.toFixed(2)).toBe('3200.00');
+		expect(summary.curve.xirrGross).not.toBeNull();
+		expect(summary.curve.xirrNet!.lt(summary.curve.xirrGross!)).toBe(true);
 
 		// Consolidated market = 11500 + 16500 (fallback) = 28000 -> delta = +300
 		expect(summary.market).not.toBeNull();
@@ -139,9 +143,11 @@ describe('aggregatePortfolio', () => {
 				totalAmortizationsNet: ZERO,
 				totalSalesNet: d('11200'),
 				totalCashReceivedNet: ZERO,
-				curveGrossValue: ZERO,
-				curveEstimatedIr: ZERO,
-				curveNetValue: ZERO,
+				curve: {
+					grossValue: ZERO,
+					estimatedIr: ZERO,
+					netValue: ZERO
+				},
 				market: null,
 				transactions: [
 					{
@@ -161,8 +167,8 @@ describe('aggregatePortfolio', () => {
 		expect(summary.openPositionCount).toBe(0);
 		expect(summary.totalInvested.toFixed(2)).toBe('10000.00');
 		expect(summary.totalSalesNet.toFixed(2)).toBe('11200.00');
-		expect(summary.totalReturnCurveGross.toFixed(2)).toBe('1200.00');
-		expect(summary.xirrCurveGross?.toFixed(4)).toBe('0.1200');
+		expect(summary.curve.totalReturnGross.toFixed(2)).toBe('1200.00');
+		expect(summary.curve.xirrGross?.toFixed(4)).toBe('0.1200');
 		expect(summary.byAssetClass).toEqual([]);
 		expect(summary.byIndexer).toEqual([]);
 		expect(summary.byMaturity).toEqual([]);
@@ -183,9 +189,11 @@ describe('aggregatePortfolio', () => {
 			totalAmortizationsNet: ZERO,
 			totalSalesNet: ZERO,
 			totalCashReceivedNet: ZERO,
-			curveGrossValue: d('1000'),
-			curveEstimatedIr: ZERO,
-			curveNetValue: d('1000'),
+			curve: {
+				grossValue: d('1000'),
+				estimatedIr: ZERO,
+				netValue: d('1000')
+			},
 			market: null,
 			transactions: [
 				{ id, type: 'BUY', date: toIsoDate('2025-01-01'), quantity: d('1'), grossAmount: d('1000') }

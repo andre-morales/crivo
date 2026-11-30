@@ -174,7 +174,7 @@ describe('Fixed income vertical slice integration', () => {
 		const list = listAllAssets(ctx, toIsoDate('2025-02-28'));
 		expect(list).toHaveLength(1);
 		expect(list[0].brokerName).toBe('BTG Pactual');
-		expect(list[0].marketValue?.eq('8200')).toBe(true);
+		expect(list[0].market!.grossValue.eq('8200')).toBe(true);
 
 		const globalTxs = listGlobalTransactions(ctx);
 		expect(globalTxs).toHaveLength(3);
@@ -346,7 +346,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.netCurveValue.eq(detail!.position!.curve.totalCurveValue)).toBe(false);
 
 		const list = listAllAssets(ctx, toIsoDate('2025-06-01'));
-		expect(list[0].netMarketValue?.eq('10775')).toBe(true);
+		expect(list[0].market!.netValue.eq('10775')).toBe(true);
 	});
 
 	it('projects forward to maturity with regressive IR step-down and supports custom target dates', () => {

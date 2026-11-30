@@ -83,11 +83,11 @@
 			},
 			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
 			remainingCostBasis: { kind: 'decimal', value: (r) => r.remainingCostBasis },
-			currentValue: { kind: 'decimal', value: (r) => r.currentValue },
-			marketValue: { kind: 'decimal', value: (r) => r.marketValue },
-			totalReturn: { kind: 'decimal', value: (r) => r.totalReturn },
-			totalReturnPercent: { kind: 'decimal', value: (r) => r.totalReturnPercent },
-			xirr: { kind: 'decimal', value: (r) => r.netXirr },
+			currentValue: { kind: 'decimal', value: (r) => r.curve?.grossValue },
+			marketValue: { kind: 'decimal', value: (r) => r.market?.grossValue },
+			totalReturn: { kind: 'decimal', value: (r) => r.curve?.totalReturnGross },
+			totalReturnPercent: { kind: 'decimal', value: (r) => r.curve?.totalReturnPercentGross },
+			xirr: { kind: 'decimal', value: (r) => r.curve?.xirrNet },
 			portfolioShare: { kind: 'decimal', value: (r) => r.portfolioShare },
 			brokerName: { kind: 'text', value: (r) => r.brokerName }
 		},
@@ -317,10 +317,10 @@
 								{#if !hiddenColumns.includes('currentValue')}
 									<td class="num num-right">
 										<div class:estimated-value={item.isEstimated}>
-											<Money value={item.currentValue} prefix={item.isEstimated ? '~' : ''} />
+											<Money value={item.curve?.grossValue} prefix={item.isEstimated ? '~' : ''} />
 										</div>
 										<div class="sub muted">
-											Líq.: <Money value={item.netCurrentValue} />
+											Líq.: <Money value={item.curve?.netValue} />
 											{#if item.priceSource === 'COST_BASIS'}
 												· Custo
 											{/if}
@@ -329,9 +329,9 @@
 								{/if}
 								{#if !hiddenColumns.includes('marketValue')}
 									<td class="num num-right">
-										{#if item.marketValue}
-											<div><Money value={item.marketValue} /></div>
-											<div class="sub muted">Líq.: <Money value={item.netMarketValue} /></div>
+										{#if item.market?.grossValue}
+											<div><Money value={item.market.grossValue} /></div>
+											<div class="sub muted">Líq.: <Money value={item.market.netValue} /></div>
 										{:else}
 											<span class="muted">—</span>
 										{/if}
@@ -339,16 +339,18 @@
 								{/if}
 								{#if !hiddenColumns.includes('totalReturn')}
 									<td class="num num-right">
-										<div><Money value={item.totalReturn} signed /></div>
-										<div class="sub muted">Líq.: <Money value={item.netTotalReturn} signed /></div>
+										<div><Money value={item.curve?.totalReturnGross} signed /></div>
+										<div class="sub muted">
+											Líq.: <Money value={item.curve?.totalReturnNet} signed />
+										</div>
 									</td>
 								{/if}
 								{#if !hiddenColumns.includes('totalReturnPercent')}
 									<td class="num num-right">
-										{#if item.totalReturnPercent}
-											<div><Percent value={item.totalReturnPercent} signed /></div>
+										{#if item.curve?.totalReturnPercentGross}
+											<div><Percent value={item.curve.totalReturnPercentGross} signed /></div>
 											<div class="sub muted">
-												Líq.: <Percent value={item.netTotalReturnPercent} signed />
+												Líq.: <Percent value={item.curve.totalReturnPercentNet} signed />
 											</div>
 										{:else}
 											<span class="muted">—</span>
@@ -357,10 +359,10 @@
 								{/if}
 								{#if !hiddenColumns.includes('xirr')}
 									<td class="num num-right">
-										{#if item.xirr}
-											<div><Percent value={item.xirr} signed /></div>
+										{#if item.curve?.xirrGross}
+											<div><Percent value={item.curve.xirrGross} signed /></div>
 											<div class="sub muted">
-												Líq.: <Percent value={item.netXirr} signed />
+												Líq.: <Percent value={item.curve.xirrNet} signed />
 											</div>
 										{:else}
 											<span class="muted">—</span>

@@ -47,13 +47,14 @@ export interface DashboardPositionRow {
 	indexer: Indexer | null;
 	rate: Decimal | null;
 	maturityDate: IsoDate | null;
-	curveGross: Decimal;
-	curveNet: Decimal;
-	marketGross: Decimal | null;
-	marketNet: Decimal | null;
-	totalReturnCurve: Decimal;
-	totalReturnPercentCurve: Decimal | null;
-	netTotalReturnCurve: Decimal;
+	curve: {
+		grossValue: Decimal;
+		netValue: Decimal;
+		totalReturnGross: Decimal;
+		totalReturnPercentGross: Decimal | null;
+		totalReturnNet: Decimal;
+	};
+	market: { grossValue: Decimal | null; netValue: Decimal | null };
 	portfolioShare: Decimal;
 	isEstimated: boolean;
 }
@@ -109,7 +110,7 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
 					marketData: marketProvider.getAllRates()
 				})
 			: null;
-	const openPositions = openRows.sort((a, b) => b.curveGross.comparedTo(a.curveGross));
+	const openPositions = openRows.sort((a, b) => b.curve.grossValue.comparedTo(a.curve.grossValue));
 
 	return {
 		...summary,
@@ -183,9 +184,11 @@ function toDashboardEntry(
 			totalAmortizationsNet: metrics.totalAmortizationsNet,
 			totalSalesNet: metrics.totalSalesNet,
 			totalCashReceivedNet: metrics.totalCashReceivedNet,
-			curveGrossValue: metrics.grossValue,
-			curveEstimatedIr: metrics.estimatedIr,
-			curveNetValue: metrics.netValue,
+			curve: {
+				grossValue: metrics.curve.grossValue,
+				estimatedIr: metrics.curve.estimatedIr,
+				netValue: metrics.curve.netValue
+			},
 			market: metrics.market,
 			transactions: assetTxs
 		},
@@ -200,13 +203,17 @@ function toDashboardEntry(
 					indexer: terms?.indexer ?? null,
 					rate: terms?.rate ?? null,
 					maturityDate: terms?.maturityDate ?? null,
-					curveGross: metrics.grossValue,
-					curveNet: metrics.netValue,
-					marketGross: metrics.market?.grossValue ?? null,
-					marketNet: metrics.market?.netValue ?? null,
-					totalReturnCurve: metrics.totalReturnGross,
-					totalReturnPercentCurve: metrics.totalReturnPercentGross,
-					netTotalReturnCurve: metrics.totalReturnNet,
+					curve: {
+						grossValue: metrics.curve.grossValue,
+						netValue: metrics.curve.netValue,
+						totalReturnGross: metrics.curve.totalReturnGross,
+						totalReturnPercentGross: metrics.curve.totalReturnPercentGross,
+						totalReturnNet: metrics.curve.totalReturnNet
+					},
+					market: {
+						grossValue: metrics.market?.grossValue ?? null,
+						netValue: metrics.market?.netValue ?? null
+					},
 					portfolioShare: metrics.portfolioShare ?? ZERO,
 					isEstimated: metrics.isEstimated
 				}
