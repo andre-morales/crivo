@@ -1,15 +1,15 @@
-import { addCalendarDays } from '#lib/utils/date';
+import { addCalendarDays, type IsoDate } from '#lib/utils/date';
 
 /**
  * Split [startIso, endIso] into inclusive chunks of at most maxDays calendar days.
  */
 export function buildDateChunks(
-	startIso: string,
-	endIso: string,
+	startIso: IsoDate,
+	endIso: IsoDate,
 	maxDays: number
-): Array<{ start: string; end: string }> {
+): Array<{ start: IsoDate; end: IsoDate }> {
 	if (startIso > endIso) return [];
-	const chunks: Array<{ start: string; end: string }> = [];
+	const chunks: Array<{ start: IsoDate; end: IsoDate }> = [];
 	let cursor = startIso;
 	while (cursor <= endIso) {
 		const candidateEnd = addCalendarDays(cursor, maxDays - 1);

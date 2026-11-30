@@ -1,6 +1,7 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { d } from '#lib/finance/decimal';
+import { type IsoDate, toIsoDate } from '#lib/utils/date';
 
 export type FormParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -82,14 +83,14 @@ export function optionalDecimal(label: string): z.ZodType<Decimal | null> {
 /**
  * Build a Zod schema for a required ISO date (`YYYY-MM-DD`).
  */
-export function requiredIsoDate(label: string): z.ZodType<string> {
+export function requiredIsoDate(label: string): z.ZodType<IsoDate> {
 	return requiredString(`Informe uma data válida para ${label}.`).pipe(isoDate(label));
 }
 
 /**
  * Build a Zod schema for an optional ISO date (`YYYY-MM-DD`).
  */
-export function optionalIsoDate(label: string): z.ZodType<string | null> {
+export function optionalIsoDate(label: string): z.ZodType<IsoDate | null> {
 	return optionalString.pipe(isoDate(label).nullable());
 }
 
@@ -149,8 +150,10 @@ function decimal(label: string) {
  * Validate a non-empty `YYYY-MM-DD` calendar date string.
  */
 function isoDate(label: string) {
-	return z.iso.date({
-		error: (iss) =>
-			`Data inválida para ${label}: "${typeof iss.input === 'string' ? iss.input : ''}".`
-	});
+	return z.iso
+		.date({
+			error: (iss) =>
+				`Data inválida para ${label}: "${typeof iss.input === 'string' ? iss.input : ''}".`
+		})
+		.transform(toIsoDate);
 }

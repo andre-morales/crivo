@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { indexRates } from '#lib/server/db/schema';
 import { getIndexSyncStatus, syncAllBcbIndices, syncBcbIndex } from '#lib/server/bcb/sync';
+import { toIsoDate } from '#lib/utils/date';
 
 /**
  * Extract the URL string from a mocked fetch input parameter.
@@ -54,7 +55,7 @@ describe('BCB SGS sync integration', () => {
 			return new Response(JSON.stringify([]), { status: 200 });
 		});
 
-		const results = await syncAllBcbIndices(conn.db, { fromDate: '2025-01-01' });
+		const results = await syncAllBcbIndices(conn.db, { fromDate: toIsoDate('2025-01-01') });
 
 		expect(results.every((r) => r.ok)).toBe(true);
 		expect(requestedUrls).toHaveLength(3);
@@ -90,7 +91,7 @@ describe('BCB SGS sync integration', () => {
 
 		vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('fetch failed: EAI_AGAIN'));
 
-		const result = await syncBcbIndex(conn.db, 'CDI', { fromDate: '2025-01-01' });
+		const result = await syncBcbIndex(conn.db, 'CDI', { fromDate: toIsoDate('2025-01-01') });
 
 		expect(result.ok).toBe(false);
 		expect(result.error).toContain('EAI_AGAIN');

@@ -6,7 +6,7 @@
  * bracketed bisection fallback for steep or non-conventional cash-flow series.
  */
 import Decimal from 'decimal.js';
-import { calendarDaysBetween } from '#lib/utils/date';
+import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { d, type DecimalInput, dOrZero, ONE, ZERO } from './decimal';
 import type { LedgerTransaction } from './ledger/core';
 
@@ -46,7 +46,7 @@ const BISECTION_GRID = [
 ].map((v) => new Decimal(v));
 
 export interface CashFlow {
-	date: string; // YYYY-MM-DD
+	date: IsoDate;
 	amount: DecimalInput;
 }
 
@@ -61,7 +61,7 @@ interface NormalizedFlow {
  */
 export function calculateGrossAndNetXirr(
 	transactions: readonly LedgerTransaction[],
-	asOfDate: string,
+	asOfDate: IsoDate,
 	grossValue: Decimal,
 	netValue: Decimal,
 	estimatedIr: Decimal
@@ -98,7 +98,7 @@ export function calculateXirr(cashFlows: readonly CashFlow[]): Decimal | null {
  */
 export function buildLedgerCashFlows(
 	transactions: readonly LedgerTransaction[],
-	asOfDate: string,
+	asOfDate: IsoDate,
 	terminalValue?: DecimalInput | null
 ): CashFlow[] {
 	const flows: CashFlow[] = [];
@@ -143,7 +143,7 @@ export function buildLedgerCashFlows(
  * and scale amounts by max(|amount|) for scale-independent solver tolerances.
  */
 function prepareNormalizedFlows(cashFlows: readonly CashFlow[]): NormalizedFlow[] | null {
-	const byDate = new Map<string, Decimal>();
+	const byDate = new Map<IsoDate, Decimal>();
 	for (const cf of cashFlows) {
 		const amount = d(cf.amount);
 		if (amount.isZero()) continue;

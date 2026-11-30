@@ -6,7 +6,7 @@
 	import type { FixedIncomePositionSummary } from '#lib/finance/fixed-income/position';
 	import { formatIndexerRate } from '#lib/finance/labels';
 	import type { Indexer } from '#lib/server/db/schema';
-	import { isoToBrDate } from '#lib/utils/date';
+	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 
 	const {
 		position,
@@ -15,7 +15,7 @@
 	}: {
 		position: FixedIncomePositionSummary;
 		indexer: Indexer;
-		asOfDate: string;
+		asOfDate: IsoDate;
 	} = $props();
 
 	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
@@ -27,7 +27,7 @@
 				netValue: position.netCurveValue,
 				estimatedIr: position.estimatedIrCurve,
 				unitPrice: position.curveUnitPrice,
-				unitPriceDate: null as string | null,
+				unitPriceDate: null as IsoDate | null,
 				unrealizedGain: position.unrealizedGainCurve,
 				totalReturnGross: position.totalReturnCurve,
 				totalReturnPercentGross: position.totalReturnPercentCurve,

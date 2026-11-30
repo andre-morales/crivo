@@ -9,6 +9,7 @@ import {
 	isoToBrDate,
 	isoToUtcDate,
 	parseIsoDate,
+	toIsoDate,
 	utcDateToIso
 } from './date';
 
@@ -25,24 +26,24 @@ describe('ISO & Brazilian date utilities', () => {
 	});
 
 	it('converts between ISO YYYY-MM-DD and Brazilian DD/MM/YYYY with validation', () => {
-		expect(isoToBrDate('2025-03-07')).toBe('07/03/2025');
+		expect(isoToBrDate(toIsoDate('2025-03-07'))).toBe('07/03/2025');
 		expect(brDateToIso('07/03/2025')).toBe('2025-03-07');
 		expect(() => brDateToIso('31/02/2025')).toThrow(/Invalid calendar date/);
 		expect(() => brDateToIso('2025-03-07')).toThrow(/Invalid BR date format/);
 	});
 
 	it('converts between ISO strings and UTC Date objects', () => {
-		const dt = isoToUtcDate('2025-07-09');
+		const dt = isoToUtcDate(toIsoDate('2025-07-09'));
 		expect(utcDateToIso(dt)).toBe('2025-07-09');
 	});
 
 	it('adds calendar days and shifts months across year boundaries', () => {
-		expect(addCalendarDays('2025-01-31', 1)).toBe('2025-02-01');
-		expect(addCalendarDays('2024-02-28', 1)).toBe('2024-02-29');
+		expect(addCalendarDays(toIsoDate('2025-01-31'), 1)).toBe('2025-02-01');
+		expect(addCalendarDays(toIsoDate('2024-02-28'), 1)).toBe('2024-02-29');
 		expect(addMonths(2025, 1, -1)).toEqual({ year: 2024, month: 12 });
 		expect(addMonths(2025, 12, 2)).toEqual({ year: 2026, month: 2 });
-		expect(calendarDaysBetween('2025-01-01', '2025-07-01')).toBe(181);
-		expect(calendarDaysBetween('2024-02-28', '2024-03-01')).toBe(2);
+		expect(calendarDaysBetween(toIsoDate('2025-01-01'), toIsoDate('2025-07-01'))).toBe(181);
+		expect(calendarDaysBetween(toIsoDate('2024-02-28'), toIsoDate('2024-03-01'))).toBe(2);
 	});
 
 	it('returns local today date as YYYY-MM-DD', () => {

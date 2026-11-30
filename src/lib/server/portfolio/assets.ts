@@ -35,7 +35,7 @@ import {
 	type TransactionRow,
 	type ValuationRow
 } from '#lib/server/portfolio/loader';
-import { getTodayIsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, type IsoDate } from '#lib/utils/date';
 
 export interface PortfolioAssetListItem {
 	id: number;
@@ -49,7 +49,7 @@ export interface PortfolioAssetListItem {
 	issuer: string | null;
 	indexer: Indexer | null;
 	rate: string | null;
-	maturityDate: string | null;
+	maturityDate: IsoDate | null;
 	openQuantity: Decimal;
 	remainingCostBasis: Decimal | null;
 	currentValue: Decimal | null;
@@ -62,7 +62,7 @@ export interface PortfolioAssetListItem {
 	netTotalReturnPercent: Decimal | null;
 	xirr: Decimal | null;
 	netXirr: Decimal | null;
-	buyDate: string | null;
+	buyDate: IsoDate | null;
 	holdingDays: number | null;
 	portfolioShare: Decimal | null;
 	isEstimated: boolean;
@@ -129,7 +129,7 @@ export function getAssetDetail(
 	ctx: UserDb,
 	assetId: number,
 	asOfDate = getTodayIsoDate(),
-	projectToDate?: string | null
+	projectToDate?: IsoDate | null
 ): AssetDetail | null {
 	const assetRow = ctx.db
 		.select()

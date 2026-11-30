@@ -1,6 +1,7 @@
 import {
 	addCalendarDays,
 	formatIsoDate,
+	type IsoDate,
 	isoToUtcDate,
 	parseIsoDate,
 	utcDateToIso
@@ -12,12 +13,12 @@ const holidayCache = new Map<number, Set<string>>();
  * List all ANBIMA business days strictly after startIso up to and including endIso: (startIso, endIso].
  * Returns an empty array if endIso <= startIso.
  */
-export function listBusinessDays(startIso: string, endIso: string): string[] {
+export function listBusinessDays(startIso: IsoDate, endIso: IsoDate): IsoDate[] {
 	const start = isoToUtcDate(startIso);
 	const end = isoToUtcDate(endIso);
 	if (end.getTime() <= start.getTime()) return [];
 
-	const result: string[] = [];
+	const result: IsoDate[] = [];
 	const cursor = new Date(start.getTime());
 	cursor.setUTCDate(cursor.getUTCDate() + 1);
 
@@ -37,7 +38,7 @@ export function listBusinessDays(startIso: string, endIso: string): string[] {
  * Count ANBIMA business days in (startIso, endIso].
  * Standard Brazilian Renda Fixa convention: same day = 0, Monday -> Tuesday = 1.
  */
-export function countBusinessDays(startIso: string, endIso: string): number {
+export function countBusinessDays(startIso: IsoDate, endIso: IsoDate): number {
 	return listBusinessDays(startIso, endIso).length;
 }
 
@@ -61,7 +62,7 @@ export function businessDaysInMonth(year: number, month: number): number {
 /**
  * Returns true if the ISO date is a Brazilian business day (weekday and not an ANBIMA holiday).
  */
-function isBusinessDay(iso: string): boolean {
+function isBusinessDay(iso: IsoDate): boolean {
 	const dt = isoToUtcDate(iso);
 	const dow = dt.getUTCDay();
 	if (dow === 0 || dow === 6) return false;
@@ -71,7 +72,7 @@ function isBusinessDay(iso: string): boolean {
 /**
  * Returns true if the ISO date is an ANBIMA national holiday.
  */
-function isNationalHoliday(iso: string): boolean {
+function isNationalHoliday(iso: IsoDate): boolean {
 	const { year } = parseIsoDate(iso);
 	return getNationalHolidays(year).has(iso);
 }
@@ -117,7 +118,7 @@ function getNationalHolidays(year: number): Set<string> {
  * Used to derive Brazil's movable ANBIMA holidays (Carnaval, Good Friday,
  * and Corpus Christi) without maintaining a hardcoded holiday table that expires.
  */
-function computeEasterSunday(year: number): string {
+function computeEasterSunday(year: number): IsoDate {
 	// Position in the 19-year Metonic lunar cycle (golden number - 1)
 	const a = year % 19;
 	// Century and year-within-century

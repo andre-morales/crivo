@@ -3,6 +3,7 @@
  */
 import Decimal from 'decimal.js';
 import { d, type DecimalInput, ONE } from './decimal';
+import type { IsoDate } from '#lib/utils/date.ts';
 
 export const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 const MONTHS_PER_YEAR = new Decimal(12);
@@ -12,17 +13,17 @@ const MONTHS_PER_YEAR = new Decimal(12);
  * and ascending sorted date keys for binary-search fallback queries.
  */
 export class RateSeries {
-	public readonly earliestDate: string | null;
-	public readonly latestDate: string | null;
-	private readonly rates: Map<string, Decimal>;
-	private readonly sortedDates: string[];
+	public readonly earliestDate: IsoDate | null;
+	public readonly latestDate: IsoDate | null;
+	private readonly rates: Map<IsoDate, Decimal>;
+	private readonly sortedDates: IsoDate[];
 
 	/**
 	 * Normalize an optional ReadonlyMap of raw rate/price strings or numbers into
 	 * a sorted, binary-searchable Decimal series.
 	 */
-	public constructor(raw?: ReadonlyMap<string, DecimalInput>) {
-		this.rates = new Map<string, Decimal>();
+	public constructor(raw?: ReadonlyMap<IsoDate, DecimalInput>) {
+		this.rates = new Map<IsoDate, Decimal>();
 		if (raw) {
 			for (const [date, value] of raw.entries()) {
 				this.rates.set(date, d(value));
@@ -38,7 +39,7 @@ export class RateSeries {
 	/**
 	 * Return the exact observation for `date`, or `undefined` if not present.
 	 */
-	public get(date: string): Decimal | undefined {
+	public get(date: IsoDate): Decimal | undefined {
 		return this.rates.get(date);
 	}
 

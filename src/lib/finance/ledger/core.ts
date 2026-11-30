@@ -1,11 +1,12 @@
 import type Decimal from 'decimal.js';
 import type { TransactionType } from '#lib/server/db/schema';
 import { type DecimalInput, dOrZero, ZERO } from '../decimal';
+import type { IsoDate } from '#lib/utils/date.ts';
 
 export interface LedgerTransaction {
 	id: number;
 	type: TransactionType;
-	date: string; // YYYY-MM-DD
+	date: IsoDate;
 	quantity?: DecimalInput | null;
 	unitPrice?: DecimalInput | null;
 	grossAmount: DecimalInput;
@@ -17,7 +18,7 @@ export interface LedgerTransaction {
 
 export interface OpenLot {
 	txId: number;
-	date: string;
+	date: IsoDate;
 	contractedRate: Decimal | null;
 	originalQuantity: Decimal;
 	quantity: Decimal;

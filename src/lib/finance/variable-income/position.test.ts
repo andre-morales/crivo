@@ -1,23 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import type { LedgerTransaction } from '../ledger/core';
 import { evaluateVariableIncomePosition } from './position';
 
 describe('evaluateVariableIncomePosition', () => {
 	it('evaluates FII with dividends, amortization, 20% IR, and split-adjusted pre-split quote', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' },
-			{ id: 2, type: 'DIVIDEND', date: '2025-02-15', grossAmount: '15' },
-			{ id: 3, type: 'AMORTIZATION', date: '2025-03-01', grossAmount: '100' },
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '1000' },
+			{ id: 2, type: 'DIVIDEND', date: toIsoDate('2025-02-15'), grossAmount: '15' },
+			{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-03-01'), grossAmount: '100' },
 			// 10:1 split on 2025-05-01 -> 100 quotas, costBasis = 900, avgCost = 9
-			{ id: 4, type: 'SPLIT', date: '2025-05-01', grossAmount: '0', splitRatio: '10' }
+			{ id: 4, type: 'SPLIT', date: toIsoDate('2025-05-01'), grossAmount: '0', splitRatio: '10' }
 		];
 
 		// Quote entered BEFORE split (2025-04-01 @ R$ 110) -> adjusted to R$ 11 after 10:1 split
 		const pos = evaluateVariableIncomePosition({
 			taxRegime: 'FII',
 			transactions: txs,
-			marketValuations: [{ date: '2025-04-01', unitPrice: '110' }],
-			asOfDate: '2025-06-01'
+			marketValuations: [{ date: toIsoDate('2025-04-01'), unitPrice: '110' }],
+			asOfDate: toIsoDate('2025-06-01')
 		});
 
 		expect(pos.priceSource).toBe('MARKET');
@@ -38,18 +39,18 @@ describe('evaluateVariableIncomePosition', () => {
 			{
 				id: 1,
 				type: 'BUY',
-				date: '2025-01-02',
+				date: toIsoDate('2025-01-02'),
 				quantity: '10',
 				grossAmount: '1000',
 				feeAmount: '10'
 			},
-			{ id: 2, type: 'JCP', date: '2025-04-01', grossAmount: '100', taxAmount: '15' }
+			{ id: 2, type: 'JCP', date: toIsoDate('2025-04-01'), grossAmount: '100', taxAmount: '15' }
 		];
 
 		const unquoted = evaluateVariableIncomePosition({
 			taxRegime: 'EQUITY',
 			transactions: txs,
-			asOfDate: '2025-06-01'
+			asOfDate: toIsoDate('2025-06-01')
 		});
 		expect(unquoted.priceSource).toBe('COST_BASIS');
 		expect(unquoted.hasMarketValuation).toBe(false);
@@ -59,8 +60,8 @@ describe('evaluateVariableIncomePosition', () => {
 		const quoted = evaluateVariableIncomePosition({
 			taxRegime: 'EQUITY',
 			transactions: txs,
-			marketValuations: [{ date: '2025-06-01', unitPrice: '121' }],
-			asOfDate: '2025-06-01'
+			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: '121' }],
+			asOfDate: toIsoDate('2025-06-01')
 		});
 		expect(quoted.priceSource).toBe('MARKET');
 		expect(quoted.currentGrossValue.toFixed(2)).toBe('1210.00');

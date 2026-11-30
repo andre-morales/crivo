@@ -31,7 +31,7 @@ import {
 	type LoadedPortfolioAsset
 } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
-import { getTodayIsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, type IsoDate } from '#lib/utils/date';
 
 export type DashboardAllocationSlice<K extends string = string> = AllocationSlice<K> & {
 	label: string;
@@ -46,7 +46,7 @@ export interface DashboardPositionRow {
 	rfType: RfType | null;
 	indexer: Indexer | null;
 	rate: string | null;
-	maturityDate: string | null;
+	maturityDate: IsoDate | null;
 	curveGross: Decimal;
 	curveNet: Decimal;
 	marketGross: Decimal | null;

@@ -7,7 +7,7 @@
  */
 import type Decimal from 'decimal.js';
 import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
-import { calendarDaysBetween } from '#lib/utils/date';
+import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { sum, ZERO } from './decimal';
 import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from './labels';
 import type { LedgerTransaction } from './ledger/core';
@@ -18,7 +18,7 @@ export interface PortfolioAssetSnapshot {
 	assetClass: AssetClass;
 	rfType: RfType | null;
 	indexer: Indexer | null;
-	maturityDate: string | null;
+	maturityDate: IsoDate | null;
 	isOpen: boolean;
 	isEstimated: boolean;
 	totalInvested: Decimal;
@@ -73,7 +73,7 @@ export interface PortfolioSafetySummary {
 }
 
 export interface ConsolidatedPortfolioSummary {
-	asOfDate: string;
+	asOfDate: IsoDate;
 	totalAssetCount: number;
 	openPositionCount: number;
 	estimatedPositionCount: number;
@@ -106,7 +106,7 @@ export interface ConsolidatedPortfolioSummary {
  */
 export function aggregatePortfolio(
 	positions: readonly PortfolioAssetSnapshot[],
-	asOfDate: string
+	asOfDate: IsoDate
 ): ConsolidatedPortfolioSummary {
 	const openPositions = positions.filter((pos) => pos.isOpen);
 	const estimatedPositionCount = openPositions.filter((pos) => pos.isEstimated).length;
@@ -239,7 +239,7 @@ function buildConsolidatedMarket(params: {
 	curveGrossValue: Decimal;
 	curveNetValue: Decimal;
 	allTransactions: readonly LedgerTransaction[];
-	asOfDate: string;
+	asOfDate: IsoDate;
 }): ConsolidatedMarketSummary | null {
 	const {
 		openPositions,
@@ -331,7 +331,7 @@ function buildGroupedSlices<T extends PortfolioAssetSnapshot, K extends string>(
  */
 function buildMaturitySlices(
 	positions: readonly PortfolioAssetSnapshot[],
-	asOfDate: string
+	asOfDate: IsoDate
 ): Array<AllocationSlice<MaturityBucket>> {
 	const { buckets, totalGross } = accumulateBuckets(positions, (pos) =>
 		classifyMaturityBucket(pos.maturityDate, asOfDate)
@@ -397,7 +397,7 @@ function toAllocationSlice<K extends string>(
 /**
  * Classify a maturity date into a standardized horizon bucket relative to `asOfDate`.
  */
-function classifyMaturityBucket(maturityDate: string | null, asOfDate: string): MaturityBucket {
+function classifyMaturityBucket(maturityDate: IsoDate | null, asOfDate: IsoDate): MaturityBucket {
 	if (!maturityDate) return 'NO_MATURITY';
 	const days = calendarDaysBetween(asOfDate, maturityDate);
 	if (days <= 0) return 'OVERDUE';

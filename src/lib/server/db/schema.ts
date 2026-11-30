@@ -1,3 +1,4 @@
+import type { IsoDate } from '#lib/utils/date.ts';
 import { sql } from 'drizzle-orm';
 import {
 	index,
@@ -137,8 +138,8 @@ export const fixedIncomeTerms = sqliteTable('fixed_income_terms', {
 	rate: text('rate').notNull(),
 	indexLagMonths: integer('index_lag_months').notNull().default(0),
 	anniversaryDay: integer('anniversary_day'),
-	issueDate: text('issue_date'),
-	maturityDate: text('maturity_date')
+	issueDate: text('issue_date').$type<IsoDate>(),
+	maturityDate: text('maturity_date').$type<IsoDate>()
 });
 
 export const transactions = sqliteTable(
@@ -149,7 +150,7 @@ export const transactions = sqliteTable(
 			.notNull()
 			.references(() => assets.id, { onDelete: 'cascade' }),
 		type: text('type', { enum: TRANSACTION_TYPES }).notNull(),
-		date: text('date').notNull(),
+		date: text('date').notNull().$type<IsoDate>(),
 		quantity: text('quantity'),
 		unitPrice: text('unit_price'),
 		grossAmount: text('gross_amount').notNull(),
@@ -172,7 +173,7 @@ export const marketValuations = sqliteTable(
 		assetId: integer('asset_id')
 			.notNull()
 			.references(() => assets.id, { onDelete: 'cascade' }),
-		date: text('date').notNull(),
+		date: text('date').notNull().$type<IsoDate>(),
 		unitPrice: text('unit_price').notNull(),
 		source: text('source', { enum: VALUATION_SOURCES }).notNull().default('MANUAL'),
 		notes: text('notes'),
@@ -188,7 +189,7 @@ export const indexRates = sqliteTable(
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		indexName: text('index_name', { enum: INDEX_NAMES }).notNull(),
-		date: text('date').notNull(),
+		date: text('date').notNull().$type<IsoDate>(),
 		value: text('value').notNull(),
 		periodType: text('period_type', { enum: INDEX_PERIOD_TYPES }).notNull(),
 		source: text('source', { enum: INDEX_SOURCES }).notNull().default('BCB_SGS'),
@@ -219,7 +220,7 @@ export const benchmarkPrices = sqliteTable(
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		benchmarkId: text('benchmark_id', { enum: MARKET_BENCHMARK_IDS }).notNull(),
-		date: text('date').notNull(),
+		date: text('date').notNull().$type<IsoDate>(),
 		closePrice: text('close_price').notNull(),
 		source: text('source', { enum: MARKET_BENCHMARK_SOURCES }).notNull().default('YAHOO'),
 		fetchedAt: text('fetched_at')

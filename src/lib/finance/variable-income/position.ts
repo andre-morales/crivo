@@ -19,15 +19,16 @@ import {
 	type PriceSource
 } from '../valuation';
 import { calculateGrossAndNetXirr } from '../xirr';
+import type { IsoDate } from '#lib/utils/date.ts';
 
 export interface VariableIncomePositionSummary {
-	asOfDate: string;
+	asOfDate: IsoDate;
 	taxRegime: TaxRegime;
 	ledger: WeightedAverageResult;
 	averageCost: Decimal;
 	priceSource: PriceSource;
 	hasMarketValuation: boolean;
-	quoteDate: string | null;
+	quoteDate: IsoDate | null;
 	currentUnitPrice: Decimal | null;
 	currentGrossValue: Decimal;
 	unrealizedGain: Decimal;
@@ -41,7 +42,7 @@ export interface VariableIncomePositionSummary {
 	totalReturnPercentNet: Decimal | null;
 	xirrGross: Decimal | null;
 	xirrNet: Decimal | null;
-	firstBuyDate: string | null;
+	firstBuyDate: IsoDate | null;
 	daysHeld: number | null;
 }
 
@@ -54,7 +55,7 @@ export function evaluateVariableIncomePosition(params: {
 	taxRegime: TaxRegime;
 	transactions: readonly LedgerTransaction[];
 	marketValuations?: readonly MarketValuationSnapshot[];
-	asOfDate: string;
+	asOfDate: IsoDate;
 }): VariableIncomePositionSummary {
 	const { taxRegime, transactions, marketValuations = [], asOfDate } = params;
 	const ledger = replayWeightedAverageLedger(transactions, asOfDate);
@@ -65,7 +66,7 @@ export function evaluateVariableIncomePosition(params: {
 
 	let priceSource: PriceSource = 'CLOSED';
 	let hasMarketValuation = false;
-	let quoteDate: string | null = null;
+	let quoteDate: IsoDate | null = null;
 	let currentUnitPrice: Decimal | null = null;
 	let currentGrossValue = ZERO;
 
@@ -148,9 +149,9 @@ export function evaluateVariableIncomePosition(params: {
  */
 function findEarliestBuyDate(
 	transactions: readonly LedgerTransaction[],
-	asOfDate: string
-): string | null {
-	let earliest: string | null = null;
+	asOfDate: IsoDate
+): IsoDate | null {
+	let earliest: IsoDate | null = null;
 	for (const tx of transactions) {
 		if (tx.type !== 'BUY' || tx.date > asOfDate) continue;
 		if (!earliest || tx.date < earliest) earliest = tx.date;

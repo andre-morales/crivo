@@ -2,6 +2,8 @@ import { asc, desc, eq, sql } from 'drizzle-orm';
 import {
 	addCalendarDays,
 	brDateToIso,
+	formatIsoDate,
+	type IsoDate,
 	isoToBrDate,
 	parseIsoDate,
 	utcDateToIso
@@ -38,8 +40,8 @@ export interface IndexSyncResult {
 	indexName: IndexName;
 	ok: boolean;
 	insertedOrUpdated: number;
-	fromDate: string;
-	toDate: string;
+	fromDate: IsoDate;
+	toDate: IsoDate;
 	error?: string;
 }
 
@@ -47,13 +49,13 @@ export interface IndexSyncStatus {
 	indexName: IndexName;
 	periodType: IndexPeriodType;
 	count: number;
-	earliestDate: string | null;
-	latestDate: string | null;
+	earliestDate: IsoDate | null;
+	latestDate: IsoDate | null;
 	lastFetchedAt: string | null;
 }
 
 interface NormalizedRateRow {
-	date: string;
+	date: IsoDate;
 	value: string;
 }
 
@@ -64,7 +66,7 @@ const REQUEST_TIMEOUT_MS = 15_000;
 /**
  * Build the BCB SGS JSON query URL for a series and inclusive ISO date window.
  */
-function buildBcbSeriesUrl(seriesCode: number, startIso: string, endIso: string): string {
+function buildBcbSeriesUrl(seriesCode: number, startIso: IsoDate, endIso: IsoDate): string {
 	const BCB_SGS_BASE_URL = 'https://api.bcb.gov.br/dados/serie';
 	return `${BCB_SGS_BASE_URL}/bcdata.sgs.${seriesCode}/dados?formato=json&dataInicial=${isoToBrDate(startIso)}&dataFinal=${isoToBrDate(endIso)}`;
 }
@@ -74,7 +76,7 @@ function buildBcbSeriesUrl(seriesCode: number, startIso: string, endIso: string)
  */
 export async function syncAllBcbIndices(
 	db: CrivoDb,
-	options?: { fromDate?: string }
+	options?: { fromDate?: IsoDate }
 ): Promise<IndexSyncResult[]> {
 	const results: IndexSyncResult[] = [];
 	for (const indexName of INDEX_NAMES) {
@@ -90,7 +92,7 @@ export async function syncAllBcbIndices(
 export async function syncBcbIndex(
 	db: CrivoDb,
 	indexName: IndexName,
-	options?: { fromDate?: string }
+	options?: { fromDate?: IsoDate }
 ): Promise<IndexSyncResult> {
 	const config = BCB_SERIES[indexName];
 	const todayIso = utcDateToIso(new Date());
@@ -140,8 +142,8 @@ export function getIndexSyncStatus(db: CrivoDb): IndexSyncStatus[] {
 		.select({
 			indexName: indexRates.indexName,
 			count: sql<number>`count(*)`,
-			earliestDate: sql<string | null>`min(${indexRates.date})`,
-			latestDate: sql<string | null>`max(${indexRates.date})`,
+			earliestDate: sql<IsoDate | null>`min(${indexRates.date})`,
+			latestDate: sql<IsoDate | null>`max(${indexRates.date})`,
 			lastFetchedAt: sql<string | null>`max(${indexRates.fetchedAt})`
 		})
 		.from(indexRates)
@@ -180,8 +182,8 @@ export function getIndexSyncStatus(db: CrivoDb): IndexSyncStatus[] {
 function resolveSyncStartDate(
 	db: CrivoDb,
 	config: BcbSeriesConfig,
-	explicitFromDate?: string
-): string {
+	explicitFromDate?: IsoDate
+): IsoDate {
 	if (explicitFromDate) return explicitFromDate;
 
 	const latestRow = db
@@ -212,7 +214,7 @@ function resolveSyncStartDate(
 	const { year, month, day } = parseIsoDate(todayIso);
 	const lookbackYear = year - DEFAULT_LOOKBACK_YEARS;
 	const safeDay = month === 2 && day === 29 ? 28 : day;
-	return `${String(lookbackYear).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+	return formatIsoDate(lookbackYear, month, safeDay);
 }
 
 /**

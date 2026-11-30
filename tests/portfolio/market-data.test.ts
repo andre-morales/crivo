@@ -3,6 +3,7 @@ import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/se
 import { benchmarkPrices, indexRates, projectionAssumptions, users } from '#lib/server/db/schema';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
+import { toIsoDate } from '#lib/utils/date';
 
 describe('MarketDataProvider integration', () => {
 	let conn: DbConnection;
@@ -30,14 +31,14 @@ describe('MarketDataProvider integration', () => {
 			.values([
 				{
 					indexName: 'CDI',
-					date: '2025-01-02',
+					date: toIsoDate('2025-01-02'),
 					value: '0.0005',
 					periodType: 'DAILY',
 					source: 'BCB_SGS'
 				},
 				{
 					indexName: 'IPCA',
-					date: '2025-01-01',
+					date: toIsoDate('2025-01-01'),
 					value: '0.004',
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
@@ -49,7 +50,7 @@ describe('MarketDataProvider integration', () => {
 			.insert(benchmarkPrices)
 			.values({
 				benchmarkId: 'IBOV',
-				date: '2025-01-02',
+				date: toIsoDate('2025-01-02'),
 				closePrice: '125000',
 				source: 'YAHOO'
 			})
@@ -76,8 +77,8 @@ describe('MarketDataProvider integration', () => {
 		const aliceBcb = aliceProvider.getBcbRates();
 		const bobBcb = bobProvider.getBcbRates();
 
-		expect(aliceBcb.getDailyIndex('CDI').get('2025-01-02')?.toFixed()).toBe('0.0005');
-		expect(aliceBcb.getMonthlyIndex('IPCA').get('2025-01-01')?.toFixed()).toBe('0.004');
+		expect(aliceBcb.getDailyIndex('CDI').get(toIsoDate('2025-01-02'))?.toFixed()).toBe('0.0005');
+		expect(aliceBcb.getMonthlyIndex('IPCA').get(toIsoDate('2025-01-01'))?.toFixed()).toBe('0.004');
 		expect(aliceBcb.getBenchmark('IBOV').earliestDate).toBeNull();
 
 		expect(aliceBcb.getAssumption('CDI')?.toFixed()).toBe('0.1325');
@@ -98,6 +99,6 @@ describe('MarketDataProvider integration', () => {
 
 		expect(allFirst.getDailyIndex('CDI')).toBe(bcbFirst.getDailyIndex('CDI'));
 		expect(allFirst.getMonthlyIndex('IPCA')).toBe(bcbFirst.getMonthlyIndex('IPCA'));
-		expect(allFirst.getBenchmark('IBOV').get('2025-01-02')?.toFixed()).toBe('125000');
+		expect(allFirst.getBenchmark('IBOV').get(toIsoDate('2025-01-02'))?.toFixed()).toBe('125000');
 	});
 });

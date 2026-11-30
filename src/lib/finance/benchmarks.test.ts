@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import { BENCHMARK_REGISTRY, computeBenchmarkSeries } from './benchmarks';
 import { ONE } from './decimal';
 import { MarketData } from './market-data';
@@ -16,17 +17,22 @@ describe('benchmarks engine', () => {
 	});
 
 	it('compounds CDI and SELIC over business days and stays flat on weekends', () => {
-		const cdi = new Map<string, string>([
-			['2025-01-03', '0.0005'],
-			['2025-01-06', '0.0005']
+		const cdi = new Map([
+			[toIsoDate('2025-01-03'), '0.0005'],
+			[toIsoDate('2025-01-06'), '0.0005']
 		]);
-		const selic = new Map<string, string>([
-			['2025-01-03', '0.00051'],
-			['2025-01-06', '0.00051']
+		const selic = new Map([
+			[toIsoDate('2025-01-03'), '0.00051'],
+			[toIsoDate('2025-01-06'), '0.00051']
 		]);
 
 		const series = computeBenchmarkSeries({
-			dates: ['2025-01-02', '2025-01-03', '2025-01-04', '2025-01-06'],
+			dates: [
+				toIsoDate('2025-01-02'),
+				toIsoDate('2025-01-03'),
+				toIsoDate('2025-01-04'),
+				toIsoDate('2025-01-06')
+			],
 			marketData: new MarketData({ dailyRates: { CDI: cdi, SELIC: selic } })
 		});
 
@@ -59,10 +65,10 @@ describe('benchmarks engine', () => {
 
 	it('pro-rates official IPCA and extrapolates unpublished months using assumption', () => {
 		// October 2026 has official IPCA = 0.5%; November 2026 is unpublished -> uses 4.5% a.a. assumption
-		const ipca = new Map<string, string>([['2026-10-01', '0.005']]);
+		const ipca = new Map([[toIsoDate('2026-10-01'), '0.005']]);
 
 		const series = computeBenchmarkSeries({
-			dates: ['2026-10-01', '2026-10-30', '2026-11-26'],
+			dates: [toIsoDate('2026-10-01'), toIsoDate('2026-10-30'), toIsoDate('2026-11-26')],
 			marketData: new MarketData({
 				monthlyRates: { IPCA: ipca },
 				assumptions: { IPCA: '0.045' }
@@ -77,13 +83,13 @@ describe('benchmarks engine', () => {
 	});
 
 	it('normalizes IBOV price levels when cached and omits IBOV when uncached', () => {
-		const ibovPrices = new Map<string, string>([
-			['2025-01-02', '120000'],
-			['2025-01-03', '126000']
+		const ibovPrices = new Map([
+			[toIsoDate('2025-01-02'), '120000'],
+			[toIsoDate('2025-01-03'), '126000']
 		]);
 
 		const series = computeBenchmarkSeries({
-			dates: ['2025-01-02', '2025-01-03', '2025-01-04'],
+			dates: [toIsoDate('2025-01-02'), toIsoDate('2025-01-03'), toIsoDate('2025-01-04')],
 			marketData: new MarketData({ benchmarkPrices: { IBOV: ibovPrices } })
 		});
 

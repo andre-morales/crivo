@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import { ONE } from './decimal';
 import { calculateFixedIncomeCurve, sampleFixedIncomeCurve } from './fixed-income/curve';
 import { calculatePortfolioPerformance } from './performance';
@@ -7,15 +8,31 @@ describe('portfolio performance (TWR)', () => {
 	it('matches calculateFixedIncomeCurve on the final date and ignores mid-period deposits', () => {
 		const terms = { indexer: 'PRE' as const, rate: '0.12' };
 		const transactions = [
-			{ id: 1, type: 'BUY' as const, date: '2025-01-02', quantity: '10', grossAmount: '10000' },
-			{ id: 2, type: 'BUY' as const, date: '2025-02-03', quantity: '20', grossAmount: '20000' }
+			{
+				id: 1,
+				type: 'BUY' as const,
+				date: toIsoDate('2025-01-02'),
+				quantity: '10',
+				grossAmount: '10000'
+			},
+			{
+				id: 2,
+				type: 'BUY' as const,
+				date: toIsoDate('2025-02-03'),
+				quantity: '20',
+				grossAmount: '20000'
+			}
 		];
 
-		const direct = calculateFixedIncomeCurve({ terms, transactions, asOfDate: '2025-03-03' });
+		const direct = calculateFixedIncomeCurve({
+			terms,
+			transactions,
+			asOfDate: toIsoDate('2025-03-03')
+		});
 		const sampled = sampleFixedIncomeCurve({
 			terms,
 			transactions,
-			dates: ['2025-01-02', '2025-02-03', '2025-03-03']
+			dates: [toIsoDate('2025-01-02'), toIsoDate('2025-02-03'), toIsoDate('2025-03-03')]
 		});
 		expect(sampled[sampled.length - 1].totalCurveValue.toFixed(6)).toBe(
 			direct.totalCurveValue.toFixed(6)
@@ -32,7 +49,7 @@ describe('portfolio performance (TWR)', () => {
 					marketValuations: []
 				}
 			],
-			asOfDate: '2025-03-03'
+			asOfDate: toIsoDate('2025-03-03')
 		});
 
 		expect(perf).not.toBeNull();
@@ -49,7 +66,7 @@ describe('portfolio performance (TWR)', () => {
 					marketValuations: []
 				}
 			],
-			asOfDate: '2025-03-03'
+			asOfDate: toIsoDate('2025-03-03')
 		});
 		const singleLast = singleDepositPerf!.dates.length - 1;
 		expect(perf!.curveGrossLevels[lastIdx].toFixed(6)).toBe(
@@ -69,14 +86,14 @@ describe('portfolio performance (TWR)', () => {
 						{
 							id: 1,
 							type: 'BUY',
-							date: '2025-01-02',
+							date: toIsoDate('2025-01-02'),
 							quantity: '100',
 							grossAmount: '10000'
 						},
 						{
 							id: 2,
 							type: 'DIVIDEND',
-							date: '2025-01-15',
+							date: toIsoDate('2025-01-15'),
 							grossAmount: '100'
 						}
 					],
@@ -91,14 +108,14 @@ describe('portfolio performance (TWR)', () => {
 						{
 							id: 3,
 							type: 'BUY',
-							date: '2025-01-02',
+							date: toIsoDate('2025-01-02'),
 							quantity: '10',
 							grossAmount: '10000'
 						},
 						{
 							id: 4,
 							type: 'COUPON',
-							date: '2025-01-20',
+							date: toIsoDate('2025-01-20'),
 							grossAmount: '200',
 							taxAmount: '45'
 						}
@@ -106,7 +123,7 @@ describe('portfolio performance (TWR)', () => {
 					marketValuations: []
 				}
 			],
-			asOfDate: '2025-01-31'
+			asOfDate: toIsoDate('2025-01-31')
 		});
 
 		expect(perf).not.toBeNull();
@@ -130,15 +147,15 @@ describe('portfolio performance (TWR)', () => {
 						{
 							id: 1,
 							type: 'BUY',
-							date: '2025-01-02',
+							date: toIsoDate('2025-01-02'),
 							quantity: '10',
 							grossAmount: '10000'
 						}
 					],
-					marketValuations: [{ date: '2025-07-05', unitPrice: '1120' }]
+					marketValuations: [{ date: toIsoDate('2025-07-05'), unitPrice: '1120' }]
 				}
 			],
-			asOfDate: '2025-07-05'
+			asOfDate: toIsoDate('2025-07-05')
 		});
 
 		expect(perf).not.toBeNull();
@@ -148,8 +165,8 @@ describe('portfolio performance (TWR)', () => {
 		expect(perf!.marketGrossLevels[lastIdx].gt(perf!.curveGrossLevels[lastIdx])).toBe(true);
 
 		// Day 181 (2025-07-02) drops IR bracket from 22.5% to 20.0%
-		const day180Idx = perf!.dates.indexOf('2025-07-01');
-		const day181Idx = perf!.dates.indexOf('2025-07-02');
+		const day180Idx = perf!.dates.indexOf(toIsoDate('2025-07-01'));
+		const day181Idx = perf!.dates.indexOf(toIsoDate('2025-07-02'));
 		expect(day180Idx).toBeGreaterThan(0);
 		expect(day181Idx).toBe(day180Idx + 1);
 		const stepPct = perf!.curveNetLevels[day181Idx].div(perf!.curveNetLevels[day180Idx]).minus(ONE);

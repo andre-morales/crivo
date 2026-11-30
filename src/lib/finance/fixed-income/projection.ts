@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type { Indexer, IndexName, TaxRegime } from '#lib/server/db/schema';
-import { calendarDaysBetween } from '#lib/utils/date';
+import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { countBusinessDays } from './calendar';
 import { d, type DecimalInput, dOrZero, ONE, sum, ZERO } from '../decimal';
 import { MarketData } from '../market-data';
@@ -9,7 +9,7 @@ import { estimatePositionTax } from '../tax';
 
 export interface ProjectionLotInput {
 	txId: number;
-	date: string;
+	date: IsoDate;
 	quantity: DecimalInput;
 	costBasis: DecimalInput;
 	rate: DecimalInput;
@@ -20,8 +20,8 @@ export interface ProjectionLotInput {
 export interface ProjectFixedIncomeParams {
 	indexer: Indexer;
 	taxRegime: TaxRegime;
-	asOfDate: string;
-	targetDate: string;
+	asOfDate: IsoDate;
+	targetDate: IsoDate;
 	lots: readonly ProjectionLotInput[];
 	marketData?: MarketData;
 	totalInvested?: DecimalInput;
@@ -30,7 +30,7 @@ export interface ProjectFixedIncomeParams {
 
 export interface ProjectedLot {
 	txId: number;
-	date: string;
+	date: IsoDate;
 	quantity: Decimal;
 	rate: Decimal;
 	effectiveAnnualRate: Decimal;
@@ -43,8 +43,8 @@ export interface ProjectedLot {
 }
 
 export interface FixedIncomeProjectionResult {
-	asOfDate: string;
-	targetDate: string;
+	asOfDate: IsoDate;
+	targetDate: IsoDate;
 	businessDays: number;
 	calendarDays: number;
 	assumedIndex: { indexName: IndexName; annualRate: Decimal } | null;

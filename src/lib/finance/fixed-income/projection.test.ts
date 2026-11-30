@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import { listBusinessDays } from './calendar';
 import { d } from '../decimal';
 import { MarketData } from '../market-data';
@@ -6,7 +7,7 @@ import { projectFixedIncomePosition } from './projection';
 
 describe('projectFixedIncomePosition', () => {
 	it('projects PRE over exact 252 ANBIMA business days with regressive IR step-down', () => {
-		const days = listBusinessDays('2025-06-01', '2026-08-01');
+		const days = listBusinessDays(toIsoDate('2025-06-01'), toIsoDate('2026-08-01'));
 		const targetDate = days[251]; // exactly 252 business days after 2025-06-01
 
 		// Bought 2025-01-02 (150 days held on 2025-06-01 -> 22.5% today),
@@ -14,12 +15,12 @@ describe('projectFixedIncomePosition', () => {
 		const result = projectFixedIncomePosition({
 			indexer: 'PRE',
 			taxRegime: 'REGRESSIVE_RF',
-			asOfDate: '2025-06-01',
+			asOfDate: toIsoDate('2025-06-01'),
 			targetDate,
 			lots: [
 				{
 					txId: 1,
-					date: '2025-01-02',
+					date: toIsoDate('2025-01-02'),
 					quantity: '10',
 					costBasis: '10000',
 					rate: '0.12',
@@ -40,11 +41,11 @@ describe('projectFixedIncomePosition', () => {
 	});
 
 	it('projects CDI_PCT, CDI_PLUS, SELIC_PLUS, and IPCA_PLUS over 252 business days', () => {
-		const days = listBusinessDays('2025-01-02', '2026-02-15');
+		const days = listBusinessDays(toIsoDate('2025-01-02'), toIsoDate('2026-02-15'));
 		const targetDate = days[251];
 		const baseLot = {
 			txId: 1,
-			date: '2025-01-02',
+			date: toIsoDate('2025-01-02'),
 			quantity: '1',
 			costBasis: '10000',
 			curveValue: '10000'
@@ -53,7 +54,7 @@ describe('projectFixedIncomePosition', () => {
 		const cdiPct = projectFixedIncomePosition({
 			indexer: 'CDI_PCT',
 			taxRegime: 'EXEMPT',
-			asOfDate: '2025-01-02',
+			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
 			lots: [{ ...baseLot, rate: '1.10' }],
 			marketData: new MarketData({ assumptions: { CDI: '0.10' } })
@@ -68,7 +69,7 @@ describe('projectFixedIncomePosition', () => {
 		const cdiPlus = projectFixedIncomePosition({
 			indexer: 'CDI_PLUS',
 			taxRegime: 'REGRESSIVE_RF',
-			asOfDate: '2025-01-02',
+			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
 			lots: [{ ...baseLot, rate: '0.02' }],
 			marketData: new MarketData({ assumptions: { CDI: '0.10' } })
@@ -80,7 +81,7 @@ describe('projectFixedIncomePosition', () => {
 		const selicPlus = projectFixedIncomePosition({
 			indexer: 'SELIC_PLUS',
 			taxRegime: 'REGRESSIVE_RF',
-			asOfDate: '2025-01-02',
+			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
 			lots: [{ ...baseLot, rate: '0.005' }],
 			marketData: new MarketData({ assumptions: { SELIC: '0.12' } })
@@ -92,7 +93,7 @@ describe('projectFixedIncomePosition', () => {
 		const ipcaPlus = projectFixedIncomePosition({
 			indexer: 'IPCA_PLUS',
 			taxRegime: 'EXEMPT',
-			asOfDate: '2025-01-02',
+			asOfDate: toIsoDate('2025-01-02'),
 			targetDate,
 			lots: [{ ...baseLot, rate: '0.06' }],
 			marketData: new MarketData({ assumptions: { IPCA: '0.045' } })
@@ -106,12 +107,12 @@ describe('projectFixedIncomePosition', () => {
 		const result = projectFixedIncomePosition({
 			indexer: 'PRE',
 			taxRegime: 'REGRESSIVE_RF',
-			asOfDate: '2026-01-02',
-			targetDate: '2028-01-03',
+			asOfDate: toIsoDate('2026-01-02'),
+			targetDate: toIsoDate('2028-01-03'),
 			lots: [
 				{
 					txId: 1,
-					date: '2024-01-02', // > 720d by 2028 -> 15%
+					date: toIsoDate('2024-01-02'), // > 720d by 2028 -> 15%
 					quantity: '5',
 					costBasis: '4000', // amortized from 5000
 					rate: '0.10',
@@ -119,7 +120,7 @@ describe('projectFixedIncomePosition', () => {
 				},
 				{
 					txId: 2,
-					date: '2026-07-01', // ~551d on 2028-01-03 -> 17.5%
+					date: toIsoDate('2026-07-01'), // ~551d on 2028-01-03 -> 17.5%
 					quantity: '5',
 					costBasis: '5000',
 					rate: '0.12',
@@ -147,12 +148,12 @@ describe('projectFixedIncomePosition', () => {
 		const sameDay = projectFixedIncomePosition({
 			indexer: 'PRE',
 			taxRegime: 'EXEMPT',
-			asOfDate: '2026-01-02',
-			targetDate: '2026-01-02',
+			asOfDate: toIsoDate('2026-01-02'),
+			targetDate: toIsoDate('2026-01-02'),
 			lots: [
 				{
 					txId: 1,
-					date: '2025-01-02',
+					date: toIsoDate('2025-01-02'),
 					quantity: '1',
 					costBasis: '1000',
 					rate: '0.12',
@@ -170,8 +171,8 @@ describe('projectFixedIncomePosition', () => {
 			projectFixedIncomePosition({
 				indexer: 'IPCA_PLUS',
 				taxRegime: 'EXEMPT',
-				asOfDate: '2026-01-02',
-				targetDate: '2027-01-02',
+				asOfDate: toIsoDate('2026-01-02'),
+				targetDate: toIsoDate('2027-01-02'),
 				lots: []
 			})
 		).toThrow('Premissa global ausente para projeção de IPCA');

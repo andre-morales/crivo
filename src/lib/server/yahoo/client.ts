@@ -4,14 +4,14 @@
  */
 import YahooFinance from 'yahoo-finance2';
 import { d, toStorageString } from '#lib/finance/decimal';
-import { addCalendarDays } from '#lib/utils/date';
+import { addCalendarDays, type IsoDate } from '#lib/utils/date';
 
 const yahooClient = new YahooFinance({
 	suppressNotices: ['yahooSurvey']
 });
 
 export interface YahooDailyPrice {
-	date: string;
+	date: IsoDate;
 	close: string;
 	adjClose: string;
 }
@@ -29,8 +29,8 @@ interface YahooChartBar {
  */
 export async function fetchYahooDailySeries(params: {
 	symbol: string;
-	fromDate: string;
-	toDate: string;
+	fromDate: IsoDate;
+	toDate: IsoDate;
 }): Promise<YahooDailyPrice[]> {
 	const { symbol, fromDate, toDate } = params;
 	if (toDate < fromDate) return [];
@@ -55,6 +55,7 @@ function normalizeYahooChartQuotes(
 	fromDate: string,
 	toDate: string
 ): YahooDailyPrice[] {
+	// 'en-CA' properly matches ISO dates in YYYY-MM-DD format.
 	const dateFormatter = new Intl.DateTimeFormat('en-CA', {
 		timeZone,
 		year: 'numeric',
@@ -62,14 +63,14 @@ function normalizeYahooChartQuotes(
 		day: '2-digit'
 	});
 
-	const byDate = new Map<string, YahooDailyPrice>();
+	const byDate = new Map<IsoDate, YahooDailyPrice>();
 	for (const bar of quotes) {
 		const rawClose = bar.close;
 		if (typeof rawClose !== 'number' || !Number.isFinite(rawClose) || rawClose <= 0) {
 			continue;
 		}
 
-		const dateIso = dateFormatter.format(bar.date);
+		const dateIso = dateFormatter.format(bar.date) as IsoDate;
 		if (dateIso < fromDate || dateIso > toDate) {
 			continue;
 		}

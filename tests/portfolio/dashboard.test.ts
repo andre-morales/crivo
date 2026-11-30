@@ -55,14 +55,14 @@ describe('getPortfolioDashboard integration', () => {
 			.values([
 				{
 					indexName: 'IPCA',
-					date: '2024-12-01',
+					date: toIsoDate('2024-12-01'),
 					value: '0.005',
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				},
 				{
 					indexName: 'IPCA',
-					date: '2025-01-01',
+					date: toIsoDate('2025-01-01'),
 					value: '0.005',
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'

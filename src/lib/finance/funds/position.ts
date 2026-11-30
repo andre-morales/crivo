@@ -15,10 +15,11 @@ import {
 	type PriceSource
 } from '../valuation';
 import { calculateGrossAndNetXirr } from '../xirr';
+import type { IsoDate } from '#lib/utils/date.ts';
 
 export interface EvaluatedFundLot {
 	txId: number;
-	date: string;
+	date: IsoDate;
 	quantity: Decimal;
 	costBasis: Decimal;
 	unitCost: Decimal;
@@ -32,13 +33,13 @@ export interface EvaluatedFundLot {
 }
 
 export interface FundPositionSummary {
-	asOfDate: string;
+	asOfDate: IsoDate;
 	taxRegime: TaxRegime;
 	ledger: LotFifoResult;
 	averageCost: Decimal;
 	priceSource: PriceSource;
 	hasMarketValuation: boolean;
-	quoteDate: string | null;
+	quoteDate: IsoDate | null;
 	currentUnitPrice: Decimal | null;
 	currentGrossValue: Decimal;
 	totalTaxAlreadyPaid: Decimal;
@@ -64,7 +65,7 @@ export function evaluateFundPosition(params: {
 	taxRegime: TaxRegime;
 	transactions: readonly LedgerTransaction[];
 	marketValuations?: readonly MarketValuationSnapshot[];
-	asOfDate: string;
+	asOfDate: IsoDate;
 }): FundPositionSummary {
 	const { taxRegime, transactions, marketValuations = [], asOfDate } = params;
 	const ledger = replayLotFifoLedger(transactions, asOfDate);
@@ -73,7 +74,7 @@ export function evaluateFundPosition(params: {
 
 	let priceSource: PriceSource = 'CLOSED';
 	let hasMarketValuation = false;
-	let quoteDate: string | null = null;
+	let quoteDate: IsoDate | null = null;
 	let currentUnitPrice: Decimal | null = null;
 
 	if (ledger.openQuantity.gt(ZERO)) {

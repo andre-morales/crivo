@@ -4,9 +4,10 @@
 import type Decimal from 'decimal.js';
 import { d, type DecimalInput, ONE } from './decimal';
 import type { LedgerTransaction } from './ledger/core';
+import type { IsoDate } from '#lib/utils/date.ts';
 
 export interface MarketValuationSnapshot {
-	date: string; // YYYY-MM-DD
+	date: IsoDate; // YYYY-MM-DD
 	unitPrice: DecimalInput;
 }
 
@@ -18,7 +19,7 @@ export type PriceSource = 'MARKET' | 'COST_BASIS' | 'CLOSED';
  */
 export function findLatestValuationOnOrBefore(
 	valuations: readonly MarketValuationSnapshot[],
-	asOfDate: string
+	asOfDate: IsoDate
 ): MarketValuationSnapshot | null {
 	let latest: MarketValuationSnapshot | null = null;
 	for (const val of valuations) {
@@ -37,7 +38,7 @@ export function findLatestValuationOnOrBefore(
 export function adjustQuoteForSubsequentSplits(
 	snapshot: MarketValuationSnapshot,
 	transactions: readonly LedgerTransaction[],
-	asOfDate: string
+	asOfDate: IsoDate
 ): Decimal {
 	let cumulativeSplit = ONE;
 	for (const tx of transactions) {

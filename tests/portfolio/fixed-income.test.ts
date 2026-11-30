@@ -56,14 +56,14 @@ describe('Fixed income vertical slice integration', () => {
 			.values([
 				{
 					indexName: 'IPCA',
-					date: '2024-12-01',
+					date: toIsoDate('2024-12-01'),
 					value: '0.004',
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
 				},
 				{
 					indexName: 'IPCA',
-					date: '2025-01-01',
+					date: toIsoDate('2025-01-01'),
 					value: '0.005',
 					periodType: 'MONTHLY',
 					source: 'BCB_SGS'
@@ -293,7 +293,7 @@ describe('Fixed income vertical slice integration', () => {
 			.values([
 				{
 					indexName: 'CDI',
-					date: '2025-01-03',
+					date: toIsoDate('2025-01-03'),
 					value: '0.0005',
 					periodType: 'DAILY',
 					source: 'BCB_SGS'
@@ -389,13 +389,18 @@ describe('Fixed income vertical slice integration', () => {
 			ctx,
 			created.data.id,
 			toIsoDate('2025-06-01'),
-			'2026-06-01'
+			toIsoDate('2026-06-01')
 		);
 		expect(customDetail!.isCustomProjectionTarget).toBe(true);
 		expect(customDetail!.projection!.targetDate).toBe('2026-06-01');
 		expect(customDetail!.projection!.lots[0].irRateAtTarget.eq('0.175')).toBe(true);
 
-		const pastTarget = getFixedIncomeAssetDetail(ctx, created.data.id, toIsoDate('2025-06-01'), toIsoDate('2025-06-01'));
+		const pastTarget = getFixedIncomeAssetDetail(
+			ctx,
+			created.data.id,
+			toIsoDate('2025-06-01'),
+			toIsoDate('2025-06-01')
+		);
 		expect(pastTarget!.projection).toBeNull();
 	});
 });

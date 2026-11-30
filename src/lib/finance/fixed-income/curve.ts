@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import type { Indexer } from '#lib/server/db/schema';
-import { addMonths, formatIsoDate, parseIsoDate } from '#lib/utils/date';
+import { addMonths, formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { businessDaysInMonth, countBusinessDays, listBusinessDays } from './calendar';
 import { d, type DecimalInput, dOrZero, maxZero, ONE, ZERO } from '../decimal';
 import {
@@ -33,11 +33,11 @@ export interface CurveLotValuation {
 }
 
 export interface CurveValuationResult {
-	asOfDate: string;
+	asOfDate: IsoDate;
 	totalCurveValue: Decimal;
 	lots: CurveLotValuation[];
 	isEstimated: boolean;
-	dataAvailableUntil: string | null;
+	dataAvailableUntil: IsoDate | null;
 }
 
 export interface FixedIncomeCurveSample {
@@ -49,7 +49,7 @@ export interface FixedIncomeCurveSample {
 export interface CalculateFixedIncomeCurveParams {
 	terms: FixedIncomeTermsInput;
 	transactions: readonly LedgerTransaction[];
-	asOfDate: string;
+	asOfDate: IsoDate;
 	marketData?: MarketData;
 }
 
@@ -76,7 +76,7 @@ export function calculateFixedIncomeCurve(
 export function sampleFixedIncomeCurve(params: {
 	terms: FixedIncomeTermsInput;
 	transactions: readonly LedgerTransaction[];
-	dates: readonly string[];
+	dates: readonly IsoDate[];
 	marketData?: MarketData;
 }): FixedIncomeCurveSample[] {
 	const { terms, transactions, dates, marketData = new MarketData() } = params;
@@ -102,11 +102,11 @@ class CurveCursor {
 	private readonly useLotDateAnniversary: boolean;
 	private readonly marketData: MarketData;
 	private readonly periodBusinessDaysCache = new Map<string, number>();
-	private readonly eventsByDate: Map<string, LedgerTransaction[]>;
-	private readonly eventDates: string[];
+	private readonly eventsByDate: Map<IsoDate, LedgerTransaction[]>;
+	private readonly eventDates: IsoDate[];
 	private readonly openLots: CurveLotValuation[] = [];
 	private eventIdx = 0;
-	private prevDate: string | null = null;
+	private prevDate: IsoDate | null = null;
 	private isEstimated = false;
 
 	/**
@@ -135,7 +135,7 @@ class CurveCursor {
 	 * Advance the cursor chronologically through all ledger events up to `targetDate`
 	 * and accrue open lots to `targetDate`.
 	 */
-	public advanceTo(targetDate: string): void {
+	public advanceTo(targetDate: IsoDate): void {
 		while (this.eventIdx < this.eventDates.length && this.eventDates[this.eventIdx] <= targetDate) {
 			const evDate = this.eventDates[this.eventIdx];
 			this.stepToDate(evDate);
@@ -159,7 +159,7 @@ class CurveCursor {
 	/**
 	 * Build the full valuation result as of `asOfDate`.
 	 */
-	public toValuationResult(asOfDate: string): CurveValuationResult {
+	public toValuationResult(asOfDate: IsoDate): CurveValuationResult {
 		return {
 			asOfDate,
 			totalCurveValue: this.computeTotalCurveValue(),
@@ -172,7 +172,7 @@ class CurveCursor {
 	/**
 	 * Accrue open lots from `prevDate` to `date` if forward progress is made, then advance `prevDate`.
 	 */
-	private stepToDate(date: string): void {
+	private stepToDate(date: IsoDate): void {
 		if (this.prevDate !== null && date > this.prevDate && this.openLots.length > 0) {
 			if (this.accrueSegment(this.prevDate, date)) {
 				this.isEstimated = true;
@@ -187,7 +187,7 @@ class CurveCursor {
 	 * Accrue all currently open lots across ANBIMA business days in (fromDate, toDate].
 	 * Returns true if any fallback/estimated rate was used during this segment.
 	 */
-	private accrueSegment(fromDate: string, toDate: string): boolean {
+	private accrueSegment(fromDate: IsoDate, toDate: IsoDate): boolean {
 		const businessDays = listBusinessDays(fromDate, toDate);
 		if (businessDays.length === 0) return false;
 
@@ -219,7 +219,7 @@ class CurveCursor {
 	 * Accrue CDI_PCT lots across business days by compounding (1 + dailyCdi * rate).
 	 * Falls back to the latest known CDI or global CDI assumption when data is missing.
 	 */
-	private accrueCdiPct(businessDays: readonly string[]): boolean {
+	private accrueCdiPct(businessDays: readonly IsoDate[]): boolean {
 		let usedFallback = false;
 		const cdiSeries = this.marketData.getDailyIndex('CDI');
 		const cdiAssumption = this.marketData.getAssumption('CDI');
@@ -244,7 +244,7 @@ class CurveCursor {
 	 * Accrue IPCA_PLUS lots across business days using lagged monthly IPCA pro-rated
 	 * by business days in each accrual period, multiplied by (1 + spread)^(1 / 252).
 	 */
-	private accrueIpcaPlus(businessDays: readonly string[]): boolean {
+	private accrueIpcaPlus(businessDays: readonly IsoDate[]): boolean {
 		let usedFallback = false;
 		const ipcaSeries = this.marketData.getMonthlyIndex('IPCA');
 		const ipcaAssumption = this.marketData.getAssumption('IPCA');
@@ -288,9 +288,9 @@ class CurveCursor {
 	 * otherwise they align to calendar months.
 	 */
 	private resolveIpcaPeriodForDay(
-		dayIso: string,
+		dayIso: IsoDate,
 		effectiveAnniversaryDay: number | null
-	): { refMonthKey: string; duInPeriod: number } {
+	): { refMonthKey: IsoDate; duInPeriod: number } {
 		const { year, month } = parseIsoDate(dayIso);
 
 		if (effectiveAnniversaryDay === null) {
@@ -382,7 +382,7 @@ class CurveCursor {
 	 * Resolve the latest cached index observation date relevant to this asset's indexer,
 	 * or null for fixed-rate (PRE) instruments that need no market series.
 	 */
-	private resolveDataAvailableUntil(): string | null {
+	private resolveDataAvailableUntil(): IsoDate | null {
 		switch (this.indexer) {
 			case 'CDI_PCT':
 			case 'CDI_PLUS':
@@ -407,8 +407,8 @@ class CurveCursor {
 /**
  * Group chronologically sorted transactions by their ISO date key.
  */
-function groupEventsByDate(sorted: readonly LedgerTransaction[]): Map<string, LedgerTransaction[]> {
-	const eventsByDate = new Map<string, LedgerTransaction[]>();
+function groupEventsByDate(sorted: readonly LedgerTransaction[]): Map<IsoDate, LedgerTransaction[]> {
+	const eventsByDate = new Map<IsoDate, LedgerTransaction[]>();
 	for (const tx of sorted) {
 		const list = eventsByDate.get(tx.date);
 		if (list) {
@@ -439,7 +439,7 @@ function accruePre(openLots: CurveLotValuation[], businessDayCount: number): boo
  */
 function accrueIndexPlusSpread(
 	openLots: CurveLotValuation[],
-	businessDays: readonly string[],
+	businessDays: readonly IsoDate[],
 	series: RateSeries,
 	assumptionAnnual: Decimal | null
 ): boolean {
@@ -522,7 +522,7 @@ function disposeCurveLotsFifo(openLots: CurveLotValuation[], quantityToDispose: 
  * Shift (year, month) backwards by lagMonths and return the first-of-month ISO key (YYYY-MM-01)
  * matching how monthly IPCA observations are stored in index_rates.
  */
-function laggedMonthKey(year: number, month: number, lagMonths: number): string {
+function laggedMonthKey(year: number, month: number, lagMonths: number): IsoDate {
 	const totalMonths = year * 12 + (month - 1) - lagMonths;
 	const refYear = Math.floor(totalMonths / 12);
 	const refMonth = (totalMonths % 12) + 1;
@@ -533,7 +533,7 @@ function laggedMonthKey(year: number, month: number, lagMonths: number): string 
  * Resolve a valid ISO anniversary date for a given (year, month) by clamping
  * anniversaryDay to the last calendar day of shorter months (e.g. 31 -> 28 in Feb).
  */
-function resolveAnniversaryDate(year: number, month: number, anniversaryDay: number): string {
+function resolveAnniversaryDate(year: number, month: number, anniversaryDay: number): IsoDate {
 	const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
 	return formatIsoDate(year, month, Math.min(anniversaryDay, lastDay));
 }

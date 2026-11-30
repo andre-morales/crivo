@@ -1,4 +1,5 @@
 import type Decimal from 'decimal.js';
+import type { IsoDate } from '#lib/utils/date';
 import { d, dOrZero, maxZero, ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
@@ -30,7 +31,7 @@ interface WeightedAverageSnapshot {
 	openQuantity: Decimal;
 	remainingCostBasis: Decimal;
 	averageCost: Decimal;
-	firstBuyDate: string | null;
+	firstBuyDate: IsoDate | null;
 }
 
 /**
@@ -82,7 +83,7 @@ class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapsho
 	private totalTaxPaid = ZERO;
 	private totalFees = ZERO;
 	private realizedGainGross = ZERO;
-	private firstBuyDate: string | null = null;
+	private firstBuyDate: IsoDate | null = null;
 
 	/**
 	 * Apply a single chronological transaction to this WEIGHTED_AVERAGE account.

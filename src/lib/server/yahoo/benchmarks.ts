@@ -4,7 +4,7 @@
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { CrivoDb } from '#lib/server/db';
 import { benchmarkPrices, type MarketBenchmarkId, transactions } from '#lib/server/db/schema';
-import { addCalendarDays, getTodayIsoDate, parseIsoDate, utcDateToIso } from '#lib/utils/date';
+import { addCalendarDays, getTodayIsoDate, type IsoDate, parseIsoDate, utcDateToIso } from '#lib/utils/date';
 import { fetchYahooDailySeries } from './client';
 
 const DEFAULT_LOOKBACK_YEARS = 3;
@@ -44,8 +44,8 @@ export interface YahooBenchmarkSyncResult {
 	symbol: string;
 	ok: boolean;
 	insertedOrUpdated: number;
-	fromDate: string;
-	toDate: string;
+	fromDate: IsoDate;
+	toDate: IsoDate;
 	error?: string;
 }
 
@@ -54,8 +54,8 @@ export interface YahooBenchmarkSyncStatus {
 	label: string;
 	symbol: string;
 	count: number;
-	earliestDate: string | null;
-	latestDate: string | null;
+	earliestDate: IsoDate | null;
+	latestDate: IsoDate | null;
 	lastFetchedAt: string | null;
 }
 
@@ -64,7 +64,7 @@ export interface YahooBenchmarkSyncStatus {
  */
 export async function syncAllYahooBenchmarks(
 	db: CrivoDb,
-	options?: { fromDate?: string }
+	options?: { fromDate?: IsoDate }
 ): Promise<YahooBenchmarkSyncResult[]> {
 	const results: YahooBenchmarkSyncResult[] = [];
 	for (const config of YAHOO_BENCHMARKS) {
@@ -80,7 +80,7 @@ export async function syncAllYahooBenchmarks(
 export async function syncYahooBenchmark(
 	db: CrivoDb,
 	benchmarkId: MarketBenchmarkId,
-	options?: { fromDate?: string }
+	options?: { fromDate?: IsoDate }
 ): Promise<YahooBenchmarkSyncResult> {
 	const today = getTodayIsoDate();
 	const config = YAHOO_BENCHMARKS.find((item) => item.benchmarkId === benchmarkId);
@@ -155,8 +155,8 @@ export function getYahooBenchmarkSyncStatus(db: CrivoDb): YahooBenchmarkSyncStat
 		const agg = db
 			.select({
 				count: sql<number>`count(*)`,
-				earliestDate: sql<string | null>`min(${benchmarkPrices.date})`,
-				latestDate: sql<string | null>`max(${benchmarkPrices.date})`,
+				earliestDate: sql<IsoDate | null>`min(${benchmarkPrices.date})`,
+				latestDate: sql<IsoDate | null>`max(${benchmarkPrices.date})`,
 				lastFetchedAt: sql<string | null>`max(${benchmarkPrices.fetchedAt})`
 			})
 			.from(benchmarkPrices)
@@ -182,9 +182,9 @@ export function getYahooBenchmarkSyncStatus(db: CrivoDb): YahooBenchmarkSyncStat
 function resolveSyncStartDate(
 	db: CrivoDb,
 	benchmarkId: MarketBenchmarkId,
-	toDate: string,
-	explicitFrom?: string
-): string {
+	toDate: IsoDate,
+	explicitFrom?: IsoDate
+): IsoDate {
 	if (explicitFrom) return explicitFrom;
 
 	const latestCached = db

@@ -16,6 +16,7 @@ import {
 	uiState,
 	users
 } from '#lib/server/db/schema';
+import { toIsoDate } from '#lib/utils/date.ts';
 
 describe('sqlite schema & migrations', () => {
 	let conn: DbConnection | null = null;
@@ -65,7 +66,7 @@ describe('sqlite schema & migrations', () => {
 				rate: '0.075',
 				indexLagMonths: 1,
 				anniversaryDay: 15,
-				maturityDate: '2030-06-15'
+				maturityDate: toIsoDate('2030-06-15')
 			})
 			.run();
 
@@ -75,7 +76,7 @@ describe('sqlite schema & migrations', () => {
 				{
 					assetId: cra.id,
 					type: 'BUY',
-					date: '2024-01-10',
+					date: toIsoDate('2024-01-10'),
 					quantity: '10',
 					unitPrice: '1000.00',
 					grossAmount: '10000.00'
@@ -83,7 +84,7 @@ describe('sqlite schema & migrations', () => {
 				{
 					assetId: cra.id,
 					type: 'AMORTIZATION',
-					date: '2025-01-15',
+					date: toIsoDate('2025-01-15'),
 					grossAmount: '2000.00'
 				}
 			])
@@ -93,7 +94,7 @@ describe('sqlite schema & migrations', () => {
 			.insert(marketValuations)
 			.values({
 				assetId: cra.id,
-				date: '2025-02-01',
+				date: toIsoDate('2025-02-01'),
 				unitPrice: '850.123456'
 			})
 			.run();
@@ -102,7 +103,7 @@ describe('sqlite schema & migrations', () => {
 			.insert(indexRates)
 			.values({
 				indexName: 'IPCA',
-				date: '2025-01-01',
+				date: toIsoDate('2025-01-01'),
 				value: '0.0016',
 				periodType: 'MONTHLY',
 				source: 'BCB_SGS'
@@ -182,11 +183,11 @@ describe('sqlite schema & migrations', () => {
 			.run();
 		conn.db
 			.insert(transactions)
-			.values({ assetId: aliceAsset.id, type: 'BUY', date: '2025-01-02', grossAmount: '1000' })
+			.values({ assetId: aliceAsset.id, type: 'BUY', date: toIsoDate('2025-01-02'), grossAmount: '1000' })
 			.run();
 		conn.db
 			.insert(marketValuations)
-			.values({ assetId: aliceAsset.id, date: '2025-02-01', unitPrice: '1010' })
+			.values({ assetId: aliceAsset.id, date: toIsoDate('2025-02-01'), unitPrice: '1010' })
 			.run();
 		conn.db
 			.insert(projectionAssumptions)
@@ -276,7 +277,7 @@ describe('sqlite schema & migrations', () => {
 			.insert(indexRates)
 			.values({
 				indexName: 'CDI',
-				date: '2025-01-02',
+				date: toIsoDate('2025-01-02'),
 				value: '0.000455',
 				periodType: 'DAILY',
 				source: 'BCB_SGS'
@@ -288,7 +289,7 @@ describe('sqlite schema & migrations', () => {
 				.insert(indexRates)
 				.values({
 					indexName: 'CDI',
-					date: '2025-01-02',
+					date: toIsoDate('2025-01-02'),
 					value: '0.000460',
 					periodType: 'DAILY',
 					source: 'MANUAL'

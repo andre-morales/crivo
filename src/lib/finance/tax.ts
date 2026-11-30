@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
-import { calendarDaysBetween } from '#lib/utils/date';
+import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { d, type DecimalInput, dOrZero, maxZero, sum, ZERO } from './decimal';
 
 const IR_BRACKETS = [
@@ -15,7 +15,7 @@ const IR_FII_FLAT = d('0.20');
 
 export interface LotTaxInput {
 	txId: number;
-	date: string;
+	date: IsoDate;
 	remainingCostBasis: DecimalInput;
 	currentValue: DecimalInput;
 	taxAlreadyPaid?: DecimalInput;
@@ -42,7 +42,7 @@ export interface PositionTaxSummary {
 export function estimatePositionTax(
 	lots: readonly LotTaxInput[],
 	taxRegime: TaxRegime,
-	asOfDate: string
+	asOfDate: IsoDate
 ): PositionTaxSummary {
 	const evaluatedLots = lots.map((lot) => estimateLotTax(lot, taxRegime, asOfDate));
 	return {
@@ -59,7 +59,7 @@ export function estimatePositionTax(
  * - taxableGain = max(0, currentValue + taxAlreadyPaid - remainingCostBasis)
  * - estimatedIr = max(0, taxableGain * irRate - taxAlreadyPaid)
  */
-function estimateLotTax(lot: LotTaxInput, taxRegime: TaxRegime, asOfDate: string): LotTaxEstimate {
+function estimateLotTax(lot: LotTaxInput, taxRegime: TaxRegime, asOfDate: IsoDate): LotTaxEstimate {
 	const daysHeld = Math.max(0, calendarDaysBetween(lot.date, asOfDate));
 	const irRate = resolveRegressiveIrRate(taxRegime, daysHeld);
 	const currentValue = d(lot.currentValue);

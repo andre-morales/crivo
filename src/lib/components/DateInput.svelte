@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { on } from 'svelte/events';
-	import { brDateToIso, isoToBrDate, parseIsoDate } from '#lib/utils/date';
+	import { brDateToIso, type IsoDate, isoToBrDate, parseIsoDate } from '#lib/utils/date';
 
 	const {
 		name,
@@ -20,7 +20,7 @@
 	function safeIsoToBr(iso: string): string {
 		if (!iso) return '';
 		try {
-			return isoToBrDate(iso);
+			return isoToBrDate(iso as IsoDate);
 		} catch {
 			return '';
 		}
@@ -33,7 +33,7 @@
 		const trimmed = raw.trim();
 		if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
 			try {
-				return isoToBrDate(trimmed);
+				return isoToBrDate(trimmed as IsoDate);
 			} catch {
 				return raw;
 			}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import type { LedgerTransaction } from './core';
 import { replayWeightedAverageLedger, sampleWeightedAverageStates } from './weighted-average';
 
@@ -8,7 +9,7 @@ describe('replayWeightedAverageLedger', () => {
 			{
 				id: 1,
 				type: 'BUY',
-				date: '2025-01-02',
+				date: toIsoDate('2025-01-02'),
 				quantity: '100',
 				grossAmount: '10000',
 				feeAmount: '10'
@@ -16,7 +17,7 @@ describe('replayWeightedAverageLedger', () => {
 			{
 				id: 2,
 				type: 'BUY',
-				date: '2025-02-03',
+				date: toIsoDate('2025-02-03'),
 				quantity: '100',
 				grossAmount: '11990',
 				feeAmount: '0'
@@ -25,7 +26,7 @@ describe('replayWeightedAverageLedger', () => {
 			{
 				id: 3,
 				type: 'SELL',
-				date: '2025-03-03',
+				date: toIsoDate('2025-03-03'),
 				quantity: '50',
 				grossAmount: '6500',
 				feeAmount: '5'
@@ -43,14 +44,14 @@ describe('replayWeightedAverageLedger', () => {
 
 	it('handles FII AMORTIZATION, DIVIDEND, JCP, and SPLIT (desdobramento & grupamento)', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' },
-			{ id: 2, type: 'DIVIDEND', date: '2025-02-15', grossAmount: '12' },
-			{ id: 3, type: 'JCP', date: '2025-03-15', grossAmount: '20', taxAmount: '3' },
-			{ id: 4, type: 'AMORTIZATION', date: '2025-04-01', grossAmount: '200' },
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '1000' },
+			{ id: 2, type: 'DIVIDEND', date: toIsoDate('2025-02-15'), grossAmount: '12' },
+			{ id: 3, type: 'JCP', date: toIsoDate('2025-03-15'), grossAmount: '20', taxAmount: '3' },
+			{ id: 4, type: 'AMORTIZATION', date: toIsoDate('2025-04-01'), grossAmount: '200' },
 			// 10:1 split: 10 units @ cost 800 (avg 80) -> 100 units @ cost 800 (avg 8)
-			{ id: 5, type: 'SPLIT', date: '2025-05-01', grossAmount: '0', splitRatio: '10' },
+			{ id: 5, type: 'SPLIT', date: toIsoDate('2025-05-01'), grossAmount: '0', splitRatio: '10' },
 			// 1:5 grupamento: 100 units -> 20 units @ cost 800 (avg 40)
-			{ id: 6, type: 'SPLIT', date: '2025-06-01', grossAmount: '0', splitRatio: '0.2' }
+			{ id: 6, type: 'SPLIT', date: toIsoDate('2025-06-01'), grossAmount: '0', splitRatio: '0.2' }
 		];
 
 		const res = replayWeightedAverageLedger(txs);
@@ -65,11 +66,13 @@ describe('replayWeightedAverageLedger', () => {
 
 	it('rejects oversells and filters by asOfDate', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' },
-			{ id: 2, type: 'SELL', date: '2025-06-01', quantity: '12', grossAmount: '1500' }
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '1000' },
+			{ id: 2, type: 'SELL', date: toIsoDate('2025-06-01'), quantity: '12', grossAmount: '1500' }
 		];
 
-		expect(replayWeightedAverageLedger(txs, '2025-03-01').openQuantity.toFixed()).toBe('10');
+		expect(replayWeightedAverageLedger(txs, toIsoDate('2025-03-01')).openQuantity.toFixed()).toBe(
+			'10'
+		);
 		expect(() => replayWeightedAverageLedger(txs)).toThrow(/Insufficient open quantity/);
 	});
 });
@@ -77,7 +80,7 @@ describe('replayWeightedAverageLedger', () => {
 describe('sampleWeightedAverageStates', () => {
 	it('returns an empty array when dates is empty', () => {
 		const res = sampleWeightedAverageStates(
-			[{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '1000' }],
+			[{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '1000' }],
 			[]
 		);
 		expect(res).toEqual([]);
@@ -85,18 +88,18 @@ describe('sampleWeightedAverageStates', () => {
 
 	it('tracks quantity, cost basis, average cost, and firstBuyDate across dates', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-10', quantity: '10', grossAmount: '1000' },
-			{ id: 2, type: 'SPLIT', date: '2025-02-01', grossAmount: '0', splitRatio: '2' },
-			{ id: 3, type: 'AMORTIZATION', date: '2025-03-01', grossAmount: '200' },
-			{ id: 4, type: 'SELL', date: '2025-04-01', quantity: '5', grossAmount: '300' }
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-10'), quantity: '10', grossAmount: '1000' },
+			{ id: 2, type: 'SPLIT', date: toIsoDate('2025-02-01'), grossAmount: '0', splitRatio: '2' },
+			{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-03-01'), grossAmount: '200' },
+			{ id: 4, type: 'SELL', date: toIsoDate('2025-04-01'), quantity: '5', grossAmount: '300' }
 		];
 
 		const samples = sampleWeightedAverageStates(txs, [
-			'2025-01-05',
-			'2025-01-10',
-			'2025-02-01',
-			'2025-03-01',
-			'2025-04-01'
+			toIsoDate('2025-01-05'),
+			toIsoDate('2025-01-10'),
+			toIsoDate('2025-02-01'),
+			toIsoDate('2025-03-01'),
+			toIsoDate('2025-04-01')
 		]);
 
 		expect(samples[0].firstBuyDate).toBeNull();

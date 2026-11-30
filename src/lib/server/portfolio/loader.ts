@@ -40,7 +40,7 @@ export interface TransactionRow {
 	assetClass?: AssetClass;
 	indexer?: Indexer | null;
 	type: TransactionType;
-	date: string;
+	date: IsoDate;
 	quantity: string | null;
 	unitPrice: string | null;
 	grossAmount: string;
@@ -53,7 +53,7 @@ export interface TransactionRow {
 
 export interface ValuationRow {
 	id: number;
-	date: string;
+	date: IsoDate;
 	unitPrice: string;
 	source: string;
 	notes: string | null;
@@ -90,7 +90,7 @@ interface PositionMetrics {
 	totalReturnPercentNet: Decimal | null;
 	xirrGross: Decimal | null;
 	xirrNet: Decimal | null;
-	buyDate: string | null;
+	buyDate: IsoDate | null;
 	holdingDays: number | null;
 	isEstimated: boolean;
 	priceSource: PriceSource | 'CURVE';

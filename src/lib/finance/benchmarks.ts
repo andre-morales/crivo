@@ -4,7 +4,7 @@
  * prepared for external equity/REIT indices (IBOV, IFIX, S&P 500).
  */
 import type Decimal from 'decimal.js';
-import { formatIsoDate, parseIsoDate } from '#lib/utils/date';
+import { formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { ONE, ZERO } from './decimal';
 import { businessDaysInMonth, listBusinessDays } from './fixed-income/calendar';
 import { MarketData } from './market-data';
@@ -65,7 +65,7 @@ export interface BenchmarkSeriesResult {
 	hasData: boolean;
 	levels: Decimal[];
 	isEstimated: boolean;
-	dataAvailableUntil: string | null;
+	dataAvailableUntil: IsoDate | null;
 }
 
 /**
@@ -73,7 +73,7 @@ export interface BenchmarkSeriesResult {
  * currently available benchmark in `BENCHMARK_REGISTRY`.
  */
 export function computeBenchmarkSeries(params: {
-	dates: readonly string[];
+	dates: readonly IsoDate[];
 	marketData?: MarketData;
 }): BenchmarkSeriesResult[] {
 	const { dates, marketData = new MarketData() } = params;
@@ -125,7 +125,7 @@ export function computeBenchmarkSeries(params: {
  */
 function buildDailyRateBenchmark(
 	def: BenchmarkDefinition,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	series: RateSeries,
 	assumptionAnnual: Decimal | null
 ): BenchmarkSeriesResult {
@@ -165,7 +165,7 @@ function buildDailyRateBenchmark(
  */
 function buildIpcaBenchmark(
 	def: BenchmarkDefinition,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	series: RateSeries,
 	assumptionAnnual: Decimal | null,
 	monthDuCache: Map<string, number>
@@ -214,7 +214,7 @@ function buildIpcaBenchmark(
  */
 function buildPriceLevelBenchmark(
 	def: BenchmarkDefinition,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	series: RateSeries
 ): BenchmarkSeriesResult {
 	if (series.earliestDate === null) {

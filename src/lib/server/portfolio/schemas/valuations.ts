@@ -6,9 +6,10 @@ import {
 	requiredDecimal,
 	requiredIsoDate
 } from '#lib/server/forms';
+import type { IsoDate } from '#lib/utils/date';
 
 interface ParsedMarketValuation {
-	date: string;
+	date: IsoDate;
 	unitPrice: string;
 	notes: string | null;
 }

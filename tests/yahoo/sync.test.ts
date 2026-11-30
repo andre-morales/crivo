@@ -8,6 +8,7 @@ import {
 	syncAllYahooBenchmarks,
 	syncYahooBenchmark
 } from '#lib/server/yahoo/benchmarks';
+import { toIsoDate } from '#lib/utils/date';
 
 describe('Yahoo Finance benchmark sync integration', () => {
 	let conn: DbConnection | null = null;
@@ -41,7 +42,7 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			]
 		});
 
-		const results = await syncAllYahooBenchmarks(conn.db, { fromDate: '2025-01-01' });
+		const results = await syncAllYahooBenchmarks(conn.db, { fromDate: toIsoDate('2025-01-01') });
 		expect(results).toHaveLength(3);
 		expect(results.every((r) => r.ok)).toBe(true);
 		expect(results.map((r) => r.benchmarkId)).toEqual(['IBOV', 'IFIX', 'IVVB11']);
@@ -95,7 +96,9 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			new Error('fetch failed: EAI_AGAIN')
 		);
 
-		const result = await syncYahooBenchmark(conn.db, 'IBOV', { fromDate: '2025-01-01' });
+		const result = await syncYahooBenchmark(conn.db, 'IBOV', {
+			fromDate: toIsoDate('2025-01-01')
+		});
 		expect(result.ok).toBe(false);
 		expect(result.error).toContain('EAI_AGAIN');
 		expect(getYahooBenchmarkSyncStatus(conn.db)[0].count).toBe(0);

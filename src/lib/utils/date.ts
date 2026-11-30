@@ -25,7 +25,7 @@ export function getTodayIsoDate(): IsoDate {
 /**
  * Convert ISO YYYY-MM-DD to Brazilian DD/MM/YYYY format.
  */
-export function isoToBrDate(iso: string): string {
+export function isoToBrDate(iso: IsoDate): string {
 	const { year, month, day } = parseIsoDate(iso);
 	return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${String(year).padStart(4, '0')}`;
 }
@@ -33,20 +33,19 @@ export function isoToBrDate(iso: string): string {
 /**
  * Convert Brazilian DD/MM/YYYY to validated ISO YYYY-MM-DD format.
  */
-export function brDateToIso(br: string): string {
+export function brDateToIso(br: string): IsoDate {
 	const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br.trim());
 	if (!match) {
 		throw new Error(`Invalid BR date format: "${br}" (expected DD/MM/YYYY)`);
 	}
-	const iso = `${match[3]}-${match[2]}-${match[1]}`;
-	parseIsoDate(iso);
-	return iso;
+
+	return toIsoDate(`${match[3]}-${match[2]}-${match[1]}`);
 }
 
 /**
  * Add calendar days to an ISO date string (YYYY-MM-DD).
  */
-export function addCalendarDays(iso: string, days: number): string {
+export function addCalendarDays(iso: IsoDate, days: number): IsoDate {
 	const dt = isoToUtcDate(iso);
 	dt.setUTCDate(dt.getUTCDate() + days);
 	return utcDateToIso(dt);
@@ -55,7 +54,7 @@ export function addCalendarDays(iso: string, days: number): string {
 /**
  * Count signed calendar days between two ISO date strings (endIso - startIso).
  */
-export function calendarDaysBetween(startIso: string, endIso: string): number {
+export function calendarDaysBetween(startIso: IsoDate, endIso: IsoDate): number {
 	const msPerDay = 86_400_000;
 	return Math.round((isoToUtcDate(endIso).getTime() - isoToUtcDate(startIso).getTime()) / msPerDay);
 }
@@ -78,7 +77,7 @@ export function addMonths(
 /**
  * Convert an ISO date string (YYYY-MM-DD) to a UTC Date object at midnight.
  */
-export function isoToUtcDate(iso: string): Date {
+export function isoToUtcDate(iso: IsoDate): Date {
 	const { year, month, day } = parseIsoDate(iso);
 	return new Date(Date.UTC(year, month - 1, day));
 }
@@ -86,7 +85,7 @@ export function isoToUtcDate(iso: string): Date {
 /**
  * Convert a UTC Date object to YYYY-MM-DD.
  */
-export function utcDateToIso(date: Date): string {
+export function utcDateToIso(date: Date): IsoDate {
 	return formatIsoDate(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 

@@ -10,11 +10,12 @@ import {
 	parseFormSchema,
 	requiredIsoDate
 } from '#lib/server/forms';
+import type { IsoDate } from '#lib/utils/date';
 
 interface ParsedTransaction {
 	assetId: number;
 	type: TransactionType;
-	date: string;
+	date: IsoDate;
 	quantity: string | null;
 	unitPrice: string | null;
 	grossAmount: string;
@@ -27,7 +28,7 @@ interface ParsedTransaction {
 
 interface RawTransactionInput {
 	type: TransactionType;
-	date: string;
+	date: IsoDate;
 	notes: string | null;
 	splitRatio: Decimal | null;
 	quantity: Decimal | null;

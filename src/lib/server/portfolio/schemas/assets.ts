@@ -26,6 +26,7 @@ import {
 	requiredEnum,
 	requiredString
 } from '#lib/server/forms';
+import type { IsoDate } from '#lib/utils/date';
 
 interface ParsedFixedIncomeAsset {
 	name: string;
@@ -39,8 +40,8 @@ interface ParsedFixedIncomeAsset {
 	rateStorage: string;
 	indexLagMonths: number;
 	anniversaryDay: number | null;
-	issueDate: string | null;
-	maturityDate: string | null;
+	issueDate: IsoDate | null;
+	maturityDate: IsoDate | null;
 }
 
 interface ParsedNonRfAsset {

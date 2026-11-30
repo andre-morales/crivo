@@ -7,15 +7,15 @@
 	import type { FixedIncomeProjectionResult } from '#lib/finance/fixed-income/projection';
 	import { formatIndexerRate } from '#lib/finance/labels';
 	import type { Indexer } from '#lib/server/db/schema';
-	import { isoToBrDate } from '#lib/utils/date';
+	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 
 	interface Props {
 		indexer: Indexer;
 		projection: FixedIncomeProjectionResult | null;
-		asOfDate: string;
+		asOfDate: IsoDate;
 		hasCustomAsOf: boolean;
-		projectionTargetDate: string | null;
-		maturityDate: string | null;
+		projectionTargetDate: IsoDate | null;
+		maturityDate: IsoDate | null;
 		isCustomProjectionTarget: boolean;
 	}
 

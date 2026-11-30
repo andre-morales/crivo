@@ -13,6 +13,7 @@ import {
 	projectionAssumptions
 } from '#lib/server/db/schema';
 import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
+import type { IsoDate } from '#lib/utils/date';
 
 /**
  * Request-scoped lazy loader for market rates, benchmark prices, and tenant assumptions.
@@ -80,14 +81,14 @@ export class MarketDataProvider {
  * Query all cached BCB daily and monthly index observations from SQLite.
  */
 function queryIndexRates(ctx: UserDb): {
-	cdi: Map<string, string>;
-	selic: Map<string, string>;
-	ipca: Map<string, string>;
+	cdi: Map<IsoDate, string>;
+	selic: Map<IsoDate, string>;
+	ipca: Map<IsoDate, string>;
 } {
 	const rows = ctx.db.select().from(indexRates).all();
-	const cdi = new Map<string, string>();
-	const selic = new Map<string, string>();
-	const ipca = new Map<string, string>();
+	const cdi = new Map<IsoDate, string>();
+	const selic = new Map<IsoDate, string>();
+	const ipca = new Map<IsoDate, string>();
 
 	for (const row of rows) {
 		if (row.indexName === 'CDI') cdi.set(row.date, row.value);
@@ -120,14 +121,14 @@ function queryAssumptions(ctx: UserDb): Record<IndexName, string> {
  */
 function queryBenchmarkPrices(
 	ctx: UserDb
-): Partial<Record<MarketBenchmarkId, Map<string, string>>> {
+): Partial<Record<MarketBenchmarkId, Map<IsoDate, string>>> {
 	const rows = ctx.db.select().from(benchmarkPrices).all();
-	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<string, string>>> = {};
+	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<IsoDate, string>>> = {};
 
 	for (const row of rows) {
 		let map = pricesByBenchmark[row.benchmarkId];
 		if (!map) {
-			map = new Map<string, string>();
+			map = new Map<IsoDate, string>();
 			pricesByBenchmark[row.benchmarkId] = map;
 		}
 		map.set(row.date, row.closePrice);

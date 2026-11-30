@@ -13,10 +13,11 @@ import { computePositionReturns } from '../returns';
 import { estimatePositionTax, type PositionTaxSummary } from '../tax';
 import { findLatestValuationOnOrBefore, type MarketValuationSnapshot } from '../valuation';
 import { calculateGrossAndNetXirr } from '../xirr';
+import type { IsoDate } from '#lib/utils/date.ts';
 
 export interface EvaluatedLot {
 	txId: number;
-	date: string;
+	date: IsoDate;
 	quantity: Decimal;
 	costBasis: Decimal;
 	unitCost: Decimal;
@@ -35,7 +36,7 @@ export interface EvaluatedLot {
 }
 
 export interface MarketPositionSummary {
-	date: string;
+	date: IsoDate;
 	unitPrice: Decimal;
 	totalValue: Decimal;
 	estimatedIr: Decimal;
@@ -76,7 +77,7 @@ export interface EvaluateFixedIncomePositionParams {
 	taxRegime?: TaxRegime;
 	transactions: readonly LedgerTransaction[];
 	marketValuations?: readonly MarketValuationSnapshot[];
-	asOfDate: string;
+	asOfDate: IsoDate;
 	marketData?: MarketData;
 }
 
@@ -198,7 +199,7 @@ function buildMarketSummary(
 	netCurveValue: Decimal,
 	marketTax: PositionTaxSummary,
 	transactions: readonly LedgerTransaction[],
-	asOfDate: string
+	asOfDate: IsoDate
 ): MarketPositionSummary {
 	const unitPrice = d(snapshot.unitPrice);
 	const totalValue = ledger.openQuantity.times(unitPrice);

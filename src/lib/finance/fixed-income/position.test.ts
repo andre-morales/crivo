@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import { listBusinessDays } from './calendar';
 import { roundMoney } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
@@ -9,12 +10,12 @@ describe('evaluateFixedIncomePosition', () => {
 		// 2025-01-02: BUY 10 units @ R$ 1.000 = R$ 10.000 (PRE 12% a.a.)
 		// Mid-year (~126 du): AMORTIZATION R$ 4.000 + COUPON R$ 500
 		// 252 du later: evaluate with Market PU = R$ 650 (Market Value = R$ 6.500)
-		const allDays = listBusinessDays('2025-01-02', '2026-02-01');
+		const allDays = listBusinessDays(toIsoDate('2025-01-02'), toIsoDate('2026-02-01'));
 		const midDate = allDays[125];
 		const endDate = allDays[251];
 
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' },
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' },
 			{ id: 2, type: 'AMORTIZATION', date: midDate, grossAmount: '4000' },
 			{ id: 3, type: 'COUPON', date: midDate, grossAmount: '500' }
 		];
@@ -55,14 +56,14 @@ describe('evaluateFixedIncomePosition', () => {
 
 	it('handles missing or future-only market valuations cleanly', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '5', grossAmount: '5000' }
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '5', grossAmount: '5000' }
 		];
 
 		const pos = evaluateFixedIncomePosition({
 			terms: { indexer: 'PRE', rate: '0.10' },
 			transactions: txs,
-			marketValuations: [{ date: '2025-06-01', unitPrice: '1050' }],
-			asOfDate: '2025-02-03'
+			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: '1050' }],
+			asOfDate: toIsoDate('2025-02-03')
 		});
 
 		expect(pos.market).toBeNull();
@@ -73,7 +74,7 @@ describe('evaluateFixedIncomePosition', () => {
 
 	it('computes Líquido na Curva and Líquido a Mercado using regressive IR per lot', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' }
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' }
 		];
 
 		// Held 150 days (<= 180 -> 22.5% IR), Market PU = 1100 (Market = 11,000, gain = 1,000 -> IR = 225, Net = 10,775)
@@ -81,8 +82,8 @@ describe('evaluateFixedIncomePosition', () => {
 			terms: { indexer: 'PRE', rate: '0.10' },
 			taxRegime: 'REGRESSIVE_RF',
 			transactions: txs,
-			marketValuations: [{ date: '2025-06-01', unitPrice: '1100' }],
-			asOfDate: '2025-06-01'
+			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: '1100' }],
+			asOfDate: toIsoDate('2025-06-01')
 		});
 
 		expect(pos.lots[0].daysHeld).toBe(150);
@@ -105,9 +106,9 @@ describe('evaluateFixedIncomePosition', () => {
 		const sameDay = evaluateFixedIncomePosition({
 			terms: { indexer: 'PRE', rate: '0.12' },
 			transactions: [
-				{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '10', grossAmount: '10000' }
+				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '10', grossAmount: '10000' }
 			],
-			asOfDate: '2025-01-02'
+			asOfDate: toIsoDate('2025-01-02')
 		});
 		expect(sameDay.xirrCurveGross).toBeNull();
 		expect(sameDay.xirrCurveNet).toBeNull();
@@ -116,10 +117,10 @@ describe('evaluateFixedIncomePosition', () => {
 			terms: { indexer: 'PRE', rate: '0.12' },
 			taxRegime: 'EXEMPT',
 			transactions: [
-				{ id: 1, type: 'BUY', date: '2025-01-01', quantity: '10', grossAmount: '10000' },
-				{ id: 2, type: 'MATURITY', date: '2026-01-01', grossAmount: '11200' }
+				{ id: 1, type: 'BUY', date: toIsoDate('2025-01-01'), quantity: '10', grossAmount: '10000' },
+				{ id: 2, type: 'MATURITY', date: toIsoDate('2026-01-01'), grossAmount: '11200' }
 			],
-			asOfDate: '2026-01-15'
+			asOfDate: toIsoDate('2026-01-15')
 		});
 		expect(matured.ledger.openQuantity.isZero()).toBe(true);
 		expect(matured.xirrCurveGross?.toFixed(6)).toBe('0.120000');

@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import type { LedgerTransaction } from '../ledger/core';
 import { evaluateFundPosition } from './position';
 
 describe('evaluateFundPosition', () => {
 	it('credits prepaid COME_COTAS IR on both early (22.5%) and long-term (15%) redemption', () => {
 		const txs: LedgerTransaction[] = [
-			{ id: 1, type: 'BUY', date: '2025-01-02', quantity: '100', grossAmount: '10000' },
+			{ id: 1, type: 'BUY', date: toIsoDate('2025-01-02'), quantity: '100', grossAmount: '10000' },
 			{
 				id: 2,
 				type: 'COME_COTAS',
-				date: '2025-05-30',
+				date: toIsoDate('2025-05-30'),
 				quantity: '2',
 				grossAmount: '0',
 				taxAmount: '150'
@@ -21,8 +22,8 @@ describe('evaluateFundPosition', () => {
 		const early = evaluateFundPosition({
 			taxRegime: 'FUND_LONG',
 			transactions: txs,
-			marketValuations: [{ date: '2025-06-01', unitPrice: String(11000 / 98) }],
-			asOfDate: '2025-06-01'
+			marketValuations: [{ date: toIsoDate('2025-06-01'), unitPrice: String(11000 / 98) }],
+			asOfDate: toIsoDate('2025-06-01')
 		});
 
 		expect(early.priceSource).toBe('MARKET');
@@ -35,8 +36,8 @@ describe('evaluateFundPosition', () => {
 		const longTerm = evaluateFundPosition({
 			taxRegime: 'FUND_LONG',
 			transactions: txs,
-			marketValuations: [{ date: '2027-02-01', unitPrice: String(11000 / 98) }],
-			asOfDate: '2027-02-01'
+			marketValuations: [{ date: toIsoDate('2027-02-01'), unitPrice: String(11000 / 98) }],
+			asOfDate: toIsoDate('2027-02-01')
 		});
 		expect(longTerm.lots[0].irRate.toFixed(2)).toBe('0.15');
 		expect(longTerm.estimatedIr.toFixed(2)).toBe('22.50');

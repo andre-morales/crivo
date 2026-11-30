@@ -29,7 +29,7 @@ import {
 	type ValuationRow
 } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
-import { getTodayIsoDate, parseIsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 
 export interface FixedIncomeAssetDetail {
 	asset: {
@@ -49,11 +49,11 @@ export interface FixedIncomeAssetDetail {
 		indexLagMonths: number;
 		anniversaryDay: number | null;
 		effectiveAnniversaryLabel: string | null;
-		issueDate: string | null;
-		maturityDate: string | null;
+		issueDate: IsoDate | null;
+		maturityDate: IsoDate | null;
 	};
 	position: FixedIncomePositionSummary | null;
-	projectionTargetDate: string | null;
+	projectionTargetDate: IsoDate | null;
 	isCustomProjectionTarget: boolean;
 	projection: FixedIncomeProjectionResult | null;
 	evaluationError: string | null;
@@ -69,7 +69,7 @@ export function getFixedIncomeAssetDetail(
 	ctx: UserDb,
 	assetId: number,
 	asOfDate = getTodayIsoDate(),
-	projectToDate?: string | null
+	projectToDate?: IsoDate | null
 ): FixedIncomeAssetDetail | null {
 	const row = ctx.db
 		.select({ asset: assets, terms: fixedIncomeTerms })

@@ -12,7 +12,7 @@ import {
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 import { listBrokers } from '#lib/server/portfolio/settings';
-import { getTodayIsoDate, parseIsoDate, toIsoDate, type IsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, type IsoDate, toIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
 /**

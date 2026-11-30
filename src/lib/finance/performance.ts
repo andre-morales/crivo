@@ -7,7 +7,7 @@
  */
 import type Decimal from 'decimal.js';
 import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
-import { addCalendarDays } from '#lib/utils/date';
+import { addCalendarDays, type IsoDate } from '#lib/utils/date';
 import { type BenchmarkSeriesResult, computeBenchmarkSeries } from './benchmarks';
 import { d, dOrZero, ONE, ZERO, zeroArray } from './decimal';
 import { listBusinessDays } from './fixed-income/calendar';
@@ -33,7 +33,7 @@ export interface PerformanceAssetInput {
 }
 
 export interface PortfolioPerformanceSeries {
-	dates: string[];
+	dates: IsoDate[];
 	curveGrossLevels: Decimal[];
 	curveNetLevels: Decimal[];
 	marketGrossLevels: Decimal[];
@@ -61,7 +61,7 @@ interface DailyPortfolioTotals {
  */
 export function calculatePortfolioPerformance(params: {
 	assets: readonly PerformanceAssetInput[];
-	asOfDate: string;
+	asOfDate: IsoDate;
 	marketData?: MarketData;
 }): PortfolioPerformanceSeries | null {
 	const { assets, asOfDate, marketData } = params;
@@ -110,9 +110,9 @@ export function calculatePortfolioPerformance(params: {
  */
 function buildPerformanceTimeline(
 	assets: readonly PerformanceAssetInput[],
-	asOfDate: string
-): string[] {
-	let earliestDate: string | null = null;
+	asOfDate: IsoDate
+): IsoDate[] {
+	let earliestDate: IsoDate | null = null;
 	for (const asset of assets) {
 		for (const tx of asset.transactions) {
 			if (tx.date <= asOfDate && (earliestDate === null || tx.date < earliestDate)) {
@@ -123,7 +123,7 @@ function buildPerformanceTimeline(
 
 	if (!earliestDate || earliestDate >= asOfDate) return [];
 
-	const dateSet = new Set<string>([earliestDate, asOfDate]);
+	const dateSet = new Set<IsoDate>([earliestDate, asOfDate]);
 	for (const bizDay of listBusinessDays(earliestDate, asOfDate)) {
 		dateSet.add(bizDay);
 	}
@@ -189,7 +189,7 @@ function accumulateAssetCashFlows(
  */
 function accumulateAssetDailyValues(
 	asset: PerformanceAssetInput,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	totals: DailyPortfolioTotals,
 	marketData?: MarketData
 ): void {
@@ -212,7 +212,7 @@ function accumulateAssetDailyValues(
 function accumulateRfDailyValues(
 	asset: PerformanceAssetInput,
 	valuations: ValuationCursor,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	totals: DailyPortfolioTotals,
 	marketData?: MarketData
 ): void {
@@ -281,7 +281,7 @@ function accumulateRfDailyValues(
 function accumulateFundDailyValues(
 	asset: PerformanceAssetInput,
 	valuations: ValuationCursor,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	totals: DailyPortfolioTotals
 ): void {
 	const lotSamples = sampleLotFifoOpenLots(asset.transactions, dates);
@@ -321,7 +321,7 @@ function accumulateFundDailyValues(
 function accumulateVariableDailyValues(
 	asset: PerformanceAssetInput,
 	valuations: ValuationCursor,
-	dates: readonly string[],
+	dates: readonly IsoDate[],
 	totals: DailyPortfolioTotals
 ): void {
 	const states = sampleWeightedAverageStates(asset.transactions, dates);

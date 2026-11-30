@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import { MarketData } from './market-data';
 import { RateSeries } from './rates';
 
@@ -18,18 +19,18 @@ describe('MarketData', () => {
 	});
 
 	it('normalizes raw maps and assumptions while reusing pre-built RateSeries instances', () => {
-		const prebuiltCdi = new RateSeries(new Map([['2025-01-02', '0.0004']]));
+		const prebuiltCdi = new RateSeries(new Map([[toIsoDate('2025-01-02'), '0.0004']]));
 		const md = new MarketData({
 			dailyRates: { CDI: prebuiltCdi },
-			monthlyRates: { IPCA: new Map([['2025-01-01', '0.005']]) },
+			monthlyRates: { IPCA: new Map([[toIsoDate('2025-01-01'), '0.005']]) },
 			assumptions: { CDI: '0.115', IPCA: '0.045' },
-			benchmarkPrices: { IBOV: new Map([['2025-01-02', '120000']]) }
+			benchmarkPrices: { IBOV: new Map([[toIsoDate('2025-01-02'), '120000']]) }
 		});
 
 		expect(md.getDailyIndex('CDI')).toBe(prebuiltCdi);
 		expect(md.getDailyIndex('SELIC').latestDate).toBeNull();
-		expect(md.getMonthlyIndex('IPCA').get('2025-01-01')?.toFixed()).toBe('0.005');
-		expect(md.getBenchmark('IBOV').get('2025-01-02')?.toFixed()).toBe('120000');
+		expect(md.getMonthlyIndex('IPCA').get(toIsoDate('2025-01-01'))?.toFixed()).toBe('0.005');
+		expect(md.getBenchmark('IBOV').get(toIsoDate('2025-01-02'))?.toFixed()).toBe('120000');
 		expect(md.getAssumption('CDI')?.toFixed()).toBe('0.115');
 		expect(md.getAssumption('SELIC')).toBeNull();
 		expect(md.getAssumption('IPCA')?.toFixed()).toBe('0.045');

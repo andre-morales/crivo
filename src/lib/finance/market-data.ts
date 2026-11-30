@@ -4,12 +4,13 @@
  */
 import type Decimal from 'decimal.js';
 import type { IndexName, MarketBenchmarkId } from '#lib/server/db/schema';
+import type { IsoDate } from '#lib/utils/date';
 import { d, type DecimalInput } from './decimal';
 import { RateSeries } from './rates';
 
 type DailyIndexName = 'CDI' | 'SELIC';
 type MonthlyIndexName = 'IPCA';
-type SeriesInput = ReadonlyMap<string, DecimalInput> | RateSeries;
+type SeriesInput = ReadonlyMap<IsoDate, DecimalInput> | RateSeries;
 
 const EMPTY_RATE_SERIES = new RateSeries();
 

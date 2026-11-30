@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { type IsoDate, toIsoDate } from '#lib/utils/date';
 import { d, ZERO } from './decimal';
 import { aggregatePortfolio, type PortfolioAssetSnapshot } from './portfolio';
 
 describe('aggregatePortfolio', () => {
 	it('returns zeroed metrics and empty breakdowns for an empty portfolio', () => {
-		const summary = aggregatePortfolio([], '2026-01-01');
+		const summary = aggregatePortfolio([], toIsoDate('2026-01-01'));
 
 		expect(summary.totalAssetCount).toBe(0);
 		expect(summary.openPositionCount).toBe(0);
@@ -26,7 +27,7 @@ describe('aggregatePortfolio', () => {
 				assetClass: 'RENDA_FIXA',
 				rfType: 'CDB',
 				indexer: 'PRE',
-				maturityDate: '2026-06-01', // UP_TO_1Y from 2026-01-01
+				maturityDate: toIsoDate('2026-06-01'), // UP_TO_1Y from 2026-01-01
 				isOpen: true,
 				isEstimated: false,
 				totalInvested: d('10000'),
@@ -44,7 +45,13 @@ describe('aggregatePortfolio', () => {
 					netValue: d('11237.50')
 				},
 				transactions: [
-					{ id: 1, type: 'BUY', date: '2025-01-01', quantity: '10', grossAmount: '10000' }
+					{
+						id: 1,
+						type: 'BUY',
+						date: toIsoDate('2025-01-01'),
+						quantity: '10',
+						grossAmount: '10000'
+					}
 				]
 			},
 			{
@@ -52,7 +59,7 @@ describe('aggregatePortfolio', () => {
 				assetClass: 'RENDA_FIXA',
 				rfType: 'CRA',
 				indexer: 'IPCA_PLUS',
-				maturityDate: '2030-01-01', // 3Y_TO_5Y (1461 days)
+				maturityDate: toIsoDate('2030-01-01'), // 3Y_TO_5Y (1461 days)
 				isOpen: true,
 				isEstimated: true,
 				totalInvested: d('20000'),
@@ -66,14 +73,20 @@ describe('aggregatePortfolio', () => {
 				curveNetValue: d('16500'),
 				market: null, // unmarked -> should fall back to curve in consolidated market
 				transactions: [
-					{ id: 2, type: 'BUY', date: '2025-01-01', quantity: '20', grossAmount: '20000' },
-					{ id: 3, type: 'AMORTIZATION', date: '2025-07-01', grossAmount: '5000' },
-					{ id: 4, type: 'COUPON', date: '2025-07-01', grossAmount: '500' }
+					{
+						id: 2,
+						type: 'BUY',
+						date: toIsoDate('2025-01-01'),
+						quantity: '20',
+						grossAmount: '20000'
+					},
+					{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-07-01'), grossAmount: '5000' },
+					{ id: 4, type: 'COUPON', date: toIsoDate('2025-07-01'), grossAmount: '500' }
 				]
 			}
 		];
 
-		const summary = aggregatePortfolio(positions, '2026-01-01');
+		const summary = aggregatePortfolio(positions, toIsoDate('2026-01-01'));
 
 		expect(summary.totalAssetCount).toBe(2);
 		expect(summary.openPositionCount).toBe(2);
@@ -117,7 +130,7 @@ describe('aggregatePortfolio', () => {
 				assetClass: 'RENDA_FIXA',
 				rfType: 'CDB',
 				indexer: 'PRE',
-				maturityDate: '2025-12-01',
+				maturityDate: toIsoDate('2025-12-01'),
 				isOpen: false,
 				isEstimated: false,
 				totalInvested: d('10000'),
@@ -131,13 +144,19 @@ describe('aggregatePortfolio', () => {
 				curveNetValue: ZERO,
 				market: null,
 				transactions: [
-					{ id: 1, type: 'BUY', date: '2024-12-01', quantity: '10', grossAmount: '10000' },
-					{ id: 2, type: 'MATURITY', date: '2025-12-01', grossAmount: '11200' }
+					{
+						id: 1,
+						type: 'BUY',
+						date: toIsoDate('2024-12-01'),
+						quantity: '10',
+						grossAmount: '10000'
+					},
+					{ id: 2, type: 'MATURITY', date: toIsoDate('2025-12-01'), grossAmount: '11200' }
 				]
 			}
 		];
 
-		const summary = aggregatePortfolio(positions, '2026-01-01');
+		const summary = aggregatePortfolio(positions, toIsoDate('2026-01-01'));
 		expect(summary.totalAssetCount).toBe(1);
 		expect(summary.openPositionCount).toBe(0);
 		expect(summary.totalInvested.toFixed(2)).toBe('10000.00');
@@ -150,7 +169,7 @@ describe('aggregatePortfolio', () => {
 	});
 
 	it('classifies all 6 maturity horizons in chronological order', () => {
-		const mk = (id: number, maturityDate: string | null): PortfolioAssetSnapshot => ({
+		const mk = (id: number, maturityDate: IsoDate | null): PortfolioAssetSnapshot => ({
 			assetId: id,
 			assetClass: 'RENDA_FIXA',
 			rfType: 'LCI',
@@ -168,19 +187,21 @@ describe('aggregatePortfolio', () => {
 			curveEstimatedIr: ZERO,
 			curveNetValue: d('1000'),
 			market: null,
-			transactions: [{ id, type: 'BUY', date: '2025-01-01', quantity: '1', grossAmount: '1000' }]
+			transactions: [
+				{ id, type: 'BUY', date: toIsoDate('2025-01-01'), quantity: '1', grossAmount: '1000' }
+			]
 		});
 
 		const summary = aggregatePortfolio(
 			[
 				mk(1, null),
-				mk(2, '2035-01-01'),
-				mk(3, '2029-06-01'),
-				mk(4, '2027-06-01'),
-				mk(5, '2026-06-01'),
-				mk(6, '2025-12-15')
+				mk(2, toIsoDate('2035-01-01')),
+				mk(3, toIsoDate('2029-06-01')),
+				mk(4, toIsoDate('2027-06-01')),
+				mk(5, toIsoDate('2026-06-01')),
+				mk(6, toIsoDate('2025-12-15'))
 			],
-			'2026-01-01'
+			toIsoDate('2026-01-01')
 		);
 
 		expect(summary.byMaturity.map((b) => b.key)).toEqual([

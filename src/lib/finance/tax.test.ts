@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toIsoDate } from '#lib/utils/date';
 import { estimatePositionTax, resolveRegressiveIrRate } from './tax';
 
 describe('resolveRegressiveIrRate', () => {
@@ -36,21 +37,21 @@ describe('estimatePositionTax', () => {
 			[
 				{
 					txId: 1,
-					date: '2024-01-01',
+					date: toIsoDate('2024-01-01'),
 					remainingCostBasis: '10000',
 					currentValue: '12000',
 					taxAlreadyPaid: '0'
 				},
 				{
 					txId: 2,
-					date: '2025-10-01',
+					date: toIsoDate('2025-10-01'),
 					remainingCostBasis: '5000',
 					currentValue: '5500',
 					taxAlreadyPaid: '50'
 				}
 			],
 			'REGRESSIVE_RF',
-			'2026-01-10'
+			toIsoDate('2026-01-10')
 		);
 
 		// Lot 1: > 720 days (15% of 2000 = 300) -> net 11700
@@ -74,13 +75,13 @@ describe('estimatePositionTax', () => {
 			[
 				{
 					txId: 1,
-					date: '2025-01-01',
+					date: toIsoDate('2025-01-01'),
 					remainingCostBasis: '10000',
 					currentValue: '9500'
 				}
 			],
 			'REGRESSIVE_RF',
-			'2025-06-01'
+			toIsoDate('2025-06-01')
 		);
 
 		expect(res.totalEstimatedIr.toFixed(2)).toBe('0.00');
