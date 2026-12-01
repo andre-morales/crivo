@@ -17,7 +17,7 @@ import {
 	setYahooAssetSyncEnabled,
 	syncYahooAssetPrices
 } from '#lib/server/yahoo/assets';
-import { getTodayIsoDate, type IsoDate, toIsoDate } from '#lib/utils/date';
+import { getTodayIsoDate, type IsoDate, isoToBrDate, toIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -74,20 +74,26 @@ export const actions: Actions = {
 		if (enabled !== null && enabled !== 'true') {
 			return fail(400, { yahooSyncError: 'Opção de sincronização inválida.' });
 		}
-		if (!setYahooAssetSyncEnabled(ctx, assetId, enabled === 'true')) {
+		if (enabled === null) {
+			if (!setYahooAssetSyncEnabled(ctx, assetId, false)) {
+				return fail(404, { yahooSyncError: 'Ativo não encontrado ou incompatível com Yahoo.' });
+			}
+			return {};
+		}
+
+		const hadCachedQuotes = getYahooAssetSyncStatus(ctx, assetId).count > 0;
+		if (!setYahooAssetSyncEnabled(ctx, assetId, true)) {
 			return fail(404, { yahooSyncError: 'Ativo não encontrado ou incompatível com Yahoo.' });
 		}
-		return {};
-	},
-
-	syncYahoo: async ({ locals, params }) => {
-		const ctx = requireUserDb(locals);
-		const assetId = parseAssetIdParam(params.id);
 		const result = await syncYahooAssetPrices(ctx, assetId);
-		if (!result.ok)
+		if (!result.ok) {
+			if (!hadCachedQuotes) {
+				setYahooAssetSyncEnabled(ctx, assetId, false);
+			}
 			return fail(400, { yahooSyncError: result.error ?? 'Falha ao sincronizar Yahoo.' });
+		}
 		return {
-			yahooSyncSuccess: `Sincronizadas ${result.insertedOrUpdated} cotações até ${result.toDate}.`
+			yahooSyncSuccess: `Cotações sincronizadas até ${isoToBrDate(result.toDate)}.`
 		};
 	},
 

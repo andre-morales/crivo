@@ -5,11 +5,13 @@
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import FixedIncomePositionView from '#lib/components/FixedIncomePositionView.svelte';
+	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import Money from '#lib/components/Money.svelte';
 	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
 	import NonRfPositionView from '#lib/components/NonRfPositionView.svelte';
 	import TransactionForm from '#lib/components/TransactionForm.svelte';
 	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
+	import { countBusinessDays } from '#lib/finance/fixed-income/calendar';
 	import {
 		ASSET_CLASS_LABELS,
 		formatIndexerRate,
@@ -28,6 +30,31 @@
 	let editingTx = $state<TransactionRow | null>(null);
 	let showDeleteDialog = $state(false);
 	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
+	let yahooSyncPending = $state(false);
+	let showManualForm = $state(false);
+	const isManualFormOpen = $derived(showManualForm || Boolean(form?.valError));
+
+	const isYahooEligible = $derived(data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO');
+	const yahooSyncEnabled = $derived(
+		data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO'
+			? data.asset.yahooSyncEnabled
+			: false
+	);
+	const manualValuations = $derived(data.valuations.filter((v) => v.source === 'MANUAL'));
+	const yahooStatus = $derived.by(() => {
+		if (!isYahooEligible) return null;
+		if (!yahooSyncEnabled) {
+			return { tone: 'off' as const, label: 'Manual' };
+		}
+		if (!data.yahooSyncStatus.latestDate || !data.asset.ticker?.trim()) {
+			return { tone: 'error' as const, label: 'Sem cotações' };
+		}
+		const staleDays = countBusinessDays(data.yahooSyncStatus.latestDate, data.todayIso);
+		return {
+			tone: staleDays <= 2 ? ('ok' as const) : ('stale' as const),
+			label: isoToBrDate(data.yahooSyncStatus.latestDate)
+		};
+	});
 
 	const rfEditInitial = $derived(
 		data.kind === 'RENDA_FIXA'
@@ -107,7 +134,7 @@
 				<span class="badge">{ASSET_CLASS_LABELS[data.asset.assetClass]}</span>
 			{/if}
 		</div>
-		{#if metaItems.length > 0}
+		{#if metaItems.length > 0 || isYahooEligible}
 			<dl class="meta-grid">
 				{#each metaItems as item (item.label)}
 					<div class="meta-item">
@@ -115,6 +142,26 @@
 						<dd>{item.value}</dd>
 					</div>
 				{/each}
+				{#if isYahooEligible && yahooStatus}
+					<div class="meta-item">
+						<dt>Yahoo</dt>
+						<dd class="sync-status">
+							<span class="status-dot status-dot--{yahooStatus.tone}"></span>
+							<span>{yahooStatus.label}</span>
+							<HelpTooltip>
+								{#if yahooSyncEnabled && data.yahooSyncStatus.lastSyncedAt}
+									Sincronizado em {new Date(data.yahooSyncStatus.lastSyncedAt).toLocaleString(
+										'pt-BR'
+									)}. A atualização global fica em Configurações.
+								{:else if yahooSyncEnabled}
+									Nenhuma cotação online em cache. Verifique o ticker e sincronize em Configurações.
+								{:else}
+									Cotações online desativadas. Usando apenas marcações manuais.
+								{/if}
+							</HelpTooltip>
+						</dd>
+					</div>
+				{/if}
 			</dl>
 		{/if}
 		{#if data.asset.notes}
@@ -237,118 +284,120 @@
 			/>
 		</section>
 
-		
 		<section class="card">
-			<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação'}</h2>
-			<p class="muted">
-				{data.kind === 'RENDA_FIXA'
-					? 'Informe o PU de mercado exibido na corretora ou Tesouro Direto para comparar com a Curva.'
-					: 'Informe a cotação de fechamento ou o valor da cota para atualizar o saldo a mercado.'}
-			</p>
-			
-			{#if data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO'}
-				<div class="valuation-source">
-					<div class="valuation-source__head">
-						<div>
-							<h3>Fonte das cotações</h3>
-							<p class="muted">Ticker Yahoo: {data.asset.ticker ?? 'não informado'}</p>
-						</div>
-						<form method="POST" action="?/setYahooSync" use:enhance>
-							<label class="valuation-source__toggle">
+			<div class="card-head">
+				<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação'}</h2>
+				{#if isYahooEligible}
+					<div class="yahoo-toggle-wrap">
+						<form
+							method="POST"
+							action="?/setYahooSync"
+							use:enhance={() => {
+								yahooSyncPending = true;
+								return async ({ update }) => {
+									try {
+										await update();
+									} finally {
+										yahooSyncPending = false;
+									}
+								};
+							}}
+						>
+							<label class="switch-toggle">
 								<input
 									type="checkbox"
 									name="enabled"
 									value="true"
-									checked={data.asset.yahooSyncEnabled}
+									checked={yahooSyncEnabled}
+									disabled={yahooSyncPending}
 									onchange={(event) => event.currentTarget.form?.requestSubmit()}
 								/>
-								<span>Usar cotações online</span>
+								<span class="switch-track"></span>
+								<span>{yahooSyncPending ? 'Sincronizando...' : 'Cotação online'}</span>
 							</label>
 						</form>
+						<HelpTooltip>
+							Busca cotações diárias de fechamento nos provedores online.
+							Para dias que não houver cotação online, a marcação manual será utilizada.
+							<br/>
+							<br/>
+							Atualize todos os ativos em Configurações.
+						</HelpTooltip>
 					</div>
-					<p class="muted">
-						{#if data.asset.yahooSyncEnabled}
-							O Yahoo tem prioridade quando há cotação na data; marcações manuais cobrem lacunas.
-						{:else}
-							As marcações manuais são usadas para calcular a posição.
-						{/if}
-						Yahoo fornece cotações diárias, não em tempo real.
-					</p>
-					<div class="valuation-source__status">
-						<span>
-							Última cotação:
-							<strong>
-								{data.yahooSyncStatus.latestDate
-									? isoToBrDate(data.yahooSyncStatus.latestDate)
-									: 'Nenhuma'}
-							</strong>
-						</span>
-						{#if data.yahooSyncStatus.lastSyncedAt}
-							<span>
-								Sincronizado em {new Date(data.yahooSyncStatus.lastSyncedAt).toLocaleString(
-									'pt-BR'
-								)}
-							</span>
-						{/if}
-						{#if data.asset.yahooSyncEnabled}
-							<form method="POST" action="?/syncYahoo" use:enhance>
-								<button class="btn btn--outlined btn--sm" type="submit">Sincronizar agora</button>
-							</form>
-						{/if}
-					</div>
-					{#if form?.yahooSyncError}
-						<p class="alert alert--error">{form.yahooSyncError}</p>
-					{/if}
-					{#if form?.yahooSyncSuccess}
-						<p class="alert alert--success">{form.yahooSyncSuccess}</p>
-					{/if}
-				</div>
+				{/if}
+			</div>
+
+			{#if !isYahooEligible || !yahooSyncEnabled}
+				<p class="muted">
+					{data.kind === 'RENDA_FIXA'
+						? 'Informe o PU de mercado exibido na corretora ou Tesouro Direto para comparar com a Curva.'
+						: 'Informe a cotação de fechamento ou o valor da cota para atualizar o saldo a mercado.'}
+				</p>
 			{/if}
 
+			{#if form?.yahooSyncError}
+				<p class="alert alert--error">{form.yahooSyncError}</p>
+			{/if}
+			{#if form?.yahooSyncSuccess}
+				<p class="alert alert--success">{form.yahooSyncSuccess}</p>
+			{/if}
 			{#if form?.valError}
 				<p class="alert alert--error">{form.valError}</p>
 			{/if}
 			{#if form?.valSuccess}
 				<p class="alert alert--success">{form.valSuccess}</p>
 			{/if}
-			
-			<h3>Marcações Manuais</h3>
-			<form method="POST" action="?/addValuation" use:enhance class="val-form">
-				<div class="form-grid">
-					<label class="field">
-						<span>Data *</span>
-						<DateInput name="date" value={data.todayIso} required />
-					</label>
 
-					<label class="field">
-						<span>
-							{data.kind === 'RENDA_FIXA' ? 'PU de Mercado (R$) *' : 'Cotação / Cota (R$) *'}
-						</span>
-						<input
-							class="input num"
-							name="unitPrice"
-							type="text"
-							inputmode="decimal"
-							placeholder={data.kind === 'RENDA_FIXA' ? 'Ex: 1042,183942' : 'Ex: 158,40'}
-							required
-						/>
-					</label>
-
-					<label class="field span-2">
-						<span>Observações (opcional)</span>
-						<input
-							class="input"
-							name="notes"
-							type="text"
-							placeholder="Ex: Fechamento B3 / Extrato"
-						/>
-					</label>
+			{#if isYahooEligible && yahooSyncEnabled}
+				<div class="manual-toggle-row">
+					<button
+						class="btn btn--outlined btn--sm"
+						type="button"
+						onclick={() => (showManualForm = !isManualFormOpen)}
+					>
+						{isManualFormOpen ? 'Ocultar marcação manual' : '+ Adicionar marcação manual'}
+					</button>
 				</div>
+			{/if}
 
-				<button class="btn btn--filled" type="submit">Salvar marcação</button>
-			</form>
+			{#if !isYahooEligible || !yahooSyncEnabled || isManualFormOpen}
+				<form method="POST" action="?/addValuation" use:enhance class="val-form">
+					<div class="form-grid">
+						<label class="field">
+							<span>Data *</span>
+							<DateInput name="date" value={data.todayIso} required />
+						</label>
 
-			{#if data.valuations.length > 0}
+						<label class="field">
+							<span>
+								{data.kind === 'RENDA_FIXA' ? 'PU de Mercado (R$) *' : 'Cotação / Cota (R$) *'}
+							</span>
+							<input
+								class="input num"
+								name="unitPrice"
+								type="text"
+								inputmode="decimal"
+								placeholder={data.kind === 'RENDA_FIXA' ? 'Ex: 1042,183942' : 'Ex: 158,40'}
+								required
+							/>
+						</label>
+
+						<label class="field span-2">
+							<span>Observações (opcional)</span>
+							<input
+								class="input"
+								name="notes"
+								type="text"
+								placeholder="Ex: Fechamento B3 / Extrato"
+							/>
+						</label>
+					</div>
+
+					<button class="btn btn--filled" type="submit">Salvar marcação</button>
+				</form>
+			{/if}
+
+			{#if manualValuations.length > 0}
 				<div class="val-history">
 					<div class="table-wrap">
 						<table class="table">
@@ -361,22 +410,20 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each data.valuations as val (val.id)}
-									{#if val.source === 'MANUAL'}
-										<tr>
-											<td class="num">{isoToBrDate(val.date)}</td>
-											<td class="num num-right">{formatPU(val.unitPrice)}</td>
-											<td class="muted">{val.notes ?? '—'}</td>
-											<td>
-												<form method="POST" action="?/deleteValuation" use:enhance>
-													<input type="hidden" name="id" value={val.id} />
-													<button class="btn btn--text btn--danger btn--sm" type="submit">
-														Remover
-													</button>
-												</form>
-											</td>
-										</tr>
-									{/if}
+								{#each manualValuations as val (val.id)}
+									<tr>
+										<td class="num">{isoToBrDate(val.date)}</td>
+										<td class="num num-right">{formatPU(val.unitPrice)}</td>
+										<td class="muted">{val.notes ?? '—'}</td>
+										<td>
+											<form method="POST" action="?/deleteValuation" use:enhance>
+												<input type="hidden" name="id" value={val.id} />
+												<button class="btn btn--text btn--danger btn--sm" type="submit">
+													Remover
+												</button>
+											</form>
+										</td>
+									</tr>
 								{/each}
 							</tbody>
 						</table>
@@ -649,52 +696,108 @@
 		margin-top: 1.25rem;
 	}
 
-	.valuation-source {
-		margin: 0.75rem 0 1rem;
-		padding: 0.85rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface-muted);
-	}
-
-	.valuation-source__head,
-	.valuation-source__status {
+	.card-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
 		flex-wrap: wrap;
+		margin-bottom: 0.3rem;
 	}
 
-	.valuation-source h3 {
+	.card-head h2 {
 		margin: 0;
-		color: var(--text);
 	}
 
-	.valuation-source p {
-		margin: 0.35rem 0 0;
-		font-size: 0.86rem;
+	.yahoo-toggle-wrap {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
 	}
 
-	.valuation-source__toggle {
+	.switch-toggle {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.45rem;
-		font-size: 0.88rem;
-		font-weight: 600;
+		font-size: 0.84rem;
+		font-weight: 500;
+		color: var(--text-muted);
 		cursor: pointer;
 	}
 
-	.valuation-source__toggle input {
-		margin: 0;
+	.switch-toggle input {
+		position: absolute;
+		opacity: 0;
+		width: 0;
+		height: 0;
 	}
 
-	.valuation-source__status {
-		margin-top: 0.7rem;
-		padding-top: 0.7rem;
-		border-top: 1px solid var(--border);
-		font-size: 0.82rem;
-		color: var(--text-muted);
+	.switch-track {
+		position: relative;
+		width: 2rem;
+		height: 1.125rem;
+		border-radius: 999px;
+		background: var(--border);
+		transition: background 0.15s ease;
+		flex-shrink: 0;
+	}
+
+	.switch-track::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: calc(1.125rem - 4px);
+		height: calc(1.125rem - 4px);
+		border-radius: 50%;
+		background: var(--surface);
+		transition: transform 0.15s ease;
+	}
+
+	.switch-toggle input:checked + .switch-track {
+		background: var(--accent);
+	}
+
+	.switch-toggle input:checked + .switch-track::after {
+		transform: translateX(0.875rem);
+	}
+
+	.switch-toggle input:disabled + .switch-track {
+		opacity: 0.6;
+	}
+
+	.sync-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.status-dot {
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		flex-shrink: 0;
+	}
+
+	.status-dot--ok {
+		background: var(--positive);
+	}
+
+	.status-dot--stale {
+		background: var(--warning);
+	}
+
+	.status-dot--error {
+		background: var(--negative);
+	}
+
+	.status-dot--off {
+		background: var(--text-muted);
+	}
+
+	.manual-toggle-row {
+		margin-top: 0.5rem;
+		margin-bottom: 0.75rem;
 	}
 
 	.tx-edit-box {
