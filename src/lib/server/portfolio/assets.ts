@@ -79,7 +79,7 @@ export interface NonRfAssetHeader {
 	brokerId: number | null;
 	brokerName: string | null;
 	assetClass: Exclude<AssetClass, 'RENDA_FIXA'>;
-	yahooSyncEnabled: boolean;
+	onlineSyncEnabled: boolean;
 	taxRegime: TaxRegime;
 	issuer: string | null;
 	notes: string | null;
@@ -159,7 +159,7 @@ export function getAssetDetail(
 		brokerId: assetRow.brokerId ?? null,
 		brokerName,
 		assetClass: assetRow.assetClass,
-		yahooSyncEnabled: assetRow.yahooSyncEnabled,
+		onlineSyncEnabled: assetRow.onlineSyncEnabled,
 		taxRegime: assetRow.taxRegime,
 		issuer: assetRow.issuer,
 		notes: assetRow.notes
@@ -190,7 +190,7 @@ export function getAssetDetail(
 		evaluateVariableIncomePosition({
 			taxRegime: assetRow.taxRegime,
 			transactions: assetTxs,
-			marketValuations: selectMarketValuationRows(assetVals, assetRow.yahooSyncEnabled),
+			marketValuations: selectMarketValuationRows(assetVals, assetRow.onlineSyncEnabled),
 			asOfDate
 		})
 	);

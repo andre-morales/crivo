@@ -9,8 +9,8 @@ import {
 	listProjectionAssumptions,
 	saveProjectionAssumptions
 } from '#lib/server/portfolio/settings';
-import { getYahooBenchmarkSyncStatus } from '#lib/server/yahoo/benchmarks';
-import { getEnabledYahooAssetStatuses } from '#lib/server/yahoo/assets';
+import { getEnabledAssetQuoteStatuses } from '#lib/server/quotes/assets';
+import { getMarketBenchmarkSyncStatus } from '#lib/server/quotes/benchmarks';
 import type { Actions, PageServerLoad } from './$types';
 import { assumptionsFormSchema, brokerFormSchema } from './schemas';
 
@@ -20,8 +20,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		brokers: listBrokers(ctx),
 		syncStatus: getIndexSyncStatus(ctx.db),
-		yahooSyncStatus: getYahooBenchmarkSyncStatus(ctx.db),
-		yahooAssetSyncStatus: getEnabledYahooAssetStatuses(ctx),
+		marketBenchmarkSyncStatus: getMarketBenchmarkSyncStatus(ctx.db),
+		onlineAssetSyncStatus: getEnabledAssetQuoteStatuses(ctx),
 		assumptions: listProjectionAssumptions(ctx)
 	};
 };

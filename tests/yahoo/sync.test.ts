@@ -4,10 +4,10 @@ import YahooFinance from 'yahoo-finance2';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { benchmarkPrices } from '#lib/server/db/schema';
 import {
-	getYahooBenchmarkSyncStatus,
-	syncAllYahooBenchmarks,
-	syncYahooBenchmark
-} from '#lib/server/yahoo/benchmarks';
+	getMarketBenchmarkSyncStatus,
+	syncAllMarketBenchmarks,
+	syncMarketBenchmark
+} from '#lib/server/quotes/benchmarks';
 import { toIsoDate } from '#lib/utils/date';
 
 describe('Yahoo Finance benchmark sync integration', () => {
@@ -42,7 +42,7 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			]
 		});
 
-		const results = await syncAllYahooBenchmarks(conn.db, { fromDate: toIsoDate('2025-01-01') });
+		const results = await syncAllMarketBenchmarks(conn.db, { fromDate: toIsoDate('2025-01-01') });
 		expect(results).toHaveLength(3);
 		expect(results.every((r) => r.ok)).toBe(true);
 		expect(results.map((r) => r.benchmarkId)).toEqual(['IBOV', 'IFIX', 'IVVB11']);
@@ -73,11 +73,11 @@ describe('Yahoo Finance benchmark sync integration', () => {
 		expect(rows[1].closePrice.toFixed()).toBe('121500');
 
 		// Incremental delta sync uses 3-day overlap from 2025-01-03 -> 2024-12-31
-		const deltaResult = await syncYahooBenchmark(conn.db, 'IBOV');
+		const deltaResult = await syncMarketBenchmark(conn.db, 'IBOV');
 		expect(deltaResult.ok).toBe(true);
 		expect(deltaResult.fromDate).toBe('2024-12-31');
 
-		const status = getYahooBenchmarkSyncStatus(conn.db);
+		const status = getMarketBenchmarkSyncStatus(conn.db);
 		expect(status).toHaveLength(3);
 		expect(status[0].count).toBe(2);
 		expect(status[0].earliestDate).toBe('2025-01-02');
@@ -96,11 +96,11 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			new Error('fetch failed: EAI_AGAIN')
 		);
 
-		const result = await syncYahooBenchmark(conn.db, 'IBOV', {
+		const result = await syncMarketBenchmark(conn.db, 'IBOV', {
 			fromDate: toIsoDate('2025-01-01')
 		});
 		expect(result.ok).toBe(false);
 		expect(result.error).toContain('EAI_AGAIN');
-		expect(getYahooBenchmarkSyncStatus(conn.db)[0].count).toBe(0);
+		expect(getMarketBenchmarkSyncStatus(conn.db)[0].count).toBe(0);
 	});
 });

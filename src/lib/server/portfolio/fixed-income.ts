@@ -114,7 +114,7 @@ export function getFixedIncomeAssetDetail(
 			},
 			taxRegime: row.asset.taxRegime,
 			transactions: assetTxs,
-			marketValuations: selectMarketValuationRows(assetVals, row.asset.yahooSyncEnabled),
+			marketValuations: selectMarketValuationRows(assetVals, row.asset.onlineSyncEnabled),
 			asOfDate,
 			marketData
 		});

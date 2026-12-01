@@ -132,7 +132,7 @@ export const assets = sqliteTable(
 			.references(() => users.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		ticker: text('ticker'),
-		yahooSyncEnabled: integer('yahoo_sync_enabled', { mode: 'boolean' }).notNull().default(false),
+		onlineSyncEnabled: integer('online_sync_enabled', { mode: 'boolean' }).notNull().default(false),
 		brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
 		assetClass: text('asset_class', { enum: ASSET_CLASSES }).notNull(),
 		rfType: text('rf_type', { enum: RF_TYPES }),

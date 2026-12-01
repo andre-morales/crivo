@@ -55,14 +55,15 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `auth/session.ts` — User registration/login, SQLite-backed sliding sessions, cookie helpers, and `requireUserDb`.
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), `UserDb` tenant context, test DB factory (`createDb`), and migration runner (`runMigrations`).
 - `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `marketValuations`, `indexRates`, `benchmarkPrices`, `projectionAssumptions`, `uiState`), `decimalText` custom column mapping, and domain enum tuples/types.
-- `drizzle/0006_add_yahoo_asset_sync.sql` — Adds the per-asset Yahoo sync opt-in flag.
+- `drizzle/0006_add_yahoo_asset_sync.sql` — Adds the per-asset online sync opt-in flag.
 - `drizzle/0007_unique_yahoo_asset_valuations.sql` — Deduplicates and uniquely indexes Yahoo valuations per asset/date.
+- `drizzle/0008_rename_online_sync_column.sql` — Renames `yahoo_sync_enabled` to `online_sync_enabled`.
 - `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
-- `yahoo/client.ts` — `yahoo-finance2` wrapper (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
-- `yahoo/benchmarks.ts` — Yahoo Finance benchmark sync (`syncAllYahooBenchmarks`, `syncYahooBenchmark`, `getYahooBenchmarkSyncStatus`) for `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`).
-- `yahoo/assets.ts` — Opt-in per-asset and portfolio-wide daily Yahoo close sync plus cached asset quote status.
+- `yahoo/client.ts` — `yahoo-finance2` driver (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
+- `quotes/benchmarks.ts` — Market benchmark sync (`syncAllMarketBenchmarks`, `syncMarketBenchmark`, `getMarketBenchmarkSyncStatus`) for `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`).
+- `quotes/assets.ts` — Opt-in per-asset and portfolio-wide daily online quote sync plus cached asset quote status.
 - `portfolio/market-data.ts` — Request-scoped `MarketDataProvider` lazily loading and memoizing BCB rates, tenant assumptions (`getBcbRates`), and Yahoo benchmark prices (`getAllRates`).
 - `portfolio/loader.ts` — Shared DB loader & position evaluator (`evaluatePortfolioAssets`, `loadAssetRelations`, row mappers `toTransactionRow`/`toValuationRow`).
 - `portfolio/assets.ts` — Asset list builder (`listAllAssets`, `listAssetOptions`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
@@ -124,5 +125,5 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `settings/+page.server.ts` / `settings/+page.svelte` — BCB & Yahoo Finance sync controls, global projection assumptions, and broker management.
 - `settings/schemas.ts` — Zod form schemas for settings actions (`brokerFormSchema`, `assumptionsFormSchema`).
 - `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
-- `api/sync/yahoo/+server.ts` — Authenticated `POST` endpoint syncing Yahoo benchmarks and the current user's enabled assets.
+- `api/sync/market/+server.ts` — `POST` endpoint syncing market benchmarks and the current user's online-enabled assets.
 - `api/ui-state/+server.ts` — `PUT` endpoint validating and persisting transient UI state entries.

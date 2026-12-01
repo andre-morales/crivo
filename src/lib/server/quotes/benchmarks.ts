@@ -1,9 +1,10 @@
 /**
- * Server-side Yahoo Finance benchmark synchronization and SQLite cache status service.
+ * Server-side market benchmark synchronization and SQLite cache status service.
  */
 import { asc, desc, eq, sql } from 'drizzle-orm';
 import type { CrivoDb } from '#lib/server/db';
 import { benchmarkPrices, type MarketBenchmarkId, transactions } from '#lib/server/db/schema';
+import { fetchYahooDailySeries } from '#lib/server/yahoo/client';
 import {
 	addCalendarDays,
 	getTodayIsoDate,
@@ -11,19 +12,18 @@ import {
 	parseIsoDate,
 	utcDateToIso
 } from '#lib/utils/date';
-import { fetchYahooDailySeries } from './client';
 
 const DEFAULT_LOOKBACK_YEARS = 3;
 const DELTA_OVERLAP_DAYS = 3;
 
-interface YahooBenchmarkConfig {
+interface MarketBenchmarkConfig {
 	benchmarkId: MarketBenchmarkId;
 	label: string;
 	symbol: string;
 	useAdjClose: boolean;
 }
 
-const YAHOO_BENCHMARKS: readonly YahooBenchmarkConfig[] = [
+const MARKET_BENCHMARKS: readonly MarketBenchmarkConfig[] = [
 	{
 		benchmarkId: 'IBOV',
 		label: 'IBOV',
@@ -44,7 +44,7 @@ const YAHOO_BENCHMARKS: readonly YahooBenchmarkConfig[] = [
 	}
 ];
 
-export interface YahooBenchmarkSyncResult {
+export interface MarketBenchmarkSyncResult {
 	benchmarkId: MarketBenchmarkId;
 	label: string;
 	symbol: string;
@@ -55,7 +55,7 @@ export interface YahooBenchmarkSyncResult {
 	error?: string;
 }
 
-export interface YahooBenchmarkSyncStatus {
+export interface MarketBenchmarkSyncStatus {
 	benchmarkId: MarketBenchmarkId;
 	label: string;
 	symbol: string;
@@ -66,30 +66,30 @@ export interface YahooBenchmarkSyncStatus {
 }
 
 /**
- * Sync all active market benchmarks configured in `YAHOO_BENCHMARKS`.
+ * Sync all active market benchmarks configured in `MARKET_BENCHMARKS`.
  */
-export async function syncAllYahooBenchmarks(
+export async function syncAllMarketBenchmarks(
 	db: CrivoDb,
 	options?: { fromDate?: IsoDate }
-): Promise<YahooBenchmarkSyncResult[]> {
-	const results: YahooBenchmarkSyncResult[] = [];
-	for (const config of YAHOO_BENCHMARKS) {
-		results.push(await syncYahooBenchmark(db, config.benchmarkId, options));
+): Promise<MarketBenchmarkSyncResult[]> {
+	const results: MarketBenchmarkSyncResult[] = [];
+	for (const config of MARKET_BENCHMARKS) {
+		results.push(await syncMarketBenchmark(db, config.benchmarkId, options));
 	}
 	return results;
 }
 
 /**
- * Sync a single Yahoo Finance benchmark into SQLite `benchmark_prices`.
+ * Sync a single market benchmark into SQLite `benchmark_prices`.
  * Gracefully catches network/API errors and returns `ok: false` without throwing.
  */
-export async function syncYahooBenchmark(
+export async function syncMarketBenchmark(
 	db: CrivoDb,
 	benchmarkId: MarketBenchmarkId,
 	options?: { fromDate?: IsoDate }
-): Promise<YahooBenchmarkSyncResult> {
+): Promise<MarketBenchmarkSyncResult> {
 	const today = getTodayIsoDate();
-	const config = YAHOO_BENCHMARKS.find((item) => item.benchmarkId === benchmarkId);
+	const config = MARKET_BENCHMARKS.find((item) => item.benchmarkId === benchmarkId);
 	if (!config) {
 		return {
 			benchmarkId,
@@ -148,16 +148,16 @@ export async function syncYahooBenchmark(
 		return { ...baseResponse, ok: true, insertedOrUpdated: rows.length };
 	} catch (err) {
 		const errMsg =
-			err instanceof Error ? err.message : 'Erro desconhecido ao consultar Yahoo Finance';
+			err instanceof Error ? err.message : 'Erro desconhecido ao consultar o provedor de cotações';
 		return { ...baseResponse, ok: false, error: errMsg };
 	}
 }
 
 /**
- * Return local SQLite cache summary for every benchmark configured in `YAHOO_BENCHMARKS`.
+ * Return local SQLite cache summary for every benchmark configured in `MARKET_BENCHMARKS`.
  */
-export function getYahooBenchmarkSyncStatus(db: CrivoDb): YahooBenchmarkSyncStatus[] {
-	return YAHOO_BENCHMARKS.map((config) => {
+export function getMarketBenchmarkSyncStatus(db: CrivoDb): MarketBenchmarkSyncStatus[] {
+	return MARKET_BENCHMARKS.map((config) => {
 		const agg = db
 			.select({
 				count: sql<number>`count(*)`,

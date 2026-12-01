@@ -260,7 +260,8 @@ describe('sqlite schema & migrations', () => {
 		for (const file of [
 			'0005_add_multiuser_auth.sql',
 			'0006_add_yahoo_asset_sync.sql',
-			'0007_unique_yahoo_asset_valuations.sql'
+			'0007_unique_yahoo_asset_valuations.sql',
+			'0008_rename_online_sync_column.sql'
 		]) {
 			const migration = fs.readFileSync(path.join(drizzleDir, file), 'utf8');
 			for (const stmt of migration.split('--> statement-breakpoint')) {

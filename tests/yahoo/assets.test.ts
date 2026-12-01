@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import YahooFinance from 'yahoo-finance2';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import { assets, marketValuations, users } from '#lib/server/db/schema';
-import { syncYahooAssetPrices } from '#lib/server/yahoo/assets';
+import { syncAssetQuotes } from '#lib/server/quotes/assets';
 import { d } from '#lib/finance/decimal';
 import { toIsoDate } from '#lib/utils/date';
 
@@ -30,7 +30,7 @@ describe('Yahoo asset price sync', () => {
 				ticker: 'TEST11.SA',
 				assetClass: 'FII',
 				taxRegime: 'REGRESSIVE_RF',
-				yahooSyncEnabled: true
+				onlineSyncEnabled: true
 			})
 			.returning()
 			.get().id;
@@ -69,8 +69,8 @@ describe('Yahoo asset price sync', () => {
 			.run();
 
 		const options = { fromDate: toIsoDate('2025-01-01') };
-		const first = await syncYahooAssetPrices(ctx, assetId, options);
-		const second = await syncYahooAssetPrices(ctx, assetId, options);
+		const first = await syncAssetQuotes(ctx, assetId, options);
+		const second = await syncAssetQuotes(ctx, assetId, options);
 		expect(first.ok).toBe(true);
 		expect(first.insertedOrUpdated).toBe(1);
 		expect(second.ok).toBe(true);
@@ -107,8 +107,8 @@ describe('Yahoo asset price sync', () => {
 			})
 			.returning()
 			.get();
-		const result = await syncYahooAssetPrices({ db: conn!.db, userId: userId + 1 }, assetId);
-		const disabledResult = await syncYahooAssetPrices({ db: conn!.db, userId }, disabledAsset.id);
+		const result = await syncAssetQuotes({ db: conn!.db, userId: userId + 1 }, assetId);
+		const disabledResult = await syncAssetQuotes({ db: conn!.db, userId }, disabledAsset.id);
 		expect(result.ok).toBe(false);
 		expect(disabledResult.ok).toBe(false);
 		expect(spy).not.toHaveBeenCalled();

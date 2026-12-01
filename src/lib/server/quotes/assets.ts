@@ -1,9 +1,10 @@
 /**
- * Yahoo Finance synchronization service for user-owned stock and ETF assets.
+ * Online quote synchronization service for user-owned variable-income assets.
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import type { UserDb } from '#lib/server/db';
 import { assets, marketValuations, transactions } from '#lib/server/db/schema';
+import { fetchYahooDailySeries } from '#lib/server/yahoo/client';
 import {
 	addCalendarDays,
 	getTodayIsoDate,
@@ -11,13 +12,12 @@ import {
 	parseIsoDate,
 	utcDateToIso
 } from '#lib/utils/date';
-import { fetchYahooDailySeries } from './client';
 
 const INITIAL_LOOKBACK_YEARS = 3;
 const DELTA_OVERLAP_DAYS = 3;
 const SUPPORTED_ASSET_CLASSES = new Set(['FII', 'ETF', 'ACAO']);
 
-export interface YahooAssetSyncResult {
+export interface AssetQuoteSyncResult {
 	assetId: number;
 	symbol: string | null;
 	ok: boolean;
@@ -27,22 +27,22 @@ export interface YahooAssetSyncResult {
 	error?: string;
 }
 
-export interface YahooAssetSyncStatus {
+export interface AssetQuoteSyncStatus {
 	count: number;
 	latestDate: IsoDate | null;
 	lastSyncedAt: string | null;
 }
 
-export interface YahooEnabledAssetStatus extends YahooAssetSyncStatus {
+export interface EnabledAssetQuoteStatus extends AssetQuoteSyncStatus {
 	assetId: number;
 	name: string;
 	symbol: string | null;
 }
 
 /**
- * Read cached Yahoo price coverage for one asset owned by the current user.
+ * Read cached online quote coverage for one asset owned by the current user.
  */
-export function getYahooAssetSyncStatus(ctx: UserDb, assetId: number): YahooAssetSyncStatus {
+export function getAssetQuoteSyncStatus(ctx: UserDb, assetId: number): AssetQuoteSyncStatus {
 	const status = ctx.db
 		.select({
 			count: sql<number>`count(*)`,
@@ -54,7 +54,7 @@ export function getYahooAssetSyncStatus(ctx: UserDb, assetId: number): YahooAsse
 		.where(
 			and(
 				eq(marketValuations.assetId, assetId),
-				eq(marketValuations.source, 'YAHOO'),
+				ne(marketValuations.source, 'MANUAL'),
 				eq(assets.userId, ctx.userId)
 			)
 		)
@@ -67,12 +67,12 @@ export function getYahooAssetSyncStatus(ctx: UserDb, assetId: number): YahooAsse
 }
 
 /**
- * Enable or disable Yahoo sync for an eligible asset owned by the current user.
+ * Enable or disable online quote sync for an eligible asset owned by the current user.
  */
-export function setYahooAssetSyncEnabled(ctx: UserDb, assetId: number, enabled: boolean): boolean {
+export function setAssetOnlineSyncEnabled(ctx: UserDb, assetId: number, enabled: boolean): boolean {
 	const updated = ctx.db
 		.update(assets)
-		.set({ yahooSyncEnabled: enabled })
+		.set({ onlineSyncEnabled: enabled })
 		.where(
 			and(
 				eq(assets.id, assetId),
@@ -86,48 +86,48 @@ export function setYahooAssetSyncEnabled(ctx: UserDb, assetId: number, enabled: 
 }
 
 /**
- * Sync all Yahoo-enabled stock and ETF assets owned by the current user.
+ * Sync all online-enabled variable-income assets owned by the current user.
  */
-export async function syncAllEnabledYahooAssets(ctx: UserDb): Promise<YahooAssetSyncResult[]> {
+export async function syncAllEnabledAssetQuotes(ctx: UserDb): Promise<AssetQuoteSyncResult[]> {
 	const enabledAssets = ctx.db
 		.select({ id: assets.id })
 		.from(assets)
-		.where(and(eq(assets.userId, ctx.userId), eq(assets.yahooSyncEnabled, true)))
+		.where(and(eq(assets.userId, ctx.userId), eq(assets.onlineSyncEnabled, true)))
 		.orderBy(asc(assets.name))
 		.all();
-	const results: YahooAssetSyncResult[] = [];
+	const results: AssetQuoteSyncResult[] = [];
 	for (const asset of enabledAssets) {
-		results.push(await syncYahooAssetPrices(ctx, asset.id));
+		results.push(await syncAssetQuotes(ctx, asset.id));
 	}
 	return results;
 }
 
 /**
- * List enabled Yahoo symbols and cached price freshness for the current user.
+ * List online-enabled asset symbols and cached quote freshness for the current user.
  */
-export function getEnabledYahooAssetStatuses(ctx: UserDb): YahooEnabledAssetStatus[] {
+export function getEnabledAssetQuoteStatuses(ctx: UserDb): EnabledAssetQuoteStatus[] {
 	const enabledAssets = ctx.db
 		.select({ id: assets.id, name: assets.name, ticker: assets.ticker })
 		.from(assets)
-		.where(and(eq(assets.userId, ctx.userId), eq(assets.yahooSyncEnabled, true)))
+		.where(and(eq(assets.userId, ctx.userId), eq(assets.onlineSyncEnabled, true)))
 		.orderBy(asc(assets.name))
 		.all();
 	return enabledAssets.map((asset) => ({
 		assetId: asset.id,
 		name: asset.name,
 		symbol: asset.ticker,
-		...getYahooAssetSyncStatus(ctx, asset.id)
+		...getAssetQuoteSyncStatus(ctx, asset.id)
 	}));
 }
 
 /**
- * Fetch and cache daily Yahoo close prices for one opted-in asset.
+ * Fetch and cache daily close prices for one opted-in asset.
  */
-export async function syncYahooAssetPrices(
+export async function syncAssetQuotes(
 	ctx: UserDb,
 	assetId: number,
 	options?: { fromDate?: IsoDate }
-): Promise<YahooAssetSyncResult> {
+): Promise<AssetQuoteSyncResult> {
 	const today = getTodayIsoDate();
 	const asset = ctx.db
 		.select()
@@ -141,17 +141,11 @@ export async function syncYahooAssetPrices(
 			asset.ticker,
 			today,
 			today,
-			'Yahoo sync disponível apenas para ações e ETFs.'
+			'Cotação online disponível apenas para FIIs, ações e ETFs.'
 		);
 	}
-	if (!asset.yahooSyncEnabled) {
-		return failure(
-			assetId,
-			asset.ticker,
-			today,
-			today,
-			'Ative a sincronização Yahoo para este ativo.'
-		);
+	if (!asset.onlineSyncEnabled) {
+		return failure(assetId, asset.ticker, today, today, 'Ative a cotação online para este ativo.');
 	}
 	if (!asset.ticker?.trim()) {
 		return failure(
@@ -159,7 +153,7 @@ export async function syncYahooAssetPrices(
 			null,
 			today,
 			today,
-			'Informe o símbolo Yahoo no campo ticker do ativo.'
+			'Informe o ticker do ativo para sincronizar cotações online.'
 		);
 	}
 
@@ -171,7 +165,11 @@ export async function syncYahooAssetPrices(
 	try {
 		const prices = await fetchYahooDailySeries({ symbol, fromDate, toDate: today });
 		if (prices.length === 0) {
-			return { ...base, ok: false, error: 'Yahoo não retornou preços diários para este período.' };
+			return {
+				...base,
+				ok: false,
+				error: 'O provedor não retornou cotações diárias para este período.'
+			};
 		}
 		const createdAt = new Date().toISOString();
 		ctx.db.transaction((tx) => {
@@ -198,7 +196,10 @@ export async function syncYahooAssetPrices(
 		return {
 			...base,
 			ok: false,
-			error: err instanceof Error ? err.message : 'Erro desconhecido ao consultar Yahoo Finance.'
+			error:
+				err instanceof Error
+					? err.message
+					: 'Erro desconhecido ao consultar o provedor de cotações.'
 		};
 	}
 }
@@ -212,18 +213,18 @@ function failure(
 	fromDate: IsoDate,
 	toDate: IsoDate,
 	error: string
-): YahooAssetSyncResult {
+): AssetQuoteSyncResult {
 	return { assetId, symbol, ok: false, insertedOrUpdated: 0, fromDate, toDate, error };
 }
 
 /**
- * Resume from the latest cached Yahoo close with an overlap, or seed from portfolio history.
+ * Resume from the latest cached online close with an overlap, or seed from portfolio history.
  */
 function resolveSyncStartDate(ctx: UserDb, assetId: number, toDate: IsoDate): IsoDate {
 	const latestCached = ctx.db
 		.select({ date: marketValuations.date })
 		.from(marketValuations)
-		.where(and(eq(marketValuations.assetId, assetId), eq(marketValuations.source, 'YAHOO')))
+		.where(and(eq(marketValuations.assetId, assetId), ne(marketValuations.source, 'MANUAL')))
 		.orderBy(desc(marketValuations.date))
 		.limit(1)
 		.get();

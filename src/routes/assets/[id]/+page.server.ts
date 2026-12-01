@@ -13,10 +13,10 @@ import {
 } from '#lib/server/portfolio/mutations';
 import { listBrokers } from '#lib/server/portfolio/settings';
 import {
-	getYahooAssetSyncStatus,
-	setYahooAssetSyncEnabled,
-	syncYahooAssetPrices
-} from '#lib/server/yahoo/assets';
+	getAssetQuoteSyncStatus,
+	setAssetOnlineSyncEnabled,
+	syncAssetQuotes
+} from '#lib/server/quotes/assets';
 import { getTodayIsoDate, type IsoDate, isoToBrDate, toIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -62,38 +62,44 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		hasCustomAsOf: asOfParam !== null,
 		todayIso: getTodayIsoDate(),
 		brokers: listBrokers(ctx),
-		yahooSyncStatus: getYahooAssetSyncStatus(ctx, assetId)
+		onlineSyncStatus: getAssetQuoteSyncStatus(ctx, assetId)
 	};
 };
 
 export const actions: Actions = {
-	setYahooSync: async ({ locals, params, request }) => {
+	setOnlineSync: async ({ locals, params, request }) => {
 		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
 		const enabled = (await request.formData()).get('enabled');
 		if (enabled !== null && enabled !== 'true') {
-			return fail(400, { yahooSyncError: 'Opção de sincronização inválida.' });
+			return fail(400, { onlineSyncError: 'Opção de sincronização inválida.' });
 		}
 		if (enabled === null) {
-			if (!setYahooAssetSyncEnabled(ctx, assetId, false)) {
-				return fail(404, { yahooSyncError: 'Ativo não encontrado ou incompatível com Yahoo.' });
+			if (!setAssetOnlineSyncEnabled(ctx, assetId, false)) {
+				return fail(404, {
+					onlineSyncError: 'Ativo não encontrado ou incompatível com cotação online.'
+				});
 			}
 			return {};
 		}
 
-		const hadCachedQuotes = getYahooAssetSyncStatus(ctx, assetId).count > 0;
-		if (!setYahooAssetSyncEnabled(ctx, assetId, true)) {
-			return fail(404, { yahooSyncError: 'Ativo não encontrado ou incompatível com Yahoo.' });
+		const hadCachedQuotes = getAssetQuoteSyncStatus(ctx, assetId).count > 0;
+		if (!setAssetOnlineSyncEnabled(ctx, assetId, true)) {
+			return fail(404, {
+				onlineSyncError: 'Ativo não encontrado ou incompatível com cotação online.'
+			});
 		}
-		const result = await syncYahooAssetPrices(ctx, assetId);
+		const result = await syncAssetQuotes(ctx, assetId);
 		if (!result.ok) {
 			if (!hadCachedQuotes) {
-				setYahooAssetSyncEnabled(ctx, assetId, false);
+				setAssetOnlineSyncEnabled(ctx, assetId, false);
 			}
-			return fail(400, { yahooSyncError: result.error ?? 'Falha ao sincronizar Yahoo.' });
+			return fail(400, {
+				onlineSyncError: result.error ?? 'Falha ao sincronizar cotações online.'
+			});
 		}
 		return {
-			yahooSyncSuccess: `Cotações sincronizadas até ${isoToBrDate(result.toDate)}.`
+			onlineSyncSuccess: `Cotações sincronizadas até ${isoToBrDate(result.toDate)}.`
 		};
 	},
 

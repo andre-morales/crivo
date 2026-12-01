@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { IndexSyncResult, IndexSyncStatus } from '#lib/server/bcb/sync';
+	import type { AssetQuoteSyncResult, EnabledAssetQuoteStatus } from '#lib/server/quotes/assets';
 	import type {
-		YahooBenchmarkSyncResult,
-		YahooBenchmarkSyncStatus
-	} from '#lib/server/yahoo/benchmarks';
-	import type { YahooAssetSyncResult, YahooEnabledAssetStatus } from '#lib/server/yahoo/assets';
+		MarketBenchmarkSyncResult,
+		MarketBenchmarkSyncStatus
+	} from '#lib/server/quotes/benchmarks';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
@@ -16,47 +16,49 @@
 	let syncResults = $state<IndexSyncResult[] | null>(null);
 	let syncError = $state<string | null>(null);
 
-	let yahooSyncStatus = $derived(data.yahooSyncStatus);
-	let yahooSyncing = $state(false);
-	let yahooSyncResults = $state<YahooBenchmarkSyncResult[] | null>(null);
-	let yahooAssetSyncResults = $state<YahooAssetSyncResult[] | null>(null);
-	let yahooAssetSyncStatusOverride = $state<YahooEnabledAssetStatus[] | null>(null);
-	const yahooAssetSyncStatus = $derived(yahooAssetSyncStatusOverride ?? data.yahooAssetSyncStatus);
-	let yahooSyncError = $state<string | null>(null);
+	let marketBenchmarkSyncStatus = $derived(data.marketBenchmarkSyncStatus);
+	let marketSyncing = $state(false);
+	let marketBenchmarkSyncResults = $state<MarketBenchmarkSyncResult[] | null>(null);
+	let onlineAssetSyncResults = $state<AssetQuoteSyncResult[] | null>(null);
+	let onlineAssetSyncStatusOverride = $state<EnabledAssetQuoteStatus[] | null>(null);
+	const onlineAssetSyncStatus = $derived(
+		onlineAssetSyncStatusOverride ?? data.onlineAssetSyncStatus
+	);
+	let marketSyncError = $state<string | null>(null);
 
-	async function triggerYahooSync() {
-		yahooSyncing = true;
-		yahooSyncError = null;
-		yahooSyncResults = null;
-		yahooAssetSyncResults = null;
+	async function triggerMarketSync() {
+		marketSyncing = true;
+		marketSyncError = null;
+		marketBenchmarkSyncResults = null;
+		onlineAssetSyncResults = null;
 
 		try {
-			const response = await fetch('/api/sync/yahoo', { method: 'POST' });
+			const response = await fetch('/api/sync/market', { method: 'POST' });
 			if (!response.ok) {
 				throw new Error(`HTTP ${response.status}`);
 			}
 			const payload = (await response.json()) as {
 				ok: boolean;
-				results: YahooBenchmarkSyncResult[];
-				status: YahooBenchmarkSyncStatus[];
-				assetResults: YahooAssetSyncResult[];
-				assetStatus: YahooEnabledAssetStatus[];
+				results: MarketBenchmarkSyncResult[];
+				status: MarketBenchmarkSyncStatus[];
+				assetResults: AssetQuoteSyncResult[];
+				assetStatus: EnabledAssetQuoteStatus[];
 			};
-			yahooSyncStatus = payload.status;
-			yahooSyncResults = payload.results;
-			yahooAssetSyncResults = payload.assetResults;
-			yahooAssetSyncStatusOverride = payload.assetStatus;
+			marketBenchmarkSyncStatus = payload.status;
+			marketBenchmarkSyncResults = payload.results;
+			onlineAssetSyncResults = payload.assetResults;
+			onlineAssetSyncStatusOverride = payload.assetStatus;
 			if (!payload.ok) {
-				yahooSyncError =
+				marketSyncError =
 					'Alguns dados falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis.';
 			}
 		} catch (err) {
-			yahooSyncError =
+			marketSyncError =
 				err instanceof Error
 					? `Não foi possível contactar o servidor: ${err.message}`
-					: 'Erro ao sincronizar dados Yahoo.';
+					: 'Erro ao sincronizar dados de mercado.';
 		} finally {
-			yahooSyncing = false;
+			marketSyncing = false;
 		}
 	}
 
@@ -184,20 +186,20 @@
 			<button
 				class="btn btn--filled"
 				type="button"
-				onclick={triggerYahooSync}
-				disabled={yahooSyncing}
+				onclick={triggerMarketSync}
+				disabled={marketSyncing}
 			>
-				{yahooSyncing ? 'Sincronizando...' : 'Sincronizar dados Yahoo'}
+				{marketSyncing ? 'Sincronizando...' : 'Sincronizar dados de mercado'}
 			</button>
 		</div>
 
-		{#if yahooSyncError}
-			<p class="alert alert--warning">{yahooSyncError}</p>
+		{#if marketSyncError}
+			<p class="alert alert--warning">{marketSyncError}</p>
 		{/if}
 
-		{#if yahooSyncResults}
+		{#if marketBenchmarkSyncResults}
 			<ul class="sync-log">
-				{#each yahooSyncResults as res (res.benchmarkId)}
+				{#each marketBenchmarkSyncResults as res (res.benchmarkId)}
 					<li>
 						<strong>{res.label} ({res.symbol}):</strong>
 						{#if res.ok}
@@ -226,7 +228,7 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each yahooSyncStatus as item (item.benchmarkId)}
+					{#each marketBenchmarkSyncStatus as item (item.benchmarkId)}
 						<tr>
 							<td><strong>{item.label}</strong></td>
 							<td class="num muted">{item.symbol}</td>
@@ -252,12 +254,12 @@
 		</div>
 
 		<h3>Resultados dos ativos</h3>
-		{#if yahooAssetSyncResults}
-			{#if yahooAssetSyncResults.length === 0}
-				<p class="muted">Nenhum ativo optou pela sincronização Yahoo.</p>
+		{#if onlineAssetSyncResults}
+			{#if onlineAssetSyncResults.length === 0}
+				<p class="muted">Nenhum ativo optou pela cotação online.</p>
 			{:else}
 				<ul class="sync-log">
-					{#each yahooAssetSyncResults as res (res.assetId)}
+					{#each onlineAssetSyncResults as res (res.assetId)}
 						<li>
 							<strong>{res.symbol ?? `Ativo ${res.assetId}`}:</strong>
 							{#if res.ok}
@@ -272,8 +274,8 @@
 		{/if}
 
 		<h3>Ativos habilitados</h3>
-		{#if yahooAssetSyncStatus.length === 0}
-			<p class="muted">Nenhum ativo com sincronização Yahoo ativada.</p>
+		{#if onlineAssetSyncStatus.length === 0}
+			<p class="muted">Nenhum ativo com cotação online ativada.</p>
 		{:else}
 			<div class="table-wrap">
 				<table class="table">
@@ -285,7 +287,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each yahooAssetSyncStatus as item (item.assetId)}
+						{#each onlineAssetSyncStatus as item (item.assetId)}
 							<tr>
 								<td><a href="/assets/{item.assetId}" class="asset-link">{item.name}</a></td>
 								<td class="num muted">{item.symbol ?? '—'}</td>

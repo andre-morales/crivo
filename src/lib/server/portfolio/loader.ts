@@ -28,7 +28,8 @@ import {
 	type Indexer,
 	marketValuations,
 	transactions,
-	type TransactionType
+	type TransactionType,
+	type ValuationSource
 } from '#lib/server/db/schema';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import type { IsoDate } from '#lib/utils/date';
@@ -55,7 +56,7 @@ export interface ValuationRow {
 	id: number;
 	date: IsoDate;
 	unitPrice: Decimal;
-	source: 'MANUAL' | 'YAHOO';
+	source: ValuationSource;
 	notes: string | null;
 }
 
@@ -189,28 +190,28 @@ export function evaluatePortfolioAssets(
 }
 
 /**
- * Select valuation rows for an asset, preferring Yahoo by date when opted in.
+ * Select valuation rows for an asset, preferring online quotes by date when opted in.
  */
 export function selectAssetValuations(
 	loaded: LoadedPortfolioAsset
 ): LoadedPortfolioAsset['valuations'] {
-	return selectMarketValuationRows(loaded.valuations, loaded.asset.yahooSyncEnabled);
+	return selectMarketValuationRows(loaded.valuations, loaded.asset.onlineSyncEnabled);
 }
 
 /**
- * Apply per-date Yahoo preference while retaining manual rows as fallback.
+ * Apply per-date online quote preference while retaining manual rows as fallback.
  */
 export function selectMarketValuationRows(
 	valuations: LoadedPortfolioAsset['valuations'],
-	yahooSyncEnabled: boolean
+	onlineSyncEnabled: boolean
 ): LoadedPortfolioAsset['valuations'] {
 	const ordered = [...valuations].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-	if (!yahooSyncEnabled) return ordered.filter((row) => row.source !== 'YAHOO');
+	if (!onlineSyncEnabled) return ordered.filter((row) => row.source === 'MANUAL');
 
 	const byDate = new Map<string, (typeof ordered)[number]>();
 	for (const row of ordered) {
 		const current = byDate.get(row.date);
-		if (!current || row.source === 'YAHOO' || current.source !== 'YAHOO') {
+		if (!current || row.source !== 'MANUAL' || current.source === 'MANUAL') {
 			byDate.set(row.date, row);
 		}
 	}

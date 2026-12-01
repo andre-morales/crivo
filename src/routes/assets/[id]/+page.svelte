@@ -30,29 +30,31 @@
 	let editingTx = $state<TransactionRow | null>(null);
 	let showDeleteDialog = $state(false);
 	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
-	let yahooSyncPending = $state(false);
+	let onlineSyncPending = $state(false);
 	let showManualForm = $state(false);
 	const isManualFormOpen = $derived(showManualForm || Boolean(form?.valError));
 
-	const isYahooEligible = $derived(data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO');
-	const yahooSyncEnabled = $derived(
+	const isOnlineSyncEligible = $derived(
 		data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO'
-			? data.asset.yahooSyncEnabled
+	);
+	const onlineSyncEnabled = $derived(
+		data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO'
+			? data.asset.onlineSyncEnabled
 			: false
 	);
 	const manualValuations = $derived(data.valuations.filter((v) => v.source === 'MANUAL'));
-	const yahooStatus = $derived.by(() => {
-		if (!isYahooEligible) return null;
-		if (!yahooSyncEnabled) {
+	const onlineSyncBadge = $derived.by(() => {
+		if (!isOnlineSyncEligible) return null;
+		if (!onlineSyncEnabled) {
 			return { tone: 'off' as const, label: 'Manual' };
 		}
-		if (!data.yahooSyncStatus.latestDate || !data.asset.ticker?.trim()) {
+		if (!data.onlineSyncStatus.latestDate || !data.asset.ticker?.trim()) {
 			return { tone: 'error' as const, label: 'Sem cotações' };
 		}
-		const staleDays = countBusinessDays(data.yahooSyncStatus.latestDate, data.todayIso);
+		const staleDays = countBusinessDays(data.onlineSyncStatus.latestDate, data.todayIso);
 		return {
 			tone: staleDays <= 2 ? ('ok' as const) : ('stale' as const),
-			label: isoToBrDate(data.yahooSyncStatus.latestDate)
+			label: isoToBrDate(data.onlineSyncStatus.latestDate)
 		};
 	});
 
@@ -134,7 +136,7 @@
 				<span class="badge">{ASSET_CLASS_LABELS[data.asset.assetClass]}</span>
 			{/if}
 		</div>
-		{#if metaItems.length > 0 || isYahooEligible}
+		{#if metaItems.length > 0 || isOnlineSyncEligible}
 			<dl class="meta-grid">
 				{#each metaItems as item (item.label)}
 					<div class="meta-item">
@@ -142,18 +144,18 @@
 						<dd>{item.value}</dd>
 					</div>
 				{/each}
-				{#if isYahooEligible && yahooStatus}
+				{#if isOnlineSyncEligible && onlineSyncBadge}
 					<div class="meta-item">
-						<dt>Yahoo</dt>
+						<dt>Cotação</dt>
 						<dd class="sync-status">
-							<span class="status-dot status-dot--{yahooStatus.tone}"></span>
-							<span>{yahooStatus.label}</span>
+							<span class="status-dot status-dot--{onlineSyncBadge.tone}"></span>
+							<span>{onlineSyncBadge.label}</span>
 							<HelpTooltip>
-								{#if yahooSyncEnabled && data.yahooSyncStatus.lastSyncedAt}
-									Sincronizado em {new Date(data.yahooSyncStatus.lastSyncedAt).toLocaleString(
+								{#if onlineSyncEnabled && data.onlineSyncStatus.lastSyncedAt}
+									Sincronizado em {new Date(data.onlineSyncStatus.lastSyncedAt).toLocaleString(
 										'pt-BR'
 									)}. A atualização global fica em Configurações.
-								{:else if yahooSyncEnabled}
+								{:else if onlineSyncEnabled}
 									Nenhuma cotação online em cache. Verifique o ticker e sincronize em Configurações.
 								{:else}
 									Cotações online desativadas. Usando apenas marcações manuais.
@@ -287,18 +289,18 @@
 		<section class="card">
 			<div class="card-head">
 				<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação'}</h2>
-				{#if isYahooEligible}
-					<div class="yahoo-toggle-wrap">
+				{#if isOnlineSyncEligible}
+					<div class="online-toggle-wrap">
 						<form
 							method="POST"
-							action="?/setYahooSync"
+							action="?/setOnlineSync"
 							use:enhance={() => {
-								yahooSyncPending = true;
+								onlineSyncPending = true;
 								return async ({ update }) => {
 									try {
 										await update();
 									} finally {
-										yahooSyncPending = false;
+										onlineSyncPending = false;
 									}
 								};
 							}}
@@ -308,26 +310,26 @@
 									type="checkbox"
 									name="enabled"
 									value="true"
-									checked={yahooSyncEnabled}
-									disabled={yahooSyncPending}
+									checked={onlineSyncEnabled}
+									disabled={onlineSyncPending}
 									onchange={(event) => event.currentTarget.form?.requestSubmit()}
 								/>
 								<span class="switch-track"></span>
-								<span>{yahooSyncPending ? 'Sincronizando...' : 'Cotação online'}</span>
+								<span>{onlineSyncPending ? 'Sincronizando...' : 'Cotação online'}</span>
 							</label>
 						</form>
 						<HelpTooltip>
-							Busca cotações diárias de fechamento nos provedores online.
-							Para dias que não houver cotação online, a marcação manual será utilizada.
-							<br/>
-							<br/>
+							Busca cotações diárias de fechamento nos provedores online. Para dias que não houver
+							cotação online, a marcação manual será utilizada.
+							<br />
+							<br />
 							Atualize todos os ativos em Configurações.
 						</HelpTooltip>
 					</div>
 				{/if}
 			</div>
 
-			{#if !isYahooEligible || !yahooSyncEnabled}
+			{#if !isOnlineSyncEligible || !onlineSyncEnabled}
 				<p class="muted">
 					{data.kind === 'RENDA_FIXA'
 						? 'Informe o PU de mercado exibido na corretora ou Tesouro Direto para comparar com a Curva.'
@@ -335,11 +337,11 @@
 				</p>
 			{/if}
 
-			{#if form?.yahooSyncError}
-				<p class="alert alert--error">{form.yahooSyncError}</p>
+			{#if form?.onlineSyncError}
+				<p class="alert alert--error">{form.onlineSyncError}</p>
 			{/if}
-			{#if form?.yahooSyncSuccess}
-				<p class="alert alert--success">{form.yahooSyncSuccess}</p>
+			{#if form?.onlineSyncSuccess}
+				<p class="alert alert--success">{form.onlineSyncSuccess}</p>
 			{/if}
 			{#if form?.valError}
 				<p class="alert alert--error">{form.valError}</p>
@@ -348,7 +350,7 @@
 				<p class="alert alert--success">{form.valSuccess}</p>
 			{/if}
 
-			{#if isYahooEligible && yahooSyncEnabled}
+			{#if isOnlineSyncEligible && onlineSyncEnabled}
 				<div class="manual-toggle-row">
 					<button
 						class="btn btn--outlined btn--sm"
@@ -360,7 +362,7 @@
 				</div>
 			{/if}
 
-			{#if !isYahooEligible || !yahooSyncEnabled || isManualFormOpen}
+			{#if !isOnlineSyncEligible || !onlineSyncEnabled || isManualFormOpen}
 				<form method="POST" action="?/addValuation" use:enhance class="val-form">
 					<div class="form-grid">
 						<label class="field">
@@ -709,7 +711,7 @@
 		margin: 0;
 	}
 
-	.yahoo-toggle-wrap {
+	.online-toggle-wrap {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
