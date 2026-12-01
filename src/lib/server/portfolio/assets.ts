@@ -30,6 +30,7 @@ import {
 	evaluatePortfolioAssets,
 	loadAssetRelations,
 	type LoadedPortfolioAsset,
+	selectMarketValuationRows,
 	toTransactionRow,
 	toValuationRow,
 	type TransactionRow,
@@ -78,6 +79,7 @@ export interface NonRfAssetHeader {
 	brokerId: number | null;
 	brokerName: string | null;
 	assetClass: Exclude<AssetClass, 'RENDA_FIXA'>;
+	yahooSyncEnabled: boolean;
 	taxRegime: TaxRegime;
 	issuer: string | null;
 	notes: string | null;
@@ -157,6 +159,7 @@ export function getAssetDetail(
 		brokerId: assetRow.brokerId ?? null,
 		brokerName,
 		assetClass: assetRow.assetClass,
+		yahooSyncEnabled: assetRow.yahooSyncEnabled,
 		taxRegime: assetRow.taxRegime,
 		issuer: assetRow.issuer,
 		notes: assetRow.notes
@@ -187,7 +190,7 @@ export function getAssetDetail(
 		evaluateVariableIncomePosition({
 			taxRegime: assetRow.taxRegime,
 			transactions: assetTxs,
-			marketValuations: assetVals,
+			marketValuations: selectMarketValuationRows(assetVals, assetRow.yahooSyncEnabled),
 			asOfDate
 		})
 	);

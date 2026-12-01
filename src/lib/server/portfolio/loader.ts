@@ -55,7 +55,7 @@ export interface ValuationRow {
 	id: number;
 	date: IsoDate;
 	unitPrice: Decimal;
-	source: string;
+	source: 'MANUAL' | 'YAHOO';
 	notes: string | null;
 }
 
@@ -188,6 +188,35 @@ export function evaluatePortfolioAssets(
 	});
 }
 
+/**
+ * Select valuation rows for an asset, preferring Yahoo by date when opted in.
+ */
+export function selectAssetValuations(
+	loaded: LoadedPortfolioAsset
+): LoadedPortfolioAsset['valuations'] {
+	return selectMarketValuationRows(loaded.valuations, loaded.asset.yahooSyncEnabled);
+}
+
+/**
+ * Apply per-date Yahoo preference while retaining manual rows as fallback.
+ */
+export function selectMarketValuationRows(
+	valuations: LoadedPortfolioAsset['valuations'],
+	yahooSyncEnabled: boolean
+): LoadedPortfolioAsset['valuations'] {
+	const ordered = [...valuations].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+	if (!yahooSyncEnabled) return ordered.filter((row) => row.source !== 'YAHOO');
+
+	const byDate = new Map<string, (typeof ordered)[number]>();
+	for (const row of ordered) {
+		const current = byDate.get(row.date);
+		if (!current || row.source === 'YAHOO' || current.source !== 'YAHOO') {
+			byDate.set(row.date, row);
+		}
+	}
+	return [...byDate.values()];
+}
+
 interface AssetRelations {
 	brokerName: string | null;
 	transactions: Array<typeof transactions.$inferSelect>;
@@ -279,7 +308,8 @@ function evaluateSingleAsset(
 	asOfDate: IsoDate,
 	marketProvider: MarketDataProvider
 ): PositionMetrics {
-	const { asset, terms, transactions: assetTxs, valuations: assetVals } = loaded;
+	const { asset, terms, transactions: assetTxs } = loaded;
+	const selectedValuations = selectAssetValuations(loaded);
 
 	if (asset.assetClass === 'RENDA_FIXA' && terms) {
 		const annConfig = resolveAnniversaryConfig({
@@ -296,7 +326,7 @@ function evaluateSingleAsset(
 			},
 			taxRegime: asset.taxRegime,
 			transactions: assetTxs,
-			marketValuations: assetVals,
+			marketValuations: selectedValuations,
 			asOfDate,
 			marketData: marketProvider.getBcbRates()
 		});
@@ -308,13 +338,13 @@ function evaluateSingleAsset(
 			? evaluateFundPosition({
 					taxRegime: asset.taxRegime,
 					transactions: assetTxs,
-					marketValuations: assetVals,
+					marketValuations: selectedValuations,
 					asOfDate
 				})
 			: evaluateVariableIncomePosition({
 					taxRegime: asset.taxRegime,
 					transactions: assetTxs,
-					marketValuations: assetVals,
+					marketValuations: selectedValuations,
 					asOfDate
 				});
 

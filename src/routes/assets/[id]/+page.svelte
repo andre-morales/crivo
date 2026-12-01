@@ -237,13 +237,73 @@
 			/>
 		</section>
 
+		
 		<section class="card">
-			<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação / Valor da Cota'}</h2>
+			<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação'}</h2>
 			<p class="muted">
 				{data.kind === 'RENDA_FIXA'
 					? 'Informe o PU de mercado exibido na corretora ou Tesouro Direto para comparar com a Curva.'
 					: 'Informe a cotação de fechamento ou o valor da cota para atualizar o saldo a mercado.'}
 			</p>
+			
+			{#if data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO'}
+				<div class="valuation-source">
+					<div class="valuation-source__head">
+						<div>
+							<h3>Fonte das cotações</h3>
+							<p class="muted">Ticker Yahoo: {data.asset.ticker ?? 'não informado'}</p>
+						</div>
+						<form method="POST" action="?/setYahooSync" use:enhance>
+							<label class="valuation-source__toggle">
+								<input
+									type="checkbox"
+									name="enabled"
+									value="true"
+									checked={data.asset.yahooSyncEnabled}
+									onchange={(event) => event.currentTarget.form?.requestSubmit()}
+								/>
+								<span>Usar cotações online</span>
+							</label>
+						</form>
+					</div>
+					<p class="muted">
+						{#if data.asset.yahooSyncEnabled}
+							O Yahoo tem prioridade quando há cotação na data; marcações manuais cobrem lacunas.
+						{:else}
+							As marcações manuais são usadas para calcular a posição.
+						{/if}
+						Yahoo fornece cotações diárias, não em tempo real.
+					</p>
+					<div class="valuation-source__status">
+						<span>
+							Última cotação:
+							<strong>
+								{data.yahooSyncStatus.latestDate
+									? isoToBrDate(data.yahooSyncStatus.latestDate)
+									: 'Nenhuma'}
+							</strong>
+						</span>
+						{#if data.yahooSyncStatus.lastSyncedAt}
+							<span>
+								Sincronizado em {new Date(data.yahooSyncStatus.lastSyncedAt).toLocaleString(
+									'pt-BR'
+								)}
+							</span>
+						{/if}
+						{#if data.asset.yahooSyncEnabled}
+							<form method="POST" action="?/syncYahoo" use:enhance>
+								<button class="btn btn--outlined btn--sm" type="submit">Sincronizar agora</button>
+							</form>
+						{/if}
+					</div>
+					{#if form?.yahooSyncError}
+						<p class="alert alert--error">{form.yahooSyncError}</p>
+					{/if}
+					{#if form?.yahooSyncSuccess}
+						<p class="alert alert--success">{form.yahooSyncSuccess}</p>
+					{/if}
+				</div>
+			{/if}
 
 			{#if form?.valError}
 				<p class="alert alert--error">{form.valError}</p>
@@ -251,7 +311,8 @@
 			{#if form?.valSuccess}
 				<p class="alert alert--success">{form.valSuccess}</p>
 			{/if}
-
+			
+			<h3>Marcações Manuais</h3>
 			<form method="POST" action="?/addValuation" use:enhance class="val-form">
 				<div class="form-grid">
 					<label class="field">
@@ -289,7 +350,6 @@
 
 			{#if data.valuations.length > 0}
 				<div class="val-history">
-					<h3>Histórico de Marcações</h3>
 					<div class="table-wrap">
 						<table class="table">
 							<thead>
@@ -302,19 +362,21 @@
 							</thead>
 							<tbody>
 								{#each data.valuations as val (val.id)}
-									<tr>
-										<td class="num">{isoToBrDate(val.date)}</td>
-										<td class="num num-right">{formatPU(val.unitPrice)}</td>
-										<td class="muted">{val.notes ?? '—'}</td>
-										<td>
-											<form method="POST" action="?/deleteValuation" use:enhance>
-												<input type="hidden" name="id" value={val.id} />
-												<button class="btn btn--text btn--danger btn--sm" type="submit">
-													Remover
-												</button>
-											</form>
-										</td>
-									</tr>
+									{#if val.source === 'MANUAL'}
+										<tr>
+											<td class="num">{isoToBrDate(val.date)}</td>
+											<td class="num num-right">{formatPU(val.unitPrice)}</td>
+											<td class="muted">{val.notes ?? '—'}</td>
+											<td>
+												<form method="POST" action="?/deleteValuation" use:enhance>
+													<input type="hidden" name="id" value={val.id} />
+													<button class="btn btn--text btn--danger btn--sm" type="submit">
+														Remover
+													</button>
+												</form>
+											</td>
+										</tr>
+									{/if}
 								{/each}
 							</tbody>
 						</table>
@@ -585,6 +647,54 @@
 	.val-history {
 		border-top: 1px solid var(--border);
 		margin-top: 1.25rem;
+	}
+
+	.valuation-source {
+		margin: 0.75rem 0 1rem;
+		padding: 0.85rem;
+		border: 1px solid var(--border);
+		border-radius: var(--radius);
+		background: var(--surface-muted);
+	}
+
+	.valuation-source__head,
+	.valuation-source__status {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
+
+	.valuation-source h3 {
+		margin: 0;
+		color: var(--text);
+	}
+
+	.valuation-source p {
+		margin: 0.35rem 0 0;
+		font-size: 0.86rem;
+	}
+
+	.valuation-source__toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.88rem;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.valuation-source__toggle input {
+		margin: 0;
+	}
+
+	.valuation-source__status {
+		margin-top: 0.7rem;
+		padding-top: 0.7rem;
+		border-top: 1px solid var(--border);
+		font-size: 0.82rem;
+		color: var(--text-muted);
 	}
 
 	.tx-edit-box {

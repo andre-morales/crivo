@@ -223,7 +223,7 @@ describe('sqlite schema & migrations', () => {
 		expect(conn.db.select().from(uiState).all()).toHaveLength(0);
 	});
 
-	it('migrates legacy 0000..0004 data under admin user while passing foreign_key_check', () => {
+	it('migrates legacy data under admin user while passing foreign_key_check', () => {
 		conn = createDb(':memory:');
 		const drizzleDir = path.resolve('drizzle');
 		const legacyFiles = [
@@ -254,13 +254,19 @@ describe('sqlite schema & migrations', () => {
 			INSERT INTO ui_state (key, value) VALUES ('assets.hiddenColumns', '["brokerName"]');
 		`);
 
-		// Apply 0005 migration with foreign_keys disabled outside the transaction
-		const mig0005 = fs.readFileSync(path.join(drizzleDir, '0005_add_multiuser_auth.sql'), 'utf8');
+		// Apply tenant and Yahoo asset-sync migrations with foreign_keys disabled outside the transaction
 		conn.sqlite.pragma('foreign_keys = OFF');
 		conn.sqlite.exec('BEGIN');
-		for (const stmt of mig0005.split('--> statement-breakpoint')) {
-			const trimmed = stmt.trim();
-			if (trimmed) conn.sqlite.exec(trimmed);
+		for (const file of [
+			'0005_add_multiuser_auth.sql',
+			'0006_add_yahoo_asset_sync.sql',
+			'0007_unique_yahoo_asset_valuations.sql'
+		]) {
+			const migration = fs.readFileSync(path.join(drizzleDir, file), 'utf8');
+			for (const stmt of migration.split('--> statement-breakpoint')) {
+				const trimmed = stmt.trim();
+				if (trimmed) conn.sqlite.exec(trimmed);
+			}
 		}
 		conn.sqlite.exec('COMMIT');
 		conn.sqlite.pragma('foreign_keys = ON');

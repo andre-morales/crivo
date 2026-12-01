@@ -28,7 +28,8 @@ import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
 	type CompletePositionMetrics,
 	evaluatePortfolioAssets,
-	type LoadedPortfolioAsset
+	type LoadedPortfolioAsset,
+	selectAssetValuations
 } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { getTodayIsoDate, type IsoDate } from '#lib/utils/date';
@@ -127,7 +128,8 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
  * Map a loaded portfolio asset into the pure PerformanceAssetInput structure.
  */
 function toPerformanceAssetInput(loaded: LoadedPortfolioAsset): PerformanceAssetInput {
-	const { asset, terms, transactions, valuations } = loaded;
+	const { asset, terms, transactions } = loaded;
+	const valuations = selectAssetValuations(loaded);
 	const resolvedTerms =
 		asset.assetClass === 'RENDA_FIXA' && terms
 			? (() => {

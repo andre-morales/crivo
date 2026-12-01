@@ -24,6 +24,7 @@ import {
 } from '#lib/server/db/schema';
 import {
 	loadAssetRelations,
+	selectMarketValuationRows,
 	toTransactionRow,
 	toValuationRow,
 	type TransactionRow,
@@ -113,7 +114,7 @@ export function getFixedIncomeAssetDetail(
 			},
 			taxRegime: row.asset.taxRegime,
 			transactions: assetTxs,
-			marketValuations: assetVals,
+			marketValuations: selectMarketValuationRows(assetVals, row.asset.yahooSyncEnabled),
 			asOfDate,
 			marketData
 		});

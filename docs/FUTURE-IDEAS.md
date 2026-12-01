@@ -13,7 +13,8 @@ A money-weighted counterfactual simulator complementing the Dashboard's Time-Wei
 
 The Yahoo Finance v8 driver (`src/lib/server/yahoo/`) and all three market benchmarks — `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), and `IVVB11` (`IVVB11.SA`) — are now live. Remaining extension:
 
-- Optionally sync daily closing quotes for user-held `FII`, `ETF`, and `ACAO` tickers into `market_valuations` (`source: 'YAHOO'`).
+- Yahoo daily close sync for opted-in `FII`, `ETF`, and `ACAO` assets is implemented, including per-asset and manual portfolio-wide sync actions.
+- Validate Yahoo split-adjusted close behavior against a held asset with a split in its history before changing split transaction handling or importing split events. No suitable holding is currently available for this validation.
 
 ## 3. Batch Valuations (`/valuations`)
 

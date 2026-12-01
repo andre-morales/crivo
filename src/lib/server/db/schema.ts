@@ -65,7 +65,7 @@ export const TRANSACTION_TYPES = [
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
-export const VALUATION_SOURCES = ['MANUAL', 'IMPORT'] as const;
+export const VALUATION_SOURCES = ['MANUAL', 'YAHOO'] as const;
 export type ValuationSource = (typeof VALUATION_SOURCES)[number];
 
 export const INDEX_NAMES = ['CDI', 'SELIC', 'IPCA'] as const;
@@ -132,6 +132,7 @@ export const assets = sqliteTable(
 			.references(() => users.id, { onDelete: 'cascade' }),
 		name: text('name').notNull(),
 		ticker: text('ticker'),
+		yahooSyncEnabled: integer('yahoo_sync_enabled', { mode: 'boolean' }).notNull().default(false),
 		brokerId: integer('broker_id').references(() => brokers.id, { onDelete: 'set null' }),
 		assetClass: text('asset_class', { enum: ASSET_CLASSES }).notNull(),
 		rfType: text('rf_type', { enum: RF_TYPES }),
@@ -200,7 +201,12 @@ export const marketValuations = sqliteTable(
 			.notNull()
 			.default(sql`CURRENT_TIMESTAMP`)
 	},
-	(table) => [index('market_valuations_asset_date_idx').on(table.assetId, table.date)]
+	(table) => [
+		index('market_valuations_asset_date_idx').on(table.assetId, table.date),
+		uniqueIndex('market_valuations_yahoo_asset_date_uidx')
+			.on(table.assetId, table.date)
+			.where(sql`${table.source} = 'YAHOO'`)
+	]
 );
 
 export const indexRates = sqliteTable(

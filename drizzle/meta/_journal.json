@@ -43,6 +43,20 @@
       "when": 1795911319124,
       "tag": "0005_add_multiuser_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796169600000,
+      "tag": "0006_add_yahoo_asset_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796256000000,
+      "tag": "0007_unique_yahoo_asset_valuations",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@
 		YahooBenchmarkSyncResult,
 		YahooBenchmarkSyncStatus
 	} from '#lib/server/yahoo/benchmarks';
+	import type { YahooAssetSyncResult, YahooEnabledAssetStatus } from '#lib/server/yahoo/assets';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
@@ -18,12 +19,16 @@
 	let yahooSyncStatus = $derived(data.yahooSyncStatus);
 	let yahooSyncing = $state(false);
 	let yahooSyncResults = $state<YahooBenchmarkSyncResult[] | null>(null);
+	let yahooAssetSyncResults = $state<YahooAssetSyncResult[] | null>(null);
+	let yahooAssetSyncStatusOverride = $state<YahooEnabledAssetStatus[] | null>(null);
+	const yahooAssetSyncStatus = $derived(yahooAssetSyncStatusOverride ?? data.yahooAssetSyncStatus);
 	let yahooSyncError = $state<string | null>(null);
 
 	async function triggerYahooSync() {
 		yahooSyncing = true;
 		yahooSyncError = null;
 		yahooSyncResults = null;
+		yahooAssetSyncResults = null;
 
 		try {
 			const response = await fetch('/api/sync/yahoo', { method: 'POST' });
@@ -34,18 +39,22 @@
 				ok: boolean;
 				results: YahooBenchmarkSyncResult[];
 				status: YahooBenchmarkSyncStatus[];
+				assetResults: YahooAssetSyncResult[];
+				assetStatus: YahooEnabledAssetStatus[];
 			};
 			yahooSyncStatus = payload.status;
 			yahooSyncResults = payload.results;
+			yahooAssetSyncResults = payload.assetResults;
+			yahooAssetSyncStatusOverride = payload.assetStatus;
 			if (!payload.ok) {
 				yahooSyncError =
-					'Alguns benchmarks falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis.';
+					'Alguns dados falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis.';
 			}
 		} catch (err) {
 			yahooSyncError =
 				err instanceof Error
 					? `Não foi possível contactar o servidor: ${err.message}`
-					: 'Erro ao sincronizar benchmarks.';
+					: 'Erro ao sincronizar dados Yahoo.';
 		} finally {
 			yahooSyncing = false;
 		}
@@ -166,10 +175,10 @@
 	<section class="card">
 		<div class="section-head">
 			<div>
-				<h2>Benchmarks de Mercado (Yahoo Finance)</h2>
+				<h2>Dados de mercado (Yahoo Finance)</h2>
 				<p class="muted">
-					Cache local de séries de mercado (IBOV, IFIX via XFIX11, IVVB11) usado no gráfico de
-					rentabilidade do Dashboard.
+					Sincronize benchmarks do Dashboard e ativos com sincronização Yahoo ativada. A atualização
+					é manual; não há sincronização agendada.
 				</p>
 			</div>
 			<button
@@ -178,7 +187,7 @@
 				onclick={triggerYahooSync}
 				disabled={yahooSyncing}
 			>
-				{yahooSyncing ? 'Sincronizando...' : 'Sincronizar Benchmarks'}
+				{yahooSyncing ? 'Sincronizando...' : 'Sincronizar dados Yahoo'}
 			</button>
 		</div>
 
@@ -241,6 +250,58 @@
 				</tbody>
 			</table>
 		</div>
+
+		<h3>Resultados dos ativos</h3>
+		{#if yahooAssetSyncResults}
+			{#if yahooAssetSyncResults.length === 0}
+				<p class="muted">Nenhum ativo optou pela sincronização Yahoo.</p>
+			{:else}
+				<ul class="sync-log">
+					{#each yahooAssetSyncResults as res (res.assetId)}
+						<li>
+							<strong>{res.symbol ?? `Ativo ${res.assetId}`}:</strong>
+							{#if res.ok}
+								<span class="positive">{res.insertedOrUpdated} pregões sincronizados</span>
+							{:else}
+								<span class="negative">Falha ({res.error})</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		{/if}
+
+		<h3>Ativos habilitados</h3>
+		{#if yahooAssetSyncStatus.length === 0}
+			<p class="muted">Nenhum ativo com sincronização Yahoo ativada.</p>
+		{:else}
+			<div class="table-wrap">
+				<table class="table">
+					<thead>
+						<tr>
+							<th>Ativo</th><th>Símbolo</th><th>Cotações</th><th>Última cotação</th><th>
+								Última sincronização
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each yahooAssetSyncStatus as item (item.assetId)}
+							<tr>
+								<td><a href="/assets/{item.assetId}" class="asset-link">{item.name}</a></td>
+								<td class="num muted">{item.symbol ?? '—'}</td>
+								<td class="num">{item.count}</td>
+								<td class="num">{item.latestDate ? isoToBrDate(item.latestDate) : 'Sem dados'}</td>
+								<td class="num">
+									{item.lastSyncedAt
+										? `${item.lastSyncedAt.slice(0, 16).replace('T', ' ')} UTC`
+										: 'Nunca'}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
 	</section>
 
 	<!-- Projection Assumptions -->

@@ -12,6 +12,11 @@ import {
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 import { listBrokers } from '#lib/server/portfolio/settings';
+import {
+	getYahooAssetSyncStatus,
+	setYahooAssetSyncEnabled,
+	syncYahooAssetPrices
+} from '#lib/server/yahoo/assets';
 import { getTodayIsoDate, type IsoDate, toIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -56,11 +61,36 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		asOfDate,
 		hasCustomAsOf: asOfParam !== null,
 		todayIso: getTodayIsoDate(),
-		brokers: listBrokers(ctx)
+		brokers: listBrokers(ctx),
+		yahooSyncStatus: getYahooAssetSyncStatus(ctx, assetId)
 	};
 };
 
 export const actions: Actions = {
+	setYahooSync: async ({ locals, params, request }) => {
+		const ctx = requireUserDb(locals);
+		const assetId = parseAssetIdParam(params.id);
+		const enabled = (await request.formData()).get('enabled');
+		if (enabled !== null && enabled !== 'true') {
+			return fail(400, { yahooSyncError: 'Opção de sincronização inválida.' });
+		}
+		if (!setYahooAssetSyncEnabled(ctx, assetId, enabled === 'true')) {
+			return fail(404, { yahooSyncError: 'Ativo não encontrado ou incompatível com Yahoo.' });
+		}
+		return {};
+	},
+
+	syncYahoo: async ({ locals, params }) => {
+		const ctx = requireUserDb(locals);
+		const assetId = parseAssetIdParam(params.id);
+		const result = await syncYahooAssetPrices(ctx, assetId);
+		if (!result.ok)
+			return fail(400, { yahooSyncError: result.error ?? 'Falha ao sincronizar Yahoo.' });
+		return {
+			yahooSyncSuccess: `Sincronizadas ${result.insertedOrUpdated} cotações até ${result.toDate}.`
+		};
+	},
+
 	addTransaction: async ({ locals, params, request }) => {
 		const ctx = requireUserDb(locals);
 		const assetId = parseAssetIdParam(params.id);
