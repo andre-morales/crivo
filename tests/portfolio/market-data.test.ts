@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { benchmarkPrices, indexRates, projectionAssumptions, users } from '#lib/server/db/schema';
+import {
+	cachedOnlineValuations,
+	indexRates,
+	projectionAssumptions,
+	users
+} from '#lib/server/db/schema';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
 import { toIsoDate } from '#lib/utils/date';
@@ -48,11 +53,12 @@ describe('MarketDataProvider integration', () => {
 			.run();
 
 		conn.db
-			.insert(benchmarkPrices)
+			.insert(cachedOnlineValuations)
 			.values({
-				benchmarkId: 'IBOV',
+				symbol: '^BVSP',
 				date: toIsoDate('2025-01-02'),
 				closePrice: d('125000'),
+				adjClosePrice: d('125000'),
 				source: 'YAHOO'
 			})
 			.run();

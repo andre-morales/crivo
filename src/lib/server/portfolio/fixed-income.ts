@@ -24,7 +24,7 @@ import {
 } from '#lib/server/db/schema';
 import {
 	loadAssetRelations,
-	selectMarketValuationRows,
+	mergeAssetValuations,
 	toTransactionRow,
 	toValuationRow,
 	type TransactionRow,
@@ -114,7 +114,7 @@ export function getFixedIncomeAssetDetail(
 			},
 			taxRegime: row.asset.taxRegime,
 			transactions: assetTxs,
-			marketValuations: selectMarketValuationRows(assetVals, row.asset.onlineSyncEnabled),
+			marketValuations: mergeAssetValuations(assetVals, [], false),
 			asOfDate,
 			marketData
 		});

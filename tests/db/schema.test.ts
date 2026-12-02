@@ -10,7 +10,7 @@ import {
 	brokers,
 	fixedIncomeTerms,
 	indexRates,
-	marketValuations,
+	manualValuations,
 	projectionAssumptions,
 	sessions,
 	transactions,
@@ -92,7 +92,7 @@ describe('sqlite schema & migrations', () => {
 			.run();
 
 		conn.db
-			.insert(marketValuations)
+			.insert(manualValuations)
 			.values({
 				assetId: cra.id,
 				date: toIsoDate('2025-02-01'),
@@ -140,7 +140,7 @@ describe('sqlite schema & migrations', () => {
 		conn.db.delete(assets).where(eq(assets.id, cra.id)).run();
 		expect(conn.db.select().from(fixedIncomeTerms).all()).toHaveLength(0);
 		expect(conn.db.select().from(transactions).all()).toHaveLength(0);
-		expect(conn.db.select().from(marketValuations).all()).toHaveLength(0);
+		expect(conn.db.select().from(manualValuations).all()).toHaveLength(0);
 	});
 
 	it('enforces per-user broker name uniqueness and cascades user deletion', () => {
@@ -195,7 +195,7 @@ describe('sqlite schema & migrations', () => {
 			})
 			.run();
 		conn.db
-			.insert(marketValuations)
+			.insert(manualValuations)
 			.values({ assetId: aliceAsset.id, date: toIsoDate('2025-02-01'), unitPrice: d('1010') })
 			.run();
 		conn.db
@@ -218,7 +218,7 @@ describe('sqlite schema & migrations', () => {
 		expect(conn.db.select().from(assets).all()).toHaveLength(0);
 		expect(conn.db.select().from(fixedIncomeTerms).all()).toHaveLength(0);
 		expect(conn.db.select().from(transactions).all()).toHaveLength(0);
-		expect(conn.db.select().from(marketValuations).all()).toHaveLength(0);
+		expect(conn.db.select().from(manualValuations).all()).toHaveLength(0);
 		expect(conn.db.select().from(projectionAssumptions).all()).toHaveLength(0);
 		expect(conn.db.select().from(uiState).all()).toHaveLength(0);
 	});
@@ -261,7 +261,8 @@ describe('sqlite schema & migrations', () => {
 			'0005_add_multiuser_auth.sql',
 			'0006_add_yahoo_asset_sync.sql',
 			'0007_unique_yahoo_asset_valuations.sql',
-			'0008_rename_online_sync_column.sql'
+			'0008_rename_online_sync_column.sql',
+			'0009_unify_online_valuations.sql'
 		]) {
 			const migration = fs.readFileSync(path.join(drizzleDir, file), 'utf8');
 			for (const stmt of migration.split('--> statement-breakpoint')) {

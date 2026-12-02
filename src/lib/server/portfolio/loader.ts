@@ -14,7 +14,7 @@ import {
 } from '#lib/finance/fixed-income/position';
 import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
 import { resolveAnniversaryConfig } from '#lib/finance/labels';
-import type { PriceSource } from '#lib/finance/valuation';
+import type { MarketValuationSnapshot, PriceSource } from '#lib/finance/valuation';
 import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
@@ -24,12 +24,12 @@ import {
 	type AssetClass,
 	assets,
 	brokers,
+	cachedOnlineValuations,
 	fixedIncomeTerms,
 	type Indexer,
-	marketValuations,
+	manualValuations,
 	transactions,
-	type TransactionType,
-	type ValuationSource
+	type TransactionType
 } from '#lib/server/db/schema';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import type { IsoDate } from '#lib/utils/date';
@@ -56,7 +56,6 @@ export interface ValuationRow {
 	id: number;
 	date: IsoDate;
 	unitPrice: Decimal;
-	source: ValuationSource;
 	notes: string | null;
 }
 
@@ -65,7 +64,8 @@ export interface LoadedPortfolioAsset {
 	terms: typeof fixedIncomeTerms.$inferSelect | null;
 	brokerName: string | null;
 	transactions: Array<typeof transactions.$inferSelect>;
-	valuations: Array<typeof marketValuations.$inferSelect>;
+	valuations: Array<typeof manualValuations.$inferSelect>;
+	onlineValuations: MarketValuationSnapshot[];
 }
 
 interface PositionValuationMetrics {
@@ -141,17 +141,45 @@ export function evaluatePortfolioAssets(
 		ctx.db.select().from(transactions).where(inArray(transactions.assetId, assetIds)).all()
 	);
 	const valsByAsset = groupByAssetId(
-		ctx.db.select().from(marketValuations).where(inArray(marketValuations.assetId, assetIds)).all()
+		ctx.db.select().from(manualValuations).where(inArray(manualValuations.assetId, assetIds)).all()
 	);
+	const onlineSymbols = [
+		...new Set(
+			rows
+				.filter((r) => r.asset.onlineSyncEnabled && r.asset.ticker?.trim())
+				.map((r) => r.asset.ticker!.trim())
+		)
+	];
+	const onlineBySymbol = new Map<string, MarketValuationSnapshot[]>();
+	if (onlineSymbols.length > 0) {
+		const onlineRows = ctx.db
+			.select({
+				symbol: cachedOnlineValuations.symbol,
+				date: cachedOnlineValuations.date,
+				closePrice: cachedOnlineValuations.closePrice
+			})
+			.from(cachedOnlineValuations)
+			.where(inArray(cachedOnlineValuations.symbol, onlineSymbols))
+			.orderBy(asc(cachedOnlineValuations.date))
+			.all();
+		for (const row of onlineRows) {
+			const list = onlineBySymbol.get(row.symbol);
+			const snap: MarketValuationSnapshot = { date: row.date, unitPrice: row.closePrice };
+			if (list) list.push(snap);
+			else onlineBySymbol.set(row.symbol, [snap]);
+		}
+	}
 
 	const provider = marketProvider ?? new MarketDataProvider(ctx);
 	const rawResults = rows.map(({ asset, terms }) => {
+		const symbol = asset.onlineSyncEnabled ? asset.ticker?.trim() : undefined;
 		const loaded: LoadedPortfolioAsset = {
 			asset,
 			terms,
 			brokerName: asset.brokerId ? (brokerNameById.get(asset.brokerId) ?? null) : null,
 			transactions: txsByAsset.get(asset.id) ?? [],
-			valuations: valsByAsset.get(asset.id) ?? []
+			valuations: valsByAsset.get(asset.id) ?? [],
+			onlineValuations: symbol ? (onlineBySymbol.get(symbol) ?? []) : []
 		};
 
 		try {
@@ -190,48 +218,56 @@ export function evaluatePortfolioAssets(
 }
 
 /**
- * Select valuation rows for an asset, preferring online quotes by date when opted in.
+ * Select valuation snapshots for an asset, preferring online quotes by date when opted in.
  */
-export function selectAssetValuations(
-	loaded: LoadedPortfolioAsset
-): LoadedPortfolioAsset['valuations'] {
-	return selectMarketValuationRows(loaded.valuations, loaded.asset.onlineSyncEnabled);
+export function selectAssetValuations(loaded: LoadedPortfolioAsset): MarketValuationSnapshot[] {
+	return mergeAssetValuations(
+		loaded.valuations,
+		loaded.onlineValuations,
+		loaded.asset.onlineSyncEnabled
+	);
 }
 
 /**
- * Apply per-date online quote preference while retaining manual rows as fallback.
+ * Merge manual valuations and cached online quotes, preferring online quotes per date
+ * when `onlineSyncEnabled` is true and retaining manual rows as fallback.
  */
-export function selectMarketValuationRows(
-	valuations: LoadedPortfolioAsset['valuations'],
+export function mergeAssetValuations(
+	manualRows: ReadonlyArray<typeof manualValuations.$inferSelect>,
+	onlineRows: readonly MarketValuationSnapshot[],
 	onlineSyncEnabled: boolean
-): LoadedPortfolioAsset['valuations'] {
-	const ordered = [...valuations].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-	if (!onlineSyncEnabled) return ordered.filter((row) => row.source === 'MANUAL');
+): MarketValuationSnapshot[] {
+	const orderedManual = [...manualRows]
+		.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+		.map((row) => ({ date: row.date, unitPrice: row.unitPrice }));
+	if (!onlineSyncEnabled || onlineRows.length === 0) return orderedManual;
 
-	const byDate = new Map<string, (typeof ordered)[number]>();
-	for (const row of ordered) {
-		const current = byDate.get(row.date);
-		if (!current || row.source !== 'MANUAL' || current.source === 'MANUAL') {
-			byDate.set(row.date, row);
-		}
+	const byDate = new Map<IsoDate, MarketValuationSnapshot>();
+	for (const row of orderedManual) {
+		byDate.set(row.date, row);
 	}
-	return [...byDate.values()];
+	for (const row of onlineRows) {
+		byDate.set(row.date, row);
+	}
+	return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 interface AssetRelations {
 	brokerName: string | null;
 	transactions: Array<typeof transactions.$inferSelect>;
-	valuations: Array<typeof marketValuations.$inferSelect>;
+	valuations: Array<typeof manualValuations.$inferSelect>;
+	onlineValuations: MarketValuationSnapshot[];
 }
 
 /**
- * Load an asset's broker name, transactions, and market valuations (newest-first)
- * for single-asset detail views.
+ * Load an asset's broker name, transactions, manual valuations (newest-first),
+ * and optional cached online valuations for single-asset detail views.
  */
 export function loadAssetRelations(
 	ctx: UserDb,
 	assetId: number,
-	brokerId: number | null
+	brokerId: number | null,
+	onlineSymbol?: string | null
 ): AssetRelations {
 	const brokerRow = brokerId
 		? ctx.db
@@ -250,15 +286,28 @@ export function loadAssetRelations(
 
 	const assetVals = ctx.db
 		.select()
-		.from(marketValuations)
-		.where(eq(marketValuations.assetId, assetId))
-		.orderBy(desc(marketValuations.date), desc(marketValuations.id))
+		.from(manualValuations)
+		.where(eq(manualValuations.assetId, assetId))
+		.orderBy(desc(manualValuations.date), desc(manualValuations.id))
 		.all();
+
+	const onlineValuations = onlineSymbol
+		? ctx.db
+				.select({
+					date: cachedOnlineValuations.date,
+					unitPrice: cachedOnlineValuations.closePrice
+				})
+				.from(cachedOnlineValuations)
+				.where(eq(cachedOnlineValuations.symbol, onlineSymbol))
+				.orderBy(asc(cachedOnlineValuations.date))
+				.all()
+		: [];
 
 	return {
 		brokerName: brokerRow?.name ?? null,
 		transactions: assetTxs,
-		valuations: assetVals
+		valuations: assetVals,
+		onlineValuations
 	};
 }
 
@@ -289,14 +338,13 @@ export function toTransactionRow(
 }
 
 /**
- * Map a raw SQLite market valuation row into a plain serializable ValuationRow.
+ * Map a raw SQLite manual valuation row into a plain serializable ValuationRow.
  */
-export function toValuationRow(val: typeof marketValuations.$inferSelect): ValuationRow {
+export function toValuationRow(val: typeof manualValuations.$inferSelect): ValuationRow {
 	return {
 		id: val.id,
 		date: val.date,
 		unitPrice: val.unitPrice,
-		source: val.source,
 		notes: val.notes
 	};
 }

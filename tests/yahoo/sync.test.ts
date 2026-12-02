@@ -2,12 +2,12 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import YahooFinance from 'yahoo-finance2';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
-import { benchmarkPrices } from '#lib/server/db/schema';
+import { cachedOnlineValuations } from '#lib/server/db/schema';
 import {
-	getMarketBenchmarkSyncStatus,
-	syncAllMarketBenchmarks,
-	syncMarketBenchmark
-} from '#lib/server/quotes/benchmarks';
+	getMarketSyncStatuses,
+	syncAllMarketSymbols,
+	syncSymbolQuotes
+} from '#lib/server/quotes/sync';
 import { toIsoDate } from '#lib/utils/date';
 
 describe('Yahoo Finance benchmark sync integration', () => {
@@ -42,10 +42,13 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			]
 		});
 
-		const results = await syncAllMarketBenchmarks(conn.db, { fromDate: toIsoDate('2025-01-01') });
+		const results = await syncAllMarketSymbols(
+			{ db: conn.db, userId: 1 },
+			{ fromDate: toIsoDate('2025-01-01') }
+		);
 		expect(results).toHaveLength(3);
 		expect(results.every((r) => r.ok)).toBe(true);
-		expect(results.map((r) => r.benchmarkId)).toEqual(['IBOV', 'IFIX', 'IVVB11']);
+		expect(results.map((r) => r.symbol)).toEqual(['^BVSP', 'XFIX11.SA', 'IVVB11.SA']);
 		expect(results[0].insertedOrUpdated).toBe(2);
 		expect(chartSpy).toHaveBeenCalledTimes(3);
 		expect(chartSpy).toHaveBeenCalledWith(
@@ -63,8 +66,8 @@ describe('Yahoo Finance benchmark sync integration', () => {
 
 		const rows = conn.db
 			.select()
-			.from(benchmarkPrices)
-			.where(eq(benchmarkPrices.benchmarkId, 'IBOV'))
+			.from(cachedOnlineValuations)
+			.where(eq(cachedOnlineValuations.symbol, '^BVSP'))
 			.all();
 		expect(rows).toHaveLength(2);
 		expect(rows[0].date).toBe('2025-01-02');
@@ -73,18 +76,18 @@ describe('Yahoo Finance benchmark sync integration', () => {
 		expect(rows[1].closePrice.toFixed()).toBe('121500');
 
 		// Incremental delta sync uses 3-day overlap from 2025-01-03 -> 2024-12-31
-		const deltaResult = await syncMarketBenchmark(conn.db, 'IBOV');
+		const deltaResult = await syncSymbolQuotes(conn.db, '^BVSP', { isBenchmark: true });
 		expect(deltaResult.ok).toBe(true);
 		expect(deltaResult.fromDate).toBe('2024-12-31');
 
-		const status = getMarketBenchmarkSyncStatus(conn.db);
+		const status = getMarketSyncStatuses({ db: conn.db, userId: 1 });
 		expect(status).toHaveLength(3);
 		expect(status[0].count).toBe(2);
 		expect(status[0].earliestDate).toBe('2025-01-02');
 		expect(status[0].latestDate).toBe('2025-01-03');
-		expect(status[1].benchmarkId).toBe('IFIX');
+		expect(status[1].symbol).toBe('XFIX11.SA');
 		expect(status[1].count).toBe(2);
-		expect(status[2].benchmarkId).toBe('IVVB11');
+		expect(status[2].symbol).toBe('IVVB11.SA');
 		expect(status[2].count).toBe(2);
 	});
 
@@ -96,11 +99,12 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			new Error('fetch failed: EAI_AGAIN')
 		);
 
-		const result = await syncMarketBenchmark(conn.db, 'IBOV', {
-			fromDate: toIsoDate('2025-01-01')
+		const result = await syncSymbolQuotes(conn.db, '^BVSP', {
+			fromDate: toIsoDate('2025-01-01'),
+			isBenchmark: true
 		});
 		expect(result.ok).toBe(false);
 		expect(result.error).toContain('EAI_AGAIN');
-		expect(getMarketBenchmarkSyncStatus(conn.db)[0].count).toBe(0);
+		expect(getMarketSyncStatuses({ db: conn.db, userId: 1 })[0].count).toBe(0);
 	});
 });

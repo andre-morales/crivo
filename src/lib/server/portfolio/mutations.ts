@@ -10,7 +10,7 @@ import {
 	assets,
 	brokers,
 	fixedIncomeTerms,
-	marketValuations,
+	manualValuations,
 	transactions
 } from '#lib/server/db/schema';
 import {
@@ -369,12 +369,11 @@ export function createMarketValuationFromForm(
 		const parsed = parseMarketValuationForm(formData);
 
 		ctx.db
-			.insert(marketValuations)
+			.insert(manualValuations)
 			.values({
 				assetId,
 				date: parsed.date,
 				unitPrice: parsed.unitPrice,
-				source: 'MANUAL',
 				notes: parsed.notes
 			})
 			.run();
@@ -393,20 +392,20 @@ export function createMarketValuationFromForm(
  */
 export function deleteMarketValuation(ctx: UserDb, valuationId: number, assetId: number): boolean {
 	const owned = ctx.db
-		.select({ id: marketValuations.id })
-		.from(marketValuations)
-		.innerJoin(assets, eq(marketValuations.assetId, assets.id))
+		.select({ id: manualValuations.id })
+		.from(manualValuations)
+		.innerJoin(assets, eq(manualValuations.assetId, assets.id))
 		.where(
 			and(
-				eq(marketValuations.id, valuationId),
-				eq(marketValuations.assetId, assetId),
+				eq(manualValuations.id, valuationId),
+				eq(manualValuations.assetId, assetId),
 				eq(assets.userId, ctx.userId)
 			)
 		)
 		.get();
 	if (!owned) return false;
 
-	const result = ctx.db.delete(marketValuations).where(eq(marketValuations.id, owned.id)).run();
+	const result = ctx.db.delete(manualValuations).where(eq(manualValuations.id, owned.id)).run();
 	return result.changes > 0;
 }
 

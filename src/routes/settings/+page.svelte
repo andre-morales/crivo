@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import type { IndexSyncResult, IndexSyncStatus } from '#lib/server/bcb/sync';
-	import type { AssetQuoteSyncResult, EnabledAssetQuoteStatus } from '#lib/server/quotes/assets';
-	import type {
-		MarketBenchmarkSyncResult,
-		MarketBenchmarkSyncStatus
-	} from '#lib/server/quotes/benchmarks';
+	import type { SymbolSyncResult, SymbolSyncStatus } from '#lib/server/quotes/sync';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
@@ -16,21 +12,16 @@
 	let syncResults = $state<IndexSyncResult[] | null>(null);
 	let syncError = $state<string | null>(null);
 
-	let marketBenchmarkSyncStatus = $derived(data.marketBenchmarkSyncStatus);
+	let marketSyncStatusOverride = $state<SymbolSyncStatus[] | null>(null);
+	const marketSyncStatus = $derived(marketSyncStatusOverride ?? data.marketSyncStatus);
 	let marketSyncing = $state(false);
-	let marketBenchmarkSyncResults = $state<MarketBenchmarkSyncResult[] | null>(null);
-	let onlineAssetSyncResults = $state<AssetQuoteSyncResult[] | null>(null);
-	let onlineAssetSyncStatusOverride = $state<EnabledAssetQuoteStatus[] | null>(null);
-	const onlineAssetSyncStatus = $derived(
-		onlineAssetSyncStatusOverride ?? data.onlineAssetSyncStatus
-	);
+	let marketSyncResults = $state<SymbolSyncResult[] | null>(null);
 	let marketSyncError = $state<string | null>(null);
 
 	async function triggerMarketSync() {
 		marketSyncing = true;
 		marketSyncError = null;
-		marketBenchmarkSyncResults = null;
-		onlineAssetSyncResults = null;
+		marketSyncResults = null;
 
 		try {
 			const response = await fetch('/api/sync/market', { method: 'POST' });
@@ -39,15 +30,11 @@
 			}
 			const payload = (await response.json()) as {
 				ok: boolean;
-				results: MarketBenchmarkSyncResult[];
-				status: MarketBenchmarkSyncStatus[];
-				assetResults: AssetQuoteSyncResult[];
-				assetStatus: EnabledAssetQuoteStatus[];
+				results: SymbolSyncResult[];
+				status: SymbolSyncStatus[];
 			};
-			marketBenchmarkSyncStatus = payload.status;
-			marketBenchmarkSyncResults = payload.results;
-			onlineAssetSyncResults = payload.assetResults;
-			onlineAssetSyncStatusOverride = payload.assetStatus;
+			marketSyncStatusOverride = payload.status;
+			marketSyncResults = payload.results;
 			if (!payload.ok) {
 				marketSyncError =
 					'Alguns dados falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis.';
@@ -179,8 +166,8 @@
 			<div>
 				<h2>Dados de mercado (Yahoo Finance)</h2>
 				<p class="muted">
-					Sincronize benchmarks do Dashboard e ativos com sincronização Yahoo ativada. A atualização
-					é manual; não há sincronização agendada.
+					Sincronize benchmarks do Dashboard e ativos com cotação online ativada. A atualização é
+					manual; não há sincronização agendada.
 				</p>
 			</div>
 			<button
@@ -197,11 +184,11 @@
 			<p class="alert alert--warning">{marketSyncError}</p>
 		{/if}
 
-		{#if marketBenchmarkSyncResults}
+		{#if marketSyncResults}
 			<ul class="sync-log">
-				{#each marketBenchmarkSyncResults as res (res.benchmarkId)}
+				{#each marketSyncResults as res (res.symbol)}
 					<li>
-						<strong>{res.label} ({res.symbol}):</strong>
+						<strong>{res.symbol}:</strong>
 						{#if res.ok}
 							<span class="positive">
 								{res.insertedOrUpdated} pregões sincronizados ({isoToBrDate(res.fromDate)} → {isoToBrDate(
@@ -220,7 +207,6 @@
 			<table class="table">
 				<thead>
 					<tr>
-						<th>Benchmark</th>
 						<th>Símbolo</th>
 						<th>Registros</th>
 						<th>Período em cache</th>
@@ -228,10 +214,16 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each marketBenchmarkSyncStatus as item (item.benchmarkId)}
+					{#each marketSyncStatus as item (item.symbol)}
 						<tr>
-							<td><strong>{item.label}</strong></td>
-							<td class="num muted">{item.symbol}</td>
+							<td class="num">
+								{#if item.isBenchmark}
+									<strong>{item.symbol}</strong>
+									<span class="badge">Benchmark</span>
+								{:else}
+									{item.symbol}
+								{/if}
+							</td>
 							<td class="num">{item.count}</td>
 							<td class="num">
 								{#if item.earliestDate && item.latestDate}
@@ -252,58 +244,6 @@
 				</tbody>
 			</table>
 		</div>
-
-		<h3>Resultados dos ativos</h3>
-		{#if onlineAssetSyncResults}
-			{#if onlineAssetSyncResults.length === 0}
-				<p class="muted">Nenhum ativo optou pela cotação online.</p>
-			{:else}
-				<ul class="sync-log">
-					{#each onlineAssetSyncResults as res (res.assetId)}
-						<li>
-							<strong>{res.symbol ?? `Ativo ${res.assetId}`}:</strong>
-							{#if res.ok}
-								<span class="positive">{res.insertedOrUpdated} pregões sincronizados</span>
-							{:else}
-								<span class="negative">Falha ({res.error})</span>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		{/if}
-
-		<h3>Ativos habilitados</h3>
-		{#if onlineAssetSyncStatus.length === 0}
-			<p class="muted">Nenhum ativo com cotação online ativada.</p>
-		{:else}
-			<div class="table-wrap">
-				<table class="table">
-					<thead>
-						<tr>
-							<th>Ativo</th><th>Símbolo</th><th>Cotações</th><th>Última cotação</th><th>
-								Última sincronização
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each onlineAssetSyncStatus as item (item.assetId)}
-							<tr>
-								<td><a href="/assets/{item.assetId}" class="asset-link">{item.name}</a></td>
-								<td class="num muted">{item.symbol ?? '—'}</td>
-								<td class="num">{item.count}</td>
-								<td class="num">{item.latestDate ? isoToBrDate(item.latestDate) : 'Sem dados'}</td>
-								<td class="num">
-									{item.lastSyncedAt
-										? `${item.lastSyncedAt.slice(0, 16).replace('T', ' ')} UTC`
-										: 'Nunca'}
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{/if}
 	</section>
 
 	<!-- Projection Assumptions -->

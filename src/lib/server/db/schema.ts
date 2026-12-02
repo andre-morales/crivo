@@ -65,8 +65,7 @@ export const TRANSACTION_TYPES = [
 ] as const;
 export type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
-export const VALUATION_SOURCES = ['MANUAL', 'YAHOO'] as const;
-export type ValuationSource = (typeof VALUATION_SOURCES)[number];
+export const ONLINE_VALUATION_SOURCES = ['YAHOO'] as const;
 
 export const INDEX_NAMES = ['CDI', 'SELIC', 'IPCA'] as const;
 export type IndexName = (typeof INDEX_NAMES)[number];
@@ -79,9 +78,6 @@ export type IndexSource = (typeof INDEX_SOURCES)[number];
 
 export const MARKET_BENCHMARK_IDS = ['IBOV', 'IFIX', 'IVVB11'] as const;
 export type MarketBenchmarkId = (typeof MARKET_BENCHMARK_IDS)[number];
-
-export const MARKET_BENCHMARK_SOURCES = ['YAHOO', 'MANUAL'] as const;
-export type MarketBenchmarkSource = (typeof MARKET_BENCHMARK_SOURCES)[number];
 
 export const users = sqliteTable('users', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
@@ -186,8 +182,8 @@ export const transactions = sqliteTable(
 	(table) => [index('transactions_asset_date_idx').on(table.assetId, table.date)]
 );
 
-export const marketValuations = sqliteTable(
-	'market_valuations',
+export const manualValuations = sqliteTable(
+	'manual_valuations',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		assetId: integer('asset_id')
@@ -195,18 +191,12 @@ export const marketValuations = sqliteTable(
 			.references(() => assets.id, { onDelete: 'cascade' }),
 		date: text('date').notNull().$type<IsoDate>(),
 		unitPrice: decimalText('unit_price').notNull(),
-		source: text('source', { enum: VALUATION_SOURCES }).notNull().default('MANUAL'),
 		notes: text('notes'),
 		createdAt: text('created_at')
 			.notNull()
 			.default(sql`CURRENT_TIMESTAMP`)
 	},
-	(table) => [
-		index('market_valuations_asset_date_idx').on(table.assetId, table.date),
-		uniqueIndex('market_valuations_yahoo_asset_date_uidx')
-			.on(table.assetId, table.date)
-			.where(sql`${table.source} = 'YAHOO'`)
-	]
+	(table) => [index('manual_valuations_asset_date_idx').on(table.assetId, table.date)]
 );
 
 export const indexRates = sqliteTable(
@@ -240,19 +230,20 @@ export const projectionAssumptions = sqliteTable(
 	(table) => [primaryKey({ columns: [table.userId, table.indexName] })]
 );
 
-export const benchmarkPrices = sqliteTable(
-	'benchmark_prices',
+export const cachedOnlineValuations = sqliteTable(
+	'cached_online_valuations',
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
-		benchmarkId: text('benchmark_id', { enum: MARKET_BENCHMARK_IDS }).notNull(),
+		symbol: text('symbol').notNull(),
 		date: text('date').notNull().$type<IsoDate>(),
 		closePrice: decimalText('close_price').notNull(),
-		source: text('source', { enum: MARKET_BENCHMARK_SOURCES }).notNull().default('YAHOO'),
+		adjClosePrice: decimalText('adj_close_price').notNull(),
+		source: text('source', { enum: ONLINE_VALUATION_SOURCES }).notNull().default('YAHOO'),
 		fetchedAt: text('fetched_at')
 			.notNull()
 			.default(sql`CURRENT_TIMESTAMP`)
 	},
-	(table) => [uniqueIndex('benchmark_prices_id_date_uidx').on(table.benchmarkId, table.date)]
+	(table) => [uniqueIndex('cached_online_valuations_symbol_date_uidx').on(table.symbol, table.date)]
 );
 
 export const uiState = sqliteTable(

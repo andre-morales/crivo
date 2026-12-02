@@ -13,10 +13,10 @@ import {
 } from '#lib/server/portfolio/mutations';
 import { listBrokers } from '#lib/server/portfolio/settings';
 import {
-	getAssetQuoteSyncStatus,
+	getAssetOnlineSyncStatus,
 	setAssetOnlineSyncEnabled,
-	syncAssetQuotes
-} from '#lib/server/quotes/assets';
+	syncAssetOnlineQuotes
+} from '#lib/server/quotes/sync';
 import { getTodayIsoDate, type IsoDate, isoToBrDate, toIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -62,7 +62,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		hasCustomAsOf: asOfParam !== null,
 		todayIso: getTodayIsoDate(),
 		brokers: listBrokers(ctx),
-		onlineSyncStatus: getAssetQuoteSyncStatus(ctx, assetId)
+		onlineSyncStatus: getAssetOnlineSyncStatus(ctx, assetId)
 	};
 };
 
@@ -83,13 +83,13 @@ export const actions: Actions = {
 			return {};
 		}
 
-		const hadCachedQuotes = getAssetQuoteSyncStatus(ctx, assetId).count > 0;
+		const hadCachedQuotes = getAssetOnlineSyncStatus(ctx, assetId).count > 0;
 		if (!setAssetOnlineSyncEnabled(ctx, assetId, true)) {
 			return fail(404, {
 				onlineSyncError: 'Ativo não encontrado ou incompatível com cotação online.'
 			});
 		}
-		const result = await syncAssetQuotes(ctx, assetId);
+		const result = await syncAssetOnlineQuotes(ctx, assetId);
 		if (!result.ok) {
 			if (!hadCachedQuotes) {
 				setAssetOnlineSyncEnabled(ctx, assetId, false);

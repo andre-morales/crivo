@@ -3,17 +3,18 @@
  * tenant projection assumptions, and Yahoo benchmark prices into `MarketData`.
  */
 import type Decimal from 'decimal.js';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { MarketData } from '#lib/finance/market-data';
 import type { UserDb } from '#lib/server/db';
 import {
-	benchmarkPrices,
+	cachedOnlineValuations,
 	type IndexName,
 	indexRates,
 	type MarketBenchmarkId,
 	projectionAssumptions
 } from '#lib/server/db/schema';
 import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
+import { MARKET_BENCHMARKS } from '#lib/server/quotes/sync';
 import type { IsoDate } from '#lib/utils/date';
 
 /**
@@ -123,16 +124,29 @@ function queryAssumptions(ctx: UserDb): Record<IndexName, Decimal> {
 function queryBenchmarkPrices(
 	ctx: UserDb
 ): Partial<Record<MarketBenchmarkId, Map<IsoDate, Decimal>>> {
-	const rows = ctx.db.select().from(benchmarkPrices).all();
+	const symbols = MARKET_BENCHMARKS.map((b) => b.symbol);
+	const rows = ctx.db
+		.select()
+		.from(cachedOnlineValuations)
+		.where(inArray(cachedOnlineValuations.symbol, symbols))
+		.all();
+
+	const benchmarksBySymbol = new Map<string, (typeof MARKET_BENCHMARKS)[number]>();
+	for (const b of MARKET_BENCHMARKS) {
+		benchmarksBySymbol.set(b.symbol, b);
+	}
+
 	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<IsoDate, Decimal>>> = {};
 
 	for (const row of rows) {
-		let map = pricesByBenchmark[row.benchmarkId];
+		const config = benchmarksBySymbol.get(row.symbol);
+		if (!config) continue;
+		let map = pricesByBenchmark[config.benchmarkId];
 		if (!map) {
 			map = new Map<IsoDate, Decimal>();
-			pricesByBenchmark[row.benchmarkId] = map;
+			pricesByBenchmark[config.benchmarkId] = map;
 		}
-		map.set(row.date, row.closePrice);
+		map.set(row.date, config.useAdjClose ? row.adjClosePrice : row.closePrice);
 	}
 
 	return pricesByBenchmark;

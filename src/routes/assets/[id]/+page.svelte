@@ -42,7 +42,6 @@
 			? data.asset.onlineSyncEnabled
 			: false
 	);
-	const manualValuations = $derived(data.valuations.filter((v) => v.source === 'MANUAL'));
 	const onlineSyncBadge = $derived.by(() => {
 		if (!isOnlineSyncEligible) return null;
 		if (!onlineSyncEnabled) {
@@ -151,8 +150,8 @@
 							<span class="status-dot status-dot--{onlineSyncBadge.tone}"></span>
 							<span>{onlineSyncBadge.label}</span>
 							<HelpTooltip>
-								{#if onlineSyncEnabled && data.onlineSyncStatus.lastSyncedAt}
-									Sincronizado em {new Date(data.onlineSyncStatus.lastSyncedAt).toLocaleString(
+								{#if onlineSyncEnabled && data.onlineSyncStatus.lastFetchedAt}
+									Sincronizado em {new Date(data.onlineSyncStatus.lastFetchedAt).toLocaleString(
 										'pt-BR'
 									)}. A atualização global fica em Configurações.
 								{:else if onlineSyncEnabled}
@@ -399,7 +398,7 @@
 				</form>
 			{/if}
 
-			{#if manualValuations.length > 0}
+			{#if data.valuations.length > 0}
 				<div class="val-history">
 					<div class="table-wrap">
 						<table class="table">
@@ -412,7 +411,7 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each manualValuations as val (val.id)}
+								{#each data.valuations as val (val.id)}
 									<tr>
 										<td class="num">{isoToBrDate(val.date)}</td>
 										<td class="num num-right">{formatPU(val.unitPrice)}</td>

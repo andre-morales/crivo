@@ -30,7 +30,7 @@ import {
 	evaluatePortfolioAssets,
 	loadAssetRelations,
 	type LoadedPortfolioAsset,
-	selectMarketValuationRows,
+	mergeAssetValuations,
 	toTransactionRow,
 	toValuationRow,
 	type TransactionRow,
@@ -146,11 +146,14 @@ export function getAssetDetail(
 		return rfDetail ? { kind: 'RENDA_FIXA', ...rfDetail } : null;
 	}
 
+	const trimmedTicker = assetRow.ticker?.trim();
+	const onlineSymbol = assetRow.onlineSyncEnabled && trimmedTicker ? trimmedTicker : null;
 	const {
 		brokerName,
 		transactions: assetTxs,
-		valuations: assetVals
-	} = loadAssetRelations(ctx, assetId, assetRow.brokerId);
+		valuations: assetVals,
+		onlineValuations
+	} = loadAssetRelations(ctx, assetId, assetRow.brokerId, onlineSymbol);
 
 	const header: NonRfAssetHeader = {
 		id: assetRow.id,
@@ -190,7 +193,11 @@ export function getAssetDetail(
 		evaluateVariableIncomePosition({
 			taxRegime: assetRow.taxRegime,
 			transactions: assetTxs,
-			marketValuations: selectMarketValuationRows(assetVals, assetRow.onlineSyncEnabled),
+			marketValuations: mergeAssetValuations(
+				assetVals,
+				onlineValuations,
+				assetRow.onlineSyncEnabled
+			),
 			asOfDate
 		})
 	);
