@@ -13,6 +13,7 @@ File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 - **Narrow module scope:** Keep files tightly scoped (e.g., date/formatting helpers separate from sync or business logic).
 - **UI copy in templates, not TS constants:** Keep tooltip explanations and prose directly in `.svelte` HTML templates (using Svelte 5 snippets/children), not in `.ts` constant files.
 - **No barrel `index.ts` files:** Import directly from the concrete module (e.g., `ledger/lot-fifo`, `schemas/assets`) rather than adding re-export barrels.
+- **Branded domain types:** For validated string/ID domain concepts (e.g., `IsoDate`, `MarketBenchmarkId`), declare a `unique symbol` brand (`declare const fooBrand: unique symbol; export type Foo = string & { readonly [fooBrand]: true };`) paired with a single validating/normalizing constructor (`toFoo(raw: string): Foo`). Apply the brand right at the boundaries — Drizzle `.$type<Foo>()` on schema columns and Zod `.transform(toFoo)` in form/API/UI-state schemas — and pass the branded type end-to-end rather than threading raw `string` values and branding late.
 - **Language split:** Write code identifiers, JSDoc, and comments in English; keep all user-facing UI copy and form validation error messages in Portuguese (pt-BR).
 
 ## Testing & Design Hygiene
@@ -33,6 +34,10 @@ File-by-file module and styling map lives in `docs/ARCHITECTURE.md`.
 - **Layer boundaries:** Never import from `src/routes/` inside `src/lib/server/`; keep `src/lib/finance/` strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - **Multi-user auth (intentional):** SQLite-backed users, sessions, and `UserDb` tenant scoping are intentional so separate portfolios (e.g., family or demo accounts) can be hosted and demoed cleanly without sharing data.
 - **SQLite-backed UI state (intentional):** Transient UI preferences (`ui_state`, `/api/ui-state`) are persisted in SQLite rather than `localStorage` so user preferences are available on SSR first render (avoiding layout/column flash) and stay synced across devices.
+
+## Agent Workflow
+
+- **Defer architectural & typing trade-offs to the planner:** When running in orchestrator (plan/execute) mode, the execution model should be proactive about handing back to the planner for guidance rather than improvising — especially whenever it finds itself duplicating code or logic, resorting to questionable typing workarounds like `Omit<...>` or `Pick<...>` or broad casts, or duplicating an interface or type that already exists elsewhere.
 
 ## Verification
 

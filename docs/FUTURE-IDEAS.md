@@ -4,10 +4,9 @@ Ideas discussed during development that are intentionally deferred so the curren
 
 ## 1. Shadow Portfolio ("E se tudo tivesse ido pro CDI?")
 
-A money-weighted counterfactual simulator complementing the Dashboard's Time-Weighted Return (TWR / _Cota da Carteira_) benchmark chart:
+Implemented in `Comparador` (`/compare`, `ComparisonChartCard.svelte`, and `calculatePortfolioComparison` in `src/lib/finance/performance.ts`): replays every real portfolio cash flow into built-in BCB benchmarks (`CDI`, `IPCA`, `SELIC`) and custom Yahoo Finance symbols (using the global pre-tax benchmark series for both `Bruto` and `Líquido` modes). Remaining future enhancement:
 
-- Replay every real portfolio cash flow (`BUY` as deposit; `SELL`, `MATURITY`, `COUPON`, `DIVIDEND`, `JCP`, `AMORTIZATION` as withdrawals) into a simulated 100% **CDI**, **Selic**, or **IPCA + X%** account.
-- Compare resulting R$ wealth, net return, and XIRR against the actual portfolio to answer _"did my timing + asset selection beat a passive CDI CDB?"_.
+- Per-benchmark tax simulation (e.g., modeling 15% ETF capital gains IR or regressive RF IR inside shadow benchmark withdrawals in `Líquido` mode).
 
 ## 2. External Market Quote Sync (`FII`, `ETF`, `ACAO`)
 

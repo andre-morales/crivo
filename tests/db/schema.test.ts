@@ -3,6 +3,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { d, ZERO } from '#lib/finance/decimal';
+import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
 import { verifyPassword } from '#lib/server/auth/password';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import {
@@ -11,6 +12,7 @@ import {
 	fixedIncomeTerms,
 	indexRates,
 	manualValuations,
+	marketBenchmarks,
 	projectionAssumptions,
 	sessions,
 	transactions,
@@ -210,11 +212,19 @@ describe('sqlite schema & migrations', () => {
 			.insert(sessions)
 			.values({ id: 'sess-alice', userId: alice.id, expiresAt: '2099-01-01T00:00:00.000Z' })
 			.run();
+		const imabId = toMarketBenchmarkId('IMAB11.SA');
+		conn.db.insert(marketBenchmarks).values({ userId: alice.id, symbol: imabId }).run();
+		conn.db.insert(marketBenchmarks).values({ userId: bob.id, symbol: imabId }).run();
+
+		expect(() => {
+			conn!.db.insert(marketBenchmarks).values({ userId: alice.id, symbol: imabId }).run();
+		}).toThrow();
 
 		conn.db.delete(users).where(eq(users.id, alice.id)).run();
 
 		expect(conn.db.select().from(sessions).all()).toHaveLength(0);
 		expect(conn.db.select().from(brokers).all()).toHaveLength(1);
+		expect(conn.db.select().from(marketBenchmarks).all()).toHaveLength(1);
 		expect(conn.db.select().from(assets).all()).toHaveLength(0);
 		expect(conn.db.select().from(fixedIncomeTerms).all()).toHaveLength(0);
 		expect(conn.db.select().from(transactions).all()).toHaveLength(0);
@@ -262,7 +272,10 @@ describe('sqlite schema & migrations', () => {
 			'0006_add_yahoo_asset_sync.sql',
 			'0007_unique_yahoo_asset_valuations.sql',
 			'0008_rename_online_sync_column.sql',
-			'0009_unify_online_valuations.sql'
+			'0009_unify_online_valuations.sql',
+			'0010_add_custom_benchmarks.sql',
+			'0011_unify_market_benchmarks.sql',
+			'0012_drop_market_benchmark_label.sql'
 		]) {
 			const migration = fs.readFileSync(path.join(drizzleDir, file), 'utf8');
 			for (const stmt of migration.split('--> statement-breakpoint')) {
@@ -283,7 +296,15 @@ describe('sqlite schema & migrations', () => {
 		expect(conn.db.select().from(assets).all()).toHaveLength(1);
 		expect(conn.db.select().from(transactions).all()).toHaveLength(1);
 		expect(conn.db.select().from(projectionAssumptions).all()).toHaveLength(1);
-		expect(conn.db.select().from(uiState).all()).toHaveLength(1);
+		expect(
+			conn.db
+				.select()
+				.from(marketBenchmarks)
+				.all()
+				.map((r) => r.symbol)
+				.sort()
+		).toEqual(['IVVB11.SA', 'XFIX11.SA', '^BVSP']);
+		expect(conn.db.select().from(uiState).all()).toHaveLength(2);
 	});
 
 	it('enforces unique (index_name, date) on index_rates', () => {

@@ -14,6 +14,7 @@ import {
 } from '#lib/finance/fixed-income/position';
 import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
 import { resolveAnniversaryConfig } from '#lib/finance/labels';
+import type { PerformanceAssetInput } from '#lib/finance/performance';
 import type { MarketValuationSnapshot, PriceSource } from '#lib/finance/valuation';
 import {
 	evaluateVariableIncomePosition,
@@ -101,12 +102,19 @@ export interface CompletePositionMetrics extends PositionMetrics {
 	portfolioShare: Decimal | null;
 }
 
+export interface AssetEvaluationError {
+	assetId: number;
+	assetName: string;
+	error: string;
+}
+
+export interface EvaluatedAssetOk {
+	loaded: LoadedPortfolioAsset;
+	metrics: CompletePositionMetrics;
+}
+
 export type EvaluatedAssetResult =
-	| {
-			ok: true;
-			loaded: LoadedPortfolioAsset;
-			metrics: CompletePositionMetrics;
-	  }
+	| ({ ok: true } & EvaluatedAssetOk)
 	| {
 			ok: false;
 			loaded: LoadedPortfolioAsset;
@@ -218,6 +226,31 @@ export function evaluatePortfolioAssets(
 }
 
 /**
+ * Split evaluated portfolio results into valid evaluations and asset-level evaluation errors.
+ */
+export function partitionEvaluatedAssets(results: readonly EvaluatedAssetResult[]): {
+	evaluated: EvaluatedAssetOk[];
+	evaluationErrors: AssetEvaluationError[];
+} {
+	const evaluated: EvaluatedAssetOk[] = [];
+	const evaluationErrors: AssetEvaluationError[] = [];
+
+	for (const result of results) {
+		if (!result.ok) {
+			evaluationErrors.push({
+				assetId: result.loaded.asset.id,
+				assetName: result.loaded.asset.name,
+				error: result.error
+			});
+		} else {
+			evaluated.push({ loaded: result.loaded, metrics: result.metrics });
+		}
+	}
+
+	return { evaluated, evaluationErrors };
+}
+
+/**
  * Select valuation snapshots for an asset, preferring online quotes by date when opted in.
  */
 export function selectAssetValuations(loaded: LoadedPortfolioAsset): MarketValuationSnapshot[] {
@@ -226,6 +259,41 @@ export function selectAssetValuations(loaded: LoadedPortfolioAsset): MarketValua
 		loaded.onlineValuations,
 		loaded.asset.onlineSyncEnabled
 	);
+}
+
+/**
+ * Map a loaded portfolio asset into the pure `PerformanceAssetInput` structure.
+ */
+export function toPerformanceAssetInput(loaded: LoadedPortfolioAsset): PerformanceAssetInput {
+	const { asset, terms, transactions: assetTxs } = loaded;
+	const valuations = selectAssetValuations(loaded);
+	const resolvedTerms =
+		asset.assetClass === 'RENDA_FIXA' && terms
+			? (() => {
+					const ann = resolveAnniversaryConfig({
+						rfType: asset.rfType,
+						indexer: terms.indexer,
+						anniversaryDayOverride: terms.anniversaryDay,
+						issueDate: terms.issueDate
+					});
+					return {
+						indexer: terms.indexer,
+						rate: terms.rate,
+						indexLagMonths: terms.indexLagMonths,
+						anniversaryDay: ann.anniversaryDay,
+						useLotDateAnniversary: ann.useLotDateAnniversary
+					};
+				})()
+			: null;
+
+	return {
+		assetId: asset.id,
+		assetClass: asset.assetClass,
+		taxRegime: asset.taxRegime,
+		terms: resolvedTerms,
+		transactions: assetTxs,
+		marketValuations: valuations
+	};
 }
 
 /**

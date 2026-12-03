@@ -73,6 +73,8 @@ export const INDEXER_LABELS: Record<Indexer, string> = {
 	SELIC_PLUS: 'Selic +'
 };
 
+export const INDEXER_OPTIONS = Object.keys(INDEXER_LABELS) as Indexer[];
+
 export const TAX_REGIME_LABELS: Record<TaxRegime, string> = {
 	EXEMPT: 'Isento de IR',
 	REGRESSIVE_RF: 'IR Regressivo (RF)',

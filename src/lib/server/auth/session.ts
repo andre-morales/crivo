@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { hashPassword, verifyPassword } from '#lib/server/auth/password';
 import { type CrivoDb, getDb, type UserDb } from '#lib/server/db';
 import { sessions, users } from '#lib/server/db/schema';
+import { seedNewUser } from '#lib/server/db/seed';
 
 export const SESSION_COOKIE_NAME = 'crivo_session';
 
@@ -35,14 +36,18 @@ export function registerUser(db: CrivoDb, username: string, password: string): A
 	const passwordHash = hashPassword(password);
 
 	try {
-		const inserted = db
-			.insert(users)
-			.values({
-				username: normalized,
-				passwordHash
-			})
-			.returning({ id: users.id, username: users.username })
-			.get();
+		const inserted = db.transaction(() => {
+			const user = db
+				.insert(users)
+				.values({
+					username: normalized,
+					passwordHash
+				})
+				.returning({ id: users.id, username: users.username })
+				.get();
+			seedNewUser(db, user.id);
+			return user;
+		});
 
 		return { ok: true, data: inserted };
 	} catch (err) {

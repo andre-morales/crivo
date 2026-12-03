@@ -153,4 +153,44 @@ describe('ui-state SQLite driver', () => {
 		expect(setUiState(ctx, 'assets.sort', { key: 'unknown', dir: 'asc' }).ok).toBe(false);
 		expect(setUiState(ctx, 'assets.sort', { key: 'xirr', dir: 'sideways' }).ok).toBe(false);
 	});
+
+	it('defaults dashboard.marketBenchmarks and normalizes/deduplicates symbols', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn);
+
+		expect(getUiState(ctx, 'dashboard.marketBenchmarks')).toEqual([
+			'^BVSP',
+			'XFIX11.SA',
+			'IVVB11.SA'
+		]);
+
+		const updated = setUiState(ctx, 'dashboard.marketBenchmarks', [
+			' imab11.sa ',
+			'IMAB11.SA',
+			'^bvsp'
+		]);
+		expect(updated).toEqual({ ok: true, value: ['IMAB11.SA', '^BVSP'] });
+		expect(getUiState(ctx, 'dashboard.marketBenchmarks')).toEqual(['IMAB11.SA', '^BVSP']);
+		expect(setUiState(ctx, 'dashboard.marketBenchmarks', ['IMAB 11.SA']).ok).toBe(false);
+	});
+
+	it('defaults compare.benchmarks to CDI + IPCA and normalizes mixed BCB/market IDs', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn);
+
+		expect(getUiState(ctx, 'compare.benchmarks')).toEqual(['CDI', 'IPCA']);
+
+		const updated = setUiState(ctx, 'compare.benchmarks', [
+			' cdi ',
+			'imab11.sa',
+			'CDI',
+			'^bvsp',
+			'selic'
+		]);
+		expect(updated).toEqual({ ok: true, value: ['CDI', 'IMAB11.SA', '^BVSP', 'SELIC'] });
+		expect(getUiState(ctx, 'compare.benchmarks')).toEqual(['CDI', 'IMAB11.SA', '^BVSP', 'SELIC']);
+		expect(setUiState(ctx, 'compare.benchmarks', ['BAD SYMBOL']).ok).toBe(false);
+	});
 });

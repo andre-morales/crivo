@@ -1,119 +1,44 @@
 <script lang="ts">
-	import type { ChartData, ChartDataset, ChartOptions, TooltipItem } from 'chart.js';
+	import type { ChartData, ChartDataset, ChartOptions } from 'chart.js';
 	import type Decimal from 'decimal.js';
+	import BenchmarkFootnotes from '#lib/components/BenchmarkFootnotes.svelte';
 	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
 	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
 	import Percent from '#lib/components/Percent.svelte';
+	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
+	import TimeframeSelector from '#lib/components/TimeframeSelector.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
-	import { d, formatPercent, HUNDRED, ONE } from '#lib/finance/decimal';
+	import { formatPercent, HUNDRED } from '#lib/finance/decimal';
 	import type { PortfolioPerformanceSeries } from '#lib/finance/performance';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
+	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';
 	import {
-		addMonths,
-		calendarDaysBetween,
-		formatIsoDate,
-		type IsoDate,
-		isoToBrDate,
-		parseIsoDate
-	} from '#lib/utils/date';
-
-	type Timeframe = '1M' | '3M' | '6M' | 'YTD' | '1A' | 'ALL';
-	type TaxBasis = 'GROSS' | 'NET';
+		BENCHMARK_DASHES,
+		buildPerformanceChartOptions,
+		formatAxisDate,
+		rebaseToPeriodReturns,
+		resolveWindowStartIndex,
+		selectTwrLevels,
+		TAX_BASIS_OPTIONS,
+		type TaxBasis,
+		type Timeframe,
+		type ValuationMode
+	} from '#lib/utils/performance-chart';
 
 	interface Props {
 		performance: PortfolioPerformanceSeries | null;
-		valuationMode: 'CURVE' | 'MARKET';
+		valuationMode: ValuationMode;
 		asOfDate: IsoDate;
 	}
-
-	const TIMEFRAME_OPTIONS: ReadonlyArray<{ id: Timeframe; label: string }> = [
-		{ id: '1M', label: '1M' },
-		{ id: '3M', label: '3M' },
-		{ id: '6M', label: '6M' },
-		{ id: 'YTD', label: 'YTD' },
-		{ id: '1A', label: '1A' },
-		{ id: 'ALL', label: 'Tudo' }
-	];
-
-	const BENCHMARK_DASHES: Record<AvailableBenchmarkId, number[]> = {
-		CDI: [],
-		IPCA: [4, 3],
-		SELIC: [6, 4],
-		IBOV: [],
-		IFIX: [],
-		IVVB11: []
-	};
 
 	const { performance, valuationMode, asOfDate }: Props = $props();
 
 	let taxBasis = $state<TaxBasis>('GROSS');
 	let timeframe = $state<Timeframe>('ALL');
-	const enabledBenchmarks = $state<Record<AvailableBenchmarkId, boolean>>({
+	const enabledBenchmarks = $state<Partial<Record<AvailableBenchmarkId, boolean>>>({
 		CDI: true,
-		IPCA: true,
-		SELIC: false,
-		IBOV: false,
-		IFIX: false,
-		IVVB11: false
+		IPCA: true
 	});
-
-	const TIMEFRAME_MONTHS: Partial<Record<Timeframe, number>> = {
-		'1M': 1,
-		'3M': 3,
-		'6M': 6,
-		'1A': 12
-	};
-
-	/**
-	 * Resolve the inclusive start index in `dates` for the selected timeframe.
-	 */
-	function resolveWindowStartIndex(dates: readonly string[], tf: Timeframe): number {
-		if (tf === 'ALL' || dates.length <= 2) return 0;
-
-		const endIso = dates[dates.length - 1];
-		const { year, month, day } = parseIsoDate(endIso);
-		let targetIso: string;
-
-		if (tf === 'YTD') {
-			targetIso = formatIsoDate(year, 1, 1);
-		} else {
-			const monthsBack = TIMEFRAME_MONTHS[tf] ?? 12;
-			const shifted = addMonths(year, month, -monthsBack);
-			const lastDay = new Date(Date.UTC(shifted.year, shifted.month, 0)).getUTCDate();
-			targetIso = formatIsoDate(shifted.year, shifted.month, Math.min(day, lastDay));
-		}
-
-		const idx = dates.findIndex((dt) => dt >= targetIso);
-		if (idx <= 0) return 0;
-		return Math.min(idx, dates.length - 2);
-	}
-
-	/**
-	 * Rebase a wealth-index slice `[startIdx..end]` to period cumulative returns starting at 0.
-	 */
-	function rebaseToPeriodReturns(levels: readonly Decimal[], startIdx: number): Decimal[] {
-		const base = levels[startIdx];
-		return levels.slice(startIdx).map((lvl) => lvl.div(base).minus(ONE));
-	}
-
-	/**
-	 * Format an ISO date compactly for the X-axis depending on window span.
-	 */
-	function formatAxisDate(iso: string, longSpan: boolean): string {
-		const { year, month, day } = parseIsoDate(iso);
-		if (longSpan) {
-			return `${String(month).padStart(2, '0')}/${String(year).slice(-2)}`;
-		}
-		return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
-	}
-
-	/**
-	 * Format an ISO YYYY-MM-01 date as MM/YYYY for benchmark freshness footnotes.
-	 */
-	function formatMonthYear(iso: string): string {
-		const { year, month } = parseIsoDate(iso);
-		return `${String(month).padStart(2, '0')}/${year}`;
-	}
 
 	const isEmpty = $derived(!performance || performance.dates.length < 2);
 	const isMissingMarket = $derived(
@@ -128,13 +53,7 @@
 		const spanDays = calendarDaysBetween(dates[0], dates[dates.length - 1]);
 		const longSpan = spanDays > 365;
 
-		let rawLevels: Decimal[];
-		if (valuationMode === 'MARKET') {
-			rawLevels = taxBasis === 'NET' ? performance.marketNetLevels : performance.marketGrossLevels;
-		} else {
-			rawLevels = taxBasis === 'NET' ? performance.curveNetLevels : performance.curveGrossLevels;
-		}
-
+		const rawLevels = selectTwrLevels(performance, valuationMode, taxBasis);
 		const portfolioReturns = rebaseToPeriodReturns(rawLevels, startIdx);
 		const benchmarks = performance.benchmarks.map((bench) => {
 			if (!bench.hasData || bench.levels.length === 0) {
@@ -169,8 +88,8 @@
 		};
 	});
 
-	const ipcaBench = $derived(
-		windowed?.benchmarks.find((b) => b.id === 'IPCA' && enabledBenchmarks.IPCA) ?? null
+	const activeBenchmarks = $derived(
+		windowed?.benchmarks.filter((b) => b.hasData && Boolean(enabledBenchmarks[b.id])) ?? []
 	);
 
 	const chartData = $derived.by<ChartData<'line'>>(() => {
@@ -193,14 +112,14 @@
 			}
 		];
 
-		for (const bench of w.benchmarks) {
+		for (const [i, bench] of w.benchmarks.entries()) {
 			if (!bench.hasData) continue;
 			datasets.push({
 				label: bench.label,
 				data: bench.returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-				borderColor: getPerformanceSeriesColor(bench.id),
+				borderColor: getPerformanceSeriesColor(bench.id, i),
 				borderWidth: 1.8,
-				borderDash: BENCHMARK_DASHES[bench.id],
+				borderDash: BENCHMARK_DASHES[bench.id] ?? [],
 				fill: false,
 				tension: 0.12,
 				pointRadius: 0,
@@ -219,79 +138,32 @@
 		const w = windowed;
 		if (!w) return {};
 
-		return {
-			responsive: true,
-			maintainAspectRatio: false,
-			animation: {
-				duration: 220
-			},
-			interaction: {
-				mode: 'index',
-				intersect: false
-			},
-			plugins: {
-				legend: {
-					display: false
-				},
-				tooltip: {
-					padding: 10,
-					cornerRadius: 6,
-					callbacks: {
-						title: (items: Array<TooltipItem<'line'>>) => {
-							if (items.length === 0) return '';
-							return isoToBrDate(w.dates[items[0].dataIndex]);
-						},
-						label: (ctx: TooltipItem<'line'>) => {
-							const rawPct = ctx.parsed.y ?? 0;
-							const sign = rawPct > 0 ? '+' : '';
-							return ` ${ctx.dataset.label ?? ''}: ${sign}${formatPercent(d(rawPct).div(HUNDRED), 2)}`;
-						},
-						afterBody: (items: Array<TooltipItem<'line'>>) => {
-							if (items.length === 0 || !w.cdiReturns) return [];
-							const idx = items[0].dataIndex;
-							const cdiAtIdx = w.cdiReturns[idx];
-							if (!cdiAtIdx.gt('0.0001')) return [];
-							const portAtIdx = w.portfolioReturns[idx];
-							const ratio = portAtIdx.div(cdiAtIdx);
-							return [` % do CDI: ${formatPercent(ratio, 2)}`];
-						}
-					}
-				}
-			},
-			scales: {
-				x: {
-					grid: {
-						display: false
-					},
-					ticks: {
-						maxRotation: 0,
-						autoSkip: true,
-						maxTicksLimit: 8,
-						color: '#64748b',
-						font: {
-							size: 11
-						}
-					}
-				},
-				y: {
-					grid: {
-						color: '#e2e8f0'
-					},
-					ticks: {
-						color: '#64748b',
-						font: {
-							size: 11
-						},
-						callback: (value: string | number) => {
-							const num = typeof value === 'number' ? value : Number(value);
-							const prefix = num > 0 ? '+' : '';
-							return `${prefix}${num.toFixed(1).replace('.', ',')}%`;
-						}
-					}
-				}
+		return buildPerformanceChartOptions({
+			dates: w.dates,
+			unit: 'PERCENT',
+			afterBody: (idx) => {
+				if (!w.cdiReturns) return [];
+				const cdiAtIdx = w.cdiReturns[idx];
+				if (!cdiAtIdx.gt('0.0001')) return [];
+				const portAtIdx = w.portfolioReturns[idx];
+				return [` % do CDI: ${formatPercent(portAtIdx.div(cdiAtIdx), 2)}`];
 			}
-		};
+		});
 	});
+
+	/**
+	 * Update tax basis (`GROSS` or `NET`).
+	 */
+	function handleTaxBasisChange(next: TaxBasis): void {
+		taxBasis = next;
+	}
+
+	/**
+	 * Update active chart timeframe window.
+	 */
+	function handleTimeframeChange(next: Timeframe): void {
+		timeframe = next;
+	}
 
 	/**
 	 * Toggle visibility of a benchmark line in the chart.
@@ -301,9 +173,9 @@
 	}
 </script>
 
-<section class="card perf-card">
-	<div class="perf-head">
-		<div class="perf-title">
+<section class="card chart-card">
+	<div class="chart-card__head">
+		<div class="chart-card__title">
 			<h2>Rentabilidade vs. Benchmarks</h2>
 			<HelpTooltip>
 				Retorno acumulado ponderado pelo tempo (<strong>TWR / Cota da Carteira</strong>), incluindo
@@ -315,64 +187,41 @@
 			</HelpTooltip>
 		</div>
 
-		<div class="perf-controls">
-			<div class="segmented segmented--sm">
-				<button
-					type="button"
-					class="segmented__btn"
-					class:segmented__btn--active={taxBasis === 'GROSS'}
-					onclick={() => (taxBasis = 'GROSS')}
-				>
-					Bruto
-				</button>
-				<button
-					type="button"
-					class="segmented__btn"
-					class:segmented__btn--active={taxBasis === 'NET'}
-					onclick={() => (taxBasis = 'NET')}
-				>
-					Líquido
-				</button>
-			</div>
-
-			<div class="pill-group tf-pills">
-				{#each TIMEFRAME_OPTIONS as opt (opt.id)}
-					<button
-						type="button"
-						class="pill pill--sm"
-						class:pill--active={timeframe === opt.id}
-						onclick={() => (timeframe = opt.id)}
-					>
-						{opt.label}
-					</button>
-				{/each}
-			</div>
+		<div class="chart-card__controls">
+			<SegmentedControl
+				options={TAX_BASIS_OPTIONS}
+				value={taxBasis}
+				onChange={handleTaxBasisChange}
+			/>
+			<TimeframeSelector value={timeframe} onChange={handleTimeframeChange} />
 		</div>
 	</div>
 
 	{#if isEmpty}
-		<p class="muted empty">
+		<p class="muted chart-card__empty">
 			Necessário ao menos 2 dias de histórico de lançamentos até {isoToBrDate(asOfDate)} para exibir a
 			evolução.
 		</p>
 	{:else if isMissingMarket}
-		<p class="muted empty">
+		<p class="muted chart-card__empty">
 			Nenhuma marcação a mercado registrada até {isoToBrDate(asOfDate)}.
 		</p>
 	{:else if windowed}
-		<div class="legend-row">
-			<div class="legend-strip">
+		<div class="chart-card__legend-row">
+			<div class="chart-card__legend-strip">
 				<div class="legend-chip legend-chip--static">
-					<span class="dot dot--PORTFOLIO"></span>
+					<svg class="dot" viewBox="0 0 10 10" width="9" height="9">
+						<circle cx="5" cy="5" r="5" fill={getPerformanceSeriesColor('PORTFOLIO')} />
+					</svg>
 					<span class="legend-chip__label">Carteira</span>
 					<strong class="num"><Percent value={windowed.portfolioFinal} signed /></strong>
 				</div>
 
-				{#each windowed.benchmarks as bench (bench.id)}
+				{#each windowed.benchmarks as bench, i (bench.id)}
 					<button
 						type="button"
 						class="legend-chip"
-						class:legend-chip--active={bench.hasData && enabledBenchmarks[bench.id]}
+						class:legend-chip--active={bench.hasData && Boolean(enabledBenchmarks[bench.id])}
 						class:legend-chip--disabled={!bench.hasData}
 						disabled={!bench.hasData}
 						title={bench.hasData ? undefined : 'Sem dados em cache — sincronize em Configurações'}
@@ -380,7 +229,9 @@
 							toggleBenchmark(bench.id);
 						}}
 					>
-						<span class="dot dot--{bench.id}"></span>
+						<svg class="dot" viewBox="0 0 10 10" width="9" height="9">
+							<circle cx="5" cy="5" r="5" fill={getPerformanceSeriesColor(bench.id, i)} />
+						</svg>
 						<span class="legend-chip__label">{bench.label}</span>
 						{#if bench.finalReturn}
 							<strong class="num"><Percent value={bench.finalReturn} signed /></strong>
@@ -401,183 +252,17 @@
 			{/if}
 		</div>
 
-		<div class="perf-chart-wrap">
+		<div class="chart-card__canvas">
 			<ChartCanvas type="line" data={chartData} options={chartOptions} />
 		</div>
 
-		{#if ipcaBench?.isEstimated}
-			<p class="perf-footnote muted">
-				<span class="estimated-mark">~</span>
-				{ipcaBench.dataAvailableUntil
-					? `IPCA oficial até ${formatMonthYear(ipcaBench.dataAvailableUntil)}; período seguinte extrapolado pela premissa em `
-					: 'IPCA extrapolado pela premissa em '}
-				<a href="/settings" class="inline-link">Configurações</a>.
-			</p>
-		{/if}
+		<BenchmarkFootnotes benchmarks={activeBenchmarks} />
 	{/if}
 </section>
 
 <style>
-	.perf-card {
-		display: flex;
-		flex-direction: column;
-		gap: 0.85rem;
-		margin-bottom: 1.25rem;
-	}
-
-	.perf-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem 1rem;
-		flex-wrap: wrap;
-	}
-
-	.perf-title {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-	}
-
-	.perf-title h2 {
-		margin: 0;
-		font-size: 1.1rem;
-	}
-
-	.perf-controls {
-		display: flex;
-		align-items: center;
-		gap: 0.65rem;
-		flex-wrap: wrap;
-	}
-
-	.tf-pills {
-		display: inline-flex;
-		gap: 0.25rem;
-	}
-
-	.legend-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		flex-wrap: wrap;
-	}
-
-	.legend-strip {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
-		align-items: center;
-	}
-
 	.cdi-ratio {
 		margin-left: auto;
 		font-size: 0.8rem;
-	}
-
-	.legend-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.3rem 0.65rem;
-		border-radius: 999px;
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text-muted);
-		font-size: 0.82rem;
-		cursor: pointer;
-		opacity: 0.62;
-		transition:
-			opacity 0.12s ease,
-			border-color 0.12s ease,
-			background-color 0.12s ease;
-	}
-
-	.legend-chip:hover {
-		opacity: 0.9;
-		border-color: var(--accent);
-	}
-
-	.legend-chip--active,
-	.legend-chip--static {
-		opacity: 1;
-		color: var(--text);
-		background: var(--surface-muted);
-	}
-
-	.legend-chip--static {
-		cursor: default;
-	}
-
-	.legend-chip--disabled {
-		opacity: 0.42;
-		cursor: not-allowed;
-		border-style: dashed;
-	}
-
-	.legend-chip--disabled:hover {
-		opacity: 0.42;
-		border-color: var(--border);
-	}
-
-	.legend-chip__label {
-		font-weight: 600;
-	}
-
-	.dot {
-		width: 9px;
-		height: 9px;
-		border-radius: 999px;
-		flex-shrink: 0;
-	}
-
-	.dot--PORTFOLIO {
-		background-color: #1d4ed8;
-	}
-
-	.dot--CDI {
-		background-color: #0d9488;
-	}
-
-	.dot--IPCA {
-		background-color: #d97706;
-	}
-
-	.dot--SELIC {
-		background-color: #0284c7;
-	}
-
-	.dot--IBOV {
-		background-color: #7c3aed;
-	}
-
-	.dot--IFIX {
-		background-color: #db2777;
-	}
-
-	.dot--IVVB11 {
-		background-color: #475569;
-	}
-
-	.perf-chart-wrap {
-		position: relative;
-		width: 100%;
-		height: 280px;
-	}
-
-	.perf-footnote {
-		margin: 0;
-		font-size: 0.8rem;
-	}
-
-	.estimated-mark {
-		color: var(--warning);
-		font-weight: 700;
-	}
-
-	.empty {
-		margin: 0;
-		font-size: 0.88rem;
 	}
 </style>

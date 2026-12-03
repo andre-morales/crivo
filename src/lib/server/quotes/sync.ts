@@ -3,11 +3,12 @@
  * opted-in variable-income assets, backed by `cached_online_valuations`.
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { type MarketBenchmarkId, toMarketBenchmarkId } from '#lib/finance/benchmarks';
 import type { CrivoDb, UserDb } from '#lib/server/db';
 import {
 	assets,
 	cachedOnlineValuations,
-	type MarketBenchmarkId,
+	marketBenchmarks,
 	transactions
 } from '#lib/server/db/schema';
 import { fetchYahooDailySeries } from '#lib/server/yahoo/client';
@@ -16,34 +17,6 @@ import { addCalendarDays, getTodayIsoDate, type IsoDate } from '#lib/utils/date'
 const LOOKBACK_BUFFER_DAYS = 7;
 const DELTA_OVERLAP_DAYS = 3;
 const SUPPORTED_ASSET_CLASSES = new Set(['FII', 'ETF', 'ACAO']);
-
-export interface MarketBenchmarkConfig {
-	benchmarkId: MarketBenchmarkId;
-	label: string;
-	symbol: string;
-	useAdjClose: boolean;
-}
-
-export const MARKET_BENCHMARKS: readonly MarketBenchmarkConfig[] = [
-	{
-		benchmarkId: 'IBOV',
-		label: 'IBOV',
-		symbol: '^BVSP',
-		useAdjClose: false
-	},
-	{
-		benchmarkId: 'IFIX',
-		label: 'IFIX (XFIX11)',
-		symbol: 'XFIX11.SA',
-		useAdjClose: true
-	},
-	{
-		benchmarkId: 'IVVB11',
-		label: 'IVVB11',
-		symbol: 'IVVB11.SA',
-		useAdjClose: true
-	}
-];
 
 export interface SymbolSyncResult {
 	symbol: string;
@@ -62,6 +35,69 @@ export interface SymbolSyncStatus {
 	earliestDate: IsoDate | null;
 	latestDate: IsoDate | null;
 	lastFetchedAt: string | null;
+}
+
+export type CreateMarketBenchmarkResult =
+	| { ok: true; symbol: MarketBenchmarkId; syncResult: SymbolSyncResult }
+	| { ok: false; error: string };
+
+/**
+ * List market benchmark symbols for the current tenant, sorted ascending.
+ */
+export function listMarketBenchmarks(ctx: UserDb): MarketBenchmarkId[] {
+	return ctx.db
+		.select({ symbol: marketBenchmarks.symbol })
+		.from(marketBenchmarks)
+		.where(eq(marketBenchmarks.userId, ctx.userId))
+		.orderBy(asc(marketBenchmarks.symbol))
+		.all()
+		.map((row) => row.symbol);
+}
+
+/**
+ * Validate coverage and persist a new market benchmark symbol for the current user.
+ * Rejects without inserting if the provider returns no quotes and cache is empty.
+ */
+export async function createMarketBenchmark(
+	ctx: UserDb,
+	symbol: MarketBenchmarkId
+): Promise<CreateMarketBenchmarkResult> {
+	const existing = ctx.db
+		.select({ symbol: marketBenchmarks.symbol })
+		.from(marketBenchmarks)
+		.where(and(eq(marketBenchmarks.userId, ctx.userId), eq(marketBenchmarks.symbol, symbol)))
+		.get();
+	if (existing) {
+		return { ok: false, error: 'Este símbolo já foi adicionado aos seus benchmarks.' };
+	}
+
+	const syncResult = await syncSymbolQuotes(ctx.db, symbol, {
+		isBenchmark: true,
+		earliestTxDate: queryUserEarliestTxDate(ctx)
+	});
+	if (!syncResult.ok) {
+		return {
+			ok: false,
+			error: syncResult.error ?? 'Não foi possível sincronizar cotações para este símbolo.'
+		};
+	}
+
+	ctx.db.insert(marketBenchmarks).values({ userId: ctx.userId, symbol }).run();
+
+	return { ok: true, symbol, syncResult };
+}
+
+/**
+ * Delete a market benchmark owned by the current tenant while keeping shared
+ * cached quotes in `cached_online_valuations` intact.
+ */
+export function deleteMarketBenchmark(ctx: UserDb, symbol: MarketBenchmarkId): boolean {
+	const deleted = ctx.db
+		.delete(marketBenchmarks)
+		.where(and(eq(marketBenchmarks.userId, ctx.userId), eq(marketBenchmarks.symbol, symbol)))
+		.returning({ symbol: marketBenchmarks.symbol })
+		.get();
+	return Boolean(deleted);
 }
 
 /**
@@ -200,7 +236,7 @@ export async function syncAssetOnlineQuotes(
 
 	return syncSymbolQuotes(ctx.db, symbol, {
 		fromDate: options?.fromDate,
-		isBenchmark: MARKET_BENCHMARKS.some((b) => b.symbol === symbol),
+		isBenchmark: isBenchmarkSymbol(ctx, symbol),
 		earliestTxDate: earliestTx?.date ?? null
 	});
 }
@@ -262,25 +298,54 @@ interface SyncTarget {
 }
 
 /**
- * Build the deduplicated list of benchmark symbols (first) and distinct enabled asset tickers.
+ * Return whether `symbol` is registered in the user's `market_benchmarks`.
+ */
+function isBenchmarkSymbol(ctx: UserDb, rawSymbol: string): boolean {
+	let symbol: MarketBenchmarkId;
+	try {
+		symbol = toMarketBenchmarkId(rawSymbol);
+	} catch {
+		return false;
+	}
+	const match = ctx.db
+		.select({ symbol: marketBenchmarks.symbol })
+		.from(marketBenchmarks)
+		.where(and(eq(marketBenchmarks.userId, ctx.userId), eq(marketBenchmarks.symbol, symbol)))
+		.get();
+	return Boolean(match);
+}
+
+/**
+ * Return the earliest transaction date across all assets owned by the current user.
+ */
+function queryUserEarliestTxDate(ctx: UserDb): IsoDate | null {
+	const row = ctx.db
+		.select({ date: transactions.date })
+		.from(transactions)
+		.innerJoin(assets, eq(transactions.assetId, assets.id))
+		.where(eq(assets.userId, ctx.userId))
+		.orderBy(asc(transactions.date))
+		.limit(1)
+		.get();
+	return row?.date ?? null;
+}
+
+/**
+ * Build the deduplicated list of benchmark symbols first and distinct enabled asset tickers.
  */
 function listSyncTargets(ctx: UserDb): SyncTarget[] {
 	const targets: SyncTarget[] = [];
 	const seen = new Set<string>();
 
-	const globalEarliestTx = ctx.db
-		.select({ date: transactions.date })
-		.from(transactions)
-		.orderBy(asc(transactions.date))
-		.limit(1)
-		.get();
+	const earliestTxDate = queryUserEarliestTxDate(ctx);
 
-	for (const b of MARKET_BENCHMARKS) {
-		seen.add(b.symbol);
+	for (const symbol of listMarketBenchmarks(ctx)) {
+		if (seen.has(symbol)) continue;
+		seen.add(symbol);
 		targets.push({
-			symbol: b.symbol,
+			symbol,
 			isBenchmark: true,
-			earliestTxDate: globalEarliestTx?.date ?? null
+			earliestTxDate
 		});
 	}
 

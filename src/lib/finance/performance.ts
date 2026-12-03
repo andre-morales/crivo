@@ -8,8 +8,12 @@
 import type Decimal from 'decimal.js';
 import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
 import { addCalendarDays, type IsoDate } from '#lib/utils/date';
-import { type BenchmarkSeriesResult, computeBenchmarkSeries } from './benchmarks';
-import { ONE, ZERO, zeroArray } from './decimal';
+import {
+	type BenchmarkDefinition,
+	type BenchmarkSeriesResult,
+	computeBenchmarkSeries
+} from './benchmarks';
+import { maxZero, ONE, ZERO, zeroArray } from './decimal';
 import { listBusinessDays } from './fixed-income/calendar';
 import { type FixedIncomeTermsInput, sampleFixedIncomeCurve } from './fixed-income/curve';
 import type { LedgerTransaction } from './ledger/core';
@@ -32,7 +36,9 @@ export interface PerformanceAssetInput {
 	marketValuations: readonly MarketValuationSnapshot[];
 }
 
-export interface PortfolioPerformanceSeries {
+export interface PortfolioPerformanceSeries<
+	B extends BenchmarkSeriesResult = BenchmarkSeriesResult
+> {
 	dates: IsoDate[];
 	curveGrossLevels: Decimal[];
 	curveNetLevels: Decimal[];
@@ -40,7 +46,30 @@ export interface PortfolioPerformanceSeries {
 	marketNetLevels: Decimal[];
 	hasMarketData: boolean;
 	isPortfolioEstimated: boolean;
-	benchmarks: BenchmarkSeriesResult[];
+	benchmarks: B[];
+}
+
+export interface BenchmarkComparisonSeries extends BenchmarkSeriesResult {
+	shadowGrossValues: Decimal[];
+	shadowNetValues: Decimal[];
+	shadowGrossProfit: Decimal | null;
+	shadowNetProfit: Decimal | null;
+}
+
+export interface PortfolioComparisonSeries extends PortfolioPerformanceSeries<BenchmarkComparisonSeries> {
+	curveGrossValues: Decimal[];
+	curveNetValues: Decimal[];
+	marketGrossValues: Decimal[];
+	marketNetValues: Decimal[];
+	cumulativeInvestedGross: Decimal[];
+	cumulativeInvestedNet: Decimal[];
+}
+
+interface PortfolioPerformanceParams {
+	assets: readonly PerformanceAssetInput[];
+	asOfDate: IsoDate;
+	marketData?: MarketData;
+	marketBenchmarks?: readonly BenchmarkDefinition[];
 }
 
 interface DailyPortfolioTotals {
@@ -55,16 +84,101 @@ interface DailyPortfolioTotals {
 	isPortfolioEstimated: boolean;
 }
 
+interface DailyPortfolioState {
+	dates: IsoDate[];
+	totals: DailyPortfolioTotals;
+	curveGrossLevels: Decimal[];
+	curveNetLevels: Decimal[];
+	marketGrossLevels: Decimal[];
+	marketNetLevels: Decimal[];
+	benchmarks: BenchmarkSeriesResult[];
+}
+
 /**
  * Calculate portfolio-wide Total Return TWR wealth-index levels (starting at 1)
  * and aligned benchmark series up to `asOfDate`.
  */
-export function calculatePortfolioPerformance(params: {
-	assets: readonly PerformanceAssetInput[];
-	asOfDate: IsoDate;
-	marketData?: MarketData;
-}): PortfolioPerformanceSeries | null {
-	const { assets, asOfDate, marketData } = params;
+export function calculatePortfolioPerformance(
+	params: PortfolioPerformanceParams
+): PortfolioPerformanceSeries | null {
+	const state = computeDailyPortfolioState(params);
+	if (!state) return null;
+
+	return downsamplePerformanceSeries({
+		dates: state.dates,
+		curveGrossLevels: state.curveGrossLevels,
+		curveNetLevels: state.curveNetLevels,
+		marketGrossLevels: state.marketGrossLevels,
+		marketNetLevels: state.marketNetLevels,
+		hasMarketData: state.totals.hasMarketData,
+		isPortfolioEstimated: state.totals.isPortfolioEstimated,
+		benchmarks: state.benchmarks
+	});
+}
+
+/**
+ * Calculate daily portfolio R$ wealth, cumulative net invested capital, Total Return TWR,
+ * and counterfactual Shadow Portfolio series ("E se...") across all benchmarks up to `asOfDate`.
+ */
+export function calculatePortfolioComparison(
+	params: PortfolioPerformanceParams
+): PortfolioComparisonSeries | null {
+	const state = computeDailyPortfolioState(params);
+	if (!state) return null;
+
+	const { totals, benchmarks } = state;
+	const cumulativeInvestedGross = computeCumulativeNetInvested(totals.cashIn, totals.cashOutGross);
+	const cumulativeInvestedNet = computeCumulativeNetInvested(totals.cashIn, totals.cashOutNet);
+
+	const comparisonBenchmarks: BenchmarkComparisonSeries[] = benchmarks.map((bench) => {
+		if (!bench.hasData || bench.levels.length === 0) {
+			return {
+				...bench,
+				shadowGrossValues: [],
+				shadowNetValues: [],
+				shadowGrossProfit: null,
+				shadowNetProfit: null
+			};
+		}
+
+		const grossShadow = computeShadowPortfolio(bench.levels, totals.cashIn, totals.cashOutGross);
+		const netShadow = computeShadowPortfolio(bench.levels, totals.cashIn, totals.cashOutNet);
+
+		return {
+			...bench,
+			shadowGrossValues: grossShadow.values,
+			shadowNetValues: netShadow.values,
+			shadowGrossProfit: grossShadow.profit,
+			shadowNetProfit: netShadow.profit
+		};
+	});
+
+	return downsampleComparisonSeries({
+		dates: state.dates,
+		curveGrossLevels: state.curveGrossLevels,
+		curveNetLevels: state.curveNetLevels,
+		marketGrossLevels: state.marketGrossLevels,
+		marketNetLevels: state.marketNetLevels,
+		curveGrossValues: totals.curveGross,
+		curveNetValues: totals.curveNet,
+		marketGrossValues: totals.marketGross,
+		marketNetValues: totals.marketNet,
+		cumulativeInvestedGross,
+		cumulativeInvestedNet,
+		hasMarketData: totals.hasMarketData,
+		isPortfolioEstimated: totals.isPortfolioEstimated,
+		benchmarks: comparisonBenchmarks
+	});
+}
+
+/**
+ * Build the shared daily timeline, accumulate portfolio values and cash flows,
+ * and compute TWR and benchmark wealth-index series.
+ */
+function computeDailyPortfolioState(
+	params: PortfolioPerformanceParams
+): DailyPortfolioState | null {
+	const { assets, asOfDate, marketData, marketBenchmarks } = params;
 	const dates = buildPerformanceTimeline(assets, asOfDate);
 	if (dates.length < 2) return null;
 
@@ -90,18 +204,64 @@ export function calculatePortfolioPerformance(params: {
 		accumulateAssetDailyValues(asset, dates, totals, marketData);
 	}
 
-	const series: PortfolioPerformanceSeries = {
+	return {
 		dates,
+		totals,
 		curveGrossLevels: computeTwrLevels(totals.curveGross, totals.cashIn, totals.cashOutGross),
 		curveNetLevels: computeTwrLevels(totals.curveNet, totals.cashIn, totals.cashOutNet),
 		marketGrossLevels: computeTwrLevels(totals.marketGross, totals.cashIn, totals.cashOutGross),
 		marketNetLevels: computeTwrLevels(totals.marketNet, totals.cashIn, totals.cashOutNet),
-		hasMarketData: totals.hasMarketData,
-		isPortfolioEstimated: totals.isPortfolioEstimated,
-		benchmarks: computeBenchmarkSeries({ dates, marketData })
+		benchmarks: computeBenchmarkSeries({ dates, marketData, marketBenchmarks })
 	};
+}
 
-	return downsamplePerformanceSeries(series);
+/**
+ * Replay portfolio cash inflows and withdrawals into a counterfactual benchmark account
+ * while tracking actual paid-out cash so over-withdrawals stay exact in `profit`.
+ */
+function computeShadowPortfolio(
+	benchLevels: readonly Decimal[],
+	cashIn: readonly Decimal[],
+	cashOut: readonly Decimal[]
+): { values: Decimal[]; profit: Decimal } {
+	const values: Decimal[] = [];
+	let shadow = ZERO;
+	let totalCashIn = ZERO;
+	let totalActualOut = ZERO;
+
+	for (let i = 0; i < benchLevels.length; i++) {
+		if (i > 0 && benchLevels[i - 1].gt(ZERO)) {
+			shadow = shadow.times(benchLevels[i].div(benchLevels[i - 1]));
+		}
+		const deposit = cashIn[i];
+		const requestedOut = maxZero(cashOut[i]);
+		totalCashIn = totalCashIn.plus(deposit);
+
+		const beforeOut = shadow.plus(deposit);
+		const actualOut = requestedOut.gt(beforeOut) ? beforeOut : requestedOut;
+		totalActualOut = totalActualOut.plus(actualOut);
+		shadow = beforeOut.minus(actualOut);
+		values.push(shadow);
+	}
+
+	const profit = shadow.plus(totalActualOut).minus(totalCashIn);
+	return { values, profit };
+}
+
+/**
+ * Compute running cumulative net capital invested (`sum(cashIn - cashOut)`).
+ */
+function computeCumulativeNetInvested(
+	cashIn: readonly Decimal[],
+	cashOut: readonly Decimal[]
+): Decimal[] {
+	const cumulative: Decimal[] = [];
+	let running = ZERO;
+	for (let i = 0; i < cashIn.length; i++) {
+		running = running.plus(cashIn[i]).minus(cashOut[i]);
+		cumulative.push(running);
+	}
+	return cumulative;
 }
 
 /**
@@ -412,39 +572,74 @@ function computeTwrLevels(
 }
 
 /**
- * Downsample long timelines (> 300 points) while keeping the last 180 calendar days
- * at full daily resolution and preserving the first and last dates.
+ * Downsample a performance series when its timeline exceeds `DOWNSAMPLE_THRESHOLD`.
  */
-function downsamplePerformanceSeries(
-	series: PortfolioPerformanceSeries
-): PortfolioPerformanceSeries {
-	const n = series.dates.length;
-	if (n <= DOWNSAMPLE_THRESHOLD) return series;
+function downsamplePerformanceSeries<B extends BenchmarkSeriesResult>(
+	series: PortfolioPerformanceSeries<B>,
+	keepIndices = computeDownsampleIndices(series.dates)
+): PortfolioPerformanceSeries<B> {
+	if (!keepIndices) return series;
 
-	const tailCutoff = addCalendarDays(series.dates[n - 1], -FULL_RESOLUTION_TAIL_DAYS);
+	return {
+		dates: pickIndices(series.dates, keepIndices),
+		curveGrossLevels: pickIndices(series.curveGrossLevels, keepIndices),
+		curveNetLevels: pickIndices(series.curveNetLevels, keepIndices),
+		marketGrossLevels: pickIndices(series.marketGrossLevels, keepIndices),
+		marketNetLevels: pickIndices(series.marketNetLevels, keepIndices),
+		hasMarketData: series.hasMarketData,
+		isPortfolioEstimated: series.isPortfolioEstimated,
+		benchmarks: series.benchmarks.map((bench) => ({
+			...bench,
+			levels: bench.hasData ? pickIndices(bench.levels, keepIndices) : []
+		}))
+	};
+}
+
+/**
+ * Downsample a full comparison series (TWR + R$ wealth + Shadow Portfolios) using the same index set.
+ */
+function downsampleComparisonSeries(series: PortfolioComparisonSeries): PortfolioComparisonSeries {
+	const keepIndices = computeDownsampleIndices(series.dates);
+	if (!keepIndices) return series;
+
+	const base = downsamplePerformanceSeries(series, keepIndices);
+	return {
+		...base,
+		curveGrossValues: pickIndices(series.curveGrossValues, keepIndices),
+		curveNetValues: pickIndices(series.curveNetValues, keepIndices),
+		marketGrossValues: pickIndices(series.marketGrossValues, keepIndices),
+		marketNetValues: pickIndices(series.marketNetValues, keepIndices),
+		cumulativeInvestedGross: pickIndices(series.cumulativeInvestedGross, keepIndices),
+		cumulativeInvestedNet: pickIndices(series.cumulativeInvestedNet, keepIndices),
+		benchmarks: base.benchmarks.map((bench) => ({
+			...bench,
+			shadowGrossValues: bench.hasData ? pickIndices(bench.shadowGrossValues, keepIndices) : [],
+			shadowNetValues: bench.hasData ? pickIndices(bench.shadowNetValues, keepIndices) : []
+		}))
+	};
+}
+
+/**
+ * Compute preserved timeline indices when `dates.length > DOWNSAMPLE_THRESHOLD`, keeping the last
+ * 180 calendar days at full resolution and preserving the first and last dates; otherwise `null`.
+ */
+function computeDownsampleIndices(dates: readonly IsoDate[]): number[] | null {
+	const n = dates.length;
+	if (n <= DOWNSAMPLE_THRESHOLD) return null;
+
+	const tailCutoff = addCalendarDays(dates[n - 1], -FULL_RESOLUTION_TAIL_DAYS);
 	const keepIndices: number[] = [];
 
 	for (let i = 0; i < n; i++) {
 		const isBoundary = i === 0 || i === n - 1;
-		const isRecent = series.dates[i] >= tailCutoff;
+		const isRecent = dates[i] >= tailCutoff;
 		const isStride = i % EARLY_STRIDE === 0;
 		if (isBoundary || isRecent || isStride) {
 			keepIndices.push(i);
 		}
 	}
 
-	return {
-		...series,
-		dates: pickIndices(series.dates, keepIndices),
-		curveGrossLevels: pickIndices(series.curveGrossLevels, keepIndices),
-		curveNetLevels: pickIndices(series.curveNetLevels, keepIndices),
-		marketGrossLevels: pickIndices(series.marketGrossLevels, keepIndices),
-		marketNetLevels: pickIndices(series.marketNetLevels, keepIndices),
-		benchmarks: series.benchmarks.map((bench) => ({
-			...bench,
-			levels: bench.hasData ? pickIndices(bench.levels, keepIndices) : []
-		}))
-	};
+	return keepIndices;
 }
 
 /**

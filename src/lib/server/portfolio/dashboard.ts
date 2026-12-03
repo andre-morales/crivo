@@ -6,12 +6,7 @@
  */
 import type Decimal from 'decimal.js';
 import { ZERO } from '#lib/finance/decimal';
-import {
-	ASSET_CLASS_LABELS,
-	INDEXER_LABELS,
-	MATURITY_BUCKET_LABELS,
-	resolveAnniversaryConfig
-} from '#lib/finance/labels';
+import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
 import {
 	calculatePortfolioPerformance,
 	type PerformanceAssetInput,
@@ -26,12 +21,15 @@ import {
 import type { UserDb } from '#lib/server/db';
 import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
+	type AssetEvaluationError,
 	type CompletePositionMetrics,
 	evaluatePortfolioAssets,
 	type LoadedPortfolioAsset,
-	selectAssetValuations
+	partitionEvaluatedAssets,
+	toPerformanceAssetInput
 } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
+import { getUiState } from '#lib/server/ui-state';
 import { getTodayIsoDate, type IsoDate } from '#lib/utils/date';
 
 export type DashboardAllocationSlice<K extends string = string> = AllocationSlice<K> & {
@@ -69,7 +67,7 @@ export interface DashboardSummary extends Omit<
 	byMaturity: DashboardAllocationSlice[];
 	openPositions: DashboardPositionRow[];
 	performance: PortfolioPerformanceSeries | null;
-	evaluationErrors: Array<{ assetId: number; assetName: string; error: string }>;
+	evaluationErrors: AssetEvaluationError[];
 }
 
 /**
@@ -78,37 +76,32 @@ export interface DashboardSummary extends Omit<
  */
 export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate()): DashboardSummary {
 	const marketProvider = new MarketDataProvider(ctx);
-	const results = evaluatePortfolioAssets(ctx, asOfDate, marketProvider);
+	const { evaluated, evaluationErrors } = partitionEvaluatedAssets(
+		evaluatePortfolioAssets(ctx, asOfDate, marketProvider)
+	);
 	const snapshots: PortfolioAssetSnapshot[] = [];
 	const perfAssets: PerformanceAssetInput[] = [];
 	const openRows: DashboardPositionRow[] = [];
-	const evaluationErrors: Array<{ assetId: number; assetName: string; error: string }> = [];
 
-	for (const result of results) {
-		if (!result.ok) {
-			evaluationErrors.push({
-				assetId: result.loaded.asset.id,
-				assetName: result.loaded.asset.name,
-				error: result.error
-			});
-			continue;
-		}
-
-		const mapped = toDashboardEntry(result.loaded, result.metrics);
+	for (const { loaded, metrics } of evaluated) {
+		const mapped = toDashboardEntry(loaded, metrics);
 		snapshots.push(mapped.snapshot);
-		perfAssets.push(toPerformanceAssetInput(result.loaded));
+		perfAssets.push(toPerformanceAssetInput(loaded));
 		if (mapped.openRow) {
 			openRows.push(mapped.openRow);
 		}
 	}
 
 	const summary = aggregatePortfolio(snapshots, asOfDate);
+	const dashboardSymbols = new Set(getUiState(ctx, 'dashboard.marketBenchmarks'));
+	const marketBenchmarks = marketProvider.getMarketBenchmarkDefinitions(dashboardSymbols);
 	const performance =
 		perfAssets.length > 0
 			? calculatePortfolioPerformance({
 					assets: perfAssets,
 					asOfDate,
-					marketData: marketProvider.getAllRates()
+					marketData: marketProvider.getAllRates(),
+					marketBenchmarks
 				})
 			: null;
 	const openPositions = openRows.sort((a, b) => b.curve.grossValue.comparedTo(a.curve.grossValue));
@@ -121,41 +114,6 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
 		openPositions,
 		performance,
 		evaluationErrors
-	};
-}
-
-/**
- * Map a loaded portfolio asset into the pure PerformanceAssetInput structure.
- */
-function toPerformanceAssetInput(loaded: LoadedPortfolioAsset): PerformanceAssetInput {
-	const { asset, terms, transactions } = loaded;
-	const valuations = selectAssetValuations(loaded);
-	const resolvedTerms =
-		asset.assetClass === 'RENDA_FIXA' && terms
-			? (() => {
-					const ann = resolveAnniversaryConfig({
-						rfType: asset.rfType,
-						indexer: terms.indexer,
-						anniversaryDayOverride: terms.anniversaryDay,
-						issueDate: terms.issueDate
-					});
-					return {
-						indexer: terms.indexer,
-						rate: terms.rate,
-						indexLagMonths: terms.indexLagMonths,
-						anniversaryDay: ann.anniversaryDay,
-						useLotDateAnniversary: ann.useLotDateAnniversary
-					};
-				})()
-			: null;
-
-	return {
-		assetId: asset.id,
-		assetClass: asset.assetClass,
-		taxRegime: asset.taxRegime,
-		terms: resolvedTerms,
-		transactions,
-		marketValuations: valuations
 	};
 }
 

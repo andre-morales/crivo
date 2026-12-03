@@ -2,6 +2,12 @@
  * Shared UI state key registry, Zod schemas, and browser persistence helper.
  */
 import { z } from 'zod';
+import {
+	type AvailableBenchmarkId,
+	type MarketBenchmarkId,
+	toAvailableBenchmarkId,
+	toMarketBenchmarkId
+} from '#lib/finance/benchmarks';
 
 export const ASSET_TABLE_COLUMNS = [
 	'type',
@@ -33,6 +39,24 @@ export const UI_STATE_SCHEMAS = {
 			dir: z.enum(SORT_DIRECTIONS)
 		}),
 		defaultValue: { key: 'name' as const, dir: 'asc' as const }
+	},
+	'dashboard.marketBenchmarks': {
+		schema: z
+			.array(marketBenchmarkIdSchema())
+			.max(20)
+			.transform((items) => [...new Set(items)]),
+		defaultValue: [
+			toMarketBenchmarkId('^BVSP'),
+			toMarketBenchmarkId('XFIX11.SA'),
+			toMarketBenchmarkId('IVVB11.SA')
+		] as MarketBenchmarkId[]
+	},
+	'compare.benchmarks': {
+		schema: z
+			.array(availableBenchmarkIdSchema())
+			.max(30)
+			.transform((items) => [...new Set(items)]),
+		defaultValue: ['CDI', 'IPCA'] as AvailableBenchmarkId[]
 	}
 } as const;
 
@@ -62,6 +86,34 @@ export async function saveUiState<K extends UiStateKey>(
 	} catch {
 		// Transient UI state; ignore network failure so interaction stays responsive
 	}
+}
+
+/**
+ * Validate and brand either a built-in BCB ID or market benchmark symbol, or attach a Zod issue.
+ */
+function availableBenchmarkIdSchema(): z.ZodType<AvailableBenchmarkId> {
+	return z.string().transform((raw, ctx) => {
+		try {
+			return toAvailableBenchmarkId(raw);
+		} catch {
+			ctx.addIssue('Identificador de benchmark inválido.');
+			return z.NEVER;
+		}
+	});
+}
+
+/**
+ * Validate and brand a market benchmark symbol string, or attach a Zod issue.
+ */
+function marketBenchmarkIdSchema(): z.ZodType<MarketBenchmarkId> {
+	return z.string().transform((raw, ctx) => {
+		try {
+			return toMarketBenchmarkId(raw);
+		} catch {
+			ctx.addIssue('Símbolo de benchmark inválido.');
+			return z.NEVER;
+		}
+	});
 }
 
 /**

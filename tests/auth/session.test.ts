@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	authenticateUser,
@@ -7,7 +8,7 @@ import {
 	validateSessionToken
 } from '#lib/server/auth/session';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
-import { sessions } from '#lib/server/db/schema';
+import { marketBenchmarks, sessions } from '#lib/server/db/schema';
 
 describe('auth & session service', () => {
 	let conn: DbConnection;
@@ -27,6 +28,15 @@ describe('auth & session service', () => {
 		expect(created.ok).toBe(true);
 		if (!created.ok) return;
 		expect(created.data.username).toBe('andre.silva');
+
+		const seeded = conn.db
+			.select()
+			.from(marketBenchmarks)
+			.where(eq(marketBenchmarks.userId, created.data.id))
+			.all()
+			.map((r) => r.symbol)
+			.sort();
+		expect(seeded).toEqual(['IVVB11.SA', 'XFIX11.SA', '^BVSP']);
 
 		const duplicate = registerUser(conn.db, '  ANDRE.SILVA ', 'outra-senha');
 		expect(duplicate).toEqual({

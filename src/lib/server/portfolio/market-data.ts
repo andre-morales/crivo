@@ -4,17 +4,17 @@
  */
 import type Decimal from 'decimal.js';
 import { eq, inArray } from 'drizzle-orm';
+import type { BenchmarkDefinition, MarketBenchmarkId } from '#lib/finance/benchmarks';
 import { MarketData } from '#lib/finance/market-data';
 import type { UserDb } from '#lib/server/db';
 import {
 	cachedOnlineValuations,
 	type IndexName,
 	indexRates,
-	type MarketBenchmarkId,
 	projectionAssumptions
 } from '#lib/server/db/schema';
 import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
-import { MARKET_BENCHMARKS } from '#lib/server/quotes/sync';
+import { listMarketBenchmarks } from '#lib/server/quotes/sync';
 import type { IsoDate } from '#lib/utils/date';
 
 /**
@@ -24,6 +24,8 @@ export class MarketDataProvider {
 	private readonly ctx: UserDb;
 	private bcbRates: MarketData | null = null;
 	private allRates: MarketData | null = null;
+	private marketBenchmarks: MarketBenchmarkId[] | null = null;
+	private marketBenchmarkDefs: BenchmarkDefinition[] | null = null;
 
 	/**
 	 * Bind the provider to the current authenticated user's database context.
@@ -58,7 +60,7 @@ export class MarketDataProvider {
 		if (this.allRates) return this.allRates;
 
 		const bcb = this.getBcbRates();
-		const prices = queryBenchmarkPrices(this.ctx);
+		const prices = queryBenchmarkPrices(this.ctx, this.getMarketBenchmarks());
 
 		this.allRates = new MarketData({
 			dailyRates: {
@@ -76,6 +78,30 @@ export class MarketDataProvider {
 			benchmarkPrices: prices
 		});
 		return this.allRates;
+	}
+
+	/**
+	 * Return `BenchmarkDefinition` entries for the current user's market benchmarks,
+	 * optionally filtered to a set of uppercase symbols.
+	 */
+	public getMarketBenchmarkDefinitions(
+		symbols?: ReadonlySet<MarketBenchmarkId>
+	): BenchmarkDefinition[] {
+		if (symbols) {
+			return this.getMarketBenchmarks()
+				.filter((symbol) => symbols.has(symbol))
+				.map(toBenchmarkDefinition);
+		}
+		this.marketBenchmarkDefs ??= this.getMarketBenchmarks().map(toBenchmarkDefinition);
+		return this.marketBenchmarkDefs;
+	}
+
+	/**
+	 * Load and memoize market benchmark symbols for the current tenant.
+	 */
+	private getMarketBenchmarks(): MarketBenchmarkId[] {
+		this.marketBenchmarks ??= listMarketBenchmarks(this.ctx);
+		return this.marketBenchmarks;
 	}
 }
 
@@ -119,34 +145,43 @@ function queryAssumptions(ctx: UserDb): Record<IndexName, Decimal> {
 }
 
 /**
+ * Map a persisted market benchmark symbol into a `BenchmarkDefinition`.
+ */
+function toBenchmarkDefinition(id: MarketBenchmarkId): BenchmarkDefinition {
+	return {
+		id,
+		label: id,
+		source: 'EXTERNAL_PRICE',
+		defaultVisible: false
+	};
+}
+
+/**
  * Query all cached external benchmark closing prices grouped by benchmark ID.
  */
 function queryBenchmarkPrices(
-	ctx: UserDb
-): Partial<Record<MarketBenchmarkId, Map<IsoDate, Decimal>>> {
-	const symbols = MARKET_BENCHMARKS.map((b) => b.symbol);
+	ctx: UserDb,
+	symbols: readonly MarketBenchmarkId[]
+): Map<MarketBenchmarkId, Map<IsoDate, Decimal>> {
+	const pricesByBenchmark = new Map<MarketBenchmarkId, Map<IsoDate, Decimal>>();
+	if (symbols.length === 0) return pricesByBenchmark;
+
+	const idBySymbol = new Map<string, MarketBenchmarkId>(symbols.map((id) => [id, id]));
 	const rows = ctx.db
 		.select()
 		.from(cachedOnlineValuations)
 		.where(inArray(cachedOnlineValuations.symbol, symbols))
 		.all();
 
-	const benchmarksBySymbol = new Map<string, (typeof MARKET_BENCHMARKS)[number]>();
-	for (const b of MARKET_BENCHMARKS) {
-		benchmarksBySymbol.set(b.symbol, b);
-	}
-
-	const pricesByBenchmark: Partial<Record<MarketBenchmarkId, Map<IsoDate, Decimal>>> = {};
-
 	for (const row of rows) {
-		const config = benchmarksBySymbol.get(row.symbol);
-		if (!config) continue;
-		let map = pricesByBenchmark[config.benchmarkId];
+		const id = idBySymbol.get(row.symbol);
+		if (!id) continue;
+		let map = pricesByBenchmark.get(id);
 		if (!map) {
 			map = new Map<IsoDate, Decimal>();
-			pricesByBenchmark[config.benchmarkId] = map;
+			pricesByBenchmark.set(id, map);
 		}
-		map.set(row.date, config.useAdjClose ? row.adjClosePrice : row.closePrice);
+		map.set(row.date, row.adjClosePrice);
 	}
 
 	return pricesByBenchmark;

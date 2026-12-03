@@ -7,6 +7,7 @@
 
 	const navItems = [
 		{ href: '/', label: 'Dashboard' },
+		{ href: '/compare', label: 'Comparador' },
 		{ href: '/assets', label: 'Ativos' },
 		{ href: '/ledger', label: 'Lançamentos' },
 		{ href: '/settings', label: 'Configurações' }
@@ -23,7 +24,7 @@
 		<div class="topbar__inner">
 			<a href="/" class="brand">
 				<span class="brand__mark">Crivo</span>
-				<span class="badge badge--accent">Alpha 1.1</span>
+				<span class="badge badge--accent">Alpha 1.2</span>
 			</a>
 
 			{#if data.user}

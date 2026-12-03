@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
 import { d } from '#lib/finance/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { indexRates, users } from '#lib/server/db/schema';
@@ -8,6 +9,8 @@ import {
 	createMarketValuationFromForm,
 	createTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { seedNewUser } from '#lib/server/db/seed';
+import { setUiState } from '#lib/server/ui-state';
 import { toIsoDate } from '#lib/utils/date.ts';
 
 /**
@@ -34,6 +37,7 @@ describe('getPortfolioDashboard integration', () => {
 			.returning({ id: users.id })
 			.get();
 		ctx = { db: conn.db, userId: user.id };
+		seedNewUser(conn.db, user.id);
 	});
 
 	afterEach(() => {
@@ -199,10 +203,21 @@ describe('getPortfolioDashboard integration', () => {
 			'CDI',
 			'IPCA',
 			'SELIC',
-			'IBOV',
-			'IFIX',
-			'IVVB11'
+			'IVVB11.SA',
+			'XFIX11.SA',
+			'^BVSP'
 		]);
-		expect(dashboard.performance!.benchmarks.find((b) => b.id === 'IBOV')?.hasData).toBe(false);
+		expect(
+			dashboard.performance!.benchmarks.find((b) => b.id === toMarketBenchmarkId('^BVSP'))?.hasData
+		).toBe(false);
+
+		setUiState(ctx, 'dashboard.marketBenchmarks', ['^BVSP']);
+		const narrowed = getPortfolioDashboard(ctx, toIsoDate('2025-06-01'));
+		expect(narrowed.performance!.benchmarks.map((b) => b.id)).toEqual([
+			'CDI',
+			'IPCA',
+			'SELIC',
+			'^BVSP'
+		]);
 	});
 });

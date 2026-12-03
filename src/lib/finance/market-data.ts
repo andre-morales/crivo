@@ -3,8 +3,9 @@
  * benchmark price series, and macro projection assumptions.
  */
 import type Decimal from 'decimal.js';
-import type { IndexName, MarketBenchmarkId } from '#lib/server/db/schema';
+import type { IndexName } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import type { MarketBenchmarkId } from './benchmarks';
 import { RateSeries } from './rates';
 
 type DailyIndexName = 'CDI' | 'SELIC';
@@ -19,7 +20,7 @@ const EMPTY_RATE_SERIES = new RateSeries();
 export class MarketData {
 	private readonly dailyIndices: Record<DailyIndexName, RateSeries>;
 	private readonly monthlyIndices: Record<MonthlyIndexName, RateSeries>;
-	private readonly benchmarks: Partial<Record<MarketBenchmarkId, RateSeries>>;
+	private readonly benchmarks: ReadonlyMap<MarketBenchmarkId, RateSeries>;
 	private readonly assumptions: Partial<Record<IndexName, Decimal>>;
 
 	/**
@@ -31,7 +32,7 @@ export class MarketData {
 			dailyRates?: Partial<Record<DailyIndexName, SeriesInput>>;
 			monthlyRates?: Partial<Record<MonthlyIndexName, SeriesInput>>;
 			assumptions?: Partial<Record<IndexName, Decimal>>;
-			benchmarkPrices?: Partial<Record<MarketBenchmarkId, SeriesInput>>;
+			benchmarkPrices?: ReadonlyMap<MarketBenchmarkId, SeriesInput>;
 		} = {}
 	) {
 		this.dailyIndices = {
@@ -42,14 +43,10 @@ export class MarketData {
 			IPCA: toRateSeries(raw.monthlyRates?.IPCA)
 		};
 
-		const normalizedBenchmarks: Partial<Record<MarketBenchmarkId, RateSeries>> = {};
+		const normalizedBenchmarks = new Map<MarketBenchmarkId, RateSeries>();
 		if (raw.benchmarkPrices) {
-			for (const [id, series] of Object.entries(raw.benchmarkPrices) as Array<
-				[MarketBenchmarkId, SeriesInput | undefined]
-			>) {
-				if (series !== undefined) {
-					normalizedBenchmarks[id] = toRateSeries(series);
-				}
+			for (const [id, series] of raw.benchmarkPrices) {
+				normalizedBenchmarks.set(id, toRateSeries(series));
 			}
 		}
 		this.benchmarks = normalizedBenchmarks;
@@ -85,7 +82,7 @@ export class MarketData {
 	 * Return the closing-price series for an external benchmark, or an empty series if absent.
 	 */
 	public getBenchmark(id: MarketBenchmarkId): RateSeries {
-		return this.benchmarks[id] ?? EMPTY_RATE_SERIES;
+		return this.benchmarks.get(id) ?? EMPTY_RATE_SERIES;
 	}
 
 	/**

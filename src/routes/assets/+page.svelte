@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AssetFilterBar from '#lib/components/AssetFilterBar.svelte';
 	import ColumnPicker from '#lib/components/ColumnPicker.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import Money from '#lib/components/Money.svelte';
@@ -12,6 +13,12 @@
 		RF_TYPE_SHORT_LABELS
 	} from '#lib/finance/labels';
 	import type { AssetClass } from '#lib/server/db/schema';
+	import {
+		type AssetFilter,
+		deriveAssetFilterFacets,
+		EMPTY_ASSET_FILTER,
+		matchesAssetFilter
+	} from '#lib/utils/asset-filter';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import { type AssetTableColumn, saveUiState } from '#lib/utils/ui-state';
@@ -51,8 +58,15 @@
 
 	let showCreateForm = $state(false);
 	let selectedCreateClass = $state<AssetClass>('RENDA_FIXA');
-	let selectedFilterClass = $state<AssetClass | 'ALL'>('ALL');
+	let filter = $state<AssetFilter>(EMPTY_ASSET_FILTER);
 	let hiddenColumns = $derived(data.hiddenColumns);
+
+	/**
+	 * Update the active asset filter state.
+	 */
+	function handleFilterChange(nextFilter: AssetFilter): void {
+		filter = nextFilter;
+	}
 
 	/**
 	 * Update local hidden columns immediately and persist the selection to SQLite.
@@ -66,11 +80,8 @@
 		showCreateForm || data.assets.length === 0 || Boolean(form?.createError)
 	);
 
-	const filteredAssets = $derived(
-		selectedFilterClass === 'ALL'
-			? data.assets
-			: data.assets.filter((item) => item.assetClass === selectedFilterClass)
-	);
+	const facets = $derived(deriveAssetFilterFacets(data.assets));
+	const filteredAssets = $derived(data.assets.filter((item) => matchesAssetFilter(item, filter)));
 
 	const assetsSort = createTableSort(
 		() => filteredAssets,
@@ -94,20 +105,6 @@
 		() => data.sort,
 		async (nextSort) => saveUiState('assets.sort', nextSort)
 	);
-
-	const classCounts = $derived.by(() => {
-		const counts: Record<AssetClass, number> = {
-			RENDA_FIXA: 0,
-			FII: 0,
-			ETF: 0,
-			FUNDO: 0,
-			ACAO: 0
-		};
-		for (const item of data.assets) {
-			counts[item.assetClass] += 1;
-		}
-		return counts;
-	});
 </script>
 
 <section class="page-head">
@@ -179,28 +176,13 @@
 	{#if data.assets.length > 0}
 		<section class="card">
 			<div class="list-toolbar">
-				<div class="pill-group class-pills">
-					<button
-						type="button"
-						class="pill"
-						class:pill--active={selectedFilterClass === 'ALL'}
-						onclick={() => (selectedFilterClass = 'ALL')}
-					>
-						Todos ({data.assets.length})
-					</button>
-					{#each ASSET_CLASS_OPTIONS as cls (cls)}
-						{#if classCounts[cls] > 0}
-							<button
-								type="button"
-								class="pill"
-								class:pill--active={selectedFilterClass === cls}
-								onclick={() => (selectedFilterClass = cls)}
-							>
-								{ASSET_CLASS_LABELS[cls]} ({classCounts[cls]})
-							</button>
-						{/if}
-					{/each}
-				</div>
+				<AssetFilterBar
+					{facets}
+					value={filter}
+					totalCount={data.assets.length}
+					filteredCount={filteredAssets.length}
+					onChange={handleFilterChange}
+				/>
 
 				<ColumnPicker
 					columns={TOGGLEABLE_COLUMNS}
@@ -209,189 +191,196 @@
 				/>
 			</div>
 
-			<div class="table-wrap">
-				<table class="table">
-					<thead>
-						<tr>
-							<SortableTh sort={assetsSort} column="name">Ativo</SortableTh>
-							{#if !hiddenColumns.includes('type')}
-								<SortableTh sort={assetsSort} column="type">Classe / Taxa</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('holdingDays')}
-								<SortableTh sort={assetsSort} column="holdingDays">Idade</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('maturityDate')}
-								<SortableTh sort={assetsSort} column="maturityDate">Vencimento</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('remainingCostBasis')}
-								<SortableTh sort={assetsSort} column="remainingCostBasis" align="right">
-									Custo Restante
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('currentValue')}
-								<SortableTh sort={assetsSort} column="currentValue" align="right">
-									Valor Atual (Curva / Cota)
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('marketValue')}
-								<SortableTh sort={assetsSort} column="marketValue" align="right">
-									Mercado
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('totalReturn')}
-								<SortableTh sort={assetsSort} column="totalReturn" align="right">
-									Lucro&nbsp;(R$)
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('totalReturnPercent')}
-								<SortableTh sort={assetsSort} column="totalReturnPercent" align="right">
-									Lucro&nbsp;(%)
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('xirr')}
-								<SortableTh sort={assetsSort} column="xirr" align="right">
-									TIR&nbsp;(a.a.)
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('portfolioShare')}
-								<SortableTh sort={assetsSort} column="portfolioShare" align="right">
-									% Carteira
-								</SortableTh>
-							{/if}
-							{#if !hiddenColumns.includes('brokerName')}
-								<SortableTh sort={assetsSort} column="brokerName">Corretora</SortableTh>
-							{/if}
-						</tr>
-					</thead>
-					<tbody>
-						{#each assetsSort.rows as item (item.id)}
+			{#if assetsSort.rows.length === 0}
+				<p class="empty-filter muted">Nenhum ativo corresponde aos filtros selecionados.</p>
+			{:else}
+				<div class="table-wrap">
+					<table class="table">
+						<thead>
 							<tr>
-								<td>
-									<a href="/assets/{item.id}" class="asset-link">
-										<strong>{item.name}</strong>
-									</a>
-									{#if item.ticker ?? item.issuer}
-										<div class="sub muted">
-											{[item.ticker, item.issuer].filter(Boolean).join(' · ')}
-										</div>
-									{/if}
-								</td>
+								<SortableTh sort={assetsSort} column="name">Ativo</SortableTh>
 								{#if !hiddenColumns.includes('type')}
-									<td>
-										<div class="badges">
-											{#if item.assetClass === 'RENDA_FIXA'}
-												{#if item.rfType}
-													<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
-												{/if}
-												{#if item.indexer && item.rate}
-													<span class="badge badge--accent">
-														{formatIndexerRate(item.indexer, item.rate)}
-													</span>
-												{/if}
-											{:else}
-												<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
-											{/if}
-										</div>
-									</td>
+									<SortableTh sort={assetsSort} column="type">Classe / Taxa</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('holdingDays')}
-									<td class="num">
-										{#if item.holdingDays !== null}
-											<div>{item.holdingDays}d</div>
-											{#if item.buyDate}
-												<div class="sub muted">{isoToBrDate(item.buyDate)}</div>
-											{/if}
-										{:else}
-											<span class="muted">—</span>
-										{/if}
-									</td>
+									<SortableTh sort={assetsSort} column="holdingDays">Idade</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('maturityDate')}
-									<td class="num muted">
-										{item.maturityDate ? isoToBrDate(item.maturityDate) : '—'}
-									</td>
+									<SortableTh sort={assetsSort} column="maturityDate">Vencimento</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('remainingCostBasis')}
-									<td class="num num-right"><Money value={item.remainingCostBasis} /></td>
+									<SortableTh sort={assetsSort} column="remainingCostBasis" align="right">
+										Custo Restante
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('currentValue')}
-									<td class="num num-right">
-										<div class:estimated-value={item.isEstimated}>
-											<Money value={item.curve?.grossValue} prefix={item.isEstimated ? '~' : ''} />
-										</div>
-										<div class="sub muted">
-											Líq.: <Money value={item.curve?.netValue} />
-											{#if item.priceSource === 'COST_BASIS'}
-												· Custo
-											{/if}
-										</div>
-									</td>
+									<SortableTh sort={assetsSort} column="currentValue" align="right">
+										Valor Atual (Curva / Cota)
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('marketValue')}
-									<td class="num num-right">
-										{#if item.market?.grossValue}
-											<div><Money value={item.market.grossValue} /></div>
-											<div class="sub muted">Líq.: <Money value={item.market.netValue} /></div>
-										{:else}
-											<span class="muted">—</span>
-										{/if}
-									</td>
+									<SortableTh sort={assetsSort} column="marketValue" align="right">
+										Mercado
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('totalReturn')}
-									<td class="num num-right">
-										<div><Money value={item.curve?.totalReturnGross} signed /></div>
-										<div class="sub muted">
-											Líq.: <Money value={item.curve?.totalReturnNet} signed />
-										</div>
-									</td>
+									<SortableTh sort={assetsSort} column="totalReturn" align="right">
+										Lucro&nbsp;(R$)
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('totalReturnPercent')}
-									<td class="num num-right">
-										{#if item.curve?.totalReturnPercentGross}
-											<div><Percent value={item.curve.totalReturnPercentGross} signed /></div>
-											<div class="sub muted">
-												Líq.: <Percent value={item.curve.totalReturnPercentNet} signed />
-											</div>
-										{:else}
-											<span class="muted">—</span>
-										{/if}
-									</td>
+									<SortableTh sort={assetsSort} column="totalReturnPercent" align="right">
+										Lucro&nbsp;(%)
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('xirr')}
-									<td class="num num-right">
-										{#if item.curve?.xirrGross}
-											<div><Percent value={item.curve.xirrGross} signed /></div>
-											<div class="sub muted">
-												Líq.: <Percent value={item.curve.xirrNet} signed />
-											</div>
-										{:else}
-											<span class="muted">—</span>
-										{/if}
-									</td>
+									<SortableTh sort={assetsSort} column="xirr" align="right">
+										TIR&nbsp;(a.a.)
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('portfolioShare')}
-									<td class="num num-right">
-										{#if item.portfolioShare}
-											<Percent value={item.portfolioShare} decimals={1} />
-										{:else}
-											<span class="muted">—</span>
-										{/if}
-									</td>
+									<SortableTh sort={assetsSort} column="portfolioShare" align="right">
+										% Carteira
+									</SortableTh>
 								{/if}
 								{#if !hiddenColumns.includes('brokerName')}
-									<td class="muted">{item.brokerName ?? '—'}</td>
+									<SortableTh sort={assetsSort} column="brokerName">Corretora</SortableTh>
 								{/if}
 							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+						</thead>
+						<tbody>
+							{#each assetsSort.rows as item (item.id)}
+								<tr>
+									<td>
+										<a href="/assets/{item.id}" class="asset-link">
+											<strong>{item.name}</strong>
+										</a>
+										{#if item.ticker ?? item.issuer}
+											<div class="sub muted">
+												{[item.ticker, item.issuer].filter(Boolean).join(' · ')}
+											</div>
+										{/if}
+									</td>
+									{#if !hiddenColumns.includes('type')}
+										<td>
+											<div class="badges">
+												{#if item.assetClass === 'RENDA_FIXA'}
+													{#if item.rfType}
+														<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
+													{/if}
+													{#if item.indexer && item.rate}
+														<span class="badge badge--accent">
+															{formatIndexerRate(item.indexer, item.rate)}
+														</span>
+													{/if}
+												{:else}
+													<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
+												{/if}
+											</div>
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('holdingDays')}
+										<td class="num">
+											{#if item.holdingDays !== null}
+												<div>{item.holdingDays}d</div>
+												{#if item.buyDate}
+													<div class="sub muted">{isoToBrDate(item.buyDate)}</div>
+												{/if}
+											{:else}
+												<span class="muted">—</span>
+											{/if}
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('maturityDate')}
+										<td class="num muted">
+											{item.maturityDate ? isoToBrDate(item.maturityDate) : '—'}
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('remainingCostBasis')}
+										<td class="num num-right"><Money value={item.remainingCostBasis} /></td>
+									{/if}
+									{#if !hiddenColumns.includes('currentValue')}
+										<td class="num num-right">
+											<div class:estimated-value={item.isEstimated}>
+												<Money
+													value={item.curve?.grossValue}
+													prefix={item.isEstimated ? '~' : ''}
+												/>
+											</div>
+											<div class="sub muted">
+												Líq.: <Money value={item.curve?.netValue} />
+												{#if item.priceSource === 'COST_BASIS'}
+													· Custo
+												{/if}
+											</div>
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('marketValue')}
+										<td class="num num-right">
+											{#if item.market?.grossValue}
+												<div><Money value={item.market.grossValue} /></div>
+												<div class="sub muted">Líq.: <Money value={item.market.netValue} /></div>
+											{:else}
+												<span class="muted">—</span>
+											{/if}
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('totalReturn')}
+										<td class="num num-right">
+											<div><Money value={item.curve?.totalReturnGross} signed /></div>
+											<div class="sub muted">
+												Líq.: <Money value={item.curve?.totalReturnNet} signed />
+											</div>
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('totalReturnPercent')}
+										<td class="num num-right">
+											{#if item.curve?.totalReturnPercentGross}
+												<div><Percent value={item.curve.totalReturnPercentGross} signed /></div>
+												<div class="sub muted">
+													Líq.: <Percent value={item.curve.totalReturnPercentNet} signed />
+												</div>
+											{:else}
+												<span class="muted">—</span>
+											{/if}
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('xirr')}
+										<td class="num num-right">
+											{#if item.curve?.xirrGross}
+												<div><Percent value={item.curve.xirrGross} signed /></div>
+												<div class="sub muted">
+													Líq.: <Percent value={item.curve.xirrNet} signed />
+												</div>
+											{:else}
+												<span class="muted">—</span>
+											{/if}
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('portfolioShare')}
+										<td class="num num-right">
+											{#if item.portfolioShare}
+												<Percent value={item.portfolioShare} decimals={1} />
+											{:else}
+												<span class="muted">—</span>
+											{/if}
+										</td>
+									{/if}
+									{#if !hiddenColumns.includes('brokerName')}
+										<td class="muted">{item.brokerName ?? '—'}</td>
+									{/if}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
 
-			<p class="table-legend">
-				<span class="estimated-value num">~</span> Valores em âmbar usam estimativa de taxas do BCB
-				—
-				<a href="/settings" class="inline-link">Configurações</a>.
-			</p>
+				<p class="table-legend">
+					<span class="estimated-value num">~</span> Valores em âmbar usam estimativa de taxas do
+					BCB —
+					<a href="/settings" class="inline-link">Configurações</a>.
+				</p>
+			{/if}
 		</section>
 	{/if}
 </div>
@@ -422,15 +411,16 @@
 
 	.list-toolbar {
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.75rem 1rem;
 		flex-wrap: wrap;
-		margin-bottom: 0.5rem;
+		margin-bottom: 0.65rem;
 	}
 
-	.list-toolbar .class-pills {
-		margin-bottom: 0;
+	.empty-filter {
+		margin: 1rem 0 0.25rem;
+		font-size: 0.92rem;
 	}
 
 	.asset-link {

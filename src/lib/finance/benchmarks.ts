@@ -10,7 +10,13 @@ import { businessDaysInMonth, listBusinessDays } from './fixed-income/calendar';
 import { MarketData } from './market-data';
 import { annualToDailyRate, annualToMonthlyRate, type RateSeries } from './rates';
 
-export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | 'IBOV' | 'IFIX' | 'IVVB11';
+declare const marketBenchmarkIdBrand: unique symbol;
+export type MarketBenchmarkId = string & {
+	readonly [marketBenchmarkIdBrand]: true;
+};
+export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | MarketBenchmarkId;
+
+const MARKET_BENCHMARK_ID_PATTERN = /^[!-~]{1,32}$/;
 
 export interface BenchmarkDefinition {
 	id: AvailableBenchmarkId;
@@ -37,24 +43,6 @@ export const BENCHMARK_REGISTRY: readonly BenchmarkDefinition[] = [
 		label: 'Selic',
 		source: 'BCB_DAILY_RATE',
 		defaultVisible: false
-	},
-	{
-		id: 'IBOV',
-		label: 'IBOV',
-		source: 'EXTERNAL_PRICE',
-		defaultVisible: false
-	},
-	{
-		id: 'IFIX',
-		label: 'IFIX',
-		source: 'EXTERNAL_PRICE',
-		defaultVisible: false
-	},
-	{
-		id: 'IVVB11',
-		label: 'IVVB11',
-		source: 'EXTERNAL_PRICE',
-		defaultVisible: false
 	}
 ];
 
@@ -70,19 +58,21 @@ export interface BenchmarkSeriesResult {
 
 /**
  * Compute cumulative wealth-index levels (starting at 1 on `dates[0]`) for every
- * currently available benchmark in `BENCHMARK_REGISTRY`.
+ * currently available benchmark in `BENCHMARK_REGISTRY` plus any `marketBenchmarks`.
  */
 export function computeBenchmarkSeries(params: {
 	dates: readonly IsoDate[];
 	marketData?: MarketData;
+	marketBenchmarks?: readonly BenchmarkDefinition[];
 }): BenchmarkSeriesResult[] {
-	const { dates, marketData = new MarketData() } = params;
+	const { dates, marketData = new MarketData(), marketBenchmarks = [] } = params;
 	if (dates.length === 0) return [];
 
 	const monthDuCache = new Map<string, number>();
+	const definitions = [...BENCHMARK_REGISTRY, ...marketBenchmarks];
 
 	const results: BenchmarkSeriesResult[] = [];
-	for (const def of BENCHMARK_REGISTRY) {
+	for (const def of definitions) {
 		if (def.id === 'CDI') {
 			results.push(
 				buildDailyRateBenchmark(
@@ -117,6 +107,29 @@ export function computeBenchmarkSeries(params: {
 	}
 
 	return results;
+}
+
+/**
+ * Validate, normalize (trim + uppercase), and brand a market benchmark symbol.
+ */
+export function toMarketBenchmarkId(raw: string): MarketBenchmarkId {
+	const normalized = raw.trim().toUpperCase();
+	if (!MARKET_BENCHMARK_ID_PATTERN.test(normalized)) {
+		throw new Error(`Invalid market benchmark symbol: "${raw}"`);
+	}
+	return normalized as MarketBenchmarkId;
+}
+
+/**
+ * Validate, normalize (trim + uppercase), and brand either a built-in BCB
+ * benchmark ID (`CDI`, `SELIC`, `IPCA`) or a market benchmark symbol.
+ */
+export function toAvailableBenchmarkId(raw: string): AvailableBenchmarkId {
+	const normalized = raw.trim().toUpperCase();
+	if (normalized === 'CDI' || normalized === 'SELIC' || normalized === 'IPCA') {
+		return normalized;
+	}
+	return toMarketBenchmarkId(normalized);
 }
 
 /**
@@ -217,11 +230,15 @@ function buildPriceLevelBenchmark(
 	dates: readonly IsoDate[],
 	series: RateSeries
 ): BenchmarkSeriesResult {
+	const meta = {
+		id: def.id,
+		label: def.label,
+		defaultVisible: def.defaultVisible
+	};
+
 	if (series.earliestDate === null) {
 		return {
-			id: def.id,
-			label: def.label,
-			defaultVisible: def.defaultVisible,
+			...meta,
 			hasData: false,
 			levels: [],
 			isEstimated: false,
@@ -233,9 +250,7 @@ function buildPriceLevelBenchmark(
 	const basePrice = series.latestOnOrBefore(dates[0]) ?? series.get(firstAvailableDate)!;
 	if (basePrice.lte(ZERO)) {
 		return {
-			id: def.id,
-			label: def.label,
-			defaultVisible: def.defaultVisible,
+			...meta,
 			hasData: false,
 			levels: [],
 			isEstimated: false,
@@ -260,9 +275,7 @@ function buildPriceLevelBenchmark(
 	}
 
 	return {
-		id: def.id,
-		label: def.label,
-		defaultVisible: def.defaultVisible,
+		...meta,
 		hasData: true,
 		levels,
 		isEstimated,

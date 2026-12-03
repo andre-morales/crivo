@@ -1,19 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
-import { BENCHMARK_REGISTRY, computeBenchmarkSeries } from './benchmarks';
+import {
+	BENCHMARK_REGISTRY,
+	type BenchmarkDefinition,
+	computeBenchmarkSeries,
+	toMarketBenchmarkId
+} from './benchmarks';
 import { d, ONE } from './decimal';
 import { MarketData } from './market-data';
 
 describe('benchmarks engine', () => {
-	it('registers CDI, SELIC, IPCA, IBOV, IFIX, IVVB11 in BENCHMARK_REGISTRY', () => {
-		expect(BENCHMARK_REGISTRY.map((b) => b.id)).toEqual([
-			'CDI',
-			'IPCA',
-			'SELIC',
-			'IBOV',
-			'IFIX',
-			'IVVB11'
-		]);
+	it('registers CDI, IPCA, and SELIC in BENCHMARK_REGISTRY', () => {
+		expect(BENCHMARK_REGISTRY.map((b) => b.id)).toEqual(['CDI', 'IPCA', 'SELIC']);
 	});
 
 	it('compounds CDI and SELIC over business days and stays flat on weekends', () => {
@@ -36,7 +34,7 @@ describe('benchmarks engine', () => {
 			marketData: new MarketData({ dailyRates: { CDI: cdi, SELIC: selic } })
 		});
 
-		expect(series.map((s) => s.id)).toEqual(['CDI', 'IPCA', 'SELIC', 'IBOV', 'IFIX', 'IVVB11']);
+		expect(series.map((s) => s.id)).toEqual(['CDI', 'IPCA', 'SELIC']);
 
 		const cdiRes = series.find((s) => s.id === 'CDI')!;
 		expect(cdiRes.hasData).toBe(true);
@@ -51,16 +49,6 @@ describe('benchmarks engine', () => {
 		const selicRes = series.find((s) => s.id === 'SELIC')!;
 		expect(selicRes.defaultVisible).toBe(false);
 		expect(selicRes.levels[3].gt(cdiRes.levels[3])).toBe(true);
-
-		const ibovEmpty = series.find((s) => s.id === 'IBOV')!;
-		const ifixEmpty = series.find((s) => s.id === 'IFIX')!;
-		const ivvbEmpty = series.find((s) => s.id === 'IVVB11')!;
-		expect(ibovEmpty.hasData).toBe(false);
-		expect(ibovEmpty.levels).toEqual([]);
-		expect(ifixEmpty.hasData).toBe(false);
-		expect(ifixEmpty.levels).toEqual([]);
-		expect(ivvbEmpty.hasData).toBe(false);
-		expect(ivvbEmpty.levels).toEqual([]);
 	});
 
 	it('pro-rates official IPCA and extrapolates unpublished months using assumption', () => {
@@ -82,28 +70,65 @@ describe('benchmarks engine', () => {
 		expect(ipcaRes.levels[2].gt(ipcaRes.levels[1])).toBe(true);
 	});
 
-	it('normalizes IBOV price levels when cached and omits IBOV when uncached', () => {
+	it('normalizes cached marketBenchmarks and flags uncached ones with hasData: false', () => {
+		const ibovId = toMarketBenchmarkId('^BVSP');
+		const imabId = toMarketBenchmarkId('IMAB11.SA');
+		const b5p2Id = toMarketBenchmarkId('B5P211.SA');
+		const marketBenchmarks: BenchmarkDefinition[] = [
+			{ id: ibovId, label: 'IBOV', source: 'EXTERNAL_PRICE', defaultVisible: false },
+			{ id: imabId, label: 'IMAB11', source: 'EXTERNAL_PRICE', defaultVisible: false },
+			{ id: b5p2Id, label: 'B5P211', source: 'EXTERNAL_PRICE', defaultVisible: false }
+		];
+
 		const ibovPrices = new Map([
 			[toIsoDate('2025-01-02'), d('120000')],
 			[toIsoDate('2025-01-03'), d('126000')]
 		]);
+		const imabPrices = new Map([
+			[toIsoDate('2025-01-02'), d('100')],
+			[toIsoDate('2025-01-03'), d('102')]
+		]);
 
 		const series = computeBenchmarkSeries({
 			dates: [toIsoDate('2025-01-02'), toIsoDate('2025-01-03'), toIsoDate('2025-01-04')],
-			marketData: new MarketData({ benchmarkPrices: { IBOV: ibovPrices } })
+			marketData: new MarketData({
+				benchmarkPrices: new Map([
+					[ibovId, ibovPrices],
+					[imabId, imabPrices]
+				])
+			}),
+			marketBenchmarks
 		});
 
-		const ibovRes = series.find((s) => s.id === 'IBOV');
-		expect(ibovRes).toBeDefined();
-		expect(ibovRes!.hasData).toBe(true);
-		expect(ibovRes!.defaultVisible).toBe(false);
-		expect(ibovRes!.levels[0].eq(ONE)).toBe(true);
-		expect(ibovRes!.levels[1].toFixed(4)).toBe('1.0500');
+		const ibovRes = series.find((s) => s.id === ibovId)!;
+		expect(ibovRes.hasData).toBe(true);
+		expect(ibovRes.defaultVisible).toBe(false);
+		expect(ibovRes.levels[0].eq(ONE)).toBe(true);
+		expect(ibovRes.levels[1].toFixed(4)).toBe('1.0500');
 		// Weekend 2025-01-04 carries forward Friday's close and flags isEstimated
-		expect(ibovRes!.levels[2].toFixed(4)).toBe('1.0500');
-		expect(ibovRes!.isEstimated).toBe(true);
+		expect(ibovRes.levels[2].toFixed(4)).toBe('1.0500');
+		expect(ibovRes.isEstimated).toBe(true);
 
-		const ivvbRes = series.find((s) => s.id === 'IVVB11');
-		expect(ivvbRes?.hasData).toBe(false);
+		const imabRes = series.find((s) => s.id === imabId)!;
+		expect(imabRes.hasData).toBe(true);
+		expect(imabRes.levels[1].toFixed(2)).toBe('1.02');
+
+		const b5p2Res = series.find((s) => s.id === b5p2Id)!;
+		expect(b5p2Res).toMatchObject({
+			id: b5p2Id,
+			label: 'B5P211',
+			hasData: false,
+			levels: []
+		});
+	});
+
+	it('normalizes, validates, and rejects alien strings in toMarketBenchmarkId', () => {
+		expect(toMarketBenchmarkId(' imab11.sa ')).toBe('IMAB11.SA');
+		expect(toMarketBenchmarkId('^bvsp')).toBe('^BVSP');
+		expect(() => toMarketBenchmarkId('')).toThrow();
+		expect(() => toMarketBenchmarkId('   ')).toThrow();
+		expect(() => toMarketBenchmarkId('IMAB 11.SA')).toThrow();
+		expect(() => toMarketBenchmarkId('IMAB\t11')).toThrow();
+		expect(() => toMarketBenchmarkId('A'.repeat(33))).toThrow();
 	});
 });

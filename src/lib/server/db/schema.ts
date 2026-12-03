@@ -10,6 +10,7 @@ import {
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
 import { d } from '#lib/finance/decimal';
+import type { MarketBenchmarkId } from '#lib/finance/benchmarks';
 import type { IsoDate } from '#lib/utils/date';
 
 const decimalText = customType<{ data: Decimal; driverData: string }>({
@@ -75,9 +76,6 @@ export type IndexPeriodType = (typeof INDEX_PERIOD_TYPES)[number];
 
 export const INDEX_SOURCES = ['BCB_SGS', 'MANUAL'] as const;
 export type IndexSource = (typeof INDEX_SOURCES)[number];
-
-export const MARKET_BENCHMARK_IDS = ['IBOV', 'IFIX', 'IVVB11'] as const;
-export type MarketBenchmarkId = (typeof MARKET_BENCHMARK_IDS)[number];
 
 export const users = sqliteTable('users', {
 	id: integer('id').primaryKey({ autoIncrement: true }),
@@ -244,6 +242,17 @@ export const cachedOnlineValuations = sqliteTable(
 			.default(sql`CURRENT_TIMESTAMP`)
 	},
 	(table) => [uniqueIndex('cached_online_valuations_symbol_date_uidx').on(table.symbol, table.date)]
+);
+
+export const marketBenchmarks = sqliteTable(
+	'market_benchmarks',
+	{
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		symbol: text('symbol').notNull().$type<MarketBenchmarkId>()
+	},
+	(table) => [primaryKey({ columns: [table.userId, table.symbol] })]
 );
 
 export const uiState = sqliteTable(

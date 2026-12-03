@@ -2,7 +2,7 @@
 
 Quick-reference map of every folder and file under `src/`. Consult this before creating new helpers, types, components, or CSS classes so existing utilities are reused or extended rather than duplicated.
 
-Product and implementation plans live in `docs/FUTURE-IDEAS.md` and `docs/YAHOO-ASSET-PRICE-SYNC.md`.
+Product and implementation plans live in `docs/FUTURE-IDEAS.md`, `docs/YAHOO-ASSET-PRICE-SYNC.md`, and `docs/COMPARE-AND-CUSTOM-BENCHMARKS.md`.
 
 ---
 
@@ -17,7 +17,7 @@ Product and implementation plans live in `docs/FUTURE-IDEAS.md` and `docs/YAHOO-
 - `src/styles/base.css` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.css` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.css` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.css` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.alert*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`).
+- `src/styles/primitives.css` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.alert*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 
@@ -35,8 +35,8 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `ledger/core.ts` — Shared ledger transaction types, chronological sorting, disposal quantity resolution, and `sampleAccountSnapshots`.
 - `ledger/lot-fifo.ts` — `LotFifoAccount` engine (`replayLotFifoLedger`, `sampleLotFifoOpenLots`) with FIFO lot consumption, amortizations, and come-cotas.
 - `ledger/weighted-average.ts` — `WeightedAverageAccount` engine (`replayWeightedAverageLedger`, `sampleWeightedAverageStates`) for Preço Médio Ponderado and splits.
-- `benchmarks.ts` — `BENCHMARK_REGISTRY` and cumulative wealth-index builder (`computeBenchmarkSeries`) for `CDI`, `SELIC`, `IPCA`, `IBOV`, `IFIX`, and `IVVB11`.
-- `performance.ts` — Portfolio-wide daily Total Return TWR (`calculatePortfolioPerformance`) across all asset classes and benchmarks, with timeline downsampling.
+- `benchmarks.ts` — `BENCHMARK_REGISTRY` (`CDI`, `IPCA`, `SELIC`), `unique symbol`-branded `MarketBenchmarkId` (`toMarketBenchmarkId`, `toAvailableBenchmarkId`), and cumulative wealth-index builder (`computeBenchmarkSeries`).
+- `performance.ts` — Portfolio-wide daily Total Return TWR (`calculatePortfolioPerformance`) and R$ wealth / Shadow Portfolio comparison engine (`calculatePortfolioComparison`) across all asset classes and benchmarks, with timeline downsampling.
 - `portfolio.ts` — Cross-asset portfolio aggregator (`aggregatePortfolio`), consolidated Curva/Mercado KPIs, XIRR, allocation slices, maturity buckets, and safety summary.
 - `labels.ts` — Portuguese UI labels, indexer/asset-class options, default tax-regime rules, and IPCA anniversary resolution (`resolveAnniversaryConfig`).
 - `fixed-income/calendar.ts` — ANBIMA Brazilian business-day calendar (`isBusinessDay`, `countBusinessDays`, `listBusinessDays`, `businessDaysInMonth`).
@@ -54,19 +54,24 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `auth/schemas.ts` — Zod validation schemas for login and registration forms (`parseLoginForm`, `parseRegisterForm`).
 - `auth/session.ts` — User registration/login, SQLite-backed sliding sessions, cookie helpers, and `requireUserDb`.
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), `UserDb` tenant context, test DB factory (`createDb`), and migration runner (`runMigrations`).
-- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `manualValuations`, `cachedOnlineValuations`, `indexRates`, `projectionAssumptions`, `uiState`), `decimalText` custom column mapping, and domain enum tuples/types.
+- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `manualValuations`, `cachedOnlineValuations`, `marketBenchmarks`, `indexRates`, `projectionAssumptions`, `uiState`), `decimalText` custom column mapping, and domain enum tuples/types.
+- `db/seed.ts` — Centralized new-user tenant seeding (`seedNewUser`) inserting default market benchmarks.
 - `drizzle/0006_add_yahoo_asset_sync.sql` — Adds the per-asset online sync opt-in flag.
 - `drizzle/0007_unique_yahoo_asset_valuations.sql` — Deduplicates and uniquely indexes Yahoo valuations per asset/date.
 - `drizzle/0008_rename_online_sync_column.sql` — Renames `yahoo_sync_enabled` to `online_sync_enabled`.
 - `drizzle/0009_unify_online_valuations.sql` — Unifies online benchmark & asset quotes into `cached_online_valuations` and renames `market_valuations` to `manual_valuations`.
+- `drizzle/0010_add_custom_benchmarks.sql` — Adds the tenant-scoped `custom_benchmarks` table for user-defined comparison benchmarks.
+- `drizzle/0011_unify_market_benchmarks.sql` — Renames `custom_benchmarks` to `market_benchmarks`, seeds `IBOV`/`IFIX`/`IVVB11`, and seeds `dashboard.marketBenchmarks` in `ui_state`.
+- `drizzle/0012_drop_market_benchmark_label.sql` — Drops the `label` column from `market_benchmarks` so symbols serve directly as labels.
 - `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` driver (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
-- `quotes/sync.ts` — Unified symbol-based online quote sync (`syncAllMarketSymbols`, `syncSymbolQuotes`, `syncAssetOnlineQuotes`, `getMarketSyncStatuses`, `getAssetOnlineSyncStatus`, `setAssetOnlineSyncEnabled`) backed by `cached_online_valuations`.
-- `portfolio/market-data.ts` — Request-scoped `MarketDataProvider` lazily loading and memoizing BCB rates, tenant assumptions (`getBcbRates`), and Yahoo benchmark prices (`getAllRates`).
-- `portfolio/loader.ts` — Shared DB loader & position evaluator (`evaluatePortfolioAssets`, `loadAssetRelations`, row mappers `toTransactionRow`/`toValuationRow`).
+- `quotes/sync.ts` — Unified symbol-based online quote sync (`syncAllMarketSymbols`, `syncSymbolQuotes`, `syncAssetOnlineQuotes`, `getMarketSyncStatuses`, `getAssetOnlineSyncStatus`, `setAssetOnlineSyncEnabled`) and market benchmark CRUD (`listMarketBenchmarks`, `createMarketBenchmark`, `deleteMarketBenchmark`) backed by `cached_online_valuations` and `market_benchmarks`.
+- `portfolio/market-data.ts` — Request-scoped `MarketDataProvider` lazily loading and memoizing BCB rates, tenant assumptions (`getBcbRates`), market benchmark prices (`getAllRates`), and market benchmark definitions (`getMarketBenchmarkDefinitions`).
+- `portfolio/loader.ts` — Shared DB loader & position evaluator (`evaluatePortfolioAssets`, `partitionEvaluatedAssets`, `loadAssetRelations`, row mappers `toTransactionRow`/`toValuationRow`, `toPerformanceAssetInput`).
 - `portfolio/assets.ts` — Asset list builder (`listAllAssets`, `listAssetOptions`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
+- `portfolio/compare.ts` — Comparison page loader (`getPortfolioComparison`) deriving portfolio-wide facets, applying `AssetFilter`, and computing TWR + Shadow Portfolio series.
 - `portfolio/fixed-income.ts` — Renda Fixa detail & projection loader (`getFixedIncomeAssetDetail`).
 - `portfolio/dashboard.ts` — Dashboard summary loader (`getPortfolioDashboard`) combining consolidated metrics and TWR performance series.
 - `portfolio/settings.ts` — Tenant-scoped CRUD for user brokers and macro projection assumptions (`listBrokers`, `createBroker`, `deleteBroker`, `listProjectionAssumptions`, `saveProjectionAssumptions`).
@@ -81,10 +86,12 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 ## Shared Utilities (`src/lib/utils/`)
 
 - `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
+- `asset-filter.ts` — Composable multi-select asset filtering (`AssetFilter`, `matchesAssetFilter`, `deriveAssetFilterFacets`, URL query parsing/serialization).
 - `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
+- `performance-chart.ts` — Shared timeframe/tax/valuation options, windowing, TWR rebasing, date formatting, and Chart.js line options factory (`resolveWindowStartIndex`, `rebaseToPeriodReturns`, `selectTwrLevels`, `buildPerformanceChartOptions`).
 - `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
 - `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
-- `ui-state.ts` — Shared UI state key registry, Zod schemas, and `saveUiState` client helper (`UI_STATE_SCHEMAS`, `ASSET_TABLE_COLUMNS`, `isUiStateKey`, `saveUiState`).
+- `ui-state.ts` — Shared UI state key registry (`assets.*`, `dashboard.marketBenchmarks`, `compare.benchmarks`), Zod schemas, and `saveUiState` client helper (`UI_STATE_SCHEMAS`, `ASSET_TABLE_COLUMNS`, `isUiStateKey`, `saveUiState`).
 
 ---
 
@@ -92,10 +99,13 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 - `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
 - `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
+- `AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
 - `AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
 - `AuthCard.svelte` — Centered authentication card shell for login and registration pages.
+- `BenchmarkFootnotes.svelte` — Estimated/partial-coverage benchmark and pre-tax simulation footnotes for chart cards.
 - `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
+- `ComparisonChartCard.svelte` — Interactive R$ Shadow Portfolio ("E se...") & TWR chart with `PopoverMenu` benchmark picker and summary comparison table.
 - `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
 - `DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
@@ -106,7 +116,10 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `NonRfPositionView.svelte` — Non-RF KPI grid and (for Fundos) open FIFO lots table.
 - `Percent.svelte` — Exact percentage formatter component (configurable decimals, `signed`, `suffix`).
 - `PerformanceChartCard.svelte` — Interactive TWR line chart (`Bruto | Líquido`, timeframe rebasing, benchmark chips, `% do CDI` badge).
+- `PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
+- `SegmentedControl.svelte` — Reusable generic segmented toggle control for mode switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.).
 - `SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
+- `TimeframeSelector.svelte` — Reusable timeframe pill bar (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
 - `TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
 
 ---
@@ -114,12 +127,14 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 ## Routes (`src/routes/`)
 
 - `+layout.server.ts` — Exposes authenticated `user` to the layout shell.
-- `+layout.svelte` — Top navigation shell (`Dashboard`, `Ativos`, `Lançamentos`, `Configurações`, user badge + logout).
+- `+layout.svelte` — Top navigation shell (`Dashboard`, `Comparador`, `Ativos`, `Lançamentos`, `Configurações`, user badge + logout).
 - `+page.server.ts` / `+page.svelte` — Portfolio dashboard (`Na Curva | A Mercado` KPIs, `PerformanceChartCard`, allocation cards, positions table).
+- `compare/+page.server.ts` / `compare/+page.svelte` — Portfolio & filtered-slice comparator (`AssetFilterBar`, `ComparisonChartCard`, benchmark management drawer).
+- `compare/schemas.ts` — Zod validation schema for market benchmark symbol forms (`marketBenchmarkSymbolSchema`).
 - `login/+page.server.ts` / `login/+page.svelte` — Username/password sign-in page.
 - `register/+page.server.ts` / `register/+page.svelte` — New user registration page.
 - `logout/+page.server.ts` — Session invalidation and cookie-clearing `POST` action.
-- `assets/+page.server.ts` / `assets/+page.svelte` — Asset creation drawer, class filter pills, and sortable portfolio asset list.
+- `assets/+page.server.ts` / `assets/+page.svelte` — Asset creation drawer, composable multi-select `AssetFilterBar`, and sortable portfolio asset list.
 - `assets/[id]/+page.server.ts` / `assets/[id]/+page.svelte` — Single-asset detail view, edit form, quick transaction & valuation entry, and history tables.
 - `ledger/+page.server.ts` / `ledger/+page.svelte` — Global transaction ledger with inline edit and delete actions.
 - `settings/+page.server.ts` / `settings/+page.svelte` — BCB & Yahoo Finance sync controls, global projection assumptions, and broker management.

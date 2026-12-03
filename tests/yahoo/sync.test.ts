@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import YahooFinance from 'yahoo-finance2';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
-import { cachedOnlineValuations } from '#lib/server/db/schema';
+import { cachedOnlineValuations, users } from '#lib/server/db/schema';
+import { seedNewUser } from '#lib/server/db/seed';
 import {
 	getMarketSyncStatuses,
 	syncAllMarketSymbols,
@@ -12,10 +13,19 @@ import { toIsoDate } from '#lib/utils/date';
 
 describe('Yahoo Finance benchmark sync integration', () => {
 	let conn: DbConnection | null = null;
+	let userId = 0;
 
 	beforeEach(() => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date('2025-01-10T15:00:00Z'));
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		userId = conn.db
+			.insert(users)
+			.values({ username: 'tester', passwordHash: 'hash' })
+			.returning({ id: users.id })
+			.get().id;
+		seedNewUser(conn.db, userId);
 	});
 
 	afterEach(() => {
@@ -26,9 +36,6 @@ describe('Yahoo Finance benchmark sync integration', () => {
 	});
 
 	it('fetches IBOV (^BVSP), skips null bars, upserts idempotently, and supports delta sync', async () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
-
 		const jan01 = new Date(Date.UTC(2025, 0, 1, 13, 0, 0));
 		const jan02 = new Date(Date.UTC(2025, 0, 2, 13, 0, 0));
 		const jan03 = new Date(Date.UTC(2025, 0, 3, 13, 0, 0));
@@ -43,13 +50,13 @@ describe('Yahoo Finance benchmark sync integration', () => {
 		});
 
 		const results = await syncAllMarketSymbols(
-			{ db: conn.db, userId: 1 },
+			{ db: conn!.db, userId },
 			{ fromDate: toIsoDate('2025-01-01') }
 		);
 		expect(results).toHaveLength(3);
 		expect(results.every((r) => r.ok)).toBe(true);
-		expect(results.map((r) => r.symbol)).toEqual(['^BVSP', 'XFIX11.SA', 'IVVB11.SA']);
-		expect(results[0].insertedOrUpdated).toBe(2);
+		expect(results.map((r) => r.symbol)).toEqual(['IVVB11.SA', 'XFIX11.SA', '^BVSP']);
+		expect(results[2].insertedOrUpdated).toBe(2);
 		expect(chartSpy).toHaveBeenCalledTimes(3);
 		expect(chartSpy).toHaveBeenCalledWith(
 			'^BVSP',
@@ -64,7 +71,7 @@ describe('Yahoo Finance benchmark sync integration', () => {
 			expect.objectContaining({ period1: '2025-01-01', interval: '1d' })
 		);
 
-		const rows = conn.db
+		const rows = conn!.db
 			.select()
 			.from(cachedOnlineValuations)
 			.where(eq(cachedOnlineValuations.symbol, '^BVSP'))
@@ -76,35 +83,33 @@ describe('Yahoo Finance benchmark sync integration', () => {
 		expect(rows[1].closePrice.toFixed()).toBe('121500');
 
 		// Incremental delta sync uses 3-day overlap from 2025-01-03 -> 2024-12-31
-		const deltaResult = await syncSymbolQuotes(conn.db, '^BVSP', { isBenchmark: true });
+		const deltaResult = await syncSymbolQuotes(conn!.db, '^BVSP', { isBenchmark: true });
 		expect(deltaResult.ok).toBe(true);
 		expect(deltaResult.fromDate).toBe('2024-12-31');
 
-		const status = getMarketSyncStatuses({ db: conn.db, userId: 1 });
+		const status = getMarketSyncStatuses({ db: conn!.db, userId });
 		expect(status).toHaveLength(3);
+		expect(status[0].symbol).toBe('IVVB11.SA');
 		expect(status[0].count).toBe(2);
-		expect(status[0].earliestDate).toBe('2025-01-02');
-		expect(status[0].latestDate).toBe('2025-01-03');
 		expect(status[1].symbol).toBe('XFIX11.SA');
 		expect(status[1].count).toBe(2);
-		expect(status[2].symbol).toBe('IVVB11.SA');
+		expect(status[2].symbol).toBe('^BVSP');
 		expect(status[2].count).toBe(2);
+		expect(status[2].earliestDate).toBe('2025-01-02');
+		expect(status[2].latestDate).toBe('2025-01-03');
 	});
 
 	it('fails gracefully when offline without throwing or corrupting cache', async () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
-
 		vi.spyOn(YahooFinance.prototype, 'chart').mockRejectedValue(
 			new Error('fetch failed: EAI_AGAIN')
 		);
 
-		const result = await syncSymbolQuotes(conn.db, '^BVSP', {
+		const result = await syncSymbolQuotes(conn!.db, '^BVSP', {
 			fromDate: toIsoDate('2025-01-01'),
 			isBenchmark: true
 		});
 		expect(result.ok).toBe(false);
 		expect(result.error).toContain('EAI_AGAIN');
-		expect(getMarketSyncStatuses({ db: conn.db, userId: 1 })[0].count).toBe(0);
+		expect(getMarketSyncStatuses({ db: conn!.db, userId })[0].count).toBe(0);
 	});
 });

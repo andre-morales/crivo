@@ -30,14 +30,26 @@ Chart.register(
 
 const FALLBACK_PALETTE = ['#1d4ed8', '#0d9488', '#d97706', '#7c3aed', '#db2777', '#475569'];
 
+const EXTENDED_SERIES_PALETTE = [
+	'#059669',
+	'#ea580c',
+	'#4f46e5',
+	'#be185d',
+	'#0891b2',
+	'#65a30d',
+	'#9333ea',
+	'#b45309'
+];
+
 const PERFORMANCE_SERIES_COLORS: Record<string, string> = {
 	PORTFOLIO: '#1d4ed8',
+	TOTAL_INVESTED: '#64748b',
 	CDI: '#0d9488',
 	IPCA: '#d97706',
 	SELIC: '#0284c7',
-	IBOV: '#7c3aed',
-	IFIX: '#db2777',
-	IVVB11: '#475569'
+	'^BVSP': '#7c3aed',
+	'XFIX11.SA': '#db2777',
+	'IVVB11.SA': '#475569'
 };
 
 const INDEXER_COLORS: Record<string, string> = {
@@ -65,8 +77,11 @@ export function getAllocationSliceColor(key: string, index: number): string {
 /**
  * Resolve a consistent hex color for a performance chart series key.
  */
-export function getPerformanceSeriesColor(key: string): string {
-	return PERFORMANCE_SERIES_COLORS[key] ?? '#475569';
+export function getPerformanceSeriesColor(key: string, fallbackIndex = 0): string {
+	return (
+		PERFORMANCE_SERIES_COLORS[key] ??
+		EXTENDED_SERIES_PALETTE[fallbackIndex % EXTENDED_SERIES_PALETTE.length]
+	);
 }
 
 /**

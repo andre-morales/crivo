@@ -1,0 +1,219 @@
+/**
+ * Shared timeframe windowing, TWR rebasing, date formatting, and Chart.js
+ * configuration helpers for portfolio performance & comparison charts.
+ */
+import type { ChartOptions, TooltipItem } from 'chart.js';
+import type Decimal from 'decimal.js';
+import type { AvailableBenchmarkId, BenchmarkSeriesResult } from '#lib/finance/benchmarks';
+import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/finance/decimal';
+import type { PortfolioPerformanceSeries } from '#lib/finance/performance';
+import { addMonths, formatIsoDate, type IsoDate, isoToBrDate, parseIsoDate } from '#lib/utils/date';
+
+export type Timeframe = '1M' | '3M' | '6M' | 'YTD' | '1A' | 'ALL';
+export type TaxBasis = 'GROSS' | 'NET';
+export type ValuationMode = 'CURVE' | 'MARKET';
+
+export const TAX_BASIS_OPTIONS: ReadonlyArray<{ value: TaxBasis; label: string }> = [
+	{ value: 'GROSS', label: 'Bruto' },
+	{ value: 'NET', label: 'Líquido' }
+];
+
+export const VALUATION_MODE_OPTIONS: ReadonlyArray<{ value: ValuationMode; label: string }> = [
+	{ value: 'CURVE', label: 'Na Curva' },
+	{ value: 'MARKET', label: 'A Mercado' }
+];
+
+export const TIMEFRAME_OPTIONS: ReadonlyArray<{ id: Timeframe; label: string }> = [
+	{ id: '1M', label: '1M' },
+	{ id: '3M', label: '3M' },
+	{ id: '6M', label: '6M' },
+	{ id: 'YTD', label: 'YTD' },
+	{ id: '1A', label: '1A' },
+	{ id: 'ALL', label: 'Tudo' }
+];
+
+export const BENCHMARK_DASHES: Partial<Record<AvailableBenchmarkId, number[]>> = {
+	CDI: [],
+	IPCA: [4, 3],
+	SELIC: [6, 4]
+};
+
+export const TOTAL_INVESTED_DASH: number[] = [5, 4];
+
+const TIMEFRAME_MONTHS: Partial<Record<Timeframe, number>> = {
+	'1M': 1,
+	'3M': 3,
+	'6M': 6,
+	'1A': 12
+};
+
+const brlAxisFormatter = new Intl.NumberFormat('pt-BR', {
+	style: 'currency',
+	currency: 'BRL',
+	maximumFractionDigits: 0
+});
+
+/**
+ * Resolve the inclusive start index in `dates` for the selected timeframe.
+ */
+export function resolveWindowStartIndex(dates: readonly IsoDate[], tf: Timeframe): number {
+	if (tf === 'ALL' || dates.length <= 2) return 0;
+
+	const endIso = dates[dates.length - 1];
+	const { year, month, day } = parseIsoDate(endIso);
+	let targetIso: IsoDate;
+
+	if (tf === 'YTD') {
+		targetIso = formatIsoDate(year, 1, 1);
+	} else {
+		const monthsBack = TIMEFRAME_MONTHS[tf] ?? 12;
+		const shifted = addMonths(year, month, -monthsBack);
+		const lastDay = new Date(Date.UTC(shifted.year, shifted.month, 0)).getUTCDate();
+		targetIso = formatIsoDate(shifted.year, shifted.month, Math.min(day, lastDay));
+	}
+
+	const idx = dates.findIndex((dt) => dt >= targetIso);
+	if (idx <= 0) return 0;
+	return Math.min(idx, dates.length - 2);
+}
+
+/**
+ * Rebase a wealth-index slice `[startIdx..end]` to period cumulative returns starting at 0.
+ */
+export function rebaseToPeriodReturns(levels: readonly Decimal[], startIdx: number): Decimal[] {
+	const base = levels[startIdx];
+	return levels.slice(startIdx).map((lvl) => lvl.div(base).minus(ONE));
+}
+
+/**
+ * Select the appropriate portfolio TWR level series for `valuationMode` and `taxBasis`.
+ */
+export function selectTwrLevels<B extends BenchmarkSeriesResult>(
+	series: PortfolioPerformanceSeries<B>,
+	valuationMode: ValuationMode,
+	taxBasis: TaxBasis
+): Decimal[] {
+	if (valuationMode === 'MARKET') {
+		return taxBasis === 'NET' ? series.marketNetLevels : series.marketGrossLevels;
+	}
+	return taxBasis === 'NET' ? series.curveNetLevels : series.curveGrossLevels;
+}
+
+/**
+ * Format an ISO date compactly for the X-axis depending on window span.
+ */
+export function formatAxisDate(iso: IsoDate, longSpan: boolean): string {
+	const { year, month, day } = parseIsoDate(iso);
+	if (longSpan) {
+		return `${String(month).padStart(2, '0')}/${String(year).slice(-2)}`;
+	}
+	return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
+}
+
+/**
+ * Format an ISO `YYYY-MM-01` date as `MM/YYYY` for benchmark freshness footnotes.
+ */
+export function formatMonthYear(iso: IsoDate): string {
+	const { year, month } = parseIsoDate(iso);
+	return `${String(month).padStart(2, '0')}/${year}`;
+}
+
+/**
+ * Build shared Chart.js line options configured for either cumulative `%` return or `R$` wealth.
+ */
+export function buildPerformanceChartOptions(params: {
+	dates: readonly IsoDate[];
+	unit: 'PERCENT' | 'BRL';
+	afterBody?: (dataIndex: number) => string[];
+}): ChartOptions<'line'> {
+	const { dates, unit, afterBody } = params;
+
+	return {
+		responsive: true,
+		maintainAspectRatio: false,
+		animation: {
+			duration: 220
+		},
+		interaction: {
+			mode: 'index',
+			intersect: false
+		},
+		plugins: {
+			legend: {
+				display: false
+			},
+			tooltip: {
+				padding: 10,
+				cornerRadius: 6,
+				callbacks: {
+					title: (items: Array<TooltipItem<'line'>>) => {
+						if (items.length === 0) return '';
+						return isoToBrDate(dates[items[0].dataIndex]);
+					},
+					label: (ctx: TooltipItem<'line'>) => {
+						const raw = ctx.parsed.y ?? 0;
+						const labelName = ctx.dataset.label ?? '';
+						if (unit === 'BRL') {
+							return ` ${labelName}: ${formatBRL(d(raw))}`;
+						}
+						const sign = raw > 0 ? '+' : '';
+						return ` ${labelName}: ${sign}${formatPercent(d(raw).div(HUNDRED), 2)}`;
+					},
+					...(afterBody
+						? {
+								afterBody: (items: Array<TooltipItem<'line'>>) => {
+									if (items.length === 0) return [];
+									return afterBody(items[0].dataIndex);
+								}
+							}
+						: {})
+				}
+			}
+		},
+		scales: {
+			x: {
+				grid: {
+					display: false
+				},
+				ticks: {
+					maxRotation: 0,
+					autoSkip: true,
+					maxTicksLimit: 8,
+					color: '#64748b',
+					font: {
+						size: 11
+					}
+				}
+			},
+			y: {
+				grid: {
+					color: '#e2e8f0'
+				},
+				ticks: {
+					color: '#64748b',
+					font: {
+						size: 11
+					},
+					callback: (value: string | number) => {
+						const num = typeof value === 'number' ? value : Number(value);
+						if (unit === 'BRL') {
+							return formatBrlAxisTick(num);
+						}
+						const prefix = num > 0 ? '+' : '';
+						return `${prefix}${num.toFixed(1).replace('.', ',')}%`;
+					}
+				}
+			}
+		}
+	};
+}
+
+/**
+ * Format a numeric Y-axis tick in BRL, compacting values at or above R$ 1,000,000.
+ */
+function formatBrlAxisTick(value: number): string {
+	if (Math.abs(value) >= 1_000_000) {
+		return `R$ ${(value / 1_000_000).toFixed(2).replace('.', ',')} mi`;
+	}
+	return brlAxisFormatter.format(value);
+}

@@ -267,3 +267,179 @@
 	font-size: 0.9rem;
 	font-weight: 600;
 }
+
+/* Shared performance & comparison chart shell */
+.chart-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+	margin-bottom: 1.25rem;
+}
+
+.chart-card__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem 1rem;
+	flex-wrap: wrap;
+}
+
+.chart-card__title {
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+}
+
+.chart-card__title h2 {
+	margin: 0;
+	font-size: 1.1rem;
+}
+
+.chart-card__controls {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+	flex-wrap: wrap;
+}
+
+.chart-card__tf-pills {
+	display: inline-flex;
+	gap: 0.25rem;
+}
+
+.chart-card__legend-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+	flex-wrap: wrap;
+}
+
+.chart-card__legend-strip {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.45rem;
+	align-items: center;
+}
+
+.chart-card__canvas {
+	position: relative;
+	width: 100%;
+	height: 280px;
+}
+
+.chart-card__footnote {
+	margin: 0;
+	font-size: 0.8rem;
+}
+
+.chart-card__empty {
+	margin: 0;
+	font-size: 0.88rem;
+}
+
+.legend-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.3rem 0.65rem;
+	border-radius: 999px;
+	border: 1px solid var(--border);
+	background: var(--surface);
+	color: var(--text-muted);
+	font-size: 0.82rem;
+	cursor: pointer;
+	opacity: 0.62;
+	transition:
+		opacity 0.12s ease,
+		border-color 0.12s ease,
+		background-color 0.12s ease;
+}
+
+.legend-chip:hover {
+	opacity: 0.9;
+	border-color: var(--accent);
+}
+
+.legend-chip--active,
+.legend-chip--static {
+	opacity: 1;
+	color: var(--text);
+	background: var(--surface-muted);
+}
+
+.legend-chip--static {
+	cursor: default;
+}
+
+.legend-chip--disabled {
+	opacity: 0.42;
+	cursor: not-allowed;
+	border-style: dashed;
+}
+
+.legend-chip--disabled:hover {
+	opacity: 0.42;
+	border-color: var(--border);
+}
+
+.legend-chip__label {
+	font-weight: 600;
+}
+
+.dot {
+	width: 9px;
+	height: 9px;
+	border-radius: 999px;
+	flex-shrink: 0;
+}
+
+.estimated-mark {
+	color: var(--warning);
+	font-weight: 700;
+}
+
+/* Shared popover menu checklist items */
+.popover-count {
+	font-size: 0.78rem;
+	font-weight: 600;
+}
+
+.popover-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.1rem;
+}
+
+.popover-item {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.35rem 0.45rem;
+	border-radius: 5px;
+	font-size: 0.85rem;
+	color: var(--text);
+	cursor: pointer;
+	user-select: none;
+}
+
+.popover-item:hover {
+	background: var(--surface-muted);
+}
+
+.popover-item input[type='checkbox'] {
+	margin: 0;
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+
+.popover-footer {
+	margin-top: 0.35rem;
+	padding-top: 0.35rem;
+	border-top: 1px solid var(--border);
+}
+
+.popover-reset {
+	width: 100%;
+	justify-content: center;
+}
