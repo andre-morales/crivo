@@ -129,12 +129,12 @@
 
 	.alloc-bar::-webkit-progress-value {
 		border-radius: 999px;
-		background: var(--accent);
+		background: var(--tonal);
 	}
 
 	.alloc-bar::-moz-progress-bar {
 		border-radius: 999px;
-		background: var(--accent);
+		background: var(--tonal);
 	}
 
 	.alloc-net {

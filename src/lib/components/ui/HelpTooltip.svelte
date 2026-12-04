@@ -23,8 +23,8 @@
 		height: 1.1rem;
 		padding: 0;
 		border-radius: 999px;
-		border: 1px solid var(--border);
-		background: var(--surface-muted);
+		border: 1px solid var(--tonal);
+		background: var(--tonal-soft);
 		color: var(--text-muted);
 		font-size: 0.72rem;
 		font-weight: 700;

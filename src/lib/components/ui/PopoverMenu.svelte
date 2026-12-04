@@ -59,9 +59,9 @@
 	}
 
 	.popover__trigger--active {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: var(--accent-soft);
+		border-color: var(--tonal);
+		color: var(--text);
+		background: var(--tonal-soft);
 	}
 
 	.popover__caret {

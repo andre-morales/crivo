@@ -11,11 +11,11 @@
 	gap: 0.35rem;
 	padding: 0.2rem 0.55rem;
 	border-radius: 999px;
-	font-size: 0.78rem;
+	font-size: 0.8rem;
 	font-weight: 600;
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
-	background: var(--surface-muted);
+	background: var(--tonal-soft);
 	color: var(--text-muted);
 }
 
@@ -106,8 +106,8 @@
 	display: inline-flex;
 	padding: 0.2rem;
 	border-radius: 8px;
-	border: 1px solid var(--border);
-	background: var(--surface-muted);
+	border: 1px solid var(--tonal);
+	background: var(--surface);
 	gap: 0.2rem;
 }
 
@@ -126,12 +126,12 @@
 }
 
 .segmented__btn:hover {
-	color: var(--text);
+	color: var(--accent);
 }
 
 .segmented__btn--active {
-	background: var(--surface);
-	color: var(--accent);
+	background: var(--tonal-soft);
+	color: var(--text);
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
@@ -156,7 +156,7 @@
 .pill {
 	padding: 0.35rem 0.75rem;
 	border-radius: 999px;
-	border: 1px solid var(--border);
+	border: 1px solid var(--tonal);
 	background: var(--surface);
 	color: var(--text-muted);
 	font: inherit;
@@ -171,13 +171,13 @@
 
 .pill:hover {
 	border-color: var(--accent);
-	color: var(--text);
+	color: var(--accent);
 }
 
 .pill--active {
-	background: var(--accent-soft);
+	background: var(--tonal-soft);
 	border-color: var(--accent);
-	color: var(--accent);
+	color: var(--text);
 }
 
 .pill--sm {
@@ -344,7 +344,7 @@
 	gap: 0.4rem;
 	padding: 0.3rem 0.65rem;
 	border-radius: 999px;
-	border: 1px solid var(--border);
+	border: 1px solid var(--tonal);
 	background: var(--surface);
 	color: var(--text-muted);
 	font-size: 0.82rem;
@@ -365,7 +365,7 @@
 .legend-chip--static {
 	opacity: 1;
 	color: var(--text);
-	background: var(--surface-muted);
+	background: var(--tonal-soft);
 }
 
 .legend-chip--static {

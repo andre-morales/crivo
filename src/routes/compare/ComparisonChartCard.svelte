@@ -476,7 +476,7 @@
 	}
 
 	.summary-portfolio-row {
-		background: var(--surface-muted);
+		background: var(--tonal-soft);
 	}
 
 	.series-cell {
