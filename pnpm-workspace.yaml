@@ -1,3 +1,12 @@
 allowBuilds:
   better-sqlite3: true
   esbuild: true
+permissions:
+  yahoo-finance2:
+    skills: true
+skills:
+  dirs:
+    - .agents/skills
+overrides:
+  "tar@^7.0.0": "^8.0.0"
+  "esbuild@<=0.24.2": "^0.25.12"
