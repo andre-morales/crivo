@@ -12,7 +12,17 @@ Project overview and setup: `README.md`. File-by-file module map: `docs/ARCHITEC
 Before finishing code changes, run:
 
 ```bash
-pnpm verify   # format → lint (prettier, eslint, knip, jscpd) → check → test → build
+pnpm verify   # format → lint (prettier, eslint, depcruise, knip, jscpd) → check → test → build
 ```
 
 It stops at the first failure. Fix the issue, then rerun just that step (`pnpm lint`, `pnpm check`, `pnpm test`, `pnpm build`) before running `pnpm verify` again.
+
+## Architecture Analysis (Before Large Refactors)
+
+Before planning or executing cross-cutting refactors, run:
+
+```bash
+pnpm analyze:arch   # writes gitignored reports to .analysis/
+```
+
+Start with `.analysis/SUMMARY.md` (LOC hotspots, coupling hubs, cognitive complexity, FTA maintainability, over-abstraction candidates, near-miss duplication) and `.analysis/skeleton.md` (Tree-sitter compressed API surface of `src/`) before opening full source files.

@@ -15,7 +15,7 @@ Brazilian fixed-income accrual compounds daily factors over hundreds of ANBIMA b
 
 ## Finance Layering
 
-`src/lib/finance/` is pure TypeScript (no database, no Svelte runtime), so every engine can be unit-tested without fixtures and reused on server or client. Inside it, a 3-layer DAG is enforced by ESLint `no-restricted-imports` in `eslint.config.js`:
+`src/lib/finance/` is pure TypeScript (no database, no Svelte runtime), so every engine can be unit-tested without fixtures and reused on server or client. Inside it, a 3-layer DAG and purity boundaries are enforced by `dependency-cruiser` (`.dependency-cruiser.ts`) as part of `pnpm lint`:
 
 ```mermaid
 flowchart LR

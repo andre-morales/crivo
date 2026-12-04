@@ -71,15 +71,16 @@ pnpm dev
 - **Database path:** Defaults to `data/crivo.db`; override with `CRIVO_DB_PATH=/path/to/crivo.db`.
 - **Production build:** `pnpm build` (outputs Node server via `@sveltejs/adapter-node`; preview with `pnpm preview`).
 
-### Verification Scripts
+### Verification & Analysis Scripts
 
 ```bash
-pnpm verify      # Everything below, in order, stopping at the first failure
-pnpm format      # Prettier write
-pnpm lint        # Prettier check + ESLint + Knip (dead code) + jscpd (duplication)
-pnpm check       # svelte-kit sync + svelte-check
-pnpm test        # Vitest unit & integration suite
-pnpm build       # Production build
+pnpm verify       # Everything below (except analyze:arch), stopping at the first failure
+pnpm format       # Prettier write
+pnpm lint         # Prettier check + ESLint + dependency-cruiser + Knip + jscpd
+pnpm check        # svelte-kit sync + svelte-check
+pnpm test         # Vitest unit & integration suite
+pnpm build        # Production build
+pnpm analyze:arch # On-demand advisory suite -> .analysis/SUMMARY.md & .analysis/skeleton.md
 ```
 
 ---

@@ -1,6 +1,13 @@
 {
 	"extends": "$app/tsconfig",
-	"include": ["src", "tests", "*", "drizzle/drizzle.config.ts"],
+	"include": [
+		"src",
+		"tests",
+		"scripts",
+		"*",
+		".dependency-cruiser.ts",
+		"drizzle/drizzle.config.ts"
+	],
 	"compilerOptions": {
 		"strict": true,
 		"erasableSyntaxOnly": true,
