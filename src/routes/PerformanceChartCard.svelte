@@ -9,7 +9,7 @@
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 	import { formatPercent, HUNDRED } from '#lib/finance/decimal';
-	import type { PortfolioPerformanceSeries } from '#lib/finance/performance';
+	import type { PortfolioPerformanceSeries } from '#lib/finance/performance/types';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
 	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';
 	import {

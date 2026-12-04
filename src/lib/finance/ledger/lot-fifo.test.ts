@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { d, roundMoney, ZERO } from '../decimal';
 import type { LedgerTransaction } from './core';
-import { replayLotFifoLedger, sampleLotFifoOpenLots } from './lot-fifo';
+import { replayLotFifoLedger } from './lot-fifo';
 
 describe('replayLotFifoLedger', () => {
 	it('opens a single lot on BUY and includes fees in cost basis', () => {
@@ -265,68 +265,5 @@ describe('replayLotFifoLedger', () => {
 		expect(afterPartialSell.openQuantity.toFixed()).toBe('49');
 		expect(afterPartialSell.remainingCostBasis.toFixed()).toBe('5000');
 		expect(afterPartialSell.openLots[0].taxAlreadyPaid.toFixed()).toBe('110');
-	});
-});
-
-describe('sampleLotFifoOpenLots', () => {
-	it('returns an empty array when dates is empty', () => {
-		const res = sampleLotFifoOpenLots(
-			[
-				{
-					id: 1,
-					type: 'BUY',
-					date: toIsoDate('2025-01-02'),
-					quantity: d('10'),
-					grossAmount: d('1000')
-				}
-			],
-			[]
-		);
-		expect(res).toEqual([]);
-	});
-
-	it('samples open FIFO lots across dates without mutating earlier snapshots', () => {
-		const txs: LedgerTransaction[] = [
-			{
-				id: 1,
-				type: 'BUY',
-				date: toIsoDate('2025-01-02'),
-				quantity: d('100'),
-				grossAmount: d('10000')
-			},
-			{
-				id: 2,
-				type: 'COME_COTAS',
-				date: toIsoDate('2025-05-30'),
-				quantity: d('2'),
-				grossAmount: ZERO,
-				taxAmount: d('220')
-			},
-			{
-				id: 3,
-				type: 'SELL',
-				date: toIsoDate('2025-08-01'),
-				quantity: d('49'),
-				grossAmount: d('5500')
-			}
-		];
-
-		const samples = sampleLotFifoOpenLots(txs, [
-			toIsoDate('2025-02-01'),
-			toIsoDate('2025-05-30'),
-			toIsoDate('2025-08-01')
-		]);
-
-		expect(samples).toHaveLength(3);
-		expect(samples[0][0].quantity.toFixed()).toBe('100');
-		expect(samples[0][0].taxAlreadyPaid.toFixed()).toBe('0');
-
-		expect(samples[1][0].quantity.toFixed()).toBe('98');
-		expect(samples[1][0].costBasis.toFixed()).toBe('10000');
-		expect(samples[1][0].taxAlreadyPaid.toFixed()).toBe('220');
-
-		expect(samples[2][0].quantity.toFixed()).toBe('49');
-		expect(samples[2][0].costBasis.toFixed()).toBe('5000');
-		expect(samples[2][0].taxAlreadyPaid.toFixed()).toBe('110');
 	});
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { d, ZERO } from '../decimal';
 import type { LedgerTransaction } from './core';
-import { replayWeightedAverageLedger, sampleWeightedAverageStates } from './weighted-average';
+import { replayWeightedAverageLedger } from './weighted-average';
 
 describe('replayWeightedAverageLedger', () => {
 	it('computes Preço Médio Ponderado across multiple buys and partial sell', () => {
@@ -111,76 +111,5 @@ describe('replayWeightedAverageLedger', () => {
 			'10'
 		);
 		expect(() => replayWeightedAverageLedger(txs)).toThrow(/Insufficient open quantity/);
-	});
-});
-
-describe('sampleWeightedAverageStates', () => {
-	it('returns an empty array when dates is empty', () => {
-		const res = sampleWeightedAverageStates(
-			[
-				{
-					id: 1,
-					type: 'BUY',
-					date: toIsoDate('2025-01-02'),
-					quantity: d('10'),
-					grossAmount: d('1000')
-				}
-			],
-			[]
-		);
-		expect(res).toEqual([]);
-	});
-
-	it('tracks quantity, cost basis, average cost, and firstBuyDate across dates', () => {
-		const txs: LedgerTransaction[] = [
-			{
-				id: 1,
-				type: 'BUY',
-				date: toIsoDate('2025-01-10'),
-				quantity: d('10'),
-				grossAmount: d('1000')
-			},
-			{
-				id: 2,
-				type: 'SPLIT',
-				date: toIsoDate('2025-02-01'),
-				grossAmount: ZERO,
-				splitRatio: d('2')
-			},
-			{ id: 3, type: 'AMORTIZATION', date: toIsoDate('2025-03-01'), grossAmount: d('200') },
-			{
-				id: 4,
-				type: 'SELL',
-				date: toIsoDate('2025-04-01'),
-				quantity: d('5'),
-				grossAmount: d('300')
-			}
-		];
-
-		const samples = sampleWeightedAverageStates(txs, [
-			toIsoDate('2025-01-05'),
-			toIsoDate('2025-01-10'),
-			toIsoDate('2025-02-01'),
-			toIsoDate('2025-03-01'),
-			toIsoDate('2025-04-01')
-		]);
-
-		expect(samples[0].firstBuyDate).toBeNull();
-		expect(samples[0].openQuantity.toFixed()).toBe('0');
-
-		expect(samples[1].firstBuyDate).toBe('2025-01-10');
-		expect(samples[1].openQuantity.toFixed()).toBe('10');
-		expect(samples[1].averageCost.toFixed()).toBe('100');
-
-		expect(samples[2].openQuantity.toFixed()).toBe('20');
-		expect(samples[2].averageCost.toFixed()).toBe('50');
-
-		expect(samples[3].remainingCostBasis.toFixed()).toBe('800');
-		expect(samples[3].averageCost.toFixed()).toBe('40');
-
-		expect(samples[4].firstBuyDate).toBe('2025-01-10');
-		expect(samples[4].openQuantity.toFixed()).toBe('15');
-		expect(samples[4].remainingCostBasis.toFixed()).toBe('600');
-		expect(samples[4].averageCost.toFixed()).toBe('40');
 	});
 });

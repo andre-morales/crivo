@@ -1,7 +1,7 @@
 import type { TooltipItem } from 'chart.js';
 import { describe, expect, it } from 'vitest';
 import { d } from '#lib/finance/decimal';
-import type { PortfolioPerformanceSeries } from '#lib/finance/performance';
+import type { PortfolioPerformanceSeries } from '#lib/finance/performance/types';
 import { toIsoDate } from '#lib/utils/date';
 import {
 	buildPerformanceChartOptions,

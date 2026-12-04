@@ -1,5 +1,5 @@
 /**
- * Shared market valuation snapshot types and lookup helpers.
+ * Shared market valuation snapshot types, lookup helpers, and monotonic cursor.
  */
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
@@ -12,6 +12,35 @@ export interface MarketValuationSnapshot {
 }
 
 export type PriceSource = 'MARKET' | 'COST_BASIS' | 'CLOSED';
+
+/**
+ * Monotonic forward cursor over sorted market valuation snapshots so daily
+ * timeline passes resolve the latest snapshot on or before each date in O(1) amortized time.
+ */
+export class ValuationCursor {
+	private readonly sorted: readonly MarketValuationSnapshot[];
+	private idx = -1;
+
+	/**
+	 * Sort market valuation snapshots ascending by date.
+	 */
+	public constructor(valuations: readonly MarketValuationSnapshot[]) {
+		this.sorted = [...valuations].sort((a, b) => a.date.localeCompare(b.date));
+	}
+
+	/**
+	 * Advance monotonically to `targetDate` and return the latest valuation snapshot
+	 * recorded on or before `targetDate`, carrying forward prior quotes across unquoted
+	 * days (or returning `null` if no snapshot exists on or before `targetDate`).
+	 * When multiple snapshots share the same date, the last one wins.
+	 */
+	public sampleAt(targetDate: IsoDate): MarketValuationSnapshot | null {
+		while (this.idx + 1 < this.sorted.length && this.sorted[this.idx + 1].date <= targetDate) {
+			this.idx += 1;
+		}
+		return this.idx >= 0 ? this.sorted[this.idx] : null;
+	}
+}
 
 /**
  * Find the most recent market valuation on or before `asOfDate`.

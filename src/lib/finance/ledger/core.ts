@@ -55,7 +55,7 @@ const SAME_DAY_TYPE_ORDER: Record<TransactionType, number> = {
  */
 export function sortTransactionsChronologically<
 	T extends Pick<LedgerTransaction, 'id' | 'type' | 'date'>
->(transactions: readonly T[], asOfDate?: string): T[] {
+>(transactions: readonly T[], asOfDate?: IsoDate): T[] {
 	const filtered = asOfDate ? transactions.filter((tx) => tx.date <= asOfDate) : [...transactions];
 
 	return filtered.sort((a, b) => {
@@ -88,26 +88,35 @@ export function resolveDisposalQuantity(
 }
 
 /**
- * Step any replayable ledger account across an ascending array of ISO dates in
- * a single chronological pass and capture a snapshot at each date.
+ * Monotonic forward cursor stepping a `ReplayableAccount` across chronological
+ * ledger transactions and capturing point-in-time snapshots on demand.
  */
-export function sampleAccountSnapshots<TSnapshot>(
-	transactions: readonly LedgerTransaction[],
-	dates: readonly string[],
-	account: ReplayableAccount<TSnapshot>
-): TSnapshot[] {
-	if (dates.length === 0) return [];
-	const sorted = sortTransactionsChronologically(transactions, dates[dates.length - 1]);
-	const snapshots: TSnapshot[] = [];
-	let txIdx = 0;
+export abstract class LedgerCursor<TSnapshot> {
+	private readonly sorted: readonly LedgerTransaction[];
+	private readonly account: ReplayableAccount<TSnapshot>;
+	private txIdx = 0;
 
-	for (const targetDate of dates) {
-		while (txIdx < sorted.length && sorted[txIdx].date <= targetDate) {
-			account.apply(sorted[txIdx]);
-			txIdx += 1;
-		}
-		snapshots.push(account.snapshot());
+	/**
+	 * Initialize a chronological ledger cursor for transactions on or before `maxDate`.
+	 */
+	public constructor(
+		transactions: readonly LedgerTransaction[],
+		account: ReplayableAccount<TSnapshot>,
+		maxDate?: IsoDate
+	) {
+		this.sorted = sortTransactionsChronologically(transactions, maxDate);
+		this.account = account;
 	}
 
-	return snapshots;
+	/**
+	 * Advance the underlying account through all transactions on or before `targetDate`
+	 * and return a point-in-time snapshot of the account state.
+	 */
+	public sampleAt(targetDate: IsoDate): TSnapshot {
+		while (this.txIdx < this.sorted.length && this.sorted[this.txIdx].date <= targetDate) {
+			this.account.apply(this.sorted[this.txIdx]);
+			this.txIdx += 1;
+		}
+		return this.account.snapshot();
+	}
 }

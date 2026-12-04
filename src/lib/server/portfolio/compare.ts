@@ -6,11 +6,11 @@
  * series against built-in BCB rates and tenant-owned market benchmarks.
  */
 import type { MarketBenchmarkId } from '#lib/finance/benchmarks';
-import {
-	calculatePortfolioComparison,
-	type PerformanceAssetInput,
-	type PortfolioComparisonSeries
-} from '#lib/finance/performance';
+import { calculatePortfolioComparison } from '#lib/finance/performance/comparison';
+import type {
+	PerformanceAssetInput,
+	PortfolioComparisonSeries
+} from '#lib/finance/performance/types';
 import type { UserDb } from '#lib/server/db';
 import {
 	type AssetEvaluationError,

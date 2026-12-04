@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { countBusinessDays, listBusinessDays } from './calendar';
-import { calculateFixedIncomeCurve, sampleFixedIncomeCurve } from './curve';
+import { calculateFixedIncomeCurve, CurveCursor } from './curve';
 import { d, roundMoney } from '../decimal';
 import type { LedgerTransaction } from '../ledger/core';
 import { MarketData } from '../market-data';
@@ -436,23 +436,26 @@ describe('calculateFixedIncomeCurve', () => {
 	});
 });
 
-describe('sampleFixedIncomeCurve', () => {
-	it('returns an empty array when dates is empty', () => {
-		const res = sampleFixedIncomeCurve({
+describe('CurveCursor', () => {
+	it('returns zero curve value and no lots before the first purchase', () => {
+		const cursor = new CurveCursor({
 			terms: { indexer: 'PRE', rate: d('0.12') },
 			transactions: [
 				{
 					id: 1,
 					type: 'BUY',
-					date: toIsoDate('2025-01-02'),
+					date: toIsoDate('2025-01-10'),
 					quantity: d('1'),
 					grossAmount: d('10000')
 				}
 			],
-			dates: []
+			maxDate: toIsoDate('2025-01-15')
 		});
 
-		expect(res).toEqual([]);
+		const before = cursor.sampleAt(toIsoDate('2025-01-05'));
+		expect(before.totalCurveValue.toFixed()).toBe('0');
+		expect(before.lots).toEqual([]);
+		expect(before.isEstimated).toBe(false);
 	});
 
 	it('matches calculateFixedIncomeCurve across pre-window, on-date, and between-sample events without mutating prior snapshots', () => {
@@ -496,12 +499,13 @@ describe('sampleFixedIncomeCurve', () => {
 			toIsoDate('2025-01-10')
 		];
 		const marketData = new MarketData({ dailyRates: { CDI: cdiRates } });
-		const samples = sampleFixedIncomeCurve({
+		const cursor = new CurveCursor({
 			terms: { indexer: 'CDI_PCT', rate: d('1.10') },
 			transactions: txs,
-			dates: sampledDates,
+			maxDate: sampledDates[sampledDates.length - 1],
 			marketData
 		});
+		const samples = sampledDates.map((date) => cursor.sampleAt(date));
 
 		expect(samples).toHaveLength(sampledDates.length);
 

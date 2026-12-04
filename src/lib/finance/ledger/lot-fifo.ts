@@ -1,11 +1,11 @@
 import type Decimal from 'decimal.js';
+import type { IsoDate } from '#lib/utils/date';
 import { maxZero, ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
 	type OpenLot,
 	type ReplayableAccount,
 	resolveDisposalQuantity,
-	sampleAccountSnapshots,
 	sortTransactionsChronologically
 } from './core';
 
@@ -36,7 +36,7 @@ export interface LotFifoResult {
  */
 export function replayLotFifoLedger(
 	transactions: readonly LedgerTransaction[],
-	asOfDate?: string
+	asOfDate?: IsoDate
 ): LotFifoResult {
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
 	const account = new LotFifoAccount();
@@ -49,19 +49,9 @@ export function replayLotFifoLedger(
 }
 
 /**
- * Sample open FIFO lots across an ascending array of ISO dates in a single pass.
- */
-export function sampleLotFifoOpenLots(
-	transactions: readonly LedgerTransaction[],
-	dates: readonly string[]
-): OpenLot[][] {
-	return sampleAccountSnapshots(transactions, dates, new LotFifoAccount());
-}
-
-/**
  * Stateful LOT_FIFO ledger account for Renda Fixa and Fundos.
  */
-class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
+export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	private readonly openLots: OpenLot[] = [];
 	private totalInvested = ZERO;
 	private totalSalesGross = ZERO;

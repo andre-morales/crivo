@@ -7,11 +7,11 @@
 import type Decimal from 'decimal.js';
 import { ZERO } from '#lib/finance/decimal';
 import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
-import {
-	calculatePortfolioPerformance,
-	type PerformanceAssetInput,
-	type PortfolioPerformanceSeries
-} from '#lib/finance/performance';
+import { calculatePortfolioPerformance } from '#lib/finance/performance/twr';
+import type {
+	PerformanceAssetInput,
+	PortfolioPerformanceSeries
+} from '#lib/finance/performance/types';
 import {
 	aggregatePortfolio,
 	type AllocationSlice,

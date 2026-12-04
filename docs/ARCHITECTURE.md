@@ -29,18 +29,30 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `rates.ts` — Shared ANBIMA 252-day rate conversions (`ANBIMA_BUSINESS_DAYS_PER_YEAR`, `annualToDailyRate`, `annualToMonthlyRate`) and binary-search `RateSeries` class.
 - `market-data.ts` — Immutable `MarketData` snapshot container holding pre-indexed BCB `RateSeries`, external benchmark series, and normalized `Decimal` macro assumptions.
 - `returns.ts` — Amortization-safe gross/net total return identity (`computePositionReturns`).
-- `valuation.ts` — Market valuation snapshot types (`MarketValuationSnapshot`, `PriceSource`), `findLatestValuationOnOrBefore`, and `adjustQuoteForSubsequentSplits`.
+- `valuation.ts` — Market valuation snapshot types (`MarketValuationSnapshot`, `PriceSource`), `ValuationCursor`, `findLatestValuationOnOrBefore`, and `adjustQuoteForSubsequentSplits`.
 - `tax.ts` — Regressive Brazilian IR & come-cotas credit estimator (`estimatePositionTax`, `resolveRegressiveIrRate`, `PositionTaxSummary`).
 - `xirr.ts` — 365-day calendar XIRR solver (`calculateXirr`, `buildLedgerCashFlows`, `calculateGrossAndNetXirr`).
-- `ledger/core.ts` — Shared ledger transaction types, chronological sorting, disposal quantity resolution, and `sampleAccountSnapshots`.
-- `ledger/lot-fifo.ts` — `LotFifoAccount` engine (`replayLotFifoLedger`, `sampleLotFifoOpenLots`) with FIFO lot consumption, amortizations, and come-cotas.
-- `ledger/weighted-average.ts` — `WeightedAverageAccount` engine (`replayWeightedAverageLedger`, `sampleWeightedAverageStates`) for Preço Médio Ponderado and splits.
+- `ledger/core.ts` — Shared ledger transaction types, chronological sorting, disposal quantity resolution, and `LedgerCursor`.
+- `ledger/lot-fifo.ts` — `LotFifoAccount` engine (`replayLotFifoLedger`) with FIFO lot consumption, amortizations, and come-cotas.
+- `ledger/lot-fifo-cursor.ts` — Monotonic forward `LotFifoCursor` stepping open FIFO lots across sampled dates.
+- `ledger/weighted-average.ts` — `WeightedAverageAccount` engine (`replayWeightedAverageLedger`) for Preço Médio Ponderado and splits.
+- `ledger/weighted-average-cursor.ts` — Monotonic forward `WeightedAverageCursor` stepping weighted-average state across sampled dates.
 - `benchmarks.ts` — `BENCHMARK_REGISTRY` (`CDI`, `IPCA`, `SELIC`), `unique symbol`-branded `MarketBenchmarkId` (`toMarketBenchmarkId`, `toAvailableBenchmarkId`), and cumulative wealth-index builder (`computeBenchmarkSeries`).
-- `performance.ts` — Portfolio-wide daily Total Return TWR (`calculatePortfolioPerformance`) and R$ wealth / Shadow Portfolio comparison engine (`calculatePortfolioComparison`) across all asset classes and benchmarks, with timeline downsampling.
+- `performance/types.ts` — Shared input, daily cursor, TWR, and Shadow Portfolio comparison interfaces (`PerformanceAssetInput`, `PortfolioPerformanceSeries`, `PortfolioComparisonSeries`, `AssetDailyCursor`).
+- `performance/timeline.ts` — Timeline construction (`buildPerformanceTimeline`) and stateful `DailyPortfolioAccumulator` folding asset cash flows and cursor valuations.
+- `performance/daily-state.ts` — Shared daily portfolio state & TWR engine (`computeDailyPortfolioState`).
+- `performance/twr.ts` — Dashboard TWR wealth-index entry point (`calculatePortfolioPerformance`).
+- `performance/comparison.ts` — R$ wealth, cumulative net invested capital, and counterfactual Shadow Portfolio ("E se...") engine (`calculatePortfolioComparison`).
+- `performance/downsample.ts` — Chart-oriented timeline decimation (`downsamplePerformanceSeries`, `downsampleComparisonSeries`).
+- `performance/cursors/factory.ts` — Asset-class dispatcher (`createAssetDailyCursor`).
+- `performance/cursors/lot-valuation.ts` — Shared open-lot pricing + regressive IR helper (`valueOpenLots`, `ZERO_GROSS_NET`).
+- `performance/cursors/fixed-income.ts` — Monotonic `FixedIncomeDailyCursor` combining `CurveCursor`, `LotFifoCursor`, and `ValuationCursor`.
+- `performance/cursors/fund.ts` — Monotonic `FundDailyCursor` combining `LotFifoCursor` and `ValuationCursor`.
+- `performance/cursors/variable-income.ts` — Monotonic `VariableIncomeDailyCursor` combining `WeightedAverageCursor`, `ValuationCursor`, and split adjustments.
 - `portfolio.ts` — Cross-asset portfolio aggregator (`aggregatePortfolio`), consolidated Curva/Mercado KPIs, XIRR, allocation slices, maturity buckets, and safety summary.
 - `labels.ts` — Portuguese UI labels, indexer/asset-class options, default tax-regime rules, and IPCA anniversary resolution (`resolveAnniversaryConfig`).
 - `fixed-income/calendar.ts` — ANBIMA Brazilian business-day calendar (`isBusinessDay`, `countBusinessDays`, `listBusinessDays`, `businessDaysInMonth`).
-- `fixed-income/curve.ts` — ANBIMA 252-day Marcação na Curva engine (`calculateFixedIncomeCurve`) and single-pass daily sampler (`sampleFixedIncomeCurve`).
+- `fixed-income/curve.ts` — ANBIMA 252-day Marcação na Curva engine (`calculateFixedIncomeCurve`) and monotonic `CurveCursor`.
 - `fixed-income/position.ts` — Full Renda Fixa position evaluator (`evaluateFixedIncomePosition`) combining FIFO ledger, curve, market valuation, tax, and XIRR.
 - `fixed-income/projection.ts` — Forward-looking Renda Fixa maturity/target-date projection engine (`projectFixedIncomePosition`).
 - `funds/position.ts` — Fundo de Investimento position evaluator (`evaluateFundPosition`) with FIFO lots and prepaid come-cotas credits.

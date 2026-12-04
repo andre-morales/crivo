@@ -53,6 +53,13 @@ export interface CalculateFixedIncomeCurveParams {
 	marketData?: MarketData;
 }
 
+interface CurveCursorParams {
+	terms: FixedIncomeTermsInput;
+	transactions: readonly LedgerTransaction[];
+	maxDate: IsoDate;
+	marketData?: MarketData;
+}
+
 /**
  * Calculate Marcação na Curva for a Renda Fixa asset as of `asOfDate`.
  *
@@ -63,38 +70,20 @@ export interface CalculateFixedIncomeCurveParams {
 export function calculateFixedIncomeCurve(
 	params: CalculateFixedIncomeCurveParams
 ): CurveValuationResult {
-	const { terms, transactions, asOfDate, marketData = new MarketData() } = params;
-	const cursor = new CurveCursor(terms, transactions, asOfDate, marketData);
-	cursor.advanceTo(asOfDate);
-	return cursor.toValuationResult(asOfDate);
-}
-
-/**
- * Sample Marcação na Curva across an ascending array of ISO dates in a single
- * forward pass, reusing the exact ANBIMA 252-day curve engine.
- */
-export function sampleFixedIncomeCurve(params: {
-	terms: FixedIncomeTermsInput;
-	transactions: readonly LedgerTransaction[];
-	dates: readonly IsoDate[];
-	marketData?: MarketData;
-}): FixedIncomeCurveSample[] {
-	const { terms, transactions, dates, marketData = new MarketData() } = params;
-	if (dates.length === 0) return [];
-
-	const cursor = new CurveCursor(terms, transactions, dates[dates.length - 1], marketData);
-
-	return dates.map((targetDate) => {
-		cursor.advanceTo(targetDate);
-		return cursor.snapshot();
+	const cursor = new CurveCursor({
+		terms: params.terms,
+		transactions: params.transactions,
+		maxDate: params.asOfDate,
+		marketData: params.marketData
 	});
+	return cursor.evaluateAt(params.asOfDate);
 }
 
 /**
  * Stateful timeline cursor that steps open Renda Fixa lots forward across
  * ANBIMA 252-day accrual segments and ledger events.
  */
-class CurveCursor {
+export class CurveCursor {
 	private readonly indexer: Indexer;
 	private readonly defaultRate: Decimal;
 	private readonly indexLagMonths: number;
@@ -111,14 +100,10 @@ class CurveCursor {
 
 	/**
 	 * Initialize a curve cursor from contract terms, ledger transactions up to `maxDate`,
-	 * and a `MarketData` snapshot.
+	 * and an optional `MarketData` snapshot.
 	 */
-	public constructor(
-		terms: FixedIncomeTermsInput,
-		transactions: readonly LedgerTransaction[],
-		maxDate: string,
-		marketData: MarketData
-	) {
+	public constructor(params: CurveCursorParams) {
+		const { terms, transactions, maxDate, marketData = new MarketData() } = params;
 		this.indexer = terms.indexer;
 		this.defaultRate = terms.rate;
 		this.indexLagMonths = terms.indexLagMonths ?? 0;
@@ -132,23 +117,11 @@ class CurveCursor {
 	}
 
 	/**
-	 * Advance the cursor chronologically through all ledger events up to `targetDate`
-	 * and accrue open lots to `targetDate`.
+	 * Advance the cursor through all ledger events up to `targetDate`, accrue open lots,
+	 * and capture an immutable point-in-time sample of the curve state.
 	 */
-	public advanceTo(targetDate: IsoDate): void {
-		while (this.eventIdx < this.eventDates.length && this.eventDates[this.eventIdx] <= targetDate) {
-			const evDate = this.eventDates[this.eventIdx];
-			this.stepToDate(evDate);
-			this.applyDayEvents(this.eventsByDate.get(evDate)!);
-			this.eventIdx += 1;
-		}
-		this.stepToDate(targetDate);
-	}
-
-	/**
-	 * Capture an immutable point-in-time sample of the current curve state.
-	 */
-	public snapshot(): FixedIncomeCurveSample {
+	public sampleAt(targetDate: IsoDate): FixedIncomeCurveSample {
+		this.advanceTo(targetDate);
 		return {
 			totalCurveValue: this.computeTotalCurveValue(),
 			lots: this.openLots.map((lot) => ({ ...lot })),
@@ -157,9 +130,10 @@ class CurveCursor {
 	}
 
 	/**
-	 * Build the full valuation result as of `asOfDate`.
+	 * Advance the cursor through `asOfDate` and return the complete valuation result.
 	 */
-	public toValuationResult(asOfDate: IsoDate): CurveValuationResult {
+	public evaluateAt(asOfDate: IsoDate): CurveValuationResult {
+		this.advanceTo(asOfDate);
 		return {
 			asOfDate,
 			totalCurveValue: this.computeTotalCurveValue(),
@@ -167,6 +141,20 @@ class CurveCursor {
 			isEstimated: this.isEstimated,
 			dataAvailableUntil: this.resolveDataAvailableUntil()
 		};
+	}
+
+	/**
+	 * Advance the cursor chronologically through all ledger events up to `targetDate`
+	 * and accrue open lots to `targetDate`.
+	 */
+	private advanceTo(targetDate: IsoDate): void {
+		while (this.eventIdx < this.eventDates.length && this.eventDates[this.eventIdx] <= targetDate) {
+			const evDate = this.eventDates[this.eventIdx];
+			this.stepToDate(evDate);
+			this.applyDayEvents(this.eventsByDate.get(evDate)!);
+			this.eventIdx += 1;
+		}
+		this.stepToDate(targetDate);
 	}
 
 	/**

@@ -6,7 +6,7 @@ import type { ChartOptions, TooltipItem } from 'chart.js';
 import type Decimal from 'decimal.js';
 import type { AvailableBenchmarkId, BenchmarkSeriesResult } from '#lib/finance/benchmarks';
 import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/finance/decimal';
-import type { PortfolioPerformanceSeries } from '#lib/finance/performance';
+import type { PortfolioPerformanceSeries } from '#lib/finance/performance/types';
 import { addMonths, formatIsoDate, type IsoDate, isoToBrDate, parseIsoDate } from '#lib/utils/date';
 
 export type Timeframe = '1M' | '3M' | '6M' | 'YTD' | '1A' | 'ALL';

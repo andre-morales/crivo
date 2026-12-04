@@ -4,7 +4,6 @@ import { maxZero, ZERO } from '../decimal';
 import {
 	type LedgerTransaction,
 	type ReplayableAccount,
-	sampleAccountSnapshots,
 	sortTransactionsChronologically
 } from './core';
 
@@ -27,7 +26,7 @@ export interface WeightedAverageResult {
 	realizedGainGross: Decimal;
 }
 
-interface WeightedAverageSnapshot {
+export interface WeightedAverageSnapshot {
 	openQuantity: Decimal;
 	remainingCostBasis: Decimal;
 	averageCost: Decimal;
@@ -41,7 +40,7 @@ interface WeightedAverageSnapshot {
  */
 export function replayWeightedAverageLedger(
 	transactions: readonly LedgerTransaction[],
-	asOfDate?: string
+	asOfDate?: IsoDate
 ): WeightedAverageResult {
 	const sorted = sortTransactionsChronologically(transactions, asOfDate);
 	const account = new WeightedAverageAccount();
@@ -54,20 +53,9 @@ export function replayWeightedAverageLedger(
 }
 
 /**
- * Sample weighted-average position state across an ascending array of ISO dates
- * in a single pass.
- */
-export function sampleWeightedAverageStates(
-	transactions: readonly LedgerTransaction[],
-	dates: readonly string[]
-): WeightedAverageSnapshot[] {
-	return sampleAccountSnapshots(transactions, dates, new WeightedAverageAccount());
-}
-
-/**
  * Stateful Preço Médio Ponderado (weighted average cost) account for Ações, FIIs, and ETFs.
  */
-class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapshot> {
+export class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapshot> {
 	private openQuantity = ZERO;
 	private remainingCostBasis = ZERO;
 	private averageCost = ZERO;

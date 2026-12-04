@@ -14,7 +14,7 @@ import {
 } from '#lib/finance/fixed-income/position';
 import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
 import { resolveAnniversaryConfig } from '#lib/finance/labels';
-import type { PerformanceAssetInput } from '#lib/finance/performance';
+import type { PerformanceAssetInput } from '#lib/finance/performance/types';
 import type { MarketValuationSnapshot, PriceSource } from '#lib/finance/valuation';
 import {
 	evaluateVariableIncomePosition,
