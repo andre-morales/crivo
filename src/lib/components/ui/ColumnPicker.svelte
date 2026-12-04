@@ -1,5 +1,5 @@
 <script lang="ts" generics="K extends string">
-	import PopoverMenu from '#lib/components/PopoverMenu.svelte';
+	import PopoverMenu from '#lib/components/ui/PopoverMenu.svelte';
 
 	interface Props {
 		columns: ReadonlyArray<{ key: K; label: string }>;

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { ChartData, ChartOptions, TooltipItem } from 'chart.js';
-	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
-	import Money from '#lib/components/Money.svelte';
-	import Percent from '#lib/components/Percent.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import Percent from '#lib/components/format/Percent.svelte';
+	import ChartCanvas from '#lib/components/ui/ChartCanvas.svelte';
 	import { formatBRL, formatPercent, HUNDRED } from '#lib/finance/decimal';
 	import type { DashboardAllocationSlice } from '#lib/server/portfolio/dashboard';
 	import { getAllocationSliceColor } from '#lib/utils/chart';

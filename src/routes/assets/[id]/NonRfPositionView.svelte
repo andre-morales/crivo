@@ -1,7 +1,7 @@
 <script lang="ts">
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import Money from '#lib/components/Money.svelte';
-	import Percent from '#lib/components/Percent.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import Percent from '#lib/components/format/Percent.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU, formatQuantity, ZERO } from '#lib/finance/decimal';
 	import type { FundPositionSummary } from '#lib/finance/funds/position';
 	import type { VariableIncomePositionSummary } from '#lib/finance/variable-income/position';

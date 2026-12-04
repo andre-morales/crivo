@@ -98,32 +98,27 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 
 ## UI Components (`src/lib/components/`)
 
-- `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
-- `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
-- `AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
-- `AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
-- `AuthCard.svelte` — Centered authentication card shell for login and registration pages.
-- `BenchmarkFootnotes.svelte` — Estimated/partial-coverage benchmark and pre-tax simulation footnotes for chart cards.
-- `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
-- `CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
-- `CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
-- `ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
-- `ComparisonChartCard.svelte` — Interactive R$ Shadow Portfolio ("E se...") & TWR chart with `PopoverMenu` benchmark picker and summary comparison table.
-- `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
-- `DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
-- `FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
-- `FixedIncomePositionView.svelte` — Renda Fixa KPI grid, estimated-curve banner, and open FIFO lots table.
-- `HelpTooltip.svelte` — Hover/focus explanation popover for financial concepts.
-- `Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
-- `NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
-- `NonRfPositionView.svelte` — Non-RF KPI grid and (for Fundos) open FIFO lots table.
-- `Percent.svelte` — Exact percentage formatter component (configurable decimals, `signed`, `suffix`).
-- `PerformanceChartCard.svelte` — Interactive TWR line chart (`Bruto | Líquido`, timeframe rebasing, benchmark chips, `% do CDI` badge).
-- `PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
-- `SegmentedControl.svelte` — Reusable generic segmented toggle control for mode switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.).
-- `SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
-- `TimeframeSelector.svelte` — Reusable timeframe pill bar (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
-- `TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
+Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and domain-focused folders (`auth/`, `charts/`, `format/`, `portfolio/`). Single-route page fragments are co-located alongside their routes under `src/routes/`.
+
+- `auth/AuthCard.svelte` — Centered authentication card shell for login and registration pages.
+- `charts/BenchmarkFootnotes.svelte` — Estimated/partial-coverage benchmark and pre-tax simulation footnotes for chart cards.
+- `charts/TimeframeSelector.svelte` — Reusable timeframe pill bar (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
+- `format/Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
+- `format/Percent.svelte` — Exact percentage formatter component (configurable decimals, `signed`, `suffix`).
+- `portfolio/AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
+- `portfolio/FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
+- `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
+- `portfolio/TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
+- `ui/ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
+- `ui/CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
+- `ui/CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
+- `ui/ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
+- `ui/ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
+- `ui/DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
+- `ui/HelpTooltip.svelte` — Hover/focus explanation popover for financial concepts.
+- `ui/PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
+- `ui/SegmentedControl.svelte` — Reusable generic segmented toggle control for mode switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.).
+- `ui/SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
 
 ---
 
@@ -132,13 +127,20 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `+layout.server.ts` — Exposes authenticated `user` to the layout shell.
 - `+layout.svelte` — Top navigation shell (`Dashboard`, `Comparador`, `Ativos`, `Lançamentos`, `Configurações`, user badge + logout).
 - `+page.server.ts` / `+page.svelte` — Portfolio dashboard (`Na Curva | A Mercado` KPIs, `PerformanceChartCard`, allocation cards, positions table).
+- `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
+- `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
+- `PerformanceChartCard.svelte` — Interactive TWR line chart (`Bruto | Líquido`, timeframe rebasing, benchmark chips, `% do CDI` badge).
 - `compare/+page.server.ts` / `compare/+page.svelte` — Portfolio & filtered-slice comparator (`AssetFilterBar`, `ComparisonChartCard`, benchmark management drawer).
+- `compare/ComparisonChartCard.svelte` — Interactive R$ Shadow Portfolio ("E se...") & TWR chart with `PopoverMenu` benchmark picker and summary comparison table.
 - `compare/schemas.ts` — Zod validation schema for market benchmark symbol forms (`marketBenchmarkSymbolSchema`).
 - `login/+page.server.ts` / `login/+page.svelte` — Username/password sign-in page.
 - `register/+page.server.ts` / `register/+page.svelte` — New user registration page.
 - `logout/+page.server.ts` — Session invalidation and cookie-clearing `POST` action.
 - `assets/+page.server.ts` / `assets/+page.svelte` — Asset creation drawer, composable multi-select `AssetFilterBar`, and sortable portfolio asset list.
 - `assets/[id]/+page.server.ts` / `assets/[id]/+page.svelte` — Single-asset detail view, edit form, quick transaction & valuation entry, and history tables.
+- `assets/[id]/AssetProjectionCard.svelte` — Renda Fixa forward projection card with custom target date selector.
+- `assets/[id]/FixedIncomePositionView.svelte` — Renda Fixa KPI grid, estimated-curve banner, and open FIFO lots table.
+- `assets/[id]/NonRfPositionView.svelte` — Non-RF KPI grid and (for Fundos) open FIFO lots table.
 - `ledger/+page.server.ts` / `ledger/+page.svelte` — Global transaction ledger with inline edit and delete actions.
 - `settings/+page.server.ts` / `settings/+page.svelte` — BCB & Yahoo Finance sync controls, global projection assumptions, and broker management.
 - `settings/schemas.ts` — Zod form schemas for settings actions (`brokerFormSchema`, `assumptionsFormSchema`).

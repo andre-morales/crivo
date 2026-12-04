@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import DateInput from '#lib/components/DateInput.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import DateInput from '#lib/components/ui/DateInput.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import {
 		defaultTaxRegimeForRfType,
 		INDEXER_LABELS,

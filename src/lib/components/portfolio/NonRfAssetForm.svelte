@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import {
 		defaultTaxRegimeForAssetClass,
 		TAX_REGIME_LABELS,

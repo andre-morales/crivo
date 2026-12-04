@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { ChartData, ChartDataset, ChartOptions } from 'chart.js';
 	import type Decimal from 'decimal.js';
-	import BenchmarkFootnotes from '#lib/components/BenchmarkFootnotes.svelte';
-	import ChartCanvas from '#lib/components/ChartCanvas.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import Percent from '#lib/components/Percent.svelte';
-	import SegmentedControl from '#lib/components/SegmentedControl.svelte';
-	import TimeframeSelector from '#lib/components/TimeframeSelector.svelte';
+	import BenchmarkFootnotes from '#lib/components/charts/BenchmarkFootnotes.svelte';
+	import TimeframeSelector from '#lib/components/charts/TimeframeSelector.svelte';
+	import Percent from '#lib/components/format/Percent.svelte';
+	import ChartCanvas from '#lib/components/ui/ChartCanvas.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 	import { formatPercent, HUNDRED } from '#lib/finance/decimal';
 	import type { PortfolioPerformanceSeries } from '#lib/finance/performance';

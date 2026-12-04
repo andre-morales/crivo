@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import DateInput from '#lib/components/DateInput.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
+	import DateInput from '#lib/components/ui/DateInput.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { decimalSign, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import { TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES_BY_ASSET_CLASS } from '#lib/finance/labels';
 	import type { AssetClass, TransactionType } from '#lib/server/db/schema';

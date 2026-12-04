@@ -1,17 +1,17 @@
 <script lang="ts">
-	import AllocationCard from '#lib/components/AllocationCard.svelte';
-	import AllocationPieCard from '#lib/components/AllocationPieCard.svelte';
-	import DateInput from '#lib/components/DateInput.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import Money from '#lib/components/Money.svelte';
-	import Percent from '#lib/components/Percent.svelte';
-	import PerformanceChartCard from '#lib/components/PerformanceChartCard.svelte';
-	import SortableTh from '#lib/components/SortableTh.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import Percent from '#lib/components/format/Percent.svelte';
+	import DateInput from '#lib/components/ui/DateInput.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import SortableTh from '#lib/components/ui/SortableTh.svelte';
 	import { ZERO } from '#lib/finance/decimal';
 	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { PageData } from './$types';
+	import AllocationCard from './AllocationCard.svelte';
+	import AllocationPieCard from './AllocationPieCard.svelte';
+	import PerformanceChartCard from './PerformanceChartCard.svelte';
 
 	type DashboardPositionRow = PageData['dashboard']['openPositions'][number];
 

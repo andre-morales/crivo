@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import AssetFilterBar from '#lib/components/AssetFilterBar.svelte';
-	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
-	import CollapsibleToggle from '#lib/components/CollapsibleToggle.svelte';
-	import ComparisonChartCard from '#lib/components/ComparisonChartCard.svelte';
+	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
+	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
+	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 	import { type AssetFilter, serializeAssetFilterParams } from '#lib/utils/asset-filter';
 	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import { saveUiState } from '#lib/utils/ui-state';
 	import type { ActionData, PageData } from './$types';
+	import ComparisonChartCard from './ComparisonChartCard.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 

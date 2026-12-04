@@ -1,8 +1,8 @@
 <script lang="ts">
-	import DateInput from '#lib/components/DateInput.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import Money from '#lib/components/Money.svelte';
-	import Percent from '#lib/components/Percent.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import Percent from '#lib/components/format/Percent.svelte';
+	import DateInput from '#lib/components/ui/DateInput.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU } from '#lib/finance/decimal';
 	import type { FixedIncomeProjectionResult } from '#lib/finance/fixed-income/projection';
 	import { formatIndexerRate } from '#lib/finance/labels';

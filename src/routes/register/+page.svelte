@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import AuthCard from '#lib/components/AuthCard.svelte';
+	import AuthCard from '#lib/components/auth/AuthCard.svelte';
 	import type { ActionData } from './$types';
 
 	const { form }: { form: ActionData } = $props();

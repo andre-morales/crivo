@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Money from '#lib/components/Money.svelte';
-	import TransactionForm from '#lib/components/TransactionForm.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import TransactionForm from '#lib/components/portfolio/TransactionForm.svelte';
 	import { formatQuantity } from '#lib/finance/decimal';
 	import { TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';

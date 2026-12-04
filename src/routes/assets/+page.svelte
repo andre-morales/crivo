@@ -1,13 +1,13 @@
 <script lang="ts">
-	import AssetFilterBar from '#lib/components/AssetFilterBar.svelte';
-	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
-	import CollapsibleToggle from '#lib/components/CollapsibleToggle.svelte';
-	import ColumnPicker from '#lib/components/ColumnPicker.svelte';
-	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
-	import Money from '#lib/components/Money.svelte';
-	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
-	import Percent from '#lib/components/Percent.svelte';
-	import SortableTh from '#lib/components/SortableTh.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import Percent from '#lib/components/format/Percent.svelte';
+	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
+	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
+	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
+	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
+	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
+	import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
+	import SortableTh from '#lib/components/ui/SortableTh.svelte';
 	import {
 		ASSET_CLASS_LABELS,
 		ASSET_CLASS_OPTIONS,

@@ -1,17 +1,14 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import AssetProjectionCard from '#lib/components/AssetProjectionCard.svelte';
-	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
-	import CollapsibleToggle from '#lib/components/CollapsibleToggle.svelte';
-	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
-	import DateInput from '#lib/components/DateInput.svelte';
-	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
-	import FixedIncomePositionView from '#lib/components/FixedIncomePositionView.svelte';
-	import HelpTooltip from '#lib/components/HelpTooltip.svelte';
-	import Money from '#lib/components/Money.svelte';
-	import NonRfAssetForm from '#lib/components/NonRfAssetForm.svelte';
-	import NonRfPositionView from '#lib/components/NonRfPositionView.svelte';
-	import TransactionForm from '#lib/components/TransactionForm.svelte';
+	import Money from '#lib/components/format/Money.svelte';
+	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
+	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
+	import TransactionForm from '#lib/components/portfolio/TransactionForm.svelte';
+	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
+	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+	import DateInput from '#lib/components/ui/DateInput.svelte';
+	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import { countBusinessDays } from '#lib/finance/fixed-income/calendar';
 	import {
@@ -25,6 +22,9 @@
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import type { ActionData, PageData } from './$types';
+	import AssetProjectionCard from './AssetProjectionCard.svelte';
+	import FixedIncomePositionView from './FixedIncomePositionView.svelte';
+	import NonRfPositionView from './NonRfPositionView.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
