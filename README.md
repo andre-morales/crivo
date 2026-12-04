@@ -74,16 +74,18 @@ pnpm dev
 ### Verification Scripts
 
 ```bash
-pnpm test        # Vitest unit & integration suite
+pnpm verify      # Everything below, in order, stopping at the first failure
+pnpm format      # Prettier write
+pnpm lint        # Prettier check + ESLint + Knip (dead code) + jscpd (duplication)
 pnpm check       # svelte-kit sync + svelte-check
-pnpm lint        # Prettier check + ESLint
-pnpm knip        # Dead code / unused exports check
-pnpm cpd         # Copy-paste duplication check (jscpd)
+pnpm test        # Vitest unit & integration suite
+pnpm build       # Production build
 ```
 
 ---
 
 ## Further Documentation
 
+- **Conventions:** Coding and agent rules live in [`.agents/rules/`](.agents/rules/); the reasoning behind them is in [docs/DESIGN.md](docs/DESIGN.md).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — File-by-file map of `src/` and styling layers.
 - [docs/FUTURE-IDEAS.md](docs/FUTURE-IDEAS.md) — Deferred ideas and potential extensions.

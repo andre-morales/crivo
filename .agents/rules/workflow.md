@@ -1,0 +1,18 @@
+# Agent Workflow
+
+Project overview and setup: `README.md`. File-by-file module map: `docs/ARCHITECTURE.md`. Design rationale: `docs/DESIGN.md`.
+
+- **Reuse before reimplementing:** Before writing a new helper, type, UI component, or CSS class, check `docs/ARCHITECTURE.md` (and search `src/`) for something equivalent, then reuse or extend it. Update `docs/ARCHITECTURE.md` whenever files are added, moved, or removed.
+- **Refactor freely for clarity:** This is an active local prototype. Prefer clean, direct changes across backend, schema, and frontend over workarounds or backwards-compatibility shims.
+- **Defer trade-offs to the planner:** In orchestrator (plan/execute) mode, the executor should hand back to the planner rather than improvise, especially when it is about to duplicate code, logic, or an existing type, or reach for typing workarounds (`Omit<...>`, `Pick<...>`, broad casts).
+- **Explain concrete trade-offs in design questions:** When presenting architectural options (e.g., `/plan`, `/grill-me`), briefly show concrete call sites and key trade-offs for each option before asking the user to choose.
+
+## Verification
+
+Before finishing code changes, run:
+
+```bash
+pnpm verify   # format → lint (prettier, eslint, knip, jscpd) → check → test → build
+```
+
+It stops at the first failure. Fix the issue, then rerun just that step (`pnpm lint`, `pnpm check`, `pnpm test`, `pnpm build`) before running `pnpm verify` again.

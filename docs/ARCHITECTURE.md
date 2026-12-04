@@ -2,7 +2,20 @@
 
 Quick-reference map of every folder and file under `src/`. Consult this before creating new helpers, types, components, or CSS classes so existing utilities are reused or extended rather than duplicated.
 
-Product and implementation plans live in `docs/FUTURE-IDEAS.md`, `docs/YAHOO-ASSET-PRICE-SYNC.md`, and `docs/COMPARE-AND-CUSTOM-BENCHMARKS.md`.
+Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS.md`.
+
+---
+
+## Project Docs & Agent Rules (`docs/`, `.agents/rules/`)
+
+- `docs/ARCHITECTURE.md` — This file-by-file map.
+- `docs/DESIGN.md` — Design rationale (exact decimals, finance layering, monotonic cursors, valuation tracks, multi-user auth, SQLite UI state).
+- `docs/FUTURE-IDEAS.md` — Deferred ideas and potential extensions.
+- `.agents/rules/code-style.md` — Function ordering, JSDoc, module scope, exports, branded types, language split.
+- `.agents/rules/stack.md` — Svelte 5 / SvelteKit 3 / Zod v4 conventions, schema & component placement, styling, a11y scope.
+- `.agents/rules/finance-domain.md` — Decimal math, layer boundaries, Asset/Portfolio naming, cursors, valuation tracks.
+- `.agents/rules/testing.md` — Test layout and no test-only production parameters.
+- `.agents/rules/workflow.md` — Agent workflow and `pnpm verify`.
 
 ---
 
@@ -23,7 +36,7 @@ Product and implementation plans live in `docs/FUTURE-IDEAS.md`, `docs/YAHOO-ASS
 
 ## Pure Finance Engine (`src/lib/finance/`)
 
-Strictly pure TypeScript with zero database or Svelte runtime dependencies, organized in a strict 3-layer DAG enforced by ESLint (`no-restricted-imports`): **root primitives** → **single-asset engines (`assets/`)** → **multi-asset engines (`portfolio/`)**.
+Pure TypeScript in three layers: **root primitives** → **single-asset engines (`assets/`)** → **multi-asset engines (`portfolio/`)** (see `docs/DESIGN.md` §Finance Layering).
 
 ### Core Primitives (Scope-Agnostic)
 
@@ -41,7 +54,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies, orga
 
 ### Single-Asset Engines (`src/lib/finance/assets/`)
 
-Operate strictly on one financial instrument at a time (never import from `portfolio/`):
+One financial instrument at a time:
 
 - `types.ts` — Shared single-asset historical input and cursor contracts (`AssetHistoryInput`, `DailyAssetValuation`, `AssetDailyCursor`).
 - `daily-cursor.ts` — Asset-class daily valuation cursor dispatcher (`createAssetDailyCursor`).
@@ -61,7 +74,7 @@ Operate strictly on one financial instrument at a time (never import from `portf
 
 ### Portfolio Engines (`src/lib/finance/portfolio/`)
 
-Operate across `N` assets by composing `assets/` and root primitives:
+Across `N` assets, composing `assets/` and root primitives:
 
 - `aggregate.ts` — Cross-asset portfolio aggregator (`aggregatePortfolio`, `AssetSnapshot`), consolidated Curva/Mercado KPIs, XIRR, allocation slices, maturity buckets, and safety summary.
 - `types.ts` — Portfolio TWR and Shadow Portfolio comparison contracts (`PortfolioPerformanceSeries`, `PortfolioComparisonSeries`, `BenchmarkComparisonSeries`, `ShadowPortfolioSeries`).
