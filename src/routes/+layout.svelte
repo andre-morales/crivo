@@ -24,7 +24,7 @@
 		<div class="topbar__inner">
 			<a href="/" class="brand">
 				<span class="brand__mark">Crivo</span>
-				<span class="badge badge--accent">Alpha 1.2</span>
+				<span class="badge badge--accent">Alpha 1.3</span>
 			</a>
 
 			{#if data.user}
