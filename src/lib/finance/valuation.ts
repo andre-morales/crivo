@@ -4,7 +4,7 @@
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
 import { ONE } from './decimal';
-import type { LedgerTransaction } from './ledger/core';
+import type { LedgerTransaction } from './transactions';
 
 export interface MarketValuationSnapshot {
 	date: IsoDate;
@@ -12,6 +12,36 @@ export interface MarketValuationSnapshot {
 }
 
 export type PriceSource = 'MARKET' | 'COST_BASIS' | 'CLOSED';
+
+export interface GrossNet<T> {
+	gross: T;
+	net: T;
+}
+
+export interface ValuationTracks<T> {
+	curve: GrossNet<T>;
+	market: GrossNet<T>;
+}
+
+/**
+ * Transform both `gross` and `net` fields of a `GrossNet` pair.
+ */
+export function mapGrossNet<T, U>(pair: GrossNet<T>, fn: (value: T) => U): GrossNet<U> {
+	return { gross: fn(pair.gross), net: fn(pair.net) };
+}
+
+/**
+ * Transform all four curve/market and gross/net tracks uniformly.
+ */
+export function mapValuationTracks<T, U>(
+	tracks: ValuationTracks<T>,
+	fn: (value: T) => U
+): ValuationTracks<U> {
+	return {
+		curve: mapGrossNet(tracks.curve, fn),
+		market: mapGrossNet(tracks.market, fn)
+	};
+}
 
 /**
  * Monotonic forward cursor over sorted market valuation snapshots so daily

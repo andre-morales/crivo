@@ -5,18 +5,16 @@
  * `AssetFilter`, and computes daily TWR and counterfactual Shadow Portfolio
  * series against built-in BCB rates and tenant-owned market benchmarks.
  */
+import type { AssetHistoryInput } from '#lib/finance/assets/types';
 import type { MarketBenchmarkId } from '#lib/finance/benchmarks';
-import { calculatePortfolioComparison } from '#lib/finance/performance/comparison';
-import type {
-	PerformanceAssetInput,
-	PortfolioComparisonSeries
-} from '#lib/finance/performance/types';
+import { calculatePortfolioComparison } from '#lib/finance/portfolio/comparison';
+import type { PortfolioComparisonSeries } from '#lib/finance/portfolio/types';
 import type { UserDb } from '#lib/server/db';
 import {
 	type AssetEvaluationError,
 	evaluatePortfolioAssets,
 	partitionEvaluatedAssets,
-	toPerformanceAssetInput
+	toAssetHistoryInput
 } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { listMarketBenchmarks } from '#lib/server/quotes/sync';
@@ -55,7 +53,7 @@ export function getPortfolioComparison(
 	);
 
 	const filterableAssets: FilterableAsset[] = [];
-	const matchedPerfAssets: PerformanceAssetInput[] = [];
+	const matchedPerfAssets: AssetHistoryInput[] = [];
 
 	for (const { loaded } of evaluated) {
 		const { asset, terms } = loaded;
@@ -67,7 +65,7 @@ export function getPortfolioComparison(
 		filterableAssets.push(filterable);
 
 		if (matchesAssetFilter(filterable, filter)) {
-			matchedPerfAssets.push(toPerformanceAssetInput(loaded));
+			matchedPerfAssets.push(toAssetHistoryInput(loaded));
 		}
 	}
 

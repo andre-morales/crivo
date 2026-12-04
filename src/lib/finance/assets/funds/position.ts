@@ -1,0 +1,162 @@
+/**
+ * Position evaluation engine for Fundos de Investimento using LOT_FIFO accounting,
+ * regressive IR per open lot, and prepaid come-cotas tax credits.
+ */
+import type Decimal from 'decimal.js';
+import type { TaxRegime } from '#lib/server/db/schema';
+import type { IsoDate } from '#lib/utils/date.ts';
+import { ZERO } from '../../decimal';
+import { computePositionReturns } from '../../returns';
+import { estimateOpenLotsTax } from '../../tax';
+import type { LedgerTransaction } from '../../transactions';
+import {
+	findLatestValuationOnOrBefore,
+	type MarketValuationSnapshot,
+	type PriceSource
+} from '../../valuation';
+import { calculateGrossAndNetXirr } from '../../xirr';
+import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
+
+export interface EvaluatedFundLot {
+	txId: number;
+	date: IsoDate;
+	quantity: Decimal;
+	costBasis: Decimal;
+	unitCost: Decimal;
+	taxAlreadyPaid: Decimal;
+	daysHeld: number;
+	irRate: Decimal;
+	currentValue: Decimal;
+	unrealizedGain: Decimal;
+	estimatedIr: Decimal;
+	netValue: Decimal;
+}
+
+export interface FundPositionSummary {
+	asOfDate: IsoDate;
+	taxRegime: TaxRegime;
+	ledger: LotFifoResult;
+	averageCost: Decimal;
+	priceSource: PriceSource;
+	hasMarketValuation: boolean;
+	quoteDate: IsoDate | null;
+	currentUnitPrice: Decimal | null;
+	currentGrossValue: Decimal;
+	totalTaxAlreadyPaid: Decimal;
+	unrealizedGain: Decimal;
+	unrealizedGainPercent: Decimal | null;
+	estimatedIr: Decimal;
+	currentNetValue: Decimal;
+	totalReturnGross: Decimal;
+	totalReturnPercentGross: Decimal | null;
+	totalReturnNet: Decimal;
+	totalReturnPercentNet: Decimal | null;
+	xirrGross: Decimal | null;
+	xirrNet: Decimal | null;
+	lots: EvaluatedFundLot[];
+}
+
+/**
+ * Evaluate a Fundo de Investimento position as of `asOfDate` using LOT_FIFO
+ * accounting, regressive IR per open lot (crediting prepaid come-cotas), and the
+ * latest quota valuation (falling back to cost basis when unquoted).
+ */
+export function evaluateFundPosition(params: {
+	taxRegime: TaxRegime;
+	transactions: readonly LedgerTransaction[];
+	marketValuations?: readonly MarketValuationSnapshot[];
+	asOfDate: IsoDate;
+}): FundPositionSummary {
+	const { taxRegime, transactions, marketValuations = [], asOfDate } = params;
+	const ledger = replayLotFifoLedger(transactions, asOfDate);
+	const latestSnapshot = findLatestValuationOnOrBefore(marketValuations, asOfDate);
+	const snapshotPrice = latestSnapshot ? latestSnapshot.unitPrice : null;
+
+	let priceSource: PriceSource = 'CLOSED';
+	let hasMarketValuation = false;
+	let quoteDate: IsoDate | null = null;
+	let currentUnitPrice: Decimal | null = null;
+
+	if (ledger.openQuantity.gt(ZERO)) {
+		if (snapshotPrice && latestSnapshot) {
+			priceSource = 'MARKET';
+			hasMarketValuation = true;
+			quoteDate = latestSnapshot.date;
+			currentUnitPrice = snapshotPrice;
+		} else {
+			priceSource = 'COST_BASIS';
+			currentUnitPrice = ledger.remainingCostBasis.div(ledger.openQuantity);
+		}
+	}
+
+	const taxSummary = estimateOpenLotsTax(
+		ledger.openLots,
+		(lot) => (snapshotPrice ? lot.quantity.times(snapshotPrice) : lot.costBasis),
+		taxRegime,
+		asOfDate
+	);
+	const taxByTxId = new Map(taxSummary.lots.map((entry) => [entry.txId, entry]));
+
+	const lots: EvaluatedFundLot[] = ledger.openLots.map((lot) => {
+		const lotTax = taxByTxId.get(lot.txId)!;
+		return {
+			txId: lot.txId,
+			date: lot.date,
+			quantity: lot.quantity,
+			costBasis: lot.costBasis,
+			unitCost: lot.unitCost,
+			taxAlreadyPaid: lot.taxAlreadyPaid,
+			daysHeld: lotTax.daysHeld,
+			irRate: lotTax.irRate,
+			currentValue: lotTax.currentValue,
+			unrealizedGain: lotTax.currentValue.minus(lot.costBasis),
+			estimatedIr: lotTax.estimatedIr,
+			netValue: lotTax.netValue
+		};
+	});
+
+	const currentGrossValue = taxSummary.totalGrossValue;
+	const totalTaxAlreadyPaid = lots.reduce((acc, lot) => acc.plus(lot.taxAlreadyPaid), ZERO);
+	const estimatedIr = taxSummary.totalEstimatedIr;
+	const currentNetValue = taxSummary.totalNetValue;
+	const unrealizedGain = currentGrossValue.minus(ledger.remainingCostBasis);
+	const unrealizedGainPercent = ledger.remainingCostBasis.gt(ZERO)
+		? unrealizedGain.div(ledger.remainingCostBasis)
+		: null;
+
+	const returns = computePositionReturns(currentGrossValue, currentNetValue, ledger);
+	const averageCost = ledger.openQuantity.gt(ZERO)
+		? ledger.remainingCostBasis.div(ledger.openQuantity)
+		: ZERO;
+	const { xirrGross, xirrNet } = calculateGrossAndNetXirr(
+		transactions,
+		asOfDate,
+		currentGrossValue,
+		currentNetValue,
+		estimatedIr
+	);
+
+	return {
+		asOfDate,
+		taxRegime,
+		ledger,
+		averageCost,
+		priceSource,
+		hasMarketValuation,
+		quoteDate,
+		currentUnitPrice,
+		currentGrossValue,
+		totalTaxAlreadyPaid,
+		unrealizedGain,
+		unrealizedGainPercent,
+		estimatedIr,
+		currentNetValue,
+		totalReturnGross: returns.totalReturn,
+		totalReturnPercentGross: returns.totalReturnPercent,
+		totalReturnNet: returns.netTotalReturn,
+		totalReturnPercentNet: returns.netTotalReturnPercent,
+		xirrGross,
+		xirrNet,
+		lots
+	};
+}

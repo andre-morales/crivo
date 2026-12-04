@@ -94,6 +94,51 @@ export default defineConfig(
 		}
 	},
 	{
+		files: ['src/lib/finance/*.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: ['./assets/*', './assets/**', '#lib/finance/assets/*'],
+							message:
+								'Root finance primitives must stay scope-agnostic and cannot import from assets/.'
+						},
+						{
+							group: ['./portfolio/*', './portfolio/**', '#lib/finance/portfolio/*'],
+							message:
+								'Root finance primitives must stay scope-agnostic and cannot import from portfolio/.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
+		files: ['src/lib/finance/assets/**/*.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [
+						{
+							group: [
+								'../portfolio/*',
+								'../portfolio/**',
+								'../../portfolio/*',
+								'../../portfolio/**',
+								'#lib/finance/portfolio/*'
+							],
+							message:
+								'Single-asset modules under finance/assets/ cannot import from multi-asset finance/portfolio/.'
+						}
+					]
+				}
+			]
+		}
+	},
+	{
 		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
 		languageOptions: {
 			parserOptions: {

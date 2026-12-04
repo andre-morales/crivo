@@ -5,28 +5,26 @@
  * portfolio-wide KPIs and allocation breakdowns.
  */
 import type Decimal from 'decimal.js';
+import type { AssetHistoryInput } from '#lib/finance/assets/types';
 import { ZERO } from '#lib/finance/decimal';
 import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
-import { calculatePortfolioPerformance } from '#lib/finance/performance/twr';
-import type {
-	PerformanceAssetInput,
-	PortfolioPerformanceSeries
-} from '#lib/finance/performance/types';
 import {
 	aggregatePortfolio,
 	type AllocationSlice,
-	type ConsolidatedPortfolioSummary,
-	type PortfolioAssetSnapshot
-} from '#lib/finance/portfolio';
+	type AssetSnapshot,
+	type ConsolidatedPortfolioSummary
+} from '#lib/finance/portfolio/aggregate';
+import { calculatePortfolioPerformance } from '#lib/finance/portfolio/twr';
+import type { PortfolioPerformanceSeries } from '#lib/finance/portfolio/types';
 import type { UserDb } from '#lib/server/db';
 import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
 	type AssetEvaluationError,
 	type CompletePositionMetrics,
 	evaluatePortfolioAssets,
-	type LoadedPortfolioAsset,
+	type LoadedAsset,
 	partitionEvaluatedAssets,
-	toPerformanceAssetInput
+	toAssetHistoryInput
 } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { getUiState } from '#lib/server/ui-state';
@@ -79,14 +77,14 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
 	const { evaluated, evaluationErrors } = partitionEvaluatedAssets(
 		evaluatePortfolioAssets(ctx, asOfDate, marketProvider)
 	);
-	const snapshots: PortfolioAssetSnapshot[] = [];
-	const perfAssets: PerformanceAssetInput[] = [];
+	const snapshots: AssetSnapshot[] = [];
+	const perfAssets: AssetHistoryInput[] = [];
 	const openRows: DashboardPositionRow[] = [];
 
 	for (const { loaded, metrics } of evaluated) {
 		const mapped = toDashboardEntry(loaded, metrics);
 		snapshots.push(mapped.snapshot);
-		perfAssets.push(toPerformanceAssetInput(loaded));
+		perfAssets.push(toAssetHistoryInput(loaded));
 		if (mapped.openRow) {
 			openRows.push(mapped.openRow);
 		}
@@ -121,10 +119,10 @@ export function getPortfolioDashboard(ctx: UserDb, asOfDate = getTodayIsoDate())
  * Map normalized asset metrics into a portfolio snapshot and optional open-position row.
  */
 function toDashboardEntry(
-	loaded: LoadedPortfolioAsset,
+	loaded: LoadedAsset,
 	metrics: CompletePositionMetrics
 ): {
-	snapshot: PortfolioAssetSnapshot;
+	snapshot: AssetSnapshot;
 	openRow: DashboardPositionRow | null;
 } {
 	const { asset, terms, brokerName, transactions: assetTxs } = loaded;

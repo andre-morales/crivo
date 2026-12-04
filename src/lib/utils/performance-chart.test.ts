@@ -1,7 +1,8 @@
 import type { TooltipItem } from 'chart.js';
+import type Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import { d } from '#lib/finance/decimal';
-import type { PortfolioPerformanceSeries } from '#lib/finance/performance/types';
+import type { ValuationTracks } from '#lib/finance/valuation';
 import { toIsoDate } from '#lib/utils/date';
 import {
 	buildPerformanceChartOptions,
@@ -9,7 +10,8 @@ import {
 	formatMonthYear,
 	rebaseToPeriodReturns,
 	resolveWindowStartIndex,
-	selectTwrLevels
+	selectGrossNet,
+	selectValuationTrack
 } from './performance-chart';
 
 describe('resolveWindowStartIndex', () => {
@@ -35,29 +37,25 @@ describe('resolveWindowStartIndex', () => {
 	});
 });
 
-describe('rebaseToPeriodReturns & selectTwrLevels', () => {
+describe('rebaseToPeriodReturns & track selectors', () => {
 	it('rebases wealth levels from startIdx to 0 cumulative return', () => {
 		const levels = [d('1'), d('1.10'), d('1.32')];
 		const rebased = rebaseToPeriodReturns(levels, 1);
 		expect(rebased.map((v) => v.toFixed(2))).toEqual(['0.00', '0.20']);
 	});
 
-	it('picks the matching curve/market and gross/net level series', () => {
-		const series: PortfolioPerformanceSeries = {
-			dates: [toIsoDate('2025-01-02'), toIsoDate('2025-01-03')],
-			curveGrossLevels: [d('1'), d('1.04')],
-			curveNetLevels: [d('1'), d('1.03')],
-			marketGrossLevels: [d('1'), d('1.02')],
-			marketNetLevels: [d('1'), d('1.01')],
-			hasMarketData: true,
-			isPortfolioEstimated: false,
-			benchmarks: []
+	it('picks the matching curve/market and gross/net track', () => {
+		const tracks: ValuationTracks<Decimal[]> = {
+			curve: { gross: [d('1'), d('1.04')], net: [d('1'), d('1.03')] },
+			market: { gross: [d('1'), d('1.02')], net: [d('1'), d('1.01')] }
 		};
 
-		expect(selectTwrLevels(series, 'CURVE', 'GROSS')[1].toFixed(2)).toBe('1.04');
-		expect(selectTwrLevels(series, 'CURVE', 'NET')[1].toFixed(2)).toBe('1.03');
-		expect(selectTwrLevels(series, 'MARKET', 'GROSS')[1].toFixed(2)).toBe('1.02');
-		expect(selectTwrLevels(series, 'MARKET', 'NET')[1].toFixed(2)).toBe('1.01');
+		expect(selectValuationTrack(tracks, 'CURVE', 'GROSS')[1].toFixed(2)).toBe('1.04');
+		expect(selectValuationTrack(tracks, 'CURVE', 'NET')[1].toFixed(2)).toBe('1.03');
+		expect(selectValuationTrack(tracks, 'MARKET', 'GROSS')[1].toFixed(2)).toBe('1.02');
+		expect(selectValuationTrack(tracks, 'MARKET', 'NET')[1].toFixed(2)).toBe('1.01');
+		expect(selectGrossNet(tracks.curve, 'GROSS')[1].toFixed(2)).toBe('1.04');
+		expect(selectGrossNet(tracks.curve, 'NET')[1].toFixed(2)).toBe('1.03');
 	});
 });
 

@@ -3,15 +3,15 @@
  */
 import type Decimal from 'decimal.js';
 import { and, eq } from 'drizzle-orm';
-import { ZERO } from '#lib/finance/decimal';
 import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
-} from '#lib/finance/fixed-income/position';
+} from '#lib/finance/assets/fixed-income/position';
 import {
 	type FixedIncomeProjectionResult,
 	projectFixedIncomePosition
-} from '#lib/finance/fixed-income/projection';
+} from '#lib/finance/assets/fixed-income/projection';
+import { ZERO } from '#lib/finance/decimal';
 import { resolveAnniversaryConfig, type ResolvedAnniversaryConfig } from '#lib/finance/labels';
 import type { UserDb } from '#lib/server/db';
 import {

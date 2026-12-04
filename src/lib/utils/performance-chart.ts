@@ -4,9 +4,9 @@
  */
 import type { ChartOptions, TooltipItem } from 'chart.js';
 import type Decimal from 'decimal.js';
-import type { AvailableBenchmarkId, BenchmarkSeriesResult } from '#lib/finance/benchmarks';
+import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/finance/decimal';
-import type { PortfolioPerformanceSeries } from '#lib/finance/performance/types';
+import type { GrossNet, ValuationTracks } from '#lib/finance/valuation';
 import { addMonths, formatIsoDate, type IsoDate, isoToBrDate, parseIsoDate } from '#lib/utils/date';
 
 export type Timeframe = '1M' | '3M' | '6M' | 'YTD' | '1A' | 'ALL';
@@ -86,17 +86,21 @@ export function rebaseToPeriodReturns(levels: readonly Decimal[], startIdx: numb
 }
 
 /**
- * Select the appropriate portfolio TWR level series for `valuationMode` and `taxBasis`.
+ * Select either the `gross` or `net` branch of a `GrossNet` pair for `taxBasis`.
  */
-export function selectTwrLevels<B extends BenchmarkSeriesResult>(
-	series: PortfolioPerformanceSeries<B>,
+export function selectGrossNet<T>(pair: GrossNet<T>, taxBasis: TaxBasis): T {
+	return taxBasis === 'NET' ? pair.net : pair.gross;
+}
+
+/**
+ * Select the matching curve/market and gross/net track for `valuationMode` and `taxBasis`.
+ */
+export function selectValuationTrack<T>(
+	tracks: ValuationTracks<T>,
 	valuationMode: ValuationMode,
 	taxBasis: TaxBasis
-): Decimal[] {
-	if (valuationMode === 'MARKET') {
-		return taxBasis === 'NET' ? series.marketNetLevels : series.marketGrossLevels;
-	}
-	return taxBasis === 'NET' ? series.curveNetLevels : series.curveGrossLevels;
+): T {
+	return selectGrossNet(valuationMode === 'MARKET' ? tracks.market : tracks.curve, taxBasis);
 }
 
 /**

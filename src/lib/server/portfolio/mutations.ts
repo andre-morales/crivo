@@ -2,8 +2,8 @@
  * Tenant-scoped form-driven CRUD and ledger dry-run validation for portfolio entities.
  */
 import { and, eq } from 'drizzle-orm';
-import { replayLotFifoLedger } from '#lib/finance/ledger/lot-fifo';
-import { replayWeightedAverageLedger } from '#lib/finance/ledger/weighted-average';
+import { replayLotFifoLedger } from '#lib/finance/assets/ledger/lot-fifo';
+import { replayWeightedAverageLedger } from '#lib/finance/assets/ledger/weighted-average';
 import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,

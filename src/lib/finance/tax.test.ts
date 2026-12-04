@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { d, ZERO } from './decimal';
-import { estimatePositionTax, resolveRegressiveIrRate } from './tax';
+import { estimateOpenLotsTax, estimatePositionTax, resolveRegressiveIrRate } from './tax';
 
 describe('resolveRegressiveIrRate', () => {
 	it('returns 0% for EXEMPT regardless of holding period', () => {
@@ -87,5 +87,39 @@ describe('estimatePositionTax', () => {
 
 		expect(res.totalEstimatedIr.toFixed(2)).toBe('0.00');
 		expect(res.totalNetValue.toFixed(2)).toBe('9500.00');
+	});
+});
+
+describe('estimateOpenLotsTax', () => {
+	it('prices open lots in one pass, credits come-cotas, and exposes totalGrossValue', () => {
+		const res = estimateOpenLotsTax(
+			[
+				{
+					txId: 1,
+					date: toIsoDate('2025-01-02'),
+					quantity: d('100'),
+					costBasis: d('10000'),
+					taxAlreadyPaid: d('150')
+				}
+			],
+			(lot) => lot.quantity.times('120'),
+			'FUND_LONG',
+			toIsoDate('2025-08-01')
+		);
+
+		// 211 days -> 20% bracket; gross = 12000; taxableGain = 12000 + 150 - 10000 = 2150
+		// estimatedIr = 2150 * 0.20 - 150 = 280 -> net = 11720
+		expect(res.totalGrossValue.toFixed(2)).toBe('12000.00');
+		expect(res.lots[0].currentValue.toFixed(2)).toBe('12000.00');
+		expect(res.totalEstimatedIr.toFixed(2)).toBe('280.00');
+		expect(res.totalNetValue.toFixed(2)).toBe('11720.00');
+	});
+
+	it('returns zero totals for empty lot lists', () => {
+		const res = estimateOpenLotsTax([], () => ZERO, 'REGRESSIVE_RF', toIsoDate('2025-08-01'));
+		expect(res.totalGrossValue.eq(ZERO)).toBe(true);
+		expect(res.totalEstimatedIr.eq(ZERO)).toBe(true);
+		expect(res.totalNetValue.eq(ZERO)).toBe(true);
+		expect(res.lots).toEqual([]);
 	});
 });

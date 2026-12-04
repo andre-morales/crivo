@@ -21,10 +21,18 @@ export interface LotTaxInput {
 	taxAlreadyPaid?: Decimal;
 }
 
+export interface TaxableOpenLot {
+	txId: number;
+	date: IsoDate;
+	costBasis: Decimal;
+	taxAlreadyPaid?: Decimal;
+}
+
 export interface LotTaxEstimate {
 	txId: number;
 	daysHeld: number;
 	irRate: Decimal;
+	currentValue: Decimal;
 	taxableGain: Decimal;
 	estimatedIr: Decimal;
 	netValue: Decimal;
@@ -34,6 +42,39 @@ export interface PositionTaxSummary {
 	totalEstimatedIr: Decimal;
 	totalNetValue: Decimal;
 	lots: LotTaxEstimate[];
+}
+
+export interface OpenLotsTaxSummary extends PositionTaxSummary {
+	totalGrossValue: Decimal;
+}
+
+/**
+ * Price open FIFO lots via `resolveLotValue` in a single pass and estimate
+ * regressive IR and net redemption value across all lots as of `asOfDate`.
+ */
+export function estimateOpenLotsTax<T extends TaxableOpenLot>(
+	openLots: readonly T[],
+	resolveLotValue: (lot: T) => Decimal,
+	taxRegime: TaxRegime,
+	asOfDate: IsoDate
+): OpenLotsTaxSummary {
+	let totalGrossValue = ZERO;
+	const inputs: LotTaxInput[] = openLots.map((lot) => {
+		const currentValue = resolveLotValue(lot);
+		totalGrossValue = totalGrossValue.plus(currentValue);
+		return {
+			txId: lot.txId,
+			date: lot.date,
+			remainingCostBasis: lot.costBasis,
+			currentValue,
+			taxAlreadyPaid: lot.taxAlreadyPaid
+		};
+	});
+
+	return {
+		totalGrossValue,
+		...estimatePositionTax(inputs, taxRegime, asOfDate)
+	};
 }
 
 /**
@@ -74,6 +115,7 @@ function estimateLotTax(lot: LotTaxInput, taxRegime: TaxRegime, asOfDate: IsoDat
 		txId: lot.txId,
 		daysHeld,
 		irRate,
+		currentValue,
 		taxableGain,
 		estimatedIr,
 		netValue

@@ -4,7 +4,7 @@
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU } from '#lib/finance/decimal';
-	import type { FixedIncomeProjectionResult } from '#lib/finance/fixed-income/projection';
+	import type { FixedIncomeProjectionResult } from '#lib/finance/assets/fixed-income/projection';
 	import { formatIndexerRate } from '#lib/finance/labels';
 	import type { Indexer } from '#lib/server/db/schema';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { d, ZERO } from './decimal';
-import type { LedgerTransaction } from './ledger/core';
+import type { LedgerTransaction } from './transactions';
 import {
 	adjustQuoteForSubsequentSplits,
 	findLatestValuationOnOrBefore,

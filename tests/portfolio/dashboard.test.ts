@@ -195,10 +195,12 @@ describe('getPortfolioDashboard integration', () => {
 		// Performance series
 		expect(dashboard.performance).not.toBeNull();
 		expect(dashboard.performance!.dates.length).toBeGreaterThan(2);
-		expect(dashboard.performance!.curveGrossLevels).toHaveLength(
+		expect(dashboard.performance!.levels.curve.gross).toHaveLength(
 			dashboard.performance!.dates.length
 		);
-		expect(dashboard.performance!.curveNetLevels).toHaveLength(dashboard.performance!.dates.length);
+		expect(dashboard.performance!.levels.curve.net).toHaveLength(
+			dashboard.performance!.dates.length
+		);
 		expect(dashboard.performance!.benchmarks.map((b) => b.id)).toEqual([
 			'CDI',
 			'IPCA',

@@ -6,7 +6,7 @@
 import type Decimal from 'decimal.js';
 import { formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { ONE, ZERO } from './decimal';
-import { businessDaysInMonth, listBusinessDays } from './fixed-income/calendar';
+import { businessDaysInMonth, listBusinessDays } from './calendar';
 import { MarketData } from './market-data';
 import { annualToDailyRate, annualToMonthlyRate, type RateSeries } from './rates';
 

@@ -9,7 +9,7 @@
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 	import { formatPercent, HUNDRED } from '#lib/finance/decimal';
-	import type { PortfolioPerformanceSeries } from '#lib/finance/performance/types';
+	import type { PortfolioPerformanceSeries } from '#lib/finance/portfolio/types';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
 	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';
 	import {
@@ -18,7 +18,7 @@
 		formatAxisDate,
 		rebaseToPeriodReturns,
 		resolveWindowStartIndex,
-		selectTwrLevels,
+		selectValuationTrack,
 		TAX_BASIS_OPTIONS,
 		type TaxBasis,
 		type Timeframe,
@@ -53,7 +53,7 @@
 		const spanDays = calendarDaysBetween(dates[0], dates[dates.length - 1]);
 		const longSpan = spanDays > 365;
 
-		const rawLevels = selectTwrLevels(performance, valuationMode, taxBasis);
+		const rawLevels = selectValuationTrack(performance.levels, valuationMode, taxBasis);
 		const portfolioReturns = rebaseToPeriodReturns(rawLevels, startIdx);
 		const benchmarks = performance.benchmarks.map((bench) => {
 			if (!bench.hasData || bench.levels.length === 0) {

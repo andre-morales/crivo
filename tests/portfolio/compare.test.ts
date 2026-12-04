@@ -154,12 +154,12 @@ describe('getPortfolioComparison integration', () => {
 		]);
 		expect(full.comparison).not.toBeNull();
 		const lastIdx = full.comparison!.dates.length - 1;
-		expect(full.comparison!.cumulativeInvestedGross[lastIdx].eq('30000')).toBe(true);
+		expect(full.comparison!.cumulativeInvested.gross[lastIdx].eq('30000')).toBe(true);
 
 		const imabBench = full.comparison!.benchmarks.find((b) => b.id === customId);
 		expect(imabBench?.hasData).toBe(true);
-		expect(imabBench?.shadowGrossValues[lastIdx].toFixed(2)).toBe('31500.00');
-		expect(imabBench?.shadowGrossProfit?.toFixed(2)).toBe('1500.00');
+		expect(imabBench?.shadow.gross.values[lastIdx].toFixed(2)).toBe('31500.00');
+		expect(imabBench?.shadow.gross.profit?.toFixed(2)).toBe('1500.00');
 
 		// Filter slice: CRA + IPCA_PLUS only (1 asset of 3), while facets remain portfolio-wide
 		const sliced = getPortfolioComparison(
@@ -171,9 +171,9 @@ describe('getPortfolioComparison integration', () => {
 		expect(sliced.matchedAssetCount).toBe(1);
 		expect(sliced.facets.assetClasses).toHaveLength(2);
 		const slicedLast = sliced.comparison!.dates.length - 1;
-		expect(sliced.comparison!.cumulativeInvestedGross[slicedLast].eq('10000')).toBe(true);
+		expect(sliced.comparison!.cumulativeInvested.gross[slicedLast].eq('10000')).toBe(true);
 		const slicedImab = sliced.comparison!.benchmarks.find((b) => b.id === customId);
-		expect(slicedImab?.shadowGrossValues[slicedLast].toFixed(2)).toBe('10500.00');
+		expect(slicedImab?.shadow.gross.values[slicedLast].toFixed(2)).toBe('10500.00');
 
 		// Empty intersection
 		const emptySlice = getPortfolioComparison(

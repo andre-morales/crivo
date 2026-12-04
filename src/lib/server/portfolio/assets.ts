@@ -4,13 +4,13 @@
  */
 import type Decimal from 'decimal.js';
 import { and, asc, desc, eq } from 'drizzle-orm';
-import { ZERO } from '#lib/finance/decimal';
-import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
-import type { PriceSource } from '#lib/finance/valuation';
+import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/assets/funds/position';
 import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
-} from '#lib/finance/variable-income/position';
+} from '#lib/finance/assets/variable-income/position';
+import { ZERO } from '#lib/finance/decimal';
+import type { PriceSource } from '#lib/finance/valuation';
 import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,
@@ -29,7 +29,7 @@ import {
 	type EvaluatedAssetResult,
 	evaluatePortfolioAssets,
 	loadAssetRelations,
-	type LoadedPortfolioAsset,
+	type LoadedAsset,
 	mergeAssetValuations,
 	toTransactionRow,
 	toValuationRow,
@@ -275,7 +275,7 @@ export function listGlobalTransactions(ctx: UserDb): TransactionRow[] {
 /**
  * Extract shared asset metadata fields for list items.
  */
-function buildAssetMetadata(loaded: LoadedPortfolioAsset) {
+function buildAssetMetadata(loaded: LoadedAsset) {
 	const { asset, terms, brokerName } = loaded;
 	return {
 		id: asset.id,

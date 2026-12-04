@@ -11,15 +11,15 @@ import { sum, ZERO } from '#lib/finance/decimal';
 import {
 	evaluateFixedIncomePosition,
 	type FixedIncomePositionSummary
-} from '#lib/finance/fixed-income/position';
-import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/funds/position';
-import { resolveAnniversaryConfig } from '#lib/finance/labels';
-import type { PerformanceAssetInput } from '#lib/finance/performance/types';
-import type { MarketValuationSnapshot, PriceSource } from '#lib/finance/valuation';
+} from '#lib/finance/assets/fixed-income/position';
+import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/assets/funds/position';
+import type { AssetHistoryInput } from '#lib/finance/assets/types';
 import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
-} from '#lib/finance/variable-income/position';
+} from '#lib/finance/assets/variable-income/position';
+import { resolveAnniversaryConfig } from '#lib/finance/labels';
+import type { MarketValuationSnapshot, PriceSource } from '#lib/finance/valuation';
 import type { UserDb } from '#lib/server/db';
 import {
 	type AssetClass,
@@ -60,7 +60,7 @@ export interface ValuationRow {
 	notes: string | null;
 }
 
-export interface LoadedPortfolioAsset {
+export interface LoadedAsset {
 	asset: typeof assets.$inferSelect;
 	terms: typeof fixedIncomeTerms.$inferSelect | null;
 	brokerName: string | null;
@@ -109,7 +109,7 @@ export interface AssetEvaluationError {
 }
 
 export interface EvaluatedAssetOk {
-	loaded: LoadedPortfolioAsset;
+	loaded: LoadedAsset;
 	metrics: CompletePositionMetrics;
 }
 
@@ -117,7 +117,7 @@ export type EvaluatedAssetResult =
 	| ({ ok: true } & EvaluatedAssetOk)
 	| {
 			ok: false;
-			loaded: LoadedPortfolioAsset;
+			loaded: LoadedAsset;
 			error: string;
 	  };
 
@@ -181,7 +181,7 @@ export function evaluatePortfolioAssets(
 	const provider = marketProvider ?? new MarketDataProvider(ctx);
 	const rawResults = rows.map(({ asset, terms }) => {
 		const symbol = asset.onlineSyncEnabled ? asset.ticker?.trim() : undefined;
-		const loaded: LoadedPortfolioAsset = {
+		const loaded: LoadedAsset = {
 			asset,
 			terms,
 			brokerName: asset.brokerId ? (brokerNameById.get(asset.brokerId) ?? null) : null,
@@ -253,7 +253,7 @@ export function partitionEvaluatedAssets(results: readonly EvaluatedAssetResult[
 /**
  * Select valuation snapshots for an asset, preferring online quotes by date when opted in.
  */
-export function selectAssetValuations(loaded: LoadedPortfolioAsset): MarketValuationSnapshot[] {
+export function selectAssetValuations(loaded: LoadedAsset): MarketValuationSnapshot[] {
 	return mergeAssetValuations(
 		loaded.valuations,
 		loaded.onlineValuations,
@@ -262,9 +262,9 @@ export function selectAssetValuations(loaded: LoadedPortfolioAsset): MarketValua
 }
 
 /**
- * Map a loaded portfolio asset into the pure `PerformanceAssetInput` structure.
+ * Map a loaded single asset into the pure `AssetHistoryInput` structure.
  */
-export function toPerformanceAssetInput(loaded: LoadedPortfolioAsset): PerformanceAssetInput {
+export function toAssetHistoryInput(loaded: LoadedAsset): AssetHistoryInput {
 	const { asset, terms, transactions: assetTxs } = loaded;
 	const valuations = selectAssetValuations(loaded);
 	const resolvedTerms =
@@ -421,7 +421,7 @@ export function toValuationRow(val: typeof manualValuations.$inferSelect): Valua
  * Dispatch a loaded portfolio asset to its pure finance engine and normalize the result.
  */
 function evaluateSingleAsset(
-	loaded: LoadedPortfolioAsset,
+	loaded: LoadedAsset,
 	asOfDate: IsoDate,
 	marketProvider: MarketDataProvider
 ): PositionMetrics {

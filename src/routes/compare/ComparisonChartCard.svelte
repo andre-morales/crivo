@@ -11,7 +11,7 @@
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 	import { formatPercent, HUNDRED } from '#lib/finance/decimal';
-	import type { PortfolioComparisonSeries } from '#lib/finance/performance/types';
+	import type { PortfolioComparisonSeries } from '#lib/finance/portfolio/types';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
 	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';
 	import {
@@ -20,7 +20,8 @@
 		formatAxisDate,
 		rebaseToPeriodReturns,
 		resolveWindowStartIndex,
-		selectTwrLevels,
+		selectGrossNet,
+		selectValuationTrack,
 		TAX_BASIS_OPTIONS,
 		type TaxBasis,
 		type Timeframe,
@@ -70,16 +71,15 @@
 		const spanDays = calendarDaysBetween(dates[0], dates[dates.length - 1]);
 		const longSpan = spanDays > 365;
 
-		const rawTwr = selectTwrLevels(comparison, valuationMode, taxBasis);
+		const rawTwr = selectValuationTrack(comparison.levels, valuationMode, taxBasis);
 		const portfolioReturns = rebaseToPeriodReturns(rawTwr, startIdx);
 		const portfolioFinalReturn = portfolioReturns[portfolioReturns.length - 1];
 
-		const rawValues = selectWealthValues(comparison, valuationMode, taxBasis);
+		const rawValues = selectValuationTrack(comparison.values, valuationMode, taxBasis);
 		const portfolioValues = rawValues.slice(startIdx);
 		const portfolioFinalValue = portfolioValues[portfolioValues.length - 1];
 
-		const rawInvested =
-			taxBasis === 'NET' ? comparison.cumulativeInvestedNet : comparison.cumulativeInvestedGross;
+		const rawInvested = selectGrossNet(comparison.cumulativeInvested, taxBasis);
 		const cumulativeInvested = rawInvested.slice(startIdx);
 		const finalInvested = cumulativeInvested[cumulativeInvested.length - 1];
 		const portfolioProfit = portfolioFinalValue.minus(finalInvested);
@@ -100,10 +100,10 @@
 			}
 
 			const returns = rebaseToPeriodReturns(bench.levels, startIdx);
-			const rawShadow = taxBasis === 'NET' ? bench.shadowNetValues : bench.shadowGrossValues;
-			const shadowValues = rawShadow.slice(startIdx);
+			const shadow = selectGrossNet(bench.shadow, taxBasis);
+			const shadowValues = shadow.values.slice(startIdx);
 			const shadowFinalValue = shadowValues[shadowValues.length - 1];
-			const shadowProfit = taxBasis === 'NET' ? bench.shadowNetProfit : bench.shadowGrossProfit;
+			const shadowProfit = shadow.profit;
 
 			return {
 				...bench,
@@ -280,20 +280,6 @@
 			.map((bench) => bench.id);
 		enabledIds = nextIds;
 		await onEnabledBenchmarksChange(nextIds);
-	}
-
-	/**
-	 * Select the R$ portfolio wealth array for the chosen valuation basis and tax regime.
-	 */
-	function selectWealthValues(
-		series: PortfolioComparisonSeries,
-		mode: ValuationMode,
-		basis: TaxBasis
-	): Decimal[] {
-		if (mode === 'MARKET') {
-			return basis === 'NET' ? series.marketNetValues : series.marketGrossValues;
-		}
-		return basis === 'NET' ? series.curveNetValues : series.curveGrossValues;
 	}
 </script>
 
