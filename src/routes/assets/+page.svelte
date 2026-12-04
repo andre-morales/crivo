@@ -1,5 +1,7 @@
 <script lang="ts">
 	import AssetFilterBar from '#lib/components/AssetFilterBar.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
+	import CollapsibleToggle from '#lib/components/CollapsibleToggle.svelte';
 	import ColumnPicker from '#lib/components/ColumnPicker.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
 	import Money from '#lib/components/Money.svelte';
@@ -20,6 +22,7 @@
 		matchesAssetFilter
 	} from '#lib/utils/asset-filter';
 	import { isoToBrDate } from '#lib/utils/date';
+	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import { type AssetTableColumn, saveUiState } from '#lib/utils/ui-state';
 	import type { ActionData, PageData } from './$types';
@@ -56,10 +59,14 @@
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let showCreateForm = $state(false);
 	let selectedCreateClass = $state<AssetClass>('RENDA_FIXA');
 	let filter = $state<AssetFilter>(EMPTY_ASSET_FILTER);
 	let hiddenColumns = $derived(data.hiddenColumns);
+
+	const createDrawer = createDisclosure({
+		lockedOpen: () => data.assets.length === 0,
+		autoOpen: () => form?.createError
+	});
 
 	/**
 	 * Update the active asset filter state.
@@ -75,10 +82,6 @@
 		hiddenColumns = nextHidden;
 		await saveUiState('assets.hiddenColumns', nextHidden);
 	}
-
-	const isFormVisible = $derived(
-		showCreateForm || data.assets.length === 0 || Boolean(form?.createError)
-	);
 
 	const facets = $derived(deriveAssetFilterFacets(data.assets));
 	const filteredAssets = $derived(data.assets.filter((item) => matchesAssetFilter(item, filter)));
@@ -114,15 +117,11 @@
 			Cadastre títulos de Renda Fixa, FIIs, ETFs, Fundos e Ações e acompanhe cada posição.
 		</p>
 	</div>
-	{#if data.assets.length > 0}
-		<button
-			class="btn btn--filled"
-			type="button"
-			onclick={() => (showCreateForm = !showCreateForm)}
-		>
-			{isFormVisible ? 'Fechar formulário' : '+ Novo ativo'}
-		</button>
-	{/if}
+	<CollapsibleToggle
+		disclosure={createDrawer}
+		closedLabel="+ Novo ativo"
+		openLabel="Fechar formulário"
+	/>
 </section>
 
 {#if form?.deleteError}
@@ -133,45 +132,42 @@
 {/if}
 
 <div class="stack">
-	{#if isFormVisible}
-		<section class="card">
-			<h2>Novo ativo</h2>
-			<p class="muted">
-				Escolha a classe e informe os dados principais. Em seguida, você será levado à página do
-				ativo para registrar compras, proventos, desdobramentos ou cotações.
-			</p>
+	<CollapsibleCard disclosure={createDrawer} title="Novo ativo">
+		{#snippet subtitle()}
+			Escolha a classe e informe os dados principais. Em seguida, você será levado à página do ativo
+			para registrar compras, proventos, desdobramentos ou cotações.
+		{/snippet}
 
-			<div class="pill-group class-pills">
-				{#each ASSET_CLASS_OPTIONS as cls (cls)}
-					<button
-						type="button"
-						class="pill"
-						class:pill--active={selectedCreateClass === cls}
-						onclick={() => (selectedCreateClass = cls)}
-					>
-						{ASSET_CLASS_LABELS[cls]}
-					</button>
-				{/each}
-			</div>
+		<div class="pill-group class-pills">
+			{#each ASSET_CLASS_OPTIONS as cls (cls)}
+				<button
+					type="button"
+					class="pill"
+					class:pill--active={selectedCreateClass === cls}
+					onclick={() => (selectedCreateClass = cls)}
+				>
+					{ASSET_CLASS_LABELS[cls]}
+				</button>
+			{/each}
+		</div>
 
-			{#if selectedCreateClass === 'RENDA_FIXA'}
-				<FixedIncomeAssetForm
-					action="?/createAsset"
-					submitLabel="Criar ativo"
-					brokers={data.brokers}
-					error={form?.createError ?? null}
-				/>
-			{:else}
-				<NonRfAssetForm
-					action="?/createAsset"
-					submitLabel="Criar ativo"
-					assetClass={selectedCreateClass}
-					brokers={data.brokers}
-					error={form?.createError ?? null}
-				/>
-			{/if}
-		</section>
-	{/if}
+		{#if selectedCreateClass === 'RENDA_FIXA'}
+			<FixedIncomeAssetForm
+				action="?/createAsset"
+				submitLabel="Criar ativo"
+				brokers={data.brokers}
+				error={form?.createError ?? null}
+			/>
+		{:else}
+			<NonRfAssetForm
+				action="?/createAsset"
+				submitLabel="Criar ativo"
+				assetClass={selectedCreateClass}
+				brokers={data.brokers}
+				error={form?.createError ?? null}
+			/>
+		{/if}
+	</CollapsibleCard>
 
 	{#if data.assets.length > 0}
 		<section class="card">
@@ -393,16 +389,6 @@
 
 	.page-head p {
 		margin: 0;
-	}
-
-	h2 {
-		margin: 0 0 0.25rem;
-		font-size: 1.1rem;
-	}
-
-	section > p.muted {
-		margin: 0 0 0.85rem;
-		font-size: 0.92rem;
 	}
 
 	.class-pills {

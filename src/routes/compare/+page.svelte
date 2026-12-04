@@ -2,20 +2,21 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import AssetFilterBar from '#lib/components/AssetFilterBar.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
+	import CollapsibleToggle from '#lib/components/CollapsibleToggle.svelte';
 	import ComparisonChartCard from '#lib/components/ComparisonChartCard.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
 	import { type AssetFilter, serializeAssetFilterParams } from '#lib/utils/asset-filter';
+	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import { saveUiState } from '#lib/utils/ui-state';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let showBenchmarksDrawer = $state(false);
 	let addingBenchmark = $state(false);
-
-	const isDrawerVisible = $derived(
-		showBenchmarksDrawer || Boolean(form?.addError) || Boolean(form?.deleteError)
-	);
+	const benchmarksDrawer = createDisclosure({
+		autoOpen: () => form?.addError ?? form?.deleteError
+	});
 
 	/**
 	 * Navigate with updated URL search params when the user changes active asset filters.
@@ -42,15 +43,11 @@
 		</p>
 	</div>
 
-	<button
-		type="button"
-		class="btn"
-		class:btn--outlined={isDrawerVisible}
-		class:btn--filled={!isDrawerVisible}
-		onclick={() => (showBenchmarksDrawer = !isDrawerVisible)}
-	>
-		{isDrawerVisible ? 'Fechar benchmarks' : '+ Benchmark'}
-	</button>
+	<CollapsibleToggle
+		disclosure={benchmarksDrawer}
+		closedLabel="+ Benchmark"
+		openLabel="Fechar benchmarks"
+	/>
 </section>
 
 {#if form?.addSuccess}
@@ -77,68 +74,61 @@
 {/if}
 
 <div class="stack">
-	{#if isDrawerVisible}
-		<section class="card">
-			<div class="drawer-head">
-				<div>
-					<h2>Benchmarks de mercado</h2>
-					<p class="muted">
-						Adicione tickers de índices ou ETFs. As cotações são baixadas automaticamente ao
-						cadastrar e podem ser atualizadas em lote em
-						<a href="/settings" class="inline-link">Configurações</a>.
-					</p>
-				</div>
+	<CollapsibleCard disclosure={benchmarksDrawer} title="Benchmarks de mercado">
+		{#snippet subtitle()}
+			Adicione tickers de índices ou ETFs. As cotações são baixadas automaticamente ao cadastrar e
+			podem ser atualizadas em lote em
+			<a href="/settings" class="inline-link">Configurações</a>.
+		{/snippet}
+
+		{#if form?.addError}
+			<p class="alert alert--error">{form.addError}</p>
+		{/if}
+
+		<form
+			method="POST"
+			action="?/addBenchmark"
+			class="benchmark-form"
+			use:enhance={() => {
+				addingBenchmark = true;
+				return async ({ update }) => {
+					await update();
+					addingBenchmark = false;
+				};
+			}}
+		>
+			<label class="field">
+				<span>Ticker</span>
+				<input
+					class="input num"
+					name="symbol"
+					type="text"
+					placeholder="Ex: IMAB11.SA, B5P211.SA, ^GSPC"
+					required
+				/>
+			</label>
+
+			<button class="btn btn--filled" type="submit" disabled={addingBenchmark}>
+				{addingBenchmark ? 'Sincronizando...' : 'Adicionar e sincronizar'}
+			</button>
+		</form>
+
+		{#if data.marketBenchmarks.length === 0}
+			<p class="muted empty-benchmarks">Nenhum benchmark de mercado cadastrado.</p>
+		{:else}
+			<div class="benchmark-list">
+				{#each data.marketBenchmarks as symbol (symbol)}
+					<div class="benchmark-chip">
+						<span class="num"><strong>{symbol}</strong></span>
+						<form method="POST" action="?/deleteBenchmark" use:enhance>
+							<input type="hidden" name="symbol" value={symbol} />
+							<button class="btn btn--text btn--danger btn--sm" type="submit">Remover</button>
+						</form>
+					</div>
+				{/each}
 			</div>
-
-			{#if form?.addError}
-				<p class="alert alert--error">{form.addError}</p>
-			{/if}
-
-			<form
-				method="POST"
-				action="?/addBenchmark"
-				class="benchmark-form"
-				use:enhance={() => {
-					addingBenchmark = true;
-					return async ({ update }) => {
-						await update();
-						addingBenchmark = false;
-					};
-				}}
-			>
-				<label class="field">
-					<span>Ticker</span>
-					<input
-						class="input num"
-						name="symbol"
-						type="text"
-						placeholder="Ex: IMAB11.SA, B5P211.SA, ^GSPC"
-						required
-					/>
-				</label>
-
-				<button class="btn btn--filled" type="submit" disabled={addingBenchmark}>
-					{addingBenchmark ? 'Sincronizando...' : 'Adicionar e sincronizar'}
-				</button>
-			</form>
-
-			{#if data.marketBenchmarks.length === 0}
-				<p class="muted empty-benchmarks">Nenhum benchmark de mercado cadastrado.</p>
-			{:else}
-				<div class="benchmark-list">
-					{#each data.marketBenchmarks as symbol (symbol)}
-						<div class="benchmark-chip">
-							<span class="num"><strong>{symbol}</strong></span>
-							<form method="POST" action="?/deleteBenchmark" use:enhance>
-								<input type="hidden" name="symbol" value={symbol} />
-								<button class="btn btn--text btn--danger btn--sm" type="submit">Remover</button>
-							</form>
-						</div>
-					{/each}
-				</div>
-			{/if}
-		</section>
-	{/if}
+		{/if}
+	</CollapsibleCard>
 
 	{#if data.totalAssetCount === 0}
 		<section class="card empty-state">
@@ -187,16 +177,6 @@
 	.page-head p {
 		margin: 0;
 		max-width: 72ch;
-	}
-
-	.drawer-head h2 {
-		margin: 0 0 0.25rem;
-		font-size: 1.08rem;
-	}
-
-	.drawer-head p {
-		margin: 0 0 0.9rem;
-		font-size: 0.9rem;
 	}
 
 	.benchmark-form {

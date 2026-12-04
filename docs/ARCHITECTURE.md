@@ -86,6 +86,7 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 ## Shared Utilities (`src/lib/utils/`)
 
 - `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
+- `disclosure.svelte.ts` — Svelte 5 runes disclosure controller (`createDisclosure`, `Disclosure`) for collapsible drawers and inline panels with locked-open and dismissible auto-open signals.
 - `asset-filter.ts` — Composable multi-select asset filtering (`AssetFilter`, `matchesAssetFilter`, `deriveAssetFilterFacets`, URL query parsing/serialization).
 - `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
 - `performance-chart.ts` — Shared timeframe/tax/valuation options, windowing, TWR rebasing, date formatting, and Chart.js line options factory (`resolveWindowStartIndex`, `rebaseToPeriodReturns`, `selectTwrLevels`, `buildPerformanceChartOptions`).
@@ -104,6 +105,8 @@ Strictly pure TypeScript with zero database or Svelte runtime dependencies.
 - `AuthCard.svelte` — Centered authentication card shell for login and registration pages.
 - `BenchmarkFootnotes.svelte` — Estimated/partial-coverage benchmark and pre-tax simulation footnotes for chart cards.
 - `ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
+- `CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
+- `CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
 - `ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
 - `ComparisonChartCard.svelte` — Interactive R$ Shadow Portfolio ("E se...") & TWR chart with `PopoverMenu` benchmark picker and summary comparison table.
 - `ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.

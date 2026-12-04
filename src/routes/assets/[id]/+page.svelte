@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import AssetProjectionCard from '#lib/components/AssetProjectionCard.svelte';
+	import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
+	import CollapsibleToggle from '#lib/components/CollapsibleToggle.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/DateInput.svelte';
 	import FixedIncomeAssetForm from '#lib/components/FixedIncomeAssetForm.svelte';
@@ -21,18 +23,21 @@
 	} from '#lib/finance/labels';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';
+	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let showEditAsset = $state(false);
-	const isEditOpen = $derived(showEditAsset || Boolean(form?.editError));
+	const editDrawer = createDisclosure({
+		autoOpen: () => form?.editError
+	});
+	const manualForm = createDisclosure({
+		autoOpen: () => form?.valError
+	});
 	let editingTx = $state<TransactionRow | null>(null);
 	let showDeleteDialog = $state(false);
 	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
 	let onlineSyncPending = $state(false);
-	let showManualForm = $state(false);
-	const isManualFormOpen = $derived(showManualForm || Boolean(form?.valError));
 
 	const isOnlineSyncEligible = $derived(
 		data.kind !== 'RENDA_FIXA' && data.asset.assetClass !== 'FUNDO'
@@ -186,49 +191,49 @@
 			</label>
 		</form>
 
-		<button
-			class="btn btn--outlined"
-			type="button"
-			onclick={() => (showEditAsset = !showEditAsset)}
-		>
-			{isEditOpen ? 'Fechar edição' : 'Editar ativo'}
-		</button>
+		<CollapsibleToggle
+			disclosure={editDrawer}
+			closedLabel="Editar ativo"
+			openLabel="Fechar edição"
+			variant="secondary"
+		/>
 	</div>
 </section>
 
-{#if form?.editSuccess && !isEditOpen}
+{#if form?.editSuccess && !editDrawer.isOpen}
 	<p class="alert alert--success">{form.editSuccess}</p>
 {/if}
 
-{#if isEditOpen}
-	<section class="card edit-card">
-		<h2>Editar Ativo</h2>
-		<p class="muted">
-			Altere qualquer característica do ativo sem perder seus lançamentos ou marcações.
-		</p>
-		{#if data.kind === 'RENDA_FIXA' && rfEditInitial}
-			<FixedIncomeAssetForm
-				action="?/updateAsset"
-				submitLabel="Salvar alterações"
-				brokers={data.brokers}
-				initial={rfEditInitial}
-				error={form?.editError ?? null}
-				success={form?.editSuccess ?? null}
-				onSuccess={() => (showEditAsset = false)}
-			/>
-		{:else if data.kind !== 'RENDA_FIXA' && nonRfEditInitial}
-			<NonRfAssetForm
-				action="?/updateAsset"
-				submitLabel="Salvar alterações"
-				assetClass={data.asset.assetClass}
-				brokers={data.brokers}
-				initial={nonRfEditInitial}
-				error={form?.editError ?? null}
-				success={form?.editSuccess ?? null}
-				onSuccess={() => (showEditAsset = false)}
-			/>
-		{/if}
-	</section>
+{#if editDrawer.isOpen}
+	<div class="edit-card">
+		<CollapsibleCard disclosure={editDrawer} title="Editar ativo">
+			{#snippet subtitle()}
+				Altere qualquer característica do ativo sem perder seus lançamentos ou marcações.
+			{/snippet}
+			{#if data.kind === 'RENDA_FIXA' && rfEditInitial}
+				<FixedIncomeAssetForm
+					action="?/updateAsset"
+					submitLabel="Salvar alterações"
+					brokers={data.brokers}
+					initial={rfEditInitial}
+					error={form?.editError ?? null}
+					success={form?.editSuccess ?? null}
+					onSuccess={editDrawer.close}
+				/>
+			{:else if data.kind !== 'RENDA_FIXA' && nonRfEditInitial}
+				<NonRfAssetForm
+					action="?/updateAsset"
+					submitLabel="Salvar alterações"
+					assetClass={data.asset.assetClass}
+					brokers={data.brokers}
+					initial={nonRfEditInitial}
+					error={form?.editError ?? null}
+					success={form?.editSuccess ?? null}
+					onSuccess={editDrawer.close}
+				/>
+			{/if}
+		</CollapsibleCard>
+	</div>
 {/if}
 
 {#if data.evaluationError}
@@ -351,17 +356,13 @@
 
 			{#if isOnlineSyncEligible && onlineSyncEnabled}
 				<div class="manual-toggle-row">
-					<button
-						class="btn btn--outlined btn--sm"
-						type="button"
-						onclick={() => (showManualForm = !isManualFormOpen)}
-					>
-						{isManualFormOpen ? 'Ocultar marcação manual' : '+ Adicionar marcação manual'}
+					<button class="btn btn--outlined btn--sm" type="button" onclick={manualForm.toggle}>
+						{manualForm.isOpen ? 'Ocultar marcação manual' : '+ Adicionar marcação manual'}
 					</button>
 				</div>
 			{/if}
 
-			{#if !isOnlineSyncEligible || !onlineSyncEnabled || isManualFormOpen}
+			{#if !isOnlineSyncEligible || !onlineSyncEnabled || manualForm.isOpen}
 				<form method="POST" action="?/addValuation" use:enhance class="val-form">
 					<div class="form-grid">
 						<label class="field">
