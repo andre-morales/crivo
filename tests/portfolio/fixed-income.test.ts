@@ -162,11 +162,11 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.ledger.openQuantity.eq('10')).toBe(true);
 		expect(detail!.position!.ledger.remainingCostBasis.eq('8000')).toBe(true);
 		expect(detail!.position!.ledger.totalCashReceivedNet.eq('2100')).toBe(true);
-		expect(detail!.position!.market!.totalValue.eq('8200')).toBe(true);
-		expect(detail!.position!.totalReturnCurve.isPositive()).toBe(true);
+		expect(detail!.position!.market!.grossValue.eq('8200')).toBe(true);
+		expect(detail!.position!.curve.totalReturnGross.isPositive()).toBe(true);
 		expect(detail!.asset.brokerName).toBe('BTG Pactual');
 		expect(detail!.position!.lots).toHaveLength(1);
-		expect(detail!.position!.xirrCurveGross).not.toBeNull();
+		expect(detail!.position!.curve.xirrGross).not.toBeNull();
 		expect(detail!.projection).not.toBeNull();
 		expect(detail!.projection!.targetDate).toBe('2030-05-15');
 		expect(detail!.projection!.assumedIndex?.indexName).toBe('IPCA');
@@ -343,7 +343,7 @@ describe('Fixed income vertical slice integration', () => {
 		expect(detail!.position!.lots[0].irRate.eq('0.225')).toBe(true);
 		expect(detail!.position!.market!.estimatedIr.eq('225')).toBe(true);
 		expect(detail!.position!.market!.netValue.eq('10775')).toBe(true);
-		expect(detail!.position!.netCurveValue.eq(detail!.position!.curve.totalCurveValue)).toBe(false);
+		expect(detail!.position!.curve.netValue.eq(detail!.position!.curve.grossValue)).toBe(false);
 
 		const list = listAllAssets(ctx, toIsoDate('2025-06-01'));
 		expect(list[0].market!.netValue.eq('10775')).toBe(true);

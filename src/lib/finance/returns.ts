@@ -11,10 +11,10 @@ interface PositionReturnLedger {
 }
 
 interface PositionReturnsResult {
-	totalReturn: Decimal;
-	totalReturnPercent: Decimal | null;
-	netTotalReturn: Decimal;
-	netTotalReturnPercent: Decimal | null;
+	totalReturnGross: Decimal;
+	totalReturnPercentGross: Decimal | null;
+	totalReturnNet: Decimal;
+	totalReturnPercentNet: Decimal | null;
 }
 
 /**
@@ -27,17 +27,17 @@ export function computePositionReturns(
 	ledger: PositionReturnLedger
 ): PositionReturnsResult {
 	const returnedCash = ledger.totalCashReceivedNet.plus(ledger.totalSalesNet);
-	const totalReturn = grossValue.plus(returnedCash).minus(ledger.totalInvested);
-	const netTotalReturn = netValue.plus(returnedCash).minus(ledger.totalInvested);
+	const totalReturnGross = grossValue.plus(returnedCash).minus(ledger.totalInvested);
+	const totalReturnNet = netValue.plus(returnedCash).minus(ledger.totalInvested);
 
 	return {
-		totalReturn,
-		totalReturnPercent: ledger.totalInvested.gt(ZERO)
-			? totalReturn.div(ledger.totalInvested)
+		totalReturnGross,
+		totalReturnPercentGross: ledger.totalInvested.gt(ZERO)
+			? totalReturnGross.div(ledger.totalInvested)
 			: null,
-		netTotalReturn,
-		netTotalReturnPercent: ledger.totalInvested.gt(ZERO)
-			? netTotalReturn.div(ledger.totalInvested)
+		totalReturnNet,
+		totalReturnPercentNet: ledger.totalInvested.gt(ZERO)
+			? totalReturnNet.div(ledger.totalInvested)
 			: null
 	};
 }

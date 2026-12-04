@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import type { TaxRegime } from '#lib/server/db/schema';
-import type { IsoDate } from '#lib/utils/date.ts';
+import type { IsoDate } from '#lib/utils/date';
 import { ZERO } from '../../decimal';
 import type { MarketData } from '../../market-data';
 import { computePositionReturns } from '../../returns';
@@ -15,7 +15,43 @@ import {
 	type FixedIncomeTermsInput
 } from './curve';
 
-export interface EvaluatedLot {
+export interface FixedIncomePositionSummary {
+	asOfDate: IsoDate;
+	taxRegime: TaxRegime;
+	ledger: LotFifoResult;
+	curve: CurvePositionSummary;
+	market: MarketPositionSummary | null;
+	lots: EvaluatedLot[];
+}
+
+interface CurvePositionSummary extends FixedIncomeValuationSummary {
+	isEstimated: boolean;
+	dataAvailableUntil: IsoDate | null;
+}
+
+interface MarketPositionSummary extends FixedIncomeValuationSummary {
+	date: IsoDate;
+	unitPrice: Decimal;
+	deltaVsCurve: Decimal;
+	deltaPercentVsCurve: Decimal | null;
+	netDeltaVsCurve: Decimal;
+}
+
+interface FixedIncomeValuationSummary {
+	unitPrice: Decimal | null;
+	grossValue: Decimal;
+	estimatedIr: Decimal;
+	netValue: Decimal;
+	unrealizedGain: Decimal;
+	totalReturnGross: Decimal;
+	totalReturnPercentGross: Decimal | null;
+	totalReturnNet: Decimal;
+	totalReturnPercentNet: Decimal | null;
+	xirrGross: Decimal | null;
+	xirrNet: Decimal | null;
+}
+
+interface EvaluatedLot {
 	txId: number;
 	date: IsoDate;
 	quantity: Decimal;
@@ -24,55 +60,26 @@ export interface EvaluatedLot {
 	rate: Decimal;
 	daysHeld: number;
 	irRate: Decimal;
-	curveValue: Decimal;
-	curveUnitPrice: Decimal;
-	unrealizedGainCurve: Decimal;
-	estimatedIrCurve: Decimal;
-	netCurveValue: Decimal;
-	marketValue: Decimal | null;
-	marketDeltaVsCurve: Decimal | null;
-	estimatedIrMarket: Decimal | null;
-	netMarketValue: Decimal | null;
+	curve: EvaluatedLotCurve;
+	market: EvaluatedLotMarket | null;
 }
 
-export interface MarketPositionSummary {
-	date: IsoDate;
+interface EvaluatedLotCurve extends EvaluatedLotValuation {
 	unitPrice: Decimal;
-	totalValue: Decimal;
+	unrealizedGain: Decimal;
+}
+
+interface EvaluatedLotMarket extends EvaluatedLotValuation {
+	deltaVsCurve: Decimal;
+}
+
+interface EvaluatedLotValuation {
+	grossValue: Decimal;
 	estimatedIr: Decimal;
 	netValue: Decimal;
-	deltaVsCurve: Decimal;
-	deltaPercentVsCurve: Decimal | null;
-	netDeltaVsCurve: Decimal;
-	unrealizedGain: Decimal;
-	totalReturn: Decimal;
-	totalReturnPercent: Decimal | null;
-	netTotalReturn: Decimal;
-	netTotalReturnPercent: Decimal | null;
-	xirrGross: Decimal | null;
-	xirrNet: Decimal | null;
 }
 
-export interface FixedIncomePositionSummary {
-	asOfDate: string;
-	taxRegime: TaxRegime;
-	ledger: LotFifoResult;
-	curve: CurveValuationResult;
-	curveUnitPrice: Decimal | null;
-	unrealizedGainCurve: Decimal;
-	estimatedIrCurve: Decimal;
-	netCurveValue: Decimal;
-	totalReturnCurve: Decimal;
-	totalReturnPercentCurve: Decimal | null;
-	netTotalReturnCurve: Decimal;
-	netTotalReturnPercentCurve: Decimal | null;
-	xirrCurveGross: Decimal | null;
-	xirrCurveNet: Decimal | null;
-	market: MarketPositionSummary | null;
-	lots: EvaluatedLot[];
-}
-
-export interface EvaluateFixedIncomePositionParams {
+interface EvaluateFixedIncomePositionParams {
 	terms: FixedIncomeTermsInput;
 	taxRegime?: TaxRegime;
 	transactions: readonly LedgerTransaction[];
@@ -101,7 +108,7 @@ export function evaluateFixedIncomePosition(
 	} = params;
 
 	const ledger = replayLotFifoLedger(transactions, asOfDate);
-	const curve = calculateFixedIncomeCurve({
+	const rawCurve = calculateFixedIncomeCurve({
 		terms,
 		transactions,
 		asOfDate,
@@ -109,20 +116,19 @@ export function evaluateFixedIncomePosition(
 	});
 
 	const curveUnitPrice = ledger.openQuantity.gt(ZERO)
-		? curve.totalCurveValue.div(ledger.openQuantity)
+		? rawCurve.totalCurveValue.div(ledger.openQuantity)
 		: null;
 
 	const latestSnapshot = findLatestValuationOnOrBefore(marketValuations, asOfDate);
 	const marketUnitPrice = latestSnapshot ? latestSnapshot.unitPrice : null;
 
-	const curveByTxId = new Map(curve.lots.map((lot) => [lot.txId, lot]));
+	const curveByTxId = new Map(rawCurve.lots.map((lot) => [lot.txId, lot]));
 	const curveTax = estimateOpenLotsTax(
 		ledger.openLots,
 		(lot) => curveByTxId.get(lot.txId)?.curveValue ?? ZERO,
 		taxRegime,
 		asOfDate
 	);
-
 	const marketTax = marketUnitPrice
 		? estimateOpenLotsTax(
 				ledger.openLots,
@@ -132,29 +138,21 @@ export function evaluateFixedIncomePosition(
 			)
 		: null;
 
-	const curveReturns = computePositionReturns(
-		curve.totalCurveValue,
-		curveTax.totalNetValue,
-		ledger
-	);
-	const { xirrGross: xirrCurveGross, xirrNet: xirrCurveNet } = calculateGrossAndNetXirr(
-		transactions,
-		asOfDate,
-		curve.totalCurveValue,
-		curveTax.totalNetValue,
-		curveTax.totalEstimatedIr
-	);
+	const curve: CurvePositionSummary = {
+		...buildValuationSummary(
+			rawCurve.totalCurveValue,
+			curveUnitPrice,
+			curveTax,
+			ledger,
+			transactions,
+			asOfDate
+		),
+		isEstimated: rawCurve.isEstimated,
+		dataAvailableUntil: rawCurve.dataAvailableUntil
+	};
 
 	const market = latestSnapshot
-		? buildMarketSummary(
-				latestSnapshot,
-				ledger,
-				curve,
-				curveTax.totalNetValue,
-				marketTax!,
-				transactions,
-				asOfDate
-			)
+		? buildMarketSummary(latestSnapshot, ledger, curve, marketTax!, transactions, asOfDate)
 		: null;
 	const lots = mergeEvaluatedLots(ledger, curveByTxId, marketUnitPrice, curveTax, marketTax);
 
@@ -163,16 +161,6 @@ export function evaluateFixedIncomePosition(
 		taxRegime,
 		ledger,
 		curve,
-		curveUnitPrice,
-		unrealizedGainCurve: curve.totalCurveValue.minus(ledger.remainingCostBasis),
-		estimatedIrCurve: curveTax.totalEstimatedIr,
-		netCurveValue: curveTax.totalNetValue,
-		totalReturnCurve: curveReturns.totalReturn,
-		totalReturnPercentCurve: curveReturns.totalReturnPercent,
-		netTotalReturnCurve: curveReturns.netTotalReturn,
-		netTotalReturnPercentCurve: curveReturns.netTotalReturnPercent,
-		xirrCurveGross,
-		xirrCurveNet,
 		market,
 		lots
 	};
@@ -185,41 +173,54 @@ export function evaluateFixedIncomePosition(
 function buildMarketSummary(
 	snapshot: MarketValuationSnapshot,
 	ledger: LotFifoResult,
-	curve: CurveValuationResult,
-	netCurveValue: Decimal,
+	curve: CurvePositionSummary,
 	marketTax: PositionTaxSummary,
 	transactions: readonly LedgerTransaction[],
 	asOfDate: IsoDate
 ): MarketPositionSummary {
 	const unitPrice = snapshot.unitPrice;
-	const totalValue = ledger.openQuantity.times(unitPrice);
-	const deltaVsCurve = totalValue.minus(curve.totalCurveValue);
-	const deltaPercentVsCurve = curve.totalCurveValue.gt(ZERO)
-		? deltaVsCurve.div(curve.totalCurveValue)
-		: null;
-	const returns = computePositionReturns(totalValue, marketTax.totalNetValue, ledger);
+	const grossValue = ledger.openQuantity.times(unitPrice);
+	const deltaVsCurve = grossValue.minus(curve.grossValue);
+	const deltaPercentVsCurve = curve.grossValue.gt(ZERO) ? deltaVsCurve.div(curve.grossValue) : null;
+
+	return {
+		...buildValuationSummary(grossValue, unitPrice, marketTax, ledger, transactions, asOfDate),
+		date: snapshot.date,
+		unitPrice,
+		deltaVsCurve,
+		deltaPercentVsCurve,
+		netDeltaVsCurve: marketTax.totalNetValue.minus(curve.netValue)
+	};
+}
+
+/**
+ * Build the shared valuation metrics (gross/net value, IR, unrealized gain,
+ * total return, and XIRR) for either Curve or Market valuation basis.
+ */
+function buildValuationSummary(
+	grossValue: Decimal,
+	unitPrice: Decimal | null,
+	tax: PositionTaxSummary,
+	ledger: LotFifoResult,
+	transactions: readonly LedgerTransaction[],
+	asOfDate: IsoDate
+): FixedIncomeValuationSummary {
+	const returns = computePositionReturns(grossValue, tax.totalNetValue, ledger);
 	const { xirrGross, xirrNet } = calculateGrossAndNetXirr(
 		transactions,
 		asOfDate,
-		totalValue,
-		marketTax.totalNetValue,
-		marketTax.totalEstimatedIr
+		grossValue,
+		tax.totalNetValue,
+		tax.totalEstimatedIr
 	);
 
 	return {
-		date: snapshot.date,
 		unitPrice,
-		totalValue,
-		estimatedIr: marketTax.totalEstimatedIr,
-		netValue: marketTax.totalNetValue,
-		deltaVsCurve,
-		deltaPercentVsCurve,
-		netDeltaVsCurve: marketTax.totalNetValue.minus(netCurveValue),
-		unrealizedGain: totalValue.minus(ledger.remainingCostBasis),
-		totalReturn: returns.totalReturn,
-		totalReturnPercent: returns.totalReturnPercent,
-		netTotalReturn: returns.netTotalReturn,
-		netTotalReturnPercent: returns.netTotalReturnPercent,
+		grossValue,
+		estimatedIr: tax.totalEstimatedIr,
+		netValue: tax.totalNetValue,
+		unrealizedGain: grossValue.minus(ledger.remainingCostBasis),
+		...returns,
 		xirrGross,
 		xirrNet
 	};
@@ -227,7 +228,7 @@ function buildMarketSummary(
 
 /**
  * Merge FIFO ledger lots with curve valuations, optional market unit price,
- * and per-lot regressive IR estimates.
+ * and per-lot regressive IR estimates into symmetrical curve/market objects.
  */
 function mergeEvaluatedLots(
 	ledger: LotFifoResult,
@@ -241,13 +242,12 @@ function mergeEvaluatedLots(
 
 	return ledger.openLots.map((lot) => {
 		const curveLot = curveByTxId.get(lot.txId);
-		const curveValue = curveLot?.curveValue ?? ZERO;
+		const curveGross = curveLot?.curveValue ?? ZERO;
 		const rate = curveLot?.rate ?? ZERO;
-		const curveUnitPrice = lot.quantity.gt(ZERO) ? curveValue.div(lot.quantity) : ZERO;
-		const marketValue = marketUnitPrice ? lot.quantity.times(marketUnitPrice) : null;
-		const marketDeltaVsCurve = marketValue ? marketValue.minus(curveValue) : null;
-
+		const curveUnitPrice = lot.quantity.gt(ZERO) ? curveGross.div(lot.quantity) : ZERO;
 		const lotCurveTax = curveTaxByTxId.get(lot.txId)!;
+
+		const marketGross = marketUnitPrice ? lot.quantity.times(marketUnitPrice) : null;
 		const lotMarketTax = marketTaxByTxId?.get(lot.txId) ?? null;
 
 		return {
@@ -259,15 +259,22 @@ function mergeEvaluatedLots(
 			rate,
 			daysHeld: lotCurveTax.daysHeld,
 			irRate: lotCurveTax.irRate,
-			curveValue,
-			curveUnitPrice,
-			unrealizedGainCurve: curveValue.minus(lot.costBasis),
-			estimatedIrCurve: lotCurveTax.estimatedIr,
-			netCurveValue: lotCurveTax.netValue,
-			marketValue,
-			marketDeltaVsCurve,
-			estimatedIrMarket: lotMarketTax?.estimatedIr ?? null,
-			netMarketValue: lotMarketTax?.netValue ?? null
+			curve: {
+				unitPrice: curveUnitPrice,
+				grossValue: curveGross,
+				unrealizedGain: curveGross.minus(lot.costBasis),
+				estimatedIr: lotCurveTax.estimatedIr,
+				netValue: lotCurveTax.netValue
+			},
+			market:
+				marketGross && lotMarketTax
+					? {
+							grossValue: marketGross,
+							deltaVsCurve: marketGross.minus(curveGross),
+							estimatedIr: lotMarketTax.estimatedIr,
+							netValue: lotMarketTax.netValue
+						}
+					: null
 		};
 	});
 }

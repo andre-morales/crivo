@@ -51,7 +51,7 @@ export interface DashboardPositionRow {
 		totalReturnPercentGross: Decimal | null;
 		totalReturnNet: Decimal;
 	};
-	market: { grossValue: Decimal | null; netValue: Decimal | null };
+	market: { grossValue: Decimal; netValue: Decimal } | null;
 	portfolioShare: Decimal;
 	isEstimated: boolean;
 }
@@ -168,10 +168,12 @@ function toDashboardEntry(
 						totalReturnPercentGross: metrics.curve.totalReturnPercentGross,
 						totalReturnNet: metrics.curve.totalReturnNet
 					},
-					market: {
-						grossValue: metrics.market?.grossValue ?? null,
-						netValue: metrics.market?.netValue ?? null
-					},
+					market: metrics.market
+						? {
+								grossValue: metrics.market.grossValue,
+								netValue: metrics.market.netValue
+							}
+						: null,
 					portfolioShare: metrics.portfolioShare ?? ZERO,
 					isEstimated: metrics.isEstimated
 				}

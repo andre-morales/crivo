@@ -20,40 +20,10 @@
 
 	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
 
-	const activeValuation = $derived.by(() => {
-		if (valuationMode === 'CURVE') {
-			return {
-				grossValue: position.curve.totalCurveValue,
-				netValue: position.netCurveValue,
-				estimatedIr: position.estimatedIrCurve,
-				unitPrice: position.curveUnitPrice,
-				unitPriceDate: null as IsoDate | null,
-				unrealizedGain: position.unrealizedGainCurve,
-				totalReturnGross: position.totalReturnCurve,
-				totalReturnPercentGross: position.totalReturnPercentCurve,
-				totalReturnNet: position.netTotalReturnCurve,
-				totalReturnPercentNet: position.netTotalReturnPercentCurve,
-				xirrGross: position.xirrCurveGross,
-				xirrNet: position.xirrCurveNet
-			};
-		}
-
-		if (!position.market) return null;
-		return {
-			grossValue: position.market.totalValue,
-			netValue: position.market.netValue,
-			estimatedIr: position.market.estimatedIr,
-			unitPrice: position.market.unitPrice,
-			unitPriceDate: position.market.date,
-			unrealizedGain: position.market.unrealizedGain,
-			totalReturnGross: position.market.totalReturn,
-			totalReturnPercentGross: position.market.totalReturnPercent,
-			totalReturnNet: position.market.netTotalReturn,
-			totalReturnPercentNet: position.market.netTotalReturnPercent,
-			xirrGross: position.market.xirrGross,
-			xirrNet: position.market.xirrNet
-		};
-	});
+	const activeValuation = $derived(valuationMode === 'CURVE' ? position.curve : position.market);
+	const activeUnitPriceDate = $derived(
+		valuationMode === 'MARKET' ? (position.market?.date ?? null) : null
+	);
 </script>
 
 {#if position.curve.isEstimated}
@@ -132,9 +102,7 @@
 			{#if activeValuation.unitPrice}
 				<span class="kpi__sub">
 					<span class="muted">
-						{activeValuation.unitPriceDate
-							? `PU (${isoToBrDate(activeValuation.unitPriceDate)}):`
-							: 'PU:'}
+						{activeUnitPriceDate ? `PU (${isoToBrDate(activeUnitPriceDate)}):` : 'PU:'}
 					</span>
 					<span class="num">{formatPU(activeValuation.unitPrice)}</span>
 				</span>
@@ -279,22 +247,22 @@
 							<td class="num num-right"><Money value={lot.costBasis} /></td>
 							<td class="num num-right">{formatPU(lot.unitCost)}</td>
 							<td class="num num-right">
-								<div><Money value={lot.curveValue} /></div>
-								<div class="sub muted">Líq.: <Money value={lot.netCurveValue} /></div>
+								<div><Money value={lot.curve.grossValue} /></div>
+								<div class="sub muted">Líq.: <Money value={lot.curve.netValue} /></div>
 							</td>
 							<td class="num num-right">
-								<Money value={lot.unrealizedGainCurve} signed />
+								<Money value={lot.curve.unrealizedGain} signed />
 							</td>
 							<td class="num num-right">
-								{#if lot.marketValue}
-									<div><Money value={lot.marketValue} /></div>
-									<div class="sub muted">Líq.: <Money value={lot.netMarketValue} /></div>
+								{#if lot.market}
+									<div><Money value={lot.market.grossValue} /></div>
+									<div class="sub muted">Líq.: <Money value={lot.market.netValue} /></div>
 								{:else}
 									—
 								{/if}
 							</td>
 							<td class="num num-right">
-								<Money value={lot.marketDeltaVsCurve} signed />
+								<Money value={lot.market?.deltaVsCurve ?? null} signed />
 							</td>
 						</tr>
 					{/each}

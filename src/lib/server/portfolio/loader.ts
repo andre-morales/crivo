@@ -482,30 +482,8 @@ function normalizeRfPosition(pos: FixedIncomePositionSummary): PositionMetrics {
 		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
 		totalSalesNet: pos.ledger.totalSalesNet,
 		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-		curve: {
-			grossValue: pos.curve.totalCurveValue,
-			estimatedIr: pos.estimatedIrCurve,
-			netValue: pos.netCurveValue,
-			totalReturnGross: pos.totalReturnCurve,
-			totalReturnPercentGross: pos.totalReturnPercentCurve,
-			totalReturnNet: pos.netTotalReturnCurve,
-			totalReturnPercentNet: pos.netTotalReturnPercentCurve,
-			xirrGross: pos.xirrCurveGross,
-			xirrNet: pos.xirrCurveNet
-		},
-		market: pos.market
-			? {
-					grossValue: pos.market.totalValue,
-					estimatedIr: pos.market.estimatedIr,
-					netValue: pos.market.netValue,
-					totalReturnGross: pos.market.totalReturn,
-					totalReturnPercentGross: pos.market.totalReturnPercent,
-					totalReturnNet: pos.market.netTotalReturn,
-					totalReturnPercentNet: pos.market.netTotalReturnPercent,
-					xirrGross: pos.market.xirrGross,
-					xirrNet: pos.market.xirrNet
-				}
-			: null,
+		curve: pos.curve,
+		market: pos.market,
 		buyDate: oldestLot?.date ?? null,
 		holdingDays: oldestLot?.daysHeld ?? null,
 		isEstimated: pos.curve.isEstimated,

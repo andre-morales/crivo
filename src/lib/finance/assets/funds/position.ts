@@ -17,21 +17,6 @@ import {
 import { calculateGrossAndNetXirr } from '../../xirr';
 import { type LotFifoResult, replayLotFifoLedger } from '../ledger/lot-fifo';
 
-export interface EvaluatedFundLot {
-	txId: number;
-	date: IsoDate;
-	quantity: Decimal;
-	costBasis: Decimal;
-	unitCost: Decimal;
-	taxAlreadyPaid: Decimal;
-	daysHeld: number;
-	irRate: Decimal;
-	currentValue: Decimal;
-	unrealizedGain: Decimal;
-	estimatedIr: Decimal;
-	netValue: Decimal;
-}
-
 export interface FundPositionSummary {
 	asOfDate: IsoDate;
 	taxRegime: TaxRegime;
@@ -54,6 +39,21 @@ export interface FundPositionSummary {
 	xirrGross: Decimal | null;
 	xirrNet: Decimal | null;
 	lots: EvaluatedFundLot[];
+}
+
+export interface EvaluatedFundLot {
+	txId: number;
+	date: IsoDate;
+	quantity: Decimal;
+	costBasis: Decimal;
+	unitCost: Decimal;
+	taxAlreadyPaid: Decimal;
+	daysHeld: number;
+	irRate: Decimal;
+	currentValue: Decimal;
+	unrealizedGain: Decimal;
+	estimatedIr: Decimal;
+	netValue: Decimal;
 }
 
 /**
@@ -151,10 +151,7 @@ export function evaluateFundPosition(params: {
 		unrealizedGainPercent,
 		estimatedIr,
 		currentNetValue,
-		totalReturnGross: returns.totalReturn,
-		totalReturnPercentGross: returns.totalReturnPercent,
-		totalReturnNet: returns.netTotalReturn,
-		totalReturnPercentNet: returns.netTotalReturnPercent,
+		...returns,
 		xirrGross,
 		xirrNet,
 		lots

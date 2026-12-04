@@ -41,23 +41,23 @@ describe('evaluateFixedIncomePosition', () => {
 		expect(pos.ledger.totalCashReceivedNet.toFixed()).toBe('4500');
 
 		// Curve value should be positive and > 6,000 (it grew for 126du, lost 4,500, grew another 126du)
-		expect(pos.curve.totalCurveValue.gt('6000')).toBe(true);
+		expect(pos.curve.grossValue.gt('6000')).toBe(true);
 
 		// Total return on curve must include returned cash (amortization + coupon) so it is positive (~10%)
-		const expectedTotalReturnCurve = pos.curve.totalCurveValue.plus('4500').minus('10000');
-		expect(pos.totalReturnCurve.toFixed(8)).toBe(expectedTotalReturnCurve.toFixed(8));
-		expect(pos.totalReturnCurve.gt('800')).toBe(true);
+		const expectedTotalReturnCurve = pos.curve.grossValue.plus('4500').minus('10000');
+		expect(pos.curve.totalReturnGross.toFixed(8)).toBe(expectedTotalReturnCurve.toFixed(8));
+		expect(pos.curve.totalReturnGross.gt('800')).toBe(true);
 
 		// Market valuation uses latest snapshot on endDate: 10 * 650 = 6,500
 		expect(pos.market).not.toBeNull();
-		expect(pos.market!.totalValue.toFixed()).toBe('6500');
+		expect(pos.market!.grossValue.toFixed()).toBe('6500');
 		expect(pos.market!.unrealizedGain.toFixed()).toBe('500'); // 6,500 - 6,000
-		expect(pos.market!.totalReturn.toFixed()).toBe('1000'); // 6,500 + 4,500 - 10,000
+		expect(pos.market!.totalReturnGross.toFixed()).toBe('1000'); // 6,500 + 4,500 - 10,000
 		expect(roundMoney(pos.market!.deltaVsCurve).toFixed(2)).toBe(
-			roundMoney(pos.market!.totalValue.minus(pos.curve.totalCurveValue)).toFixed(2)
+			roundMoney(pos.market!.grossValue.minus(pos.curve.grossValue)).toFixed(2)
 		);
 		expect(pos.lots).toHaveLength(1);
-		expect(pos.lots[0].marketValue?.toFixed()).toBe('6500');
+		expect(pos.lots[0].market?.grossValue.toFixed()).toBe('6500');
 	});
 
 	it('handles missing or future-only market valuations cleanly', () => {
@@ -79,9 +79,8 @@ describe('evaluateFixedIncomePosition', () => {
 		});
 
 		expect(pos.market).toBeNull();
-		expect(pos.lots[0].marketValue).toBeNull();
-		expect(pos.lots[0].marketDeltaVsCurve).toBeNull();
-		expect(pos.curveUnitPrice?.gt('1000')).toBe(true);
+		expect(pos.lots[0].market).toBeNull();
+		expect(pos.curve.unitPrice?.gt('1000')).toBe(true);
 	});
 
 	it('computes Líquido na Curva and Líquido a Mercado using regressive IR per lot', () => {
@@ -108,13 +107,13 @@ describe('evaluateFixedIncomePosition', () => {
 		expect(pos.lots[0].irRate.toFixed(3)).toBe('0.225');
 		expect(pos.market?.estimatedIr.toFixed(2)).toBe('225.00');
 		expect(pos.market?.netValue.toFixed(2)).toBe('10775.00');
-		expect(pos.market?.netTotalReturn.toFixed(2)).toBe('775.00');
-		expect(pos.netCurveValue.toFixed(2)).toBe(
-			pos.curve.totalCurveValue.minus(pos.estimatedIrCurve).toFixed(2)
+		expect(pos.market?.totalReturnNet.toFixed(2)).toBe('775.00');
+		expect(pos.curve.netValue.toFixed(2)).toBe(
+			pos.curve.grossValue.minus(pos.curve.estimatedIr).toFixed(2)
 		);
-		expect(pos.xirrCurveGross).not.toBeNull();
-		expect(pos.xirrCurveNet).not.toBeNull();
-		expect(pos.xirrCurveNet!.lt(pos.xirrCurveGross!)).toBe(true);
+		expect(pos.curve.xirrGross).not.toBeNull();
+		expect(pos.curve.xirrNet).not.toBeNull();
+		expect(pos.curve.xirrNet!.lt(pos.curve.xirrGross!)).toBe(true);
 		expect(pos.market?.xirrGross).not.toBeNull();
 		expect(pos.market?.xirrNet).not.toBeNull();
 		expect(pos.market!.xirrNet!.lt(pos.market!.xirrGross!)).toBe(true);
@@ -134,8 +133,8 @@ describe('evaluateFixedIncomePosition', () => {
 			],
 			asOfDate: toIsoDate('2025-01-02')
 		});
-		expect(sameDay.xirrCurveGross).toBeNull();
-		expect(sameDay.xirrCurveNet).toBeNull();
+		expect(sameDay.curve.xirrGross).toBeNull();
+		expect(sameDay.curve.xirrNet).toBeNull();
 
 		const matured = evaluateFixedIncomePosition({
 			terms: { indexer: 'PRE', rate: d('0.12') },
@@ -153,7 +152,7 @@ describe('evaluateFixedIncomePosition', () => {
 			asOfDate: toIsoDate('2026-01-15')
 		});
 		expect(matured.ledger.openQuantity.isZero()).toBe(true);
-		expect(matured.xirrCurveGross?.toFixed(6)).toBe('0.120000');
-		expect(matured.xirrCurveNet?.toFixed(6)).toBe('0.120000');
+		expect(matured.curve.xirrGross?.toFixed(6)).toBe('0.120000');
+		expect(matured.curve.xirrNet?.toFixed(6)).toBe('0.120000');
 	});
 });

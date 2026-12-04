@@ -139,7 +139,7 @@ export function getFixedIncomeAssetDetail(
 					quantity: lot.quantity,
 					costBasis: lot.costBasis,
 					rate: lot.rate,
-					curveValue: lot.curveValue,
+					curveValue: lot.curve.grossValue,
 					taxAlreadyPaid: taxPaidByTxId.get(lot.txId) ?? ZERO
 				})),
 				marketData,

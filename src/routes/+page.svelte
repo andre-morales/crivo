@@ -43,7 +43,7 @@
 			type: { kind: 'text', value: formatPositionTypeSortValue },
 			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
 			curveGross: { kind: 'decimal', value: (r) => r.curve.grossValue },
-			marketGross: { kind: 'decimal', value: (r) => r.market.grossValue },
+			marketGross: { kind: 'decimal', value: (r) => r.market?.grossValue ?? null },
 			totalReturnCurve: { kind: 'decimal', value: (r) => r.curve.totalReturnGross },
 			portfolioShare: { kind: 'decimal', value: (r) => r.portfolioShare }
 		},
@@ -370,7 +370,7 @@
 									<div class="sub muted">Líq.: <Money value={item.curve.netValue} /></div>
 								</td>
 								<td class="num num-right">
-									{#if item.market.grossValue}
+									{#if item.market}
 										<div><Money value={item.market.grossValue} /></div>
 										<div class="sub muted">Líq.: <Money value={item.market.netValue} /></div>
 									{:else}
