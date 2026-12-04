@@ -42,6 +42,7 @@ Pure TypeScript in three layers: **root primitives** → **single-asset engines 
 
 - `calendar.ts` — ANBIMA Brazilian business-day calendar (`isBusinessDay`, `countBusinessDays`, `listBusinessDays`, `businessDaysInMonth`).
 - `decimal.ts` — `decimal.js` wrapper (`d`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
+- `interfaces.ts` — Zero-dependency leaf exporting domain enum tuples/types (`ASSET_CLASSES`/`AssetClass`, `RF_TYPES`/`RfType`, `TAX_REGIMES`/`TaxRegime`, `INDEXERS`/`Indexer`, `TRANSACTION_TYPES`/`TransactionType`, `INDEX_NAMES`/`IndexName`) and the `unique symbol`-branded `MarketBenchmarkId`.
 - `rates.ts` — Shared ANBIMA 252-day rate conversions (`ANBIMA_BUSINESS_DAYS_PER_YEAR`, `annualToDailyRate`, `annualToMonthlyRate`) and binary-search `RateSeries` class.
 - `market-data.ts` — Immutable `MarketData` snapshot container holding pre-indexed BCB `RateSeries`, external benchmark series, and normalized `Decimal` macro assumptions.
 - `transactions.ts` — Shared `LedgerTransaction` event contract consumed across root primitives, single-asset engines, and portfolio engines.
@@ -49,7 +50,7 @@ Pure TypeScript in three layers: **root primitives** → **single-asset engines 
 - `valuation.ts` — Market valuation snapshot types (`MarketValuationSnapshot`, `PriceSource`), `ValuationCursor`, `GrossNet<T>`, `ValuationTracks<T>`, `mapGrossNet`, `mapValuationTracks`, `findLatestValuationOnOrBefore`, and `adjustQuoteForSubsequentSplits`.
 - `tax.ts` — Regressive Brazilian IR & come-cotas credit estimators (`estimatePositionTax`, `estimateOpenLotsTax`, `resolveRegressiveIrRate`, `PositionTaxSummary`, `OpenLotsTaxSummary`).
 - `xirr.ts` — 365-day calendar XIRR solver (`calculateXirr`, `buildLedgerCashFlows`, `calculateGrossAndNetXirr`).
-- `benchmarks.ts` — `BENCHMARK_REGISTRY` (`CDI`, `IPCA`, `SELIC`), `unique symbol`-branded `MarketBenchmarkId` (`toMarketBenchmarkId`, `toAvailableBenchmarkId`), and cumulative wealth-index builder (`computeBenchmarkSeries`).
+- `benchmarks.ts` — `BENCHMARK_REGISTRY` (`CDI`, `IPCA`, `SELIC`), `AvailableBenchmarkId`, validating constructors (`toMarketBenchmarkId`, `toAvailableBenchmarkId`), and cumulative wealth-index builder (`computeBenchmarkSeries`).
 - `labels.ts` — Portuguese UI labels, indexer/asset-class options, default tax-regime rules, and IPCA anniversary resolution (`resolveAnniversaryConfig`).
 
 ### Single-Asset Engines (`src/lib/finance/assets/`)
@@ -92,7 +93,7 @@ Across `N` assets, composing `assets/` and root primitives:
 - `auth/schemas.ts` — Zod validation schemas for login and registration forms (`parseLoginForm`, `parseRegisterForm`).
 - `auth/session.ts` — User registration/login, SQLite-backed sliding sessions, cookie helpers, and `requireUserDb`.
 - `db/index.ts` — SQLite (`better-sqlite3`) + Drizzle singleton (`getDb`), `UserDb` tenant context, test DB factory (`createDb`), and migration runner (`runMigrations`).
-- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `manualValuations`, `cachedOnlineValuations`, `marketBenchmarks`, `indexRates`, `projectionAssumptions`, `uiState`), `decimalText` custom column mapping, and domain enum tuples/types.
+- `db/schema.ts` — Drizzle table definitions (`users`, `sessions`, `brokers`, `assets`, `fixedIncomeTerms`, `transactions`, `manualValuations`, `cachedOnlineValuations`, `marketBenchmarks`, `indexRates`, `projectionAssumptions`, `uiState`), `decimalText` custom column mapping, and DB storage enum tuples (`ONLINE_VALUATION_SOURCES`, `INDEX_PERIOD_TYPES`, `INDEX_SOURCES`).
 - `db/seed.ts` — Centralized new-user tenant seeding (`seedNewUser`) inserting default market benchmarks.
 - `drizzle/0006_add_yahoo_asset_sync.sql` — Adds the per-asset online sync opt-in flag.
 - `drizzle/0007_unique_yahoo_asset_valuations.sql` — Deduplicates and uniquely indexes Yahoo valuations per asset/date.
@@ -105,9 +106,11 @@ Across `N` assets, composing `assets/` and root primitives:
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` driver (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
-- `quotes/sync.ts` — Unified symbol-based online quote sync (`syncAllMarketSymbols`, `syncSymbolQuotes`, `syncAssetOnlineQuotes`, `getMarketSyncStatuses`, `getAssetOnlineSyncStatus`, `setAssetOnlineSyncEnabled`) and market benchmark CRUD (`listMarketBenchmarks`, `createMarketBenchmark`, `deleteMarketBenchmark`) backed by `cached_online_valuations` and `market_benchmarks`.
+- `quotes/sync.ts` — Unified symbol-based online quote sync (`syncAllMarketSymbols`, `syncSymbolQuotes`, `syncAssetOnlineQuotes`, `getMarketSyncStatuses`, `getAssetOnlineSyncStatus`, `setAssetOnlineSyncEnabled`, `queryUserEarliestTxDate`) backed by `cached_online_valuations`.
+- `quotes/benchmarks.ts` — Tenant-scoped market benchmark CRUD (`listMarketBenchmarks`, `createMarketBenchmark`, `deleteMarketBenchmark`) validating availability through `quotes/sync.ts`.
 - `portfolio/market-data.ts` — Request-scoped `MarketDataProvider` lazily loading and memoizing BCB rates, tenant assumptions (`getBcbRates`), market benchmark prices (`getAllRates`), and market benchmark definitions (`getMarketBenchmarkDefinitions`).
-- `portfolio/loader.ts` — Shared DB loader & position evaluator (`evaluatePortfolioAssets`, `partitionEvaluatedAssets`, `loadAssetRelations`, `LoadedAsset`, row mappers `toTransactionRow`/`toValuationRow`, `toAssetHistoryInput`).
+- `portfolio/loader.ts` — Shared SQLite batch/relation loader (`loadPortfolioAssets`, `loadAssetRelations`, `LoadedAsset`), valuation merging (`selectAssetValuations`, `mergeAssetValuations`), fixed-income term resolution (`resolveLoadedFixedIncomeTerms`), and row/DTO mappers (`toAssetHistoryInput`, `toTransactionRow`, `toValuationRow`).
+- `portfolio/evaluator.ts` — Per-asset finance engine dispatcher and position normalizer (`evaluatePortfolioAssets`, `partitionEvaluatedAssets`, `CompletePositionMetrics`, `EvaluatedAssetResult`, `AssetEvaluationError`).
 - `portfolio/assets.ts` — Asset list builder (`listAllAssets`, `listAssetOptions`), unified detail loader (`getAssetDetail`), and portfolio-wide transaction listing (`listGlobalTransactions`).
 - `portfolio/compare.ts` — Comparison page loader (`getPortfolioComparison`) deriving portfolio-wide facets, applying `AssetFilter`, and computing TWR + Shadow Portfolio series.
 - `portfolio/fixed-income.ts` — Renda Fixa detail & projection loader (`getFixedIncomeAssetDetail`).
@@ -126,7 +129,7 @@ Across `N` assets, composing `assets/` and root primitives:
 - `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
 - `disclosure.svelte.ts` — Svelte 5 runes disclosure controller (`createDisclosure`, `Disclosure`) for collapsible drawers and inline panels with locked-open and dismissible auto-open signals.
 - `asset-filter.ts` — Composable multi-select asset filtering (`AssetFilter`, `matchesAssetFilter`, `deriveAssetFilterFacets`, URL query parsing/serialization).
-- `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
+- `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), pinned + deterministic hashed palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
 - `performance-chart.ts` — Shared timeframe/tax/valuation options, windowing, TWR rebasing, date formatting, and Chart.js line options factory (`resolveWindowStartIndex`, `rebaseToPeriodReturns`, `selectTwrLevels`, `buildPerformanceChartOptions`).
 - `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
 - `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
@@ -147,6 +150,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `portfolio/FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
 - `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
 - `portfolio/TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
+- `portfolio/TransactionTable.svelte` — Shared transaction history table with configurable columns (`showAsset`, `showUnitPrice`, `showFee`, `showContractedRate`) and Edit/Delete row actions.
 - `ui/ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ui/CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
 - `ui/CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
@@ -182,6 +186,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `assets/[id]/NonRfPositionView.svelte` — Non-RF KPI grid and (for Fundos) open FIFO lots table.
 - `ledger/+page.server.ts` / `ledger/+page.svelte` — Global transaction ledger with inline edit and delete actions.
 - `settings/+page.server.ts` / `settings/+page.svelte` — BCB & Yahoo Finance sync controls, global projection assumptions, and broker management.
+- `settings/SyncStatusCard.svelte` — Route-local sync trigger, result log, and cache status table shared by the BCB and Yahoo Finance panels on `/settings`.
 - `settings/schemas.ts` — Zod form schemas for settings actions (`brokerFormSchema`, `assumptionsFormSchema`).
 - `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
 - `api/sync/market/+server.ts` — `POST` endpoint syncing market benchmarks and the current user's online-enabled assets.

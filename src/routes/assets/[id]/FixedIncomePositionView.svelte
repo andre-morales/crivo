@@ -4,8 +4,8 @@
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU, formatQuantity } from '#lib/finance/decimal';
 	import type { FixedIncomePositionSummary } from '#lib/finance/assets/fixed-income/position';
+	import type { Indexer } from '#lib/finance/interfaces';
 	import { formatIndexerRate } from '#lib/finance/labels';
-	import type { Indexer } from '#lib/server/db/schema';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 
 	const {

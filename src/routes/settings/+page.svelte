@@ -2,82 +2,97 @@
 	import { enhance } from '$app/forms';
 	import type { IndexSyncResult, IndexSyncStatus } from '#lib/server/bcb/sync';
 	import type { SymbolSyncResult, SymbolSyncStatus } from '#lib/server/quotes/sync';
-	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
+	import SyncStatusCard, { type SyncCardResult, type SyncCardRow } from './SyncStatusCard.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	let syncStatus = $derived(data.syncStatus);
-	let syncing = $state(false);
-	let syncResults = $state<IndexSyncResult[] | null>(null);
-	let syncError = $state<string | null>(null);
+	const bcbRows = $derived(data.syncStatus.map(toBcbRow));
+	const marketRows = $derived(data.marketSyncStatus.map(toMarketRow));
 
-	let marketSyncStatusOverride = $state<SymbolSyncStatus[] | null>(null);
-	const marketSyncStatus = $derived(marketSyncStatusOverride ?? data.marketSyncStatus);
-	let marketSyncing = $state(false);
-	let marketSyncResults = $state<SymbolSyncResult[] | null>(null);
-	let marketSyncError = $state<string | null>(null);
-
-	async function triggerMarketSync() {
-		marketSyncing = true;
-		marketSyncError = null;
-		marketSyncResults = null;
-
-		try {
-			const response = await fetch('/api/sync/market', { method: 'POST' });
-			if (!response.ok) {
-				throw new Error(`HTTP ${response.status}`);
-			}
-			const payload = (await response.json()) as {
-				ok: boolean;
-				results: SymbolSyncResult[];
-				status: SymbolSyncStatus[];
-			};
-			marketSyncStatusOverride = payload.status;
-			marketSyncResults = payload.results;
-			if (!payload.ok) {
-				marketSyncError =
-					'Alguns dados falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis.';
-			}
-		} catch (err) {
-			marketSyncError =
-				err instanceof Error
-					? `Não foi possível contactar o servidor: ${err.message}`
-					: 'Erro ao sincronizar dados de mercado.';
-		} finally {
-			marketSyncing = false;
-		}
+	function toBcbRow(item: IndexSyncStatus): SyncCardRow {
+		return {
+			key: item.indexName,
+			label: item.indexName,
+			isStrong: true,
+			periodLabel: item.periodType === 'DAILY' ? 'Diário' : 'Mensal',
+			count: item.count,
+			earliestDate: item.earliestDate,
+			latestDate: item.latestDate,
+			lastFetchedAt: item.lastFetchedAt
+		};
 	}
 
-	async function triggerBcbSync() {
-		syncing = true;
-		syncError = null;
-		syncResults = null;
+	function toBcbResult(res: IndexSyncResult): SyncCardResult {
+		return {
+			key: res.indexName,
+			label: res.indexName,
+			ok: res.ok,
+			insertedOrUpdated: res.insertedOrUpdated,
+			fromDate: res.fromDate,
+			toDate: res.toDate,
+			error: res.error
+		};
+	}
 
-		try {
-			const response = await fetch('/api/sync/bcb', { method: 'POST' });
-			if (!response.ok) {
-				throw new Error(`HTTP ${response.status}`);
-			}
-			const payload = (await response.json()) as {
-				ok: boolean;
-				results: IndexSyncResult[];
-				status: IndexSyncStatus[];
-			};
-			syncStatus = payload.status;
-			syncResults = payload.results;
-			if (!payload.ok) {
-				syncError =
-					'Alguns índices falharam ao sincronizar (sem internet ou instabilidade no BCB). Os dados em cache continuam disponíveis.';
-			}
-		} catch (err) {
-			syncError =
-				err instanceof Error
-					? `Não foi possível contactar o servidor: ${err.message}`
-					: 'Erro ao sincronizar índices.';
-		} finally {
-			syncing = false;
+	function toMarketRow(item: SymbolSyncStatus): SyncCardRow {
+		return {
+			key: item.symbol,
+			label: item.symbol,
+			isStrong: item.isBenchmark,
+			isNumericLabel: true,
+			badge: item.isBenchmark ? 'Benchmark' : undefined,
+			count: item.count,
+			earliestDate: item.earliestDate,
+			latestDate: item.latestDate,
+			lastFetchedAt: item.lastFetchedAt
+		};
+	}
+
+	function toMarketResult(res: SymbolSyncResult): SyncCardResult {
+		return {
+			key: res.symbol,
+			label: res.symbol,
+			ok: res.ok,
+			insertedOrUpdated: res.insertedOrUpdated,
+			fromDate: res.fromDate,
+			toDate: res.toDate,
+			error: res.error
+		};
+	}
+
+	async function postSync<T>(url: string): Promise<T> {
+		const response = await fetch(url, { method: 'POST' });
+		if (!response.ok) {
+			throw new Error(`HTTP ${response.status}`);
 		}
+		return (await response.json()) as T;
+	}
+
+	async function syncBcb() {
+		const payload = await postSync<{
+			ok: boolean;
+			results: IndexSyncResult[];
+			status: IndexSyncStatus[];
+		}>('/api/sync/bcb');
+		return {
+			ok: payload.ok,
+			rows: payload.status.map(toBcbRow),
+			results: payload.results.map(toBcbResult)
+		};
+	}
+
+	async function syncMarket() {
+		const payload = await postSync<{
+			ok: boolean;
+			results: SymbolSyncResult[];
+			status: SymbolSyncStatus[];
+		}>('/api/sync/market');
+		return {
+			ok: payload.ok,
+			rows: payload.status.map(toMarketRow),
+			results: payload.results.map(toMarketResult)
+		};
 	}
 </script>
 
@@ -87,164 +102,30 @@
 </section>
 
 <div class="stack">
-	<!-- BCB Sync -->
-	<section class="card">
-		<div class="section-head">
-			<div>
-				<h2>Índices BCB (SGS)</h2>
-				<p class="muted">Cache local de CDI, SELIC e IPCA usado na Marcação na Curva.</p>
-			</div>
-			<button class="btn btn--filled" type="button" onclick={triggerBcbSync} disabled={syncing}>
-				{syncing ? 'Sincronizando...' : 'Sincronizar Índices BCB'}
-			</button>
-		</div>
+	<SyncStatusCard
+		title="Índices BCB (SGS)"
+		description="Cache local de CDI, SELIC e IPCA usado na Marcação na Curva."
+		buttonLabel="Sincronizar Índices BCB"
+		itemHeader="Índice"
+		unitLabel="registros"
+		showPeriodColumn
+		initialRows={bcbRows}
+		partialFailureMessage="Alguns índices falharam ao sincronizar (sem internet ou instabilidade no BCB). Os dados em cache continuam disponíveis."
+		networkErrorFallback="Erro ao sincronizar índices."
+		fetchSync={syncBcb}
+	/>
 
-		{#if syncError}
-			<p class="alert alert--warning">{syncError}</p>
-		{/if}
-
-		{#if syncResults}
-			<ul class="sync-log">
-				{#each syncResults as res (res.indexName)}
-					<li>
-						<strong>{res.indexName}:</strong>
-						{#if res.ok}
-							<span class="positive">
-								{res.insertedOrUpdated} registros sincronizados ({isoToBrDate(res.fromDate)} → {isoToBrDate(
-									res.toDate
-								)})
-							</span>
-						{:else}
-							<span class="negative">Falha ({res.error})</span>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
-
-		<div class="table-wrap">
-			<table class="table">
-				<thead>
-					<tr>
-						<th>Índice</th>
-						<th>Periodicidade</th>
-						<th>Registros</th>
-						<th>Período em cache</th>
-						<th>Última sincronização</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each syncStatus as item (item.indexName)}
-						<tr>
-							<td><strong>{item.indexName}</strong></td>
-							<td>{item.periodType === 'DAILY' ? 'Diário' : 'Mensal'}</td>
-							<td class="num">{item.count}</td>
-							<td class="num">
-								{#if item.earliestDate && item.latestDate}
-									{isoToBrDate(item.earliestDate)} → {isoToBrDate(item.latestDate)}
-								{:else}
-									<span class="muted">Sem dados</span>
-								{/if}
-							</td>
-							<td class="num">
-								{#if item.lastFetchedAt}
-									{item.lastFetchedAt.slice(0, 16).replace('T', ' ')} UTC
-								{:else}
-									<span class="muted">Nunca</span>
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
-
-	<!-- Yahoo Finance Market Benchmarks -->
-	<section class="card">
-		<div class="section-head">
-			<div>
-				<h2>Dados de mercado (Yahoo Finance)</h2>
-				<p class="muted">
-					Sincronize benchmarks do Dashboard e ativos com cotação online ativada. A atualização é
-					manual; não há sincronização agendada.
-				</p>
-			</div>
-			<button
-				class="btn btn--filled"
-				type="button"
-				onclick={triggerMarketSync}
-				disabled={marketSyncing}
-			>
-				{marketSyncing ? 'Sincronizando...' : 'Sincronizar dados de mercado'}
-			</button>
-		</div>
-
-		{#if marketSyncError}
-			<p class="alert alert--warning">{marketSyncError}</p>
-		{/if}
-
-		{#if marketSyncResults}
-			<ul class="sync-log">
-				{#each marketSyncResults as res (res.symbol)}
-					<li>
-						<strong>{res.symbol}:</strong>
-						{#if res.ok}
-							<span class="positive">
-								{res.insertedOrUpdated} pregões sincronizados ({isoToBrDate(res.fromDate)} → {isoToBrDate(
-									res.toDate
-								)})
-							</span>
-						{:else}
-							<span class="negative">Falha ({res.error})</span>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
-
-		<div class="table-wrap">
-			<table class="table">
-				<thead>
-					<tr>
-						<th>Símbolo</th>
-						<th>Registros</th>
-						<th>Período em cache</th>
-						<th>Última sincronização</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each marketSyncStatus as item (item.symbol)}
-						<tr>
-							<td class="num">
-								{#if item.isBenchmark}
-									<strong>{item.symbol}</strong>
-									<span class="badge">Benchmark</span>
-								{:else}
-									{item.symbol}
-								{/if}
-							</td>
-							<td class="num">{item.count}</td>
-							<td class="num">
-								{#if item.earliestDate && item.latestDate}
-									{isoToBrDate(item.earliestDate)} → {isoToBrDate(item.latestDate)}
-								{:else}
-									<span class="muted">Sem dados</span>
-								{/if}
-							</td>
-							<td class="num">
-								{#if item.lastFetchedAt}
-									{item.lastFetchedAt.slice(0, 16).replace('T', ' ')} UTC
-								{:else}
-									<span class="muted">Nunca</span>
-								{/if}
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
+	<SyncStatusCard
+		title="Dados de mercado (Yahoo Finance)"
+		description="Sincronize benchmarks do Dashboard e ativos com cotação online ativada. A atualização é manual; não há sincronização agendada."
+		buttonLabel="Sincronizar dados de mercado"
+		itemHeader="Símbolo"
+		unitLabel="pregões"
+		initialRows={marketRows}
+		partialFailureMessage="Alguns dados falharam ao sincronizar (sem internet ou instabilidade no Yahoo Finance). Os dados em cache continuam disponíveis."
+		networkErrorFallback="Erro ao sincronizar dados de mercado."
+		fetchSync={syncMarket}
+	/>
 
 	<!-- Projection Assumptions -->
 	<section class="card">
@@ -365,28 +246,6 @@
 	section > p.muted {
 		margin: 0 0 1rem;
 		font-size: 0.92rem;
-	}
-
-	.section-head {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-		flex-wrap: wrap;
-		margin-bottom: 1rem;
-	}
-
-	.section-head p {
-		margin: 0;
-		font-size: 0.92rem;
-	}
-
-	.sync-log {
-		margin: 0 0 1rem;
-		padding: 0.75rem 1rem 0.75rem 2rem;
-		background: var(--surface-muted);
-		border-radius: 6px;
-		font-size: 0.88rem;
 	}
 
 	.assumptions-grid {

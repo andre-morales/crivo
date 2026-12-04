@@ -23,7 +23,7 @@
 		datasets: [
 			{
 				data: items.map((item) => item.share.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-				backgroundColor: items.map((item, idx) => getAllocationSliceColor(item.key, idx)),
+				backgroundColor: items.map((item) => getAllocationSliceColor(item.key)),
 				borderColor: '#ffffff',
 				borderWidth: items.length > 1 ? 2 : 0,
 				hoverOffset: 5
@@ -87,11 +87,13 @@
 		</div>
 
 		<ul class="alloc-list">
-			{#each items as item, idx (item.key)}
+			{#each items as item (item.key)}
 				<li class="alloc-item">
 					<div class="alloc-row">
 						<div class="alloc-label">
-							<span class="legend-dot slice--{item.key} slice--idx-{idx % 6}"></span>
+							<svg class="legend-dot" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+								<circle cx="5" cy="5" r="5" fill={getAllocationSliceColor(item.key)} />
+							</svg>
 							<strong>{item.label}</strong>
 							<span class="badge">{item.assetCount}</span>
 						</div>
@@ -189,9 +191,6 @@
 	}
 
 	.legend-dot {
-		width: 10px;
-		height: 10px;
-		border-radius: 999px;
 		flex-shrink: 0;
 	}
 
@@ -208,56 +207,5 @@
 	.empty {
 		margin: 0;
 		font-size: 0.88rem;
-	}
-
-	.slice--idx-0 {
-		background-color: #1d4ed8;
-	}
-	.slice--idx-1 {
-		background-color: #0d9488;
-	}
-	.slice--idx-2 {
-		background-color: #d97706;
-	}
-	.slice--idx-3 {
-		background-color: #7c3aed;
-	}
-	.slice--idx-4 {
-		background-color: #db2777;
-	}
-	.slice--idx-5 {
-		background-color: #475569;
-	}
-
-	.slice--IPCA_PLUS {
-		background-color: #1d4ed8;
-	}
-	.slice--CDI_PCT {
-		background-color: #0d9488;
-	}
-	.slice--PRE {
-		background-color: #d97706;
-	}
-	.slice--CDI_PLUS {
-		background-color: #7c3aed;
-	}
-	.slice--SELIC_PLUS {
-		background-color: #0284c7;
-	}
-
-	.slice--RENDA_FIXA {
-		background-color: #1d4ed8;
-	}
-	.slice--FII {
-		background-color: #0d9488;
-	}
-	.slice--ETF {
-		background-color: #7c3aed;
-	}
-	.slice--FUNDO {
-		background-color: #d97706;
-	}
-	.slice--ACAO {
-		background-color: #0284c7;
 	}
 </style>

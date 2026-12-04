@@ -9,8 +9,10 @@ import { seedNewUser } from '#lib/server/db/seed';
 import {
 	createMarketBenchmark,
 	deleteMarketBenchmark,
+	listMarketBenchmarks
+} from '#lib/server/quotes/benchmarks';
+import {
 	getMarketSyncStatuses,
-	listMarketBenchmarks,
 	syncAllMarketSymbols,
 	syncAssetOnlineQuotes
 } from '#lib/server/quotes/sync';

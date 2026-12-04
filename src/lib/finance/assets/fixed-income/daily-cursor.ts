@@ -2,9 +2,9 @@
  * Monotonic daily valuation cursor for Renda Fixa assets.
  */
 import type Decimal from 'decimal.js';
-import type { TaxRegime } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
 import { ZERO } from '../../decimal';
+import type { TaxRegime } from '../../interfaces';
 import type { MarketData } from '../../market-data';
 import { estimateOpenLotsTax } from '../../tax';
 import { type GrossNet, ValuationCursor } from '../../valuation';

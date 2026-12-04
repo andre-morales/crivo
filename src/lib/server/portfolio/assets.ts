@@ -10,24 +10,19 @@ import {
 	type VariableIncomePositionSummary
 } from '#lib/finance/assets/variable-income/position';
 import { ZERO } from '#lib/finance/decimal';
+import type { AssetClass, Indexer, RfType, TaxRegime } from '#lib/finance/interfaces';
 import type { PriceSource } from '#lib/finance/valuation';
 import type { UserDb } from '#lib/server/db';
+import { assets, fixedIncomeTerms, transactions } from '#lib/server/db/schema';
 import {
-	type AssetClass,
-	assets,
-	fixedIncomeTerms,
-	type Indexer,
-	type RfType,
-	type TaxRegime,
-	transactions
-} from '#lib/server/db/schema';
+	type EvaluatedAssetResult,
+	evaluatePortfolioAssets
+} from '#lib/server/portfolio/evaluator';
 import {
 	type FixedIncomeAssetDetail,
 	getFixedIncomeAssetDetail
 } from '#lib/server/portfolio/fixed-income';
 import {
-	type EvaluatedAssetResult,
-	evaluatePortfolioAssets,
 	loadAssetRelations,
 	type LoadedAsset,
 	mergeAssetValuations,

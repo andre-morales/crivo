@@ -1,7 +1,7 @@
 import type Decimal from 'decimal.js';
-import type { TransactionType } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
 import { ZERO } from '../../decimal';
+import type { TransactionType } from '../../interfaces';
 import type { LedgerTransaction } from '../../transactions';
 
 export interface OpenLot {

@@ -1,6 +1,11 @@
 import type { ChartData } from 'chart.js';
 import { describe, expect, it } from 'vitest';
-import { cloneChartData, syncChartData } from '#lib/utils/chart';
+import {
+	cloneChartData,
+	getAllocationSliceColor,
+	getPerformanceSeriesColor,
+	syncChartData
+} from '#lib/utils/chart';
 
 describe('cloneChartData', () => {
 	it('detaches top-level object and dataset references without mutating the source', () => {
@@ -78,5 +83,26 @@ describe('syncChartData', () => {
 
 		expect(target.datasets).toHaveLength(1);
 		expect(target.datasets[0].label).toBe('Carteira');
+	});
+});
+
+describe('chart color helpers', () => {
+	it('returns pinned colors for known allocation and performance keys', () => {
+		expect(getAllocationSliceColor('IPCA_PLUS')).toBe('#1d4ed8');
+		expect(getAllocationSliceColor('RENDA_FIXA')).toBe('#1d4ed8');
+		expect(getPerformanceSeriesColor('PORTFOLIO')).toBe('#1d4ed8');
+		expect(getPerformanceSeriesColor('CDI')).toBe('#0d9488');
+	});
+
+	it('returns deterministic valid hex colors for unknown keys', () => {
+		const allocA1 = getAllocationSliceColor('UP_TO_1Y');
+		const allocA2 = getAllocationSliceColor('UP_TO_1Y');
+		const perfA1 = getPerformanceSeriesColor('IMAB11.SA');
+		const perfA2 = getPerformanceSeriesColor('IMAB11.SA');
+
+		expect(allocA1).toBe(allocA2);
+		expect(allocA1).toMatch(/^#[0-9a-f]{6}$/i);
+		expect(perfA1).toBe(perfA2);
+		expect(perfA1).toMatch(/^#[0-9a-f]{6}$/i);
 	});
 });

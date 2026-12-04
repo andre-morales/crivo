@@ -112,12 +112,12 @@
 			}
 		];
 
-		for (const [i, bench] of w.benchmarks.entries()) {
+		for (const bench of w.benchmarks) {
 			if (!bench.hasData) continue;
 			datasets.push({
 				label: bench.label,
 				data: bench.returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-				borderColor: getPerformanceSeriesColor(bench.id, i),
+				borderColor: getPerformanceSeriesColor(bench.id),
 				borderWidth: 1.8,
 				borderDash: BENCHMARK_DASHES[bench.id] ?? [],
 				fill: false,
@@ -217,7 +217,7 @@
 					<strong class="num"><Percent value={windowed.portfolioFinal} signed /></strong>
 				</div>
 
-				{#each windowed.benchmarks as bench, i (bench.id)}
+				{#each windowed.benchmarks as bench (bench.id)}
 					<button
 						type="button"
 						class="legend-chip"
@@ -230,7 +230,7 @@
 						}}
 					>
 						<svg class="dot" viewBox="0 0 10 10" width="9" height="9">
-							<circle cx="5" cy="5" r="5" fill={getPerformanceSeriesColor(bench.id, i)} />
+							<circle cx="5" cy="5" r="5" fill={getPerformanceSeriesColor(bench.id)} />
 						</svg>
 						<span class="legend-chip__label">{bench.label}</span>
 						{#if bench.finalReturn}

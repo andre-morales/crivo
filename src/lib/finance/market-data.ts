@@ -3,9 +3,8 @@
  * benchmark price series, and macro projection assumptions.
  */
 import type Decimal from 'decimal.js';
-import type { IndexName } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
-import type { MarketBenchmarkId } from './benchmarks';
+import type { IndexName, MarketBenchmarkId } from './interfaces';
 import { RateSeries } from './rates';
 
 type DailyIndexName = 'CDI' | 'SELIC';

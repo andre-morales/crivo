@@ -1,8 +1,8 @@
 /**
  * Monotonic daily valuation cursor for Fundos de Investimento.
  */
-import type { TaxRegime } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import type { TaxRegime } from '../../interfaces';
 import { estimateOpenLotsTax } from '../../tax';
 import { ValuationCursor } from '../../valuation';
 import { LotFifoCursor } from '../ledger/lot-fifo-cursor';

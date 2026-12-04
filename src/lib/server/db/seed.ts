@@ -1,7 +1,8 @@
 /**
  * Centralized new-user database seeding for deletable tenant defaults.
  */
-import { type MarketBenchmarkId, toMarketBenchmarkId } from '#lib/finance/benchmarks';
+import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
+import type { MarketBenchmarkId } from '#lib/finance/interfaces';
 import type { CrivoDb } from './index';
 import { marketBenchmarks } from './schema';
 

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { type MarketBenchmarkId, toMarketBenchmarkId } from '#lib/finance/benchmarks';
+import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
+import type { MarketBenchmarkId } from '#lib/finance/interfaces';
 import { requiredString } from '#lib/server/forms';
 
 export const marketBenchmarkSymbolSchema = z.object({

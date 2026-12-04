@@ -5,8 +5,8 @@
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU } from '#lib/finance/decimal';
 	import type { FixedIncomeProjectionResult } from '#lib/finance/assets/fixed-income/projection';
+	import type { Indexer } from '#lib/finance/interfaces';
 	import { formatIndexerRate } from '#lib/finance/labels';
-	import type { Indexer } from '#lib/server/db/schema';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 
 	interface Props {

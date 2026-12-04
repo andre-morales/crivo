@@ -1,9 +1,9 @@
 /**
  * Monotonic daily valuation cursor for Renda Variável assets (FII, ETF, Ação).
  */
-import type { TaxRegime } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
 import { ZERO } from '../../decimal';
+import type { TaxRegime } from '../../interfaces';
 import { estimatePositionTax } from '../../tax';
 import type { LedgerTransaction } from '../../transactions';
 import { adjustQuoteForSubsequentSplits, ValuationCursor } from '../../valuation';

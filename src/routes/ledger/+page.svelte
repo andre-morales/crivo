@@ -1,9 +1,6 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import Money from '#lib/components/format/Money.svelte';
 	import TransactionForm from '#lib/components/portfolio/TransactionForm.svelte';
-	import { formatQuantity } from '#lib/finance/decimal';
-	import { TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
+	import TransactionTable from '#lib/components/portfolio/TransactionTable.svelte';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
@@ -69,80 +66,13 @@
 			</div>
 		{/if}
 
-		{#if data.transactions.length === 0}
-			<p class="muted empty">Nenhum lançamento registrado ainda.</p>
-		{:else}
-			<div class="table-wrap">
-				<table class="table">
-					<thead>
-						<tr>
-							<th>Data</th>
-							<th>Ativo</th>
-							<th>Tipo</th>
-							<th class="num-right">Qtd</th>
-							<th class="num-right">Valor Bruto</th>
-							<th class="num-right">IR</th>
-							<th>Obs.</th>
-							<th class="col-actions"></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.transactions as tx (tx.id)}
-							<tr>
-								<td class="num">{isoToBrDate(tx.date)}</td>
-								<td>
-									<a href="/assets/{tx.assetId}" class="asset-link">
-										<strong>{tx.assetName}</strong>
-									</a>
-								</td>
-								<td>
-									<span
-										class="badge"
-										class:badge--accent={tx.type === 'BUY' || tx.type === 'SPLIT'}
-										class:badge--positive={tx.type === 'COUPON' ||
-											tx.type === 'AMORTIZATION' ||
-											tx.type === 'DIVIDEND' ||
-											tx.type === 'JCP'}
-										class:badge--warning={tx.type === 'SELL' ||
-											tx.type === 'MATURITY' ||
-											tx.type === 'COME_COTAS'}
-									>
-										{TRANSACTION_TYPE_LABELS[tx.type]}
-									</span>
-								</td>
-								<td class="num num-right">
-									{#if tx.type === 'SPLIT'}
-										{tx.splitRatio ? `×${formatQuantity(tx.splitRatio).replace('.', ',')}` : '—'}
-									{:else}
-										{tx.quantity ? formatQuantity(tx.quantity) : '—'}
-									{/if}
-								</td>
-								<td class="num num-right"><Money value={tx.grossAmount} /></td>
-								<td class="num num-right muted"><Money value={tx.taxAmount} /></td>
-								<td class="muted">{tx.notes ?? '—'}</td>
-								<td>
-									<div class="row-actions">
-										<button
-											class="btn btn--text btn--sm"
-											type="button"
-											onclick={() => (editingTx = tx)}
-										>
-											Editar
-										</button>
-										<form method="POST" action="?/deleteTransaction" use:enhance>
-											<input type="hidden" name="id" value={tx.id} />
-											<button class="btn btn--text btn--danger btn--sm" type="submit">
-												Remover
-											</button>
-										</form>
-									</div>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{/if}
+		<TransactionTable
+			transactions={data.transactions}
+			showAsset
+			onEdit={(tx: TransactionRow) => {
+				editingTx = tx;
+			}}
+		/>
 	</section>
 </div>
 
@@ -173,23 +103,5 @@
 		margin: 0 0 0.75rem;
 		font-size: 0.95rem;
 		color: var(--accent);
-	}
-
-	.row-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-	}
-
-	.asset-link {
-		color: var(--accent);
-	}
-
-	.asset-link:hover {
-		text-decoration: underline;
-	}
-
-	.empty {
-		margin: 0.5rem 0 0;
 	}
 </style>

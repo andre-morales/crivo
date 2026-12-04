@@ -3,7 +3,8 @@
  * opted-in variable-income assets, backed by `cached_online_valuations`.
  */
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { type MarketBenchmarkId, toMarketBenchmarkId } from '#lib/finance/benchmarks';
+import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
+import type { MarketBenchmarkId } from '#lib/finance/interfaces';
 import type { CrivoDb, UserDb } from '#lib/server/db';
 import {
 	assets,
@@ -35,69 +36,6 @@ export interface SymbolSyncStatus {
 	earliestDate: IsoDate | null;
 	latestDate: IsoDate | null;
 	lastFetchedAt: string | null;
-}
-
-export type CreateMarketBenchmarkResult =
-	| { ok: true; symbol: MarketBenchmarkId; syncResult: SymbolSyncResult }
-	| { ok: false; error: string };
-
-/**
- * List market benchmark symbols for the current tenant, sorted ascending.
- */
-export function listMarketBenchmarks(ctx: UserDb): MarketBenchmarkId[] {
-	return ctx.db
-		.select({ symbol: marketBenchmarks.symbol })
-		.from(marketBenchmarks)
-		.where(eq(marketBenchmarks.userId, ctx.userId))
-		.orderBy(asc(marketBenchmarks.symbol))
-		.all()
-		.map((row) => row.symbol);
-}
-
-/**
- * Validate coverage and persist a new market benchmark symbol for the current user.
- * Rejects without inserting if the provider returns no quotes and cache is empty.
- */
-export async function createMarketBenchmark(
-	ctx: UserDb,
-	symbol: MarketBenchmarkId
-): Promise<CreateMarketBenchmarkResult> {
-	const existing = ctx.db
-		.select({ symbol: marketBenchmarks.symbol })
-		.from(marketBenchmarks)
-		.where(and(eq(marketBenchmarks.userId, ctx.userId), eq(marketBenchmarks.symbol, symbol)))
-		.get();
-	if (existing) {
-		return { ok: false, error: 'Este símbolo já foi adicionado aos seus benchmarks.' };
-	}
-
-	const syncResult = await syncSymbolQuotes(ctx.db, symbol, {
-		isBenchmark: true,
-		earliestTxDate: queryUserEarliestTxDate(ctx)
-	});
-	if (!syncResult.ok) {
-		return {
-			ok: false,
-			error: syncResult.error ?? 'Não foi possível sincronizar cotações para este símbolo.'
-		};
-	}
-
-	ctx.db.insert(marketBenchmarks).values({ userId: ctx.userId, symbol }).run();
-
-	return { ok: true, symbol, syncResult };
-}
-
-/**
- * Delete a market benchmark owned by the current tenant while keeping shared
- * cached quotes in `cached_online_valuations` intact.
- */
-export function deleteMarketBenchmark(ctx: UserDb, symbol: MarketBenchmarkId): boolean {
-	const deleted = ctx.db
-		.delete(marketBenchmarks)
-		.where(and(eq(marketBenchmarks.userId, ctx.userId), eq(marketBenchmarks.symbol, symbol)))
-		.returning({ symbol: marketBenchmarks.symbol })
-		.get();
-	return Boolean(deleted);
 }
 
 /**
@@ -318,7 +256,7 @@ function isBenchmarkSymbol(ctx: UserDb, rawSymbol: string): boolean {
 /**
  * Return the earliest transaction date across all assets owned by the current user.
  */
-function queryUserEarliestTxDate(ctx: UserDb): IsoDate | null {
+export function queryUserEarliestTxDate(ctx: UserDb): IsoDate | null {
 	const row = ctx.db
 		.select({ date: transactions.date })
 		.from(transactions)
@@ -338,8 +276,14 @@ function listSyncTargets(ctx: UserDb): SyncTarget[] {
 	const seen = new Set<string>();
 
 	const earliestTxDate = queryUserEarliestTxDate(ctx);
+	const benchmarkRows = ctx.db
+		.select({ symbol: marketBenchmarks.symbol })
+		.from(marketBenchmarks)
+		.where(eq(marketBenchmarks.userId, ctx.userId))
+		.orderBy(asc(marketBenchmarks.symbol))
+		.all();
 
-	for (const symbol of listMarketBenchmarks(ctx)) {
+	for (const { symbol } of benchmarkRows) {
 		if (seen.has(symbol)) continue;
 		seen.add(symbol);
 		targets.push({
@@ -357,31 +301,46 @@ function listSyncTargets(ctx: UserDb): SyncTarget[] {
 		.all();
 
 	const assetIdsBySymbol = new Map<string, number[]>();
+	const allEnabledAssetIds: number[] = [];
 	for (const asset of enabledAssets) {
 		const sym = asset.ticker?.trim();
 		if (sym && !seen.has(sym)) {
+			allEnabledAssetIds.push(asset.id);
 			const list = assetIdsBySymbol.get(sym);
 			if (list) list.push(asset.id);
 			else assetIdsBySymbol.set(sym, [asset.id]);
 		}
 	}
 
+	const earliestByAssetId = new Map<number, IsoDate>();
+	if (allEnabledAssetIds.length > 0) {
+		const earliestRows = ctx.db
+			.select({
+				assetId: transactions.assetId,
+				earliestDate: sql<IsoDate>`min(${transactions.date})`
+			})
+			.from(transactions)
+			.where(inArray(transactions.assetId, allEnabledAssetIds))
+			.groupBy(transactions.assetId)
+			.all();
+		for (const row of earliestRows) {
+			earliestByAssetId.set(row.assetId, row.earliestDate);
+		}
+	}
+
 	for (const sym of [...assetIdsBySymbol.keys()].sort((a, b) => a.localeCompare(b))) {
 		const ids = assetIdsBySymbol.get(sym) ?? [];
-		const earliestAssetTx =
-			ids.length > 0
-				? ctx.db
-						.select({ date: transactions.date })
-						.from(transactions)
-						.where(inArray(transactions.assetId, ids))
-						.orderBy(asc(transactions.date))
-						.limit(1)
-						.get()
-				: null;
+		let earliestAssetTx: IsoDate | null = null;
+		for (const id of ids) {
+			const date = earliestByAssetId.get(id);
+			if (date && (earliestAssetTx === null || date < earliestAssetTx)) {
+				earliestAssetTx = date;
+			}
+		}
 		targets.push({
 			symbol: sym,
 			isBenchmark: false,
-			earliestTxDate: earliestAssetTx?.date ?? null
+			earliestTxDate: earliestAssetTx
 		});
 	}
 

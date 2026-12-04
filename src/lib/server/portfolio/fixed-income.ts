@@ -12,16 +12,10 @@ import {
 	projectFixedIncomePosition
 } from '#lib/finance/assets/fixed-income/projection';
 import { ZERO } from '#lib/finance/decimal';
+import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/finance/interfaces';
 import { resolveAnniversaryConfig, type ResolvedAnniversaryConfig } from '#lib/finance/labels';
 import type { UserDb } from '#lib/server/db';
-import {
-	assets,
-	fixedIncomeTerms,
-	type Indexer,
-	type RfType,
-	type TaxRegime,
-	type TransactionType
-} from '#lib/server/db/schema';
+import { assets, fixedIncomeTerms } from '#lib/server/db/schema';
 import {
 	loadAssetRelations,
 	mergeAssetValuations,

@@ -2,20 +2,20 @@ import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { HUNDRED } from '#lib/finance/decimal';
 import {
-	defaultTaxRegimeForAssetClass,
-	defaultTaxRegimeForRfType,
-	SUPPORTED_CURVE_INDEXERS,
-	type SupportedCurveIndexer,
-	TAX_REGIMES_BY_ASSET_CLASS
-} from '#lib/finance/labels';
-import {
 	ASSET_CLASSES,
 	type AssetClass,
 	RF_TYPES,
 	type RfType,
 	TAX_REGIMES,
 	type TaxRegime
-} from '#lib/server/db/schema';
+} from '#lib/finance/interfaces';
+import {
+	defaultTaxRegimeForAssetClass,
+	defaultTaxRegimeForRfType,
+	SUPPORTED_CURVE_INDEXERS,
+	type SupportedCurveIndexer,
+	TAX_REGIMES_BY_ASSET_CLASS
+} from '#lib/finance/labels';
 import {
 	isOneOf,
 	optionalIsoDate,
@@ -123,9 +123,10 @@ const fixedIncomeAssetSchema: z.ZodType<ParsedFixedIncomeAsset> = z
 		ticker: data.ticker,
 		brokerId: data.brokerId,
 		rfType: data.rfType,
-		taxRegime: isOneOf(TAX_REGIMES, data.taxRegime ?? '')
-			? (data.taxRegime as TaxRegime)
-			: defaultTaxRegimeForRfType(data.rfType),
+		taxRegime:
+			data.taxRegime !== null && isOneOf(TAX_REGIMES, data.taxRegime)
+				? data.taxRegime
+				: defaultTaxRegimeForRfType(data.rfType),
 		issuer: data.issuer,
 		notes: data.notes,
 		indexer: data.indexer,

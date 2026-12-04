@@ -1,7 +1,7 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { d, HUNDRED } from '#lib/finance/decimal';
-import type { IndexName } from '#lib/server/db/schema';
+import type { IndexName } from '#lib/finance/interfaces';
 import { optionalString, requiredDecimal, requiredString } from '#lib/server/forms';
 
 export const brokerFormSchema = z.object({

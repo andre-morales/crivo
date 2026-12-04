@@ -2,8 +2,8 @@
  * Shared single-asset historical input and daily valuation cursor contracts.
  */
 import type Decimal from 'decimal.js';
-import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import type { AssetClass, TaxRegime } from '../interfaces';
 import type { LedgerTransaction } from '../transactions';
 import type { MarketValuationSnapshot, ValuationTracks } from '../valuation';
 import type { FixedIncomeTermsInput } from './fixed-income/curve';

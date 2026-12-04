@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import type { RfType, TaxRegime } from '#lib/finance/interfaces';
 	import {
 		defaultTaxRegimeForRfType,
 		INDEXER_LABELS,
@@ -11,7 +12,6 @@
 		type SupportedCurveIndexer,
 		TAX_REGIME_LABELS
 	} from '#lib/finance/labels';
-	import type { RfType, TaxRegime } from '#lib/server/db/schema';
 
 	export interface FixedIncomeAssetFormInitial {
 		name: string;

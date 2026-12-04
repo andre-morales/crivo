@@ -4,17 +4,13 @@
  */
 import type Decimal from 'decimal.js';
 import { eq, inArray } from 'drizzle-orm';
-import type { BenchmarkDefinition, MarketBenchmarkId } from '#lib/finance/benchmarks';
+import type { BenchmarkDefinition } from '#lib/finance/benchmarks';
+import type { IndexName, MarketBenchmarkId } from '#lib/finance/interfaces';
 import { MarketData } from '#lib/finance/market-data';
 import type { UserDb } from '#lib/server/db';
-import {
-	cachedOnlineValuations,
-	type IndexName,
-	indexRates,
-	projectionAssumptions
-} from '#lib/server/db/schema';
+import { cachedOnlineValuations, indexRates, projectionAssumptions } from '#lib/server/db/schema';
 import { DEFAULT_PROJECTION_ASSUMPTIONS } from '#lib/server/portfolio/settings';
-import { listMarketBenchmarks } from '#lib/server/quotes/sync';
+import { listMarketBenchmarks } from '#lib/server/quotes/benchmarks';
 import type { IsoDate } from '#lib/utils/date';
 
 /**

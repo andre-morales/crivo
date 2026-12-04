@@ -7,13 +7,10 @@ import type Decimal from 'decimal.js';
 import { formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { ONE, ZERO } from './decimal';
 import { businessDaysInMonth, listBusinessDays } from './calendar';
+import type { MarketBenchmarkId } from './interfaces';
 import { MarketData } from './market-data';
 import { annualToDailyRate, annualToMonthlyRate, type RateSeries } from './rates';
 
-declare const marketBenchmarkIdBrand: unique symbol;
-export type MarketBenchmarkId = string & {
-	readonly [marketBenchmarkIdBrand]: true;
-};
 export type AvailableBenchmarkId = 'CDI' | 'SELIC' | 'IPCA' | MarketBenchmarkId;
 
 const MARKET_BENCHMARK_ID_PATTERN = /^[!-~]{1,32}$/;

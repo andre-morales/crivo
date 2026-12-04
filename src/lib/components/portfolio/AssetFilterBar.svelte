@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { AssetClass, Indexer, RfType } from '#lib/finance/interfaces';
 	import {
 		ASSET_CLASS_LABELS,
 		ASSET_CLASS_OPTIONS,
@@ -7,7 +8,6 @@
 		RF_TYPE_LABELS,
 		RF_TYPE_OPTIONS
 	} from '#lib/finance/labels';
-	import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 	import {
 		type AssetFilter,
 		type AssetFilterFacets,

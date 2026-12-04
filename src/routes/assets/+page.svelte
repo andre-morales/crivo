@@ -8,13 +8,13 @@
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
+	import type { AssetClass } from '#lib/finance/interfaces';
 	import {
 		ASSET_CLASS_LABELS,
 		ASSET_CLASS_OPTIONS,
 		formatIndexerRate,
 		RF_TYPE_SHORT_LABELS
 	} from '#lib/finance/labels';
-	import type { AssetClass } from '#lib/server/db/schema';
 	import {
 		type AssetFilter,
 		deriveAssetFilterFacets,

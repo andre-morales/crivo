@@ -68,19 +68,33 @@ const INDEXER_COLORS: Record<string, string> = {
 export { Chart };
 
 /**
- * Resolve a consistent hex color for an allocation slice key (with index fallback).
+ * Compute a deterministic unsigned 32-bit FNV-1a hash for a palette key.
  */
-export function getAllocationSliceColor(key: string, index: number): string {
-	return INDEXER_COLORS[key] ?? FALLBACK_PALETTE[index % FALLBACK_PALETTE.length];
+function hashColorKey(key: string): number {
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < key.length; i++) {
+		hash ^= key.charCodeAt(i);
+		hash = Math.imul(hash, 0x01000193);
+	}
+	return hash >>> 0;
 }
 
 /**
- * Resolve a consistent hex color for a performance chart series key.
+ * Resolve a consistent hex color for an allocation slice key (pinned domain keys
+ * or deterministic hash fallback).
  */
-export function getPerformanceSeriesColor(key: string, fallbackIndex = 0): string {
+export function getAllocationSliceColor(key: string): string {
+	return INDEXER_COLORS[key] ?? FALLBACK_PALETTE[hashColorKey(key) % FALLBACK_PALETTE.length];
+}
+
+/**
+ * Resolve a consistent hex color for a performance chart series key (pinned domain keys
+ * or deterministic hash fallback).
+ */
+export function getPerformanceSeriesColor(key: string): string {
 	return (
 		PERFORMANCE_SERIES_COLORS[key] ??
-		EXTENDED_SERIES_PALETTE[fallbackIndex % EXTENDED_SERIES_PALETTE.length]
+		EXTENDED_SERIES_PALETTE[hashColorKey(key) % EXTENDED_SERIES_PALETTE.length]
 	);
 }
 

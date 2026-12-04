@@ -1,8 +1,8 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { HUNDRED, ZERO } from '#lib/finance/decimal';
+import type { AssetClass, TransactionType } from '#lib/finance/interfaces';
 import { TRANSACTION_TYPES_BY_ASSET_CLASS } from '#lib/finance/labels';
-import type { AssetClass, TransactionType } from '#lib/server/db/schema';
 import {
 	isOneOf,
 	optionalDecimal,

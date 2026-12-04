@@ -3,9 +3,9 @@
  * Receita Federal Preço Médio Ponderado.
  */
 import type Decimal from 'decimal.js';
-import type { TaxRegime } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date.ts';
 import { ZERO } from '../../decimal';
+import type { TaxRegime } from '../../interfaces';
 import { computePositionReturns } from '../../returns';
 import { estimatePositionTax } from '../../tax';
 import type { LedgerTransaction } from '../../transactions';

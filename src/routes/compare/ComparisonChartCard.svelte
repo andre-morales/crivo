@@ -84,8 +84,8 @@
 		const finalInvested = cumulativeInvested[cumulativeInvested.length - 1];
 		const portfolioProfit = portfolioFinalValue.minus(finalInvested);
 
-		const benchmarks = comparison.benchmarks.map((bench, index) => {
-			const color = getPerformanceSeriesColor(bench.id, index);
+		const benchmarks = comparison.benchmarks.map((bench) => {
+			const color = getPerformanceSeriesColor(bench.id);
 			if (!bench.hasData || bench.levels.length === 0) {
 				return {
 					...bench,

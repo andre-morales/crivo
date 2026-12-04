@@ -4,8 +4,9 @@
 import type Decimal from 'decimal.js';
 import { and, asc, eq } from 'drizzle-orm';
 import { d, HUNDRED } from '#lib/finance/decimal';
+import { INDEX_NAMES, type IndexName } from '#lib/finance/interfaces';
 import type { UserDb } from '#lib/server/db';
-import { brokers, INDEX_NAMES, type IndexName, projectionAssumptions } from '#lib/server/db/schema';
+import { brokers, projectionAssumptions } from '#lib/server/db/schema';
 import type { MutationResult } from '#lib/server/portfolio/mutations';
 
 export const DEFAULT_PROJECTION_ASSUMPTIONS: Record<IndexName, Decimal> = {

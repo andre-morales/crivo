@@ -1,38 +1,25 @@
 /**
- * Shared server-side portfolio data loader and per-asset evaluator.
+ * Shared server-side portfolio data loader and row/valuation mappers.
  *
- * Centralizes flat SQLite loading, single-asset relation queries, row mapping,
- * and normalizing each asset's pure finance engine output into a uniform shape
- * shared by listing, detail, and dashboard routes.
+ * Centralizes flat SQLite loading, single-asset relation queries, valuation merging,
+ * and DTO mapping shared across portfolio listing, detail, comparison, and evaluation.
  */
 import type Decimal from 'decimal.js';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
-import { sum, ZERO } from '#lib/finance/decimal';
-import {
-	evaluateFixedIncomePosition,
-	type FixedIncomePositionSummary
-} from '#lib/finance/assets/fixed-income/position';
-import { evaluateFundPosition, type FundPositionSummary } from '#lib/finance/assets/funds/position';
+import type { FixedIncomeTermsInput } from '#lib/finance/assets/fixed-income/curve';
 import type { AssetHistoryInput } from '#lib/finance/assets/types';
-import {
-	evaluateVariableIncomePosition,
-	type VariableIncomePositionSummary
-} from '#lib/finance/assets/variable-income/position';
+import type { AssetClass, Indexer, TransactionType } from '#lib/finance/interfaces';
 import { resolveAnniversaryConfig } from '#lib/finance/labels';
-import type { MarketValuationSnapshot, PriceSource } from '#lib/finance/valuation';
+import type { MarketValuationSnapshot } from '#lib/finance/valuation';
 import type { UserDb } from '#lib/server/db';
 import {
-	type AssetClass,
 	assets,
 	brokers,
 	cachedOnlineValuations,
 	fixedIncomeTerms,
-	type Indexer,
 	manualValuations,
-	transactions,
-	type TransactionType
+	transactions
 } from '#lib/server/db/schema';
-import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import type { IsoDate } from '#lib/utils/date';
 
 export interface TransactionRow {
@@ -69,68 +56,11 @@ export interface LoadedAsset {
 	onlineValuations: MarketValuationSnapshot[];
 }
 
-interface PositionValuationMetrics {
-	grossValue: Decimal;
-	estimatedIr: Decimal;
-	netValue: Decimal;
-	totalReturnGross: Decimal;
-	totalReturnPercentGross: Decimal | null;
-	totalReturnNet: Decimal;
-	totalReturnPercentNet: Decimal | null;
-	xirrGross: Decimal | null;
-	xirrNet: Decimal | null;
-}
-
-interface PositionMetrics {
-	isOpen: boolean;
-	openQuantity: Decimal;
-	totalInvested: Decimal;
-	remainingCostBasis: Decimal;
-	totalIncomeNet: Decimal;
-	totalAmortizationsNet: Decimal;
-	totalSalesNet: Decimal;
-	totalCashReceivedNet: Decimal;
-	curve: PositionValuationMetrics;
-	market: PositionValuationMetrics | null;
-	buyDate: IsoDate | null;
-	holdingDays: number | null;
-	isEstimated: boolean;
-	priceSource: PriceSource | 'CURVE';
-}
-
-export interface CompletePositionMetrics extends PositionMetrics {
-	portfolioShare: Decimal | null;
-}
-
-export interface AssetEvaluationError {
-	assetId: number;
-	assetName: string;
-	error: string;
-}
-
-export interface EvaluatedAssetOk {
-	loaded: LoadedAsset;
-	metrics: CompletePositionMetrics;
-}
-
-export type EvaluatedAssetResult =
-	| ({ ok: true } & EvaluatedAssetOk)
-	| {
-			ok: false;
-			loaded: LoadedAsset;
-			error: string;
-	  };
-
 /**
- * Load all portfolio assets, transactions, valuations, brokers, and BCB market data
- * for the current user in flat queries and evaluate each asset as of `asOfDate`.
+ * Load all portfolio assets, terms, brokers, transactions, manual valuations,
+ * and cached online quotes for the current user in flat batch queries.
  */
-export function evaluatePortfolioAssets(
-	ctx: UserDb,
-	asOfDate: IsoDate,
-	marketProvider?: MarketDataProvider
-): EvaluatedAssetResult[] {
-	// Fetch ALL of the user's assets
+export function loadPortfolioAssets(ctx: UserDb): LoadedAsset[] {
 	const rows = ctx.db
 		.select({ asset: assets, terms: fixedIncomeTerms })
 		.from(assets)
@@ -141,7 +71,6 @@ export function evaluatePortfolioAssets(
 
 	if (rows.length === 0) return [];
 
-	// Enrich the assets with all their transactions and valuations ever
 	const assetIds = rows.map((row) => row.asset.id);
 	const brokerRows = ctx.db.select().from(brokers).where(eq(brokers.userId, ctx.userId)).all();
 	const brokerNameById = new Map(brokerRows.map((b) => [b.id, b.name]));
@@ -151,6 +80,7 @@ export function evaluatePortfolioAssets(
 	const valsByAsset = groupByAssetId(
 		ctx.db.select().from(manualValuations).where(inArray(manualValuations.assetId, assetIds)).all()
 	);
+
 	const onlineSymbols = [
 		...new Set(
 			rows
@@ -178,10 +108,9 @@ export function evaluatePortfolioAssets(
 		}
 	}
 
-	const provider = marketProvider ?? new MarketDataProvider(ctx);
-	const rawResults = rows.map(({ asset, terms }) => {
+	return rows.map(({ asset, terms }) => {
 		const symbol = asset.onlineSyncEnabled ? asset.ticker?.trim() : undefined;
-		const loaded: LoadedAsset = {
+		return {
 			asset,
 			terms,
 			brokerName: asset.brokerId ? (brokerNameById.get(asset.brokerId) ?? null) : null,
@@ -189,65 +118,7 @@ export function evaluatePortfolioAssets(
 			valuations: valsByAsset.get(asset.id) ?? [],
 			onlineValuations: symbol ? (onlineBySymbol.get(symbol) ?? []) : []
 		};
-
-		try {
-			return {
-				ok: true as const,
-				loaded,
-				metrics: evaluateSingleAsset(loaded, asOfDate, provider)
-			};
-		} catch (err) {
-			return {
-				ok: false as const,
-				loaded,
-				error: err instanceof Error ? err.message : 'Erro ao avaliar posição.'
-			};
-		}
 	});
-
-	const totalOpenGross = sum(
-		rawResults.flatMap((res) =>
-			res.ok && res.metrics.isOpen ? [res.metrics.curve.grossValue] : []
-		)
-	);
-
-	return rawResults.map((res) => {
-		if (!res.ok) return res;
-		const portfolioShare =
-			res.metrics.isOpen && totalOpenGross.gt(ZERO)
-				? res.metrics.curve.grossValue.div(totalOpenGross)
-				: null;
-		return {
-			ok: true,
-			loaded: res.loaded,
-			metrics: { ...res.metrics, portfolioShare }
-		};
-	});
-}
-
-/**
- * Split evaluated portfolio results into valid evaluations and asset-level evaluation errors.
- */
-export function partitionEvaluatedAssets(results: readonly EvaluatedAssetResult[]): {
-	evaluated: EvaluatedAssetOk[];
-	evaluationErrors: AssetEvaluationError[];
-} {
-	const evaluated: EvaluatedAssetOk[] = [];
-	const evaluationErrors: AssetEvaluationError[] = [];
-
-	for (const result of results) {
-		if (!result.ok) {
-			evaluationErrors.push({
-				assetId: result.loaded.asset.id,
-				assetName: result.loaded.asset.name,
-				error: result.error
-			});
-		} else {
-			evaluated.push({ loaded: result.loaded, metrics: result.metrics });
-		}
-	}
-
-	return { evaluated, evaluationErrors };
 }
 
 /**
@@ -262,37 +133,39 @@ export function selectAssetValuations(loaded: LoadedAsset): MarketValuationSnaps
 }
 
 /**
+ * Resolve pure fixed-income terms (including IPCA anniversary configuration) for a loaded asset.
+ */
+export function resolveLoadedFixedIncomeTerms(loaded: LoadedAsset): FixedIncomeTermsInput | null {
+	const { asset, terms } = loaded;
+	if (asset.assetClass !== 'RENDA_FIXA' || !terms) return null;
+
+	const ann = resolveAnniversaryConfig({
+		rfType: asset.rfType,
+		indexer: terms.indexer,
+		anniversaryDayOverride: terms.anniversaryDay,
+		issueDate: terms.issueDate
+	});
+	return {
+		indexer: terms.indexer,
+		rate: terms.rate,
+		indexLagMonths: terms.indexLagMonths,
+		anniversaryDay: ann.anniversaryDay,
+		useLotDateAnniversary: ann.useLotDateAnniversary
+	};
+}
+
+/**
  * Map a loaded single asset into the pure `AssetHistoryInput` structure.
  */
 export function toAssetHistoryInput(loaded: LoadedAsset): AssetHistoryInput {
-	const { asset, terms, transactions: assetTxs } = loaded;
-	const valuations = selectAssetValuations(loaded);
-	const resolvedTerms =
-		asset.assetClass === 'RENDA_FIXA' && terms
-			? (() => {
-					const ann = resolveAnniversaryConfig({
-						rfType: asset.rfType,
-						indexer: terms.indexer,
-						anniversaryDayOverride: terms.anniversaryDay,
-						issueDate: terms.issueDate
-					});
-					return {
-						indexer: terms.indexer,
-						rate: terms.rate,
-						indexLagMonths: terms.indexLagMonths,
-						anniversaryDay: ann.anniversaryDay,
-						useLotDateAnniversary: ann.useLotDateAnniversary
-					};
-				})()
-			: null;
-
+	const { asset, transactions: assetTxs } = loaded;
 	return {
 		assetId: asset.id,
 		assetClass: asset.assetClass,
 		taxRegime: asset.taxRegime,
-		terms: resolvedTerms,
+		terms: resolveLoadedFixedIncomeTerms(loaded),
 		transactions: assetTxs,
-		marketValuations: valuations
+		marketValuations: selectAssetValuations(loaded)
 	};
 }
 
@@ -414,132 +287,6 @@ export function toValuationRow(val: typeof manualValuations.$inferSelect): Valua
 		date: val.date,
 		unitPrice: val.unitPrice,
 		notes: val.notes
-	};
-}
-
-/**
- * Dispatch a loaded portfolio asset to its pure finance engine and normalize the result.
- */
-function evaluateSingleAsset(
-	loaded: LoadedAsset,
-	asOfDate: IsoDate,
-	marketProvider: MarketDataProvider
-): PositionMetrics {
-	const { asset, terms, transactions: assetTxs } = loaded;
-	const selectedValuations = selectAssetValuations(loaded);
-
-	if (asset.assetClass === 'RENDA_FIXA' && terms) {
-		const annConfig = resolveAnniversaryConfig({
-			rfType: asset.rfType,
-			indexer: terms.indexer,
-			anniversaryDayOverride: terms.anniversaryDay,
-			issueDate: terms.issueDate
-		});
-		const pos = evaluateFixedIncomePosition({
-			terms: {
-				...terms,
-				anniversaryDay: annConfig.anniversaryDay,
-				useLotDateAnniversary: annConfig.useLotDateAnniversary
-			},
-			taxRegime: asset.taxRegime,
-			transactions: assetTxs,
-			marketValuations: selectedValuations,
-			asOfDate,
-			marketData: marketProvider.getBcbRates()
-		});
-		return normalizeRfPosition(pos);
-	}
-
-	const pos =
-		asset.assetClass === 'FUNDO'
-			? evaluateFundPosition({
-					taxRegime: asset.taxRegime,
-					transactions: assetTxs,
-					marketValuations: selectedValuations,
-					asOfDate
-				})
-			: evaluateVariableIncomePosition({
-					taxRegime: asset.taxRegime,
-					transactions: assetTxs,
-					marketValuations: selectedValuations,
-					asOfDate
-				});
-
-	return normalizeNonRfPosition(pos);
-}
-
-/**
- * Normalize a Renda Fixa position summary into uniform portfolio metrics.
- */
-function normalizeRfPosition(pos: FixedIncomePositionSummary): PositionMetrics {
-	const oldestLot = pos.lots.length > 0 ? pos.lots[0] : null;
-	return {
-		isOpen: pos.ledger.openQuantity.gt(ZERO),
-		openQuantity: pos.ledger.openQuantity,
-		totalInvested: pos.ledger.totalInvested,
-		remainingCostBasis: pos.ledger.remainingCostBasis,
-		totalIncomeNet: pos.ledger.totalCouponsNet,
-		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
-		totalSalesNet: pos.ledger.totalSalesNet,
-		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-		curve: pos.curve,
-		market: pos.market,
-		buyDate: oldestLot?.date ?? null,
-		holdingDays: oldestLot?.daysHeld ?? null,
-		isEstimated: pos.curve.isEstimated,
-		priceSource: 'CURVE'
-	};
-}
-
-/**
- * Normalize a Fundo or Variable Income position summary into uniform portfolio metrics.
- */
-function normalizeNonRfPosition(
-	pos: FundPositionSummary | VariableIncomePositionSummary
-): PositionMetrics {
-	const buyInfo =
-		'lots' in pos
-			? {
-					buyDate: pos.lots.length > 0 ? pos.lots[0].date : null,
-					holdingDays: pos.lots.length > 0 ? pos.lots[0].daysHeld : null
-				}
-			: { buyDate: pos.firstBuyDate, holdingDays: pos.daysHeld };
-	return {
-		isOpen: pos.ledger.openQuantity.gt(ZERO),
-		openQuantity: pos.ledger.openQuantity,
-		totalInvested: pos.ledger.totalInvested,
-		remainingCostBasis: pos.ledger.remainingCostBasis,
-		totalIncomeNet: pos.ledger.totalDividendsNet.plus(pos.ledger.totalJcpNet),
-		totalAmortizationsNet: pos.ledger.totalAmortizationsNet,
-		totalSalesNet: pos.ledger.totalSalesNet,
-		totalCashReceivedNet: pos.ledger.totalCashReceivedNet,
-		curve: {
-			grossValue: pos.currentGrossValue,
-			estimatedIr: pos.estimatedIr,
-			netValue: pos.currentNetValue,
-			totalReturnGross: pos.totalReturnGross,
-			totalReturnPercentGross: pos.totalReturnPercentGross,
-			totalReturnNet: pos.totalReturnNet,
-			totalReturnPercentNet: pos.totalReturnPercentNet,
-			xirrGross: pos.xirrGross,
-			xirrNet: pos.xirrNet
-		},
-		market: pos.hasMarketValuation
-			? {
-					grossValue: pos.currentGrossValue,
-					estimatedIr: pos.estimatedIr,
-					netValue: pos.currentNetValue,
-					totalReturnGross: pos.totalReturnGross,
-					totalReturnPercentGross: pos.totalReturnPercentGross,
-					totalReturnNet: pos.totalReturnNet,
-					totalReturnPercentNet: pos.totalReturnPercentNet,
-					xirrGross: pos.xirrGross,
-					xirrNet: pos.xirrNet
-				}
-			: null,
-		...buyInfo,
-		isEstimated: false,
-		priceSource: pos.priceSource
 	};
 }
 

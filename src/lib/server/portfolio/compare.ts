@@ -6,18 +6,18 @@
  * series against built-in BCB rates and tenant-owned market benchmarks.
  */
 import type { AssetHistoryInput } from '#lib/finance/assets/types';
-import type { MarketBenchmarkId } from '#lib/finance/benchmarks';
+import type { MarketBenchmarkId } from '#lib/finance/interfaces';
 import { calculatePortfolioComparison } from '#lib/finance/portfolio/comparison';
 import type { PortfolioComparisonSeries } from '#lib/finance/portfolio/types';
 import type { UserDb } from '#lib/server/db';
 import {
 	type AssetEvaluationError,
 	evaluatePortfolioAssets,
-	partitionEvaluatedAssets,
-	toAssetHistoryInput
-} from '#lib/server/portfolio/loader';
+	partitionEvaluatedAssets
+} from '#lib/server/portfolio/evaluator';
+import { toAssetHistoryInput } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
-import { listMarketBenchmarks } from '#lib/server/quotes/sync';
+import { listMarketBenchmarks } from '#lib/server/quotes/benchmarks';
 import {
 	type AssetFilter,
 	type AssetFilterFacets,

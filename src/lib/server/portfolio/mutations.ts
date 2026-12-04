@@ -4,9 +4,9 @@
 import { and, eq } from 'drizzle-orm';
 import { replayLotFifoLedger } from '#lib/finance/assets/ledger/lot-fifo';
 import { replayWeightedAverageLedger } from '#lib/finance/assets/ledger/weighted-average';
+import type { AssetClass } from '#lib/finance/interfaces';
 import type { UserDb } from '#lib/server/db';
 import {
-	type AssetClass,
 	assets,
 	brokers,
 	fixedIncomeTerms,

@@ -3,8 +3,8 @@
  * single-asset engines, and multi-asset portfolio engines.
  */
 import type Decimal from 'decimal.js';
-import type { TransactionType } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import type { TransactionType } from './interfaces';
 
 export interface LedgerTransaction {
 	id: number;

@@ -4,10 +4,10 @@
 import { z } from 'zod';
 import {
 	type AvailableBenchmarkId,
-	type MarketBenchmarkId,
 	toAvailableBenchmarkId,
 	toMarketBenchmarkId
 } from '#lib/finance/benchmarks';
+import type { MarketBenchmarkId } from '#lib/finance/interfaces';
 
 export const ASSET_TABLE_COLUMNS = [
 	'type',

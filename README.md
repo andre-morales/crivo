@@ -18,15 +18,16 @@ A local-first, SQLite-backed Brazilian portfolio tracker with first-class suppor
 
 - **ANBIMA 252-day calendar:** Algorithmic Brazilian business-day and national holiday calendar (fixed holidays plus Easter-derived Carnival, Good Friday, and Corpus Christi, including Consciência Negra from 2024+).
 - **Marcação na Curva (`PRE`, `CDI_PCT`, `CDI_PLUS`, `SELIC_PLUS`, `IPCA_PLUS`):** Segment-by-segment accrual across ANBIMA business days, honoring `indexLagMonths`, anniversary-day conventions, per-lot rate overrides, and mid-life `COUPON` / `AMORTIZATION` deductions on open lots.
-- **Marcação a Mercado:** Side-by-side comparison against the latest `market_valuations` snapshot on or before `asOfDate` (with mark-to-market delta vs. curve).
+- **Marcação a Mercado:** Side-by-side comparison against the latest `manual_valuations` or `cached_online_valuations` snapshot on or before `asOfDate` (with mark-to-market delta vs. curve and per-asset online quote opt-in for `FII`, `ETF`, and `ACAO`).
 - **Bruto vs. Líquido (IR estimation):** Supports `EXEMPT`, `REGRESSIVE_RF` (`22.5%` → `20.0%` → `17.5%` → `15.0%`), `FUND_LONG`, `FUND_SHORT` (20% floor), `EQUITY`, and `FII`. _(Short-term `< 30 days` IOF and `IGP-M` are out of scope.)_
 - **Forward projections:** Projects open Renda Fixa lots to maturity (or a custom target date) using user-editable macro assumptions (`CDI`, `SELIC`, `IPCA`).
 
 ### Consolidated Analytics & Multi-User Support
 
-- **Dashboard (`/`):** Consolidated `Na Curva` vs. `A Mercado` and `Bruto` vs. `Líquido` KPIs, annualized **TIR / XIRR** (365-day calendar basis), allocation breakdowns (asset class, indexer, maturity buckets, and FGC/exempt vs. unprotected share), open-position table, and a daily **Total Return TWR (_Cota da Carteira_)** chart compared against `CDI`, `SELIC`, `IPCA`, `IBOV`, `IFIX`, and `IVVB11`.
-- **Asset & Ledger Management (`/assets`, `/assets/[id]`, `/ledger`):** Create/edit positions across all asset classes, toggle and persist visible table columns and sort state, inspect lot-level details, and log/edit/delete transactions and market snapshots.
-- **Multi-user sessions:** SQLite-backed user registration, `scrypt` password hashing, sliding 30-day HTTP sessions (`/login`, `/register`, `/logout`), and per-user data isolation (`brokers`, `assets`, `transactions`, `market_valuations`, `projection_assumptions`, `ui_state`).
+- **Dashboard (`/`):** Consolidated `Na Curva` vs. `A Mercado` and `Bruto` vs. `Líquido` KPIs, annualized **TIR / XIRR** (365-day calendar basis), allocation breakdowns (asset class, indexer, maturity buckets, and FGC/exempt vs. unprotected share), open-position table, and a daily **Total Return TWR (_Cota da Carteira_)** chart compared against `CDI`, `SELIC`, `IPCA`, and user-configured `market_benchmarks` (seeded with `^BVSP`, `XFIX11.SA`, `IVVB11.SA`).
+- **Comparator (`/compare`):** Composable multi-select asset filtering, TWR & counterfactual R$ **Shadow Portfolio** (_"E se..."_) curves, and tenant-owned custom Yahoo benchmark management.
+- **Asset & Ledger Management (`/assets`, `/assets/[id]`, `/ledger`):** Create/edit positions across all asset classes, filter by asset class/subtype/indexer, toggle and persist visible table columns and sort state, opt variable-income tickers into online Yahoo quote sync, inspect lot-level details, and log/edit/delete transactions and manual market snapshots.
+- **Multi-user sessions:** SQLite-backed user registration, `scrypt` password hashing, sliding 30-day HTTP sessions (`/login`, `/register`, `/logout`), and per-user data isolation (`brokers`, `assets`, `transactions`, `manual_valuations`, `market_benchmarks`, `projection_assumptions`, `ui_state`).
 
 ---
 
@@ -49,12 +50,12 @@ A local-first, SQLite-backed Brazilian portfolio tracker with first-class suppor
 
 ## External Market Data Sync
 
-Cached market series live in SQLite (`index_rates` and `benchmark_prices`) so calculations remain offline-resilient and fall back gracefully to user assumptions when series lag behind `asOfDate`.
+Cached market series live in SQLite (`index_rates` and `cached_online_valuations`) so calculations remain offline-resilient and fall back gracefully to user assumptions when series lag behind `asOfDate`.
 
-| Source            | Series / Symbol                                                | Trigger                               |
-| ----------------- | -------------------------------------------------------------- | ------------------------------------- |
-| **BCB SGS**       | `CDI` (`12`), `SELIC` (`11`), `IPCA` (`433`)                   | Settings UI or `POST /api/sync/bcb`   |
-| **Yahoo Finance** | `IBOV` (`^BVSP`), `IFIX` (`XFIX11.SA`), `IVVB11` (`IVVB11.SA`) | Settings UI or `POST /api/sync/yahoo` |
+| Source            | Series / Symbol                                                                                 | Trigger                                |
+| ----------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------- |
+| **BCB SGS**       | `CDI` (`12`), `SELIC` (`11`), `IPCA` (`433`)                                                    | Settings UI or `POST /api/sync/bcb`    |
+| **Yahoo Finance** | Tenant `market_benchmarks` (seeded: `^BVSP`, `XFIX11.SA`, `IVVB11.SA`) + opted-in asset tickers | Settings UI or `POST /api/sync/market` |
 
 BCB SGS queries automatically chunk date ranges into 2-year windows and normalize percentage responses (`/ 100`) before storage.
 

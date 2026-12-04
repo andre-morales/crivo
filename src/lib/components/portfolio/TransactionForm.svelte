@@ -3,8 +3,8 @@
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { decimalSign, formatQuantity, HUNDRED } from '#lib/finance/decimal';
+	import type { AssetClass, TransactionType } from '#lib/finance/interfaces';
 	import { TRANSACTION_TYPE_LABELS, TRANSACTION_TYPES_BY_ASSET_CLASS } from '#lib/finance/labels';
-	import type { AssetClass, TransactionType } from '#lib/server/db/schema';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';
 
 	const {

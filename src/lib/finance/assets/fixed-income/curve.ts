@@ -1,8 +1,8 @@
 import Decimal from 'decimal.js';
-import type { Indexer } from '#lib/server/db/schema';
 import { addMonths, formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { businessDaysInMonth, countBusinessDays, listBusinessDays } from '../../calendar';
 import { maxZero, ONE, ZERO } from '../../decimal';
+import type { Indexer } from '../../interfaces';
 import { MarketData } from '../../market-data';
 import {
 	ANBIMA_BUSINESS_DAYS_PER_YEAR,

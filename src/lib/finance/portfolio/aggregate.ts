@@ -6,9 +6,9 @@
  * by asset class, indexer, and maturity bucket.
  */
 import type Decimal from 'decimal.js';
-import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { sum, ZERO } from '../decimal';
+import type { AssetClass, Indexer, RfType } from '../interfaces';
 import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from '../labels';
 import type { LedgerTransaction } from '../transactions';
 import { calculateGrossAndNetXirr } from '../xirr';

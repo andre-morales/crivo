@@ -1,23 +1,22 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import Money from '#lib/components/format/Money.svelte';
 	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
 	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
 	import TransactionForm from '#lib/components/portfolio/TransactionForm.svelte';
+	import TransactionTable from '#lib/components/portfolio/TransactionTable.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
-	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import { countBusinessDays } from '#lib/finance/calendar';
+	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import {
 		ASSET_CLASS_LABELS,
 		formatIndexerRate,
 		RF_TYPE_LABELS,
-		TAX_REGIME_LABELS,
-		TRANSACTION_TYPE_LABELS
+		TAX_REGIME_LABELS
 	} from '#lib/finance/labels';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';
@@ -462,91 +461,17 @@
 			</div>
 		{/if}
 
-		{#if data.transactions.length === 0}
-			<p class="muted empty">
-				Nenhum lançamento registrado ainda. Use o formulário acima para registrar sua primeira
-				compra.
-			</p>
-		{:else}
-			<div class="table-wrap">
-				<table class="table">
-					<thead>
-						<tr>
-							<th>Data</th>
-							<th>Tipo</th>
-							<th class="num-right">Qtd / Fator</th>
-							<th class="num-right">Cotação / PU</th>
-							<th class="num-right">Valor Bruto</th>
-							<th class="num-right">IR</th>
-							<th class="num-right">Taxas</th>
-							{#if data.kind === 'RENDA_FIXA'}
-								<th>Taxa Lote</th>
-							{/if}
-							<th>Obs.</th>
-							<th class="col-actions"></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each data.transactions as tx (tx.id)}
-							<tr>
-								<td class="num">{isoToBrDate(tx.date)}</td>
-								<td>
-									<span
-										class="badge"
-										class:badge--accent={tx.type === 'BUY' || tx.type === 'SPLIT'}
-										class:badge--positive={tx.type === 'COUPON' ||
-											tx.type === 'AMORTIZATION' ||
-											tx.type === 'DIVIDEND' ||
-											tx.type === 'JCP'}
-										class:badge--warning={tx.type === 'SELL' ||
-											tx.type === 'MATURITY' ||
-											tx.type === 'COME_COTAS'}
-									>
-										{TRANSACTION_TYPE_LABELS[tx.type]}
-									</span>
-								</td>
-								<td class="num num-right">
-									{#if tx.type === 'SPLIT'}
-										{tx.splitRatio ? `×${formatQuantity(tx.splitRatio).replace('.', ',')}` : '—'}
-									{:else}
-										{tx.quantity ? formatQuantity(tx.quantity) : '—'}
-									{/if}
-								</td>
-								<td class="num num-right">{tx.unitPrice ? formatPU(tx.unitPrice) : '—'}</td>
-								<td class="num num-right"><Money value={tx.grossAmount} /></td>
-								<td class="num num-right muted"><Money value={tx.taxAmount} /></td>
-								<td class="num num-right muted"><Money value={tx.feeAmount} /></td>
-								{#if data.kind === 'RENDA_FIXA'}
-									<td class="num muted">
-										{tx.contractedRate && tx.indexer
-											? formatIndexerRate(tx.indexer, tx.contractedRate)
-											: '—'}
-									</td>
-								{/if}
-								<td class="muted">{tx.notes ?? '—'}</td>
-								<td>
-									<div class="row-actions">
-										<button
-											class="btn btn--text btn--sm"
-											type="button"
-											onclick={() => (editingTx = tx)}
-										>
-											Editar
-										</button>
-										<form method="POST" action="?/deleteTransaction" use:enhance>
-											<input type="hidden" name="id" value={tx.id} />
-											<button class="btn btn--text btn--danger btn--sm" type="submit">
-												Remover
-											</button>
-										</form>
-									</div>
-								</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{/if}
+		<TransactionTable
+			transactions={data.transactions}
+			showUnitPrice
+			showFee
+			showContractedRate={data.kind === 'RENDA_FIXA'}
+			quantityHeader="Qtd / Fator"
+			emptyMessage="Nenhum lançamento registrado ainda. Use o formulário acima para registrar sua primeira compra."
+			onEdit={(tx: TransactionRow) => {
+				editingTx = tx;
+			}}
+		/>
 	</section>
 
 	<!-- Danger zone -->
@@ -763,16 +688,6 @@
 	.tx-edit-box h3 {
 		margin: 0 0 0.75rem;
 		color: var(--accent);
-	}
-
-	.row-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-	}
-
-	.empty {
-		margin: 0.5rem 0 0;
 	}
 
 	.danger-row {

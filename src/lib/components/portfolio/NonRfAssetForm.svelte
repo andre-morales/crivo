@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import type { AssetClass, TaxRegime } from '#lib/finance/interfaces';
 	import {
 		defaultTaxRegimeForAssetClass,
 		TAX_REGIME_LABELS,
 		TAX_REGIMES_BY_ASSET_CLASS
 	} from '#lib/finance/labels';
-	import type { AssetClass, TaxRegime } from '#lib/server/db/schema';
 
 	export interface NonRfAssetFormInitial {
 		name: string;

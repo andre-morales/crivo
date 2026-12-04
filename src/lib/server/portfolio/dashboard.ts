@@ -7,6 +7,7 @@
 import type Decimal from 'decimal.js';
 import type { AssetHistoryInput } from '#lib/finance/assets/types';
 import { ZERO } from '#lib/finance/decimal';
+import type { AssetClass, Indexer, RfType } from '#lib/finance/interfaces';
 import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
 import {
 	aggregatePortfolio,
@@ -17,15 +18,13 @@ import {
 import { calculatePortfolioPerformance } from '#lib/finance/portfolio/twr';
 import type { PortfolioPerformanceSeries } from '#lib/finance/portfolio/types';
 import type { UserDb } from '#lib/server/db';
-import type { AssetClass, Indexer, RfType } from '#lib/server/db/schema';
 import {
 	type AssetEvaluationError,
 	type CompletePositionMetrics,
 	evaluatePortfolioAssets,
-	type LoadedAsset,
-	partitionEvaluatedAssets,
-	toAssetHistoryInput
-} from '#lib/server/portfolio/loader';
+	partitionEvaluatedAssets
+} from '#lib/server/portfolio/evaluator';
+import { type LoadedAsset, toAssetHistoryInput } from '#lib/server/portfolio/loader';
 import { MarketDataProvider } from '#lib/server/portfolio/market-data';
 import { getUiState } from '#lib/server/ui-state';
 import { getTodayIsoDate, type IsoDate } from '#lib/utils/date';

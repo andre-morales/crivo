@@ -3,7 +3,7 @@ import { toAvailableBenchmarkId } from '#lib/finance/benchmarks';
 import { requireUserDb } from '#lib/server/auth/session';
 import { safeParseFormSchema } from '#lib/server/forms';
 import { getPortfolioComparison } from '#lib/server/portfolio/compare';
-import { createMarketBenchmark, deleteMarketBenchmark } from '#lib/server/quotes/sync';
+import { createMarketBenchmark, deleteMarketBenchmark } from '#lib/server/quotes/benchmarks';
 import { getUiState, setUiState } from '#lib/server/ui-state';
 import { parseAssetFilterParams } from '#lib/utils/asset-filter';
 import { marketBenchmarkSymbolSchema } from './schemas';
