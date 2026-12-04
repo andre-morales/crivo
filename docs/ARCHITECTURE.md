@@ -119,6 +119,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `ui/PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
 - `ui/SegmentedControl.svelte` — Reusable generic segmented toggle control for mode switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.).
 - `ui/SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
+- `ui/ToggleSwitch.svelte` — Reusable pill toggle switch input with optional label and form/change handler support.
 
 ---
 

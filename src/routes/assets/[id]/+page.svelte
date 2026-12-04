@@ -9,6 +9,7 @@
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
 	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
 	import { countBusinessDays } from '#lib/finance/fixed-income/calendar';
 	import {
@@ -37,6 +38,7 @@
 	let editingTx = $state<TransactionRow | null>(null);
 	let showDeleteDialog = $state(false);
 	let deleteAssetFormEl = $state<HTMLFormElement | null>(null);
+	let onlineSyncFormEl = $state<HTMLFormElement | null>(null);
 	let onlineSyncPending = $state(false);
 
 	const isOnlineSyncEligible = $derived(
@@ -296,6 +298,7 @@
 				{#if isOnlineSyncEligible}
 					<div class="online-toggle-wrap">
 						<form
+							bind:this={onlineSyncFormEl}
 							method="POST"
 							action="?/setOnlineSync"
 							use:enhance={() => {
@@ -309,18 +312,16 @@
 								};
 							}}
 						>
-							<label class="switch-toggle">
-								<input
-									type="checkbox"
-									name="enabled"
-									value="true"
-									checked={onlineSyncEnabled}
-									disabled={onlineSyncPending}
-									onchange={(event) => event.currentTarget.form?.requestSubmit()}
-								/>
-								<span class="switch-track"></span>
-								<span>{onlineSyncPending ? 'Sincronizando...' : 'Cotação online'}</span>
-							</label>
+							<ToggleSwitch
+								name="enabled"
+								value="true"
+								checked={onlineSyncEnabled}
+								disabled={onlineSyncPending}
+								label={onlineSyncPending ? 'Sincronizando...' : 'Cotação online'}
+								onChange={() => {
+									onlineSyncFormEl?.requestSubmit();
+								}}
+							/>
 						</form>
 						<HelpTooltip>
 							Busca cotações diárias de fechamento nos provedores online. Para dias que não houver
@@ -715,57 +716,6 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	.switch-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		font-size: 0.84rem;
-		font-weight: 500;
-		color: var(--text-muted);
-		cursor: pointer;
-	}
-
-	.switch-toggle input {
-		position: absolute;
-		opacity: 0;
-		width: 0;
-		height: 0;
-	}
-
-	.switch-track {
-		position: relative;
-		width: 2rem;
-		height: 1.125rem;
-		border-radius: 999px;
-		background: var(--border);
-		transition: background 0.15s ease;
-		flex-shrink: 0;
-	}
-
-	.switch-track::after {
-		content: '';
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: calc(1.125rem - 4px);
-		height: calc(1.125rem - 4px);
-		border-radius: 50%;
-		background: var(--surface);
-		transition: transform 0.15s ease;
-	}
-
-	.switch-toggle input:checked + .switch-track {
-		background: var(--accent);
-	}
-
-	.switch-toggle input:checked + .switch-track::after {
-		transform: translateX(0.875rem);
-	}
-
-	.switch-toggle input:disabled + .switch-track {
-		opacity: 0.6;
 	}
 
 	.sync-status {
