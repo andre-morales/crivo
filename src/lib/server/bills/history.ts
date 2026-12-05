@@ -8,7 +8,9 @@ import {
 	deserializeCycleSnapshot,
 	serializeCycleSnapshot
 } from '#lib/bills/snapshot';
+import type { BillCycleStatus } from '#lib/bills/types';
 import type { YearMonth } from '#lib/bills/year-month';
+import { ZERO } from '#lib/finance/decimal';
 import type { UserDb } from '#lib/server/db';
 import { billCycles, billCycleSnapshots } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
@@ -30,21 +32,19 @@ export type CloseCycleResult =
 	{ ok: true; referenceMonth: YearMonth } | { ok: false; error: string };
 
 /**
- * Summary item listed on `/bills/history` for each closed cycle audit.
+ * Summary item listed on `/bills` for each open or closed monthly cycle.
  */
-export interface ClosedCycleHistoryItem {
+export interface BillCycleOverviewItem {
 	cycleId: number;
 	referenceMonth: YearMonth;
+	status: BillCycleStatus;
 	closedDate: IsoDate | null;
-	closedAt: string | null;
 	notes: string | null;
+	entryCount: number;
+	pendingEntryCount: number;
 	totalSharedGross: Decimal;
 	totalPersonal: Decimal;
-	totalInflows: Decimal;
-	totalExternalBills: Decimal;
-	entryCount: number;
 	cappedMemberNames: string[];
-	paymentsCount: number;
 }
 
 /**
@@ -144,41 +144,58 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 }
 
 /**
- * List all closed rateio cycles for the current user from their immutable audit snapshots.
+ * List all rateio cycles (open and closed) for the current user ordered from newest to oldest month.
  */
-export function listClosedCycles(ctx: UserDb): ClosedCycleHistoryItem[] {
+export function listBillCycleOverviews(ctx: UserDb): BillCycleOverviewItem[] {
 	const rows = ctx.db
 		.select({
 			cycleId: billCycles.id,
 			referenceMonth: billCycles.referenceMonth,
+			status: billCycles.status,
 			closedDate: billCycles.closedDate,
-			closedAt: billCycles.closedAt,
 			notes: billCycles.notes,
 			snapshotJson: billCycleSnapshots.snapshotJson
 		})
 		.from(billCycles)
-		.innerJoin(billCycleSnapshots, eq(billCycleSnapshots.cycleId, billCycles.id))
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.status, 'CLOSED')))
+		.leftJoin(billCycleSnapshots, eq(billCycleSnapshots.cycleId, billCycles.id))
+		.where(eq(billCycles.userId, ctx.userId))
 		.orderBy(desc(billCycles.referenceMonth))
 		.all();
 
 	return rows.map((row) => {
-		const snapshot = deserializeCycleSnapshot(row.snapshotJson);
+		if (row.status === 'CLOSED' && row.snapshotJson) {
+			const snapshot = deserializeCycleSnapshot(row.snapshotJson);
+			return {
+				cycleId: row.cycleId,
+				referenceMonth: row.referenceMonth,
+				status: row.status,
+				closedDate: row.closedDate,
+				notes: row.notes,
+				entryCount: snapshot.entries.length,
+				pendingEntryCount: 0,
+				totalSharedGross: snapshot.evaluation.totalSharedGross,
+				totalPersonal: snapshot.evaluation.totalPersonal,
+				cappedMemberNames: snapshot.evaluation.members
+					.filter((member) => member.wasCapped)
+					.map((member) => member.memberName)
+			};
+		}
+
+		const workspace = getCycleWorkspace(ctx, row.referenceMonth);
+		const evaluation = workspace.evaluation;
 		return {
 			cycleId: row.cycleId,
 			referenceMonth: row.referenceMonth,
+			status: row.status,
 			closedDate: row.closedDate,
-			closedAt: row.closedAt,
 			notes: row.notes,
-			totalSharedGross: snapshot.evaluation.totalSharedGross,
-			totalPersonal: snapshot.evaluation.totalPersonal,
-			totalInflows: snapshot.evaluation.totalInflows,
-			totalExternalBills: snapshot.evaluation.totalExternalBills,
-			entryCount: snapshot.entries.length,
-			cappedMemberNames: snapshot.evaluation.members
-				.filter((member) => member.wasCapped)
-				.map((member) => member.memberName),
-			paymentsCount: snapshot.evaluation.payments.length
+			entryCount: workspace.entries.length,
+			pendingEntryCount: evaluation?.pendingEntryCount ?? 0,
+			totalSharedGross: evaluation?.totalSharedGross ?? ZERO,
+			totalPersonal: evaluation?.totalPersonal ?? ZERO,
+			cappedMemberNames: evaluation
+				? evaluation.members.filter((member) => member.wasCapped).map((member) => member.memberName)
+				: []
 		};
 	});
 }

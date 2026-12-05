@@ -18,10 +18,9 @@ const INVESTMENT_NAV_ITEMS: readonly TopbarNavItem[] = [
 ];
 
 const BILLS_NAV_ITEMS: readonly TopbarNavItem[] = [
-	{ href: '/bills', label: 'Rateio', exact: true },
+	{ href: '/bills', label: 'Dashboard', exact: true },
 	{ href: '/bills/recurring', label: 'Contas Fixas' },
 	{ href: '/bills/installments', label: 'Parcelas' },
-	{ href: '/bills/history', label: 'Histórico' },
 	{ href: '/bills/settings', label: 'Cadastros' }
 ];
 

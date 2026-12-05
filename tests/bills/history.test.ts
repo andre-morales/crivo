@@ -9,7 +9,11 @@ import {
 	openBillCycle
 } from '#lib/server/bills/cycles';
 import { confirmPendingBillEntry, createBillEntry } from '#lib/server/bills/entries';
-import { closeBillCycle, getClosedCycleAudit, listClosedCycles } from '#lib/server/bills/history';
+import {
+	closeBillCycle,
+	getClosedCycleAudit,
+	listBillCycleOverviews
+} from '#lib/server/bills/history';
 import { createInstallmentPlan, listInstallmentPlans } from '#lib/server/bills/installments';
 import { createRecurringTemplate } from '#lib/server/bills/recurring';
 import {
@@ -118,6 +122,13 @@ describe('bills manual cycle closing & immutable history', () => {
 		const cycle = workspace.activeCycle!;
 		const pendingEntry = workspace.entries.find((e) => e.status === 'PENDING')!;
 
+		const openOverview = listBillCycleOverviews(ctx);
+		expect(openOverview).toHaveLength(1);
+		expect(openOverview[0].status).toBe('OPEN');
+		expect(openOverview[0].pendingEntryCount).toBe(1);
+		expect(openOverview[0].entryCount).toBe(2);
+		expect(openOverview[0].totalSharedGross.toFixed(2)).toBe('1000.00');
+
 		const blocked = closeBillCycle(ctx, {
 			cycleId: cycle.id,
 			closedDate: toIsoDate('2027-01-03'),
@@ -155,10 +166,12 @@ describe('bills manual cycle closing & immutable history', () => {
 			.where(eq(billPaymentMethods.id, card.id))
 			.run();
 
-		const history = listClosedCycles(ctx);
+		const history = listBillCycleOverviews(ctx);
 		expect(history).toHaveLength(1);
+		expect(history[0].status).toBe('CLOSED');
 		expect(history[0].referenceMonth).toBe('2026-12');
 		expect(history[0].closedDate).toBe('2027-01-03');
+		expect(history[0].pendingEntryCount).toBe(0);
 		expect(history[0].cappedMemberNames).toEqual(['Diego']);
 		expect(history[0].totalSharedGross.toFixed(2)).toBe('1200.00');
 
@@ -206,7 +219,7 @@ describe('bills manual cycle closing & immutable history', () => {
 			})
 		).toEqual({ ok: true, referenceMonth: month });
 
-		expect(listClosedCycles(bobCtx)).toHaveLength(0);
+		expect(listBillCycleOverviews(bobCtx)).toHaveLength(0);
 		expect(getClosedCycleAudit(bobCtx, month)).toBeNull();
 	});
 
@@ -277,9 +290,14 @@ describe('bills manual cycle closing & immutable history', () => {
 			closedDate: toIsoDate('2027-01-03'),
 			notes: null
 		});
-		expect(listClosedCycles(aliceCtx)).toHaveLength(1);
+		expect(listBillCycleOverviews(aliceCtx).map((c) => [c.referenceMonth, c.status])).toEqual([
+			[dec, 'CLOSED'],
+			[nov, 'OPEN']
+		]);
 		expect(deleteBillCycleByMonth(aliceCtx, dec)).toEqual({ ok: true });
-		expect(listClosedCycles(aliceCtx)).toHaveLength(0);
+		expect(listBillCycleOverviews(aliceCtx).map((c) => [c.referenceMonth, c.status])).toEqual([
+			[nov, 'OPEN']
+		]);
 		expect(getClosedCycleAudit(aliceCtx, dec)).toBeNull();
 		// Last remaining slice was in December, so empty installment plan row is cleaned up too
 		expect(listInstallmentPlans(aliceCtx).plans).toHaveLength(0);

@@ -26,7 +26,8 @@
 		<h1>Parcelas</h1>
 		<p class="muted">
 			Acompanhe compras parceladas no cartão. Novos parcelamentos são lançados em
-			<a href="/bills" class="inline-link">Rateio → + Novo lançamento → Cartão</a>.
+			<a href="/bills" class="inline-link">Dashboard</a> → ciclo aberto →
+			<strong>+ Novo lançamento → Cartão</strong>.
 		</p>
 	</div>
 </section>
@@ -77,9 +78,13 @@
 								<td class="num num-right">{item.sliceCount}</td>
 								<td class="num num-right"><strong><Money value={item.totalAmount} /></strong></td>
 								<td class="num-right">
-									<a href="/bills?month={item.referenceMonth}" class="inline-link">
-										Ver no rateio →
-									</a>
+									{#if item.hasCycle}
+										<a href="/bills/month/{item.referenceMonth}" class="inline-link">
+											Ver no rateio →
+										</a>
+									{:else}
+										<span class="muted">Ciclo não aberto</span>
+									{/if}
 								</td>
 							</tr>
 						{/each}
@@ -93,9 +98,9 @@
 		<h2 class="section-title">Planos parcelados ({data.plans.length})</h2>
 		{#if data.plans.length === 0}
 			<p class="muted empty">
-				Nenhuma compra parcelada registrada ainda. Em <a href="/bills" class="inline-link">
-					Rateio
-				</a>, escolha <strong>Cartão</strong> e informe 2 ou mais parcelas.
+				Nenhuma compra parcelada registrada ainda. Abra um ciclo no
+				<a href="/bills" class="inline-link">Dashboard</a>, escolha <strong>Cartão</strong> e informe
+				2 ou mais parcelas.
 			</p>
 		{:else}
 			<div class="table-wrap">
@@ -166,9 +171,13 @@
 													<span class="num">
 														<strong>{slice.installmentNumber}/{slice.installmentTotal}</strong>
 													</span>
-													<a href="/bills?month={slice.referenceMonth}" class="inline-link num">
-														{formatYearMonth(slice.referenceMonth)}
-													</a>
+													{#if slice.hasCycle}
+														<a href="/bills/month/{slice.referenceMonth}" class="inline-link num">
+															{formatYearMonth(slice.referenceMonth)}
+														</a>
+													{:else}
+														<span class="num muted">{formatYearMonth(slice.referenceMonth)}</span>
+													{/if}
 													<span class="num"><Money value={slice.amount} /></span>
 													<span class="badge" class:badge--positive={slice.isClosedCycle}>
 														{slice.isClosedCycle ? 'Ciclo fechado' : 'Aberto'}

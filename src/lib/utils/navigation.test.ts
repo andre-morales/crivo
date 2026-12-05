@@ -8,6 +8,7 @@ describe('resolveActiveArea', () => {
 
 	it('maps /bills and nested /bills/* paths to bills without matching sibling prefixes', () => {
 		expect(resolveActiveArea('/bills')).toBe('bills');
+		expect(resolveActiveArea('/bills/month/2026-12')).toBe('bills');
 		expect(resolveActiveArea('/bills/2026-12')).toBe('bills');
 		expect(resolveActiveArea('/bills-other')).toBe('investments');
 	});

@@ -112,7 +112,7 @@
 	<div class="section-head">
 		<h2>Lançamentos do Ciclo ({filteredEntries.length})</h2>
 		{#if !isClosed}
-			<form method="POST" action="?/syncRecurring&month={referenceMonth}" use:enhance>
+			<form method="POST" action="?/syncRecurring" use:enhance>
 				<input type="hidden" name="referenceMonth" value={referenceMonth} />
 				<button class="btn btn--outlined btn--sm" type="submit">Sincronizar contas fixas</button>
 			</form>
@@ -217,12 +217,7 @@
 							</td>
 							<td class="num num-right" class:positive={entry.kind === 'CASH_INFLOW'}>
 								{#if entry.status === 'PENDING' && !isClosed}
-									<form
-										method="POST"
-										action="?/confirmEntry&month={referenceMonth}"
-										use:enhance
-										class="confirm-inline"
-									>
+									<form method="POST" action="?/confirmEntry" use:enhance class="confirm-inline">
 										<input type="hidden" name="id" value={entry.id} />
 										<input
 											class="input num confirm-inline__input"
@@ -252,7 +247,7 @@
 										>
 											{editingEntryId === entry.id ? 'Cancelar' : 'Editar'}
 										</button>
-										<form method="POST" action="?/deleteEntry&month={referenceMonth}" use:enhance>
+										<form method="POST" action="?/deleteEntry" use:enhance>
 											<input type="hidden" name="id" value={entry.id} />
 											<button class="btn btn--text btn--danger btn--sm" type="submit">
 												Remover
@@ -270,7 +265,7 @@
 										{todayIso}
 										members={membersForEntry(entry)}
 										{paymentMethods}
-										action="?/updateEntry&month={referenceMonth}"
+										action="?/updateEntry"
 										submitLabel="Salvar alterações"
 										initialEntry={entry}
 										onSaved={() => (editingEntryId = null)}

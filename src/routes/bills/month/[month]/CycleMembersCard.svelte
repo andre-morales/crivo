@@ -1,14 +1,12 @@
 <script lang="ts">
 	import type Decimal from 'decimal.js';
 	import { enhance } from '$app/forms';
-	import type { YearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
 	import { d, HUNDRED, roundMoney, ZERO } from '#lib/finance/decimal';
 	import type { CycleMemberRow } from '#lib/server/bills/cycles';
 
 	interface Props {
 		cycleId: number;
-		referenceMonth: YearMonth;
 		cycleMembers: CycleMemberRow[];
 		isClosed: boolean;
 		onSaved?: () => void;
@@ -21,7 +19,7 @@
 		capText?: string;
 	}
 
-	const { cycleId, referenceMonth, cycleMembers, isClosed, onSaved, onCancel }: Props = $props();
+	const { cycleId, cycleMembers, isClosed, onSaved, onCancel }: Props = $props();
 
 	let edits = $state<Record<number, MemberEditPatch | undefined>>({});
 
@@ -96,7 +94,7 @@
 
 <form
 	method="POST"
-	action="?/saveCycleMembers&month={referenceMonth}"
+	action="?/saveCycleMembers"
 	use:enhance={() =>
 		async ({ result, update }) => {
 			await update();

@@ -4,7 +4,12 @@
 import type Decimal from 'decimal.js';
 import { and, asc, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { generateInstallmentSchedule } from '#lib/bills/installments';
-import type { BillEntryStatus, BillSplitScope, WeightedParticipant } from '#lib/bills/types';
+import type {
+	BillCycleStatus,
+	BillEntryStatus,
+	BillSplitScope,
+	WeightedParticipant
+} from '#lib/bills/types';
 import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
 import { ZERO } from '#lib/finance/decimal';
 import type { UserDb } from '#lib/server/db';
@@ -45,6 +50,7 @@ export interface InstallmentPlanSlice {
 	amount: Decimal;
 	status: BillEntryStatus;
 	isClosedCycle: boolean;
+	hasCycle: boolean;
 }
 
 /**
@@ -76,6 +82,7 @@ export interface MonthlyInstallmentCommitment {
 	totalAmount: Decimal;
 	sliceCount: number;
 	isClosed: boolean;
+	hasCycle: boolean;
 }
 
 /**
@@ -267,13 +274,13 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 			.all()
 			.map((row) => [row.id, row.name])
 	);
-	const closedMonths = new Set(
+	const cycleStatusByMonth = new Map<YearMonth, BillCycleStatus>(
 		ctx.db
-			.select({ referenceMonth: billCycles.referenceMonth })
+			.select({ referenceMonth: billCycles.referenceMonth, status: billCycles.status })
 			.from(billCycles)
-			.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.status, 'CLOSED')))
+			.where(eq(billCycles.userId, ctx.userId))
 			.all()
-			.map((row) => row.referenceMonth)
+			.map((row) => [row.referenceMonth, row.status])
 	);
 
 	const sliceRows = ctx.db
@@ -296,7 +303,9 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 
 	for (const row of sliceRows) {
 		if (row.installmentPlanId === null) continue;
-		const isClosedCycle = closedMonths.has(row.referenceMonth);
+		const cycleStatus = cycleStatusByMonth.get(row.referenceMonth);
+		const hasCycle = cycleStatus !== undefined;
+		const isClosedCycle = cycleStatus === 'CLOSED';
 		const slice: InstallmentPlanSlice = {
 			entryId: row.id,
 			referenceMonth: row.referenceMonth,
@@ -304,7 +313,8 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 			installmentTotal: row.installmentTotal ?? 1,
 			amount: row.amount,
 			status: row.status,
-			isClosedCycle
+			isClosedCycle,
+			hasCycle
 		};
 		const list = slicesByPlan.get(row.installmentPlanId);
 		if (list) {
@@ -323,7 +333,8 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 					referenceMonth: row.referenceMonth,
 					totalAmount: row.amount,
 					sliceCount: 1,
-					isClosed: false
+					isClosed: false,
+					hasCycle
 				});
 			}
 		}

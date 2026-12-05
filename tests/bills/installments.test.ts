@@ -99,8 +99,15 @@ describe('bills installment plans', () => {
 			'33.33',
 			'33.33'
 		]);
+		expect(overview.plans[0].slices.map((s) => s.hasCycle)).toEqual([false, false, false]);
+		expect(overview.monthlyCommitments.every((m) => !m.hasCycle)).toBe(true);
 
 		openBillCycle(ctx, { referenceMonth: toYearMonth('2027-01'), notes: null });
+		const afterOpenOverview = listInstallmentPlans(ctx);
+		expect(afterOpenOverview.plans[0].slices.map((s) => s.hasCycle)).toEqual([false, false, true]);
+		expect(
+			afterOpenOverview.monthlyCommitments.find((m) => m.referenceMonth === '2027-01')?.hasCycle
+		).toBe(true);
 		const janWorkspace = getCycleWorkspace(ctx, toYearMonth('2027-01'));
 		expect(janWorkspace.entries).toHaveLength(1);
 		expect(janWorkspace.entries[0].installmentNumber).toBe(3);
