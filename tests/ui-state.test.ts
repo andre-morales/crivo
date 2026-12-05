@@ -193,4 +193,21 @@ describe('ui-state SQLite driver', () => {
 		expect(getUiState(ctx, 'compare.benchmarks')).toEqual(['CDI', 'IMAB11.SA', '^BVSP', 'SELIC']);
 		expect(setUiState(ctx, 'compare.benchmarks', ['BAD SYMBOL']).ok).toBe(false);
 	});
+
+	it('defaults nav.railExpanded to false, persists booleans, and rejects non-booleans', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn);
+
+		expect(getUiState(ctx, 'nav.railExpanded')).toBe(false);
+
+		expect(setUiState(ctx, 'nav.railExpanded', true)).toEqual({ ok: true, value: true });
+		expect(getUiState(ctx, 'nav.railExpanded')).toBe(true);
+
+		expect(setUiState(ctx, 'nav.railExpanded', false)).toEqual({ ok: true, value: false });
+		expect(getUiState(ctx, 'nav.railExpanded')).toBe(false);
+
+		expect(setUiState(ctx, 'nav.railExpanded', 'true').ok).toBe(false);
+		expect(setUiState(ctx, 'nav.railExpanded', 1).ok).toBe(false);
+	});
 });

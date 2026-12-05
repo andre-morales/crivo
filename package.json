@@ -39,6 +39,7 @@
 		]
 	},
 	"dependencies": {
+		"@lucide/svelte": "^1.87.0",
 		"better-sqlite3": "^13.2.0",
 		"chart.js": "^4.6.2",
 		"decimal.js": "^10.6.0",

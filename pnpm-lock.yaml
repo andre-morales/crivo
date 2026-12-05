@@ -12,6 +12,9 @@ importers:
 
   .:
     dependencies:
+      '@lucide/svelte':
+        specifier: ^1.87.0
+        version: 1.87.0(svelte@5.60.1(@typescript-eslint/types@8.74.0))
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -634,6 +637,11 @@ packages:
 
   '@kurkle/color@0.6.6':
     resolution: {integrity: sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg==}
+
+  '@lucide/svelte@1.87.0':
+    resolution: {integrity: sha512-kGHC6/Q94uvpSD+rull5WG5zRc3lufOH0vMtRV1+y2wMX52rAfhFB6Rz8J1PNvMpHTXFQIWvS8nHH3D2HLXxnw==}
+    peerDependencies:
+      svelte: ^5
 
   '@modelcontextprotocol/core@2.4.0':
     resolution: {integrity: sha512-z8QBKqdfXLPzkLQuG4xp8hrVEMm1PZ1IgxMN2sMbJiFiAKOWXnAzogXn2W4aqIBlP1ea6U5yiqVquvUNM1Cj6Q==}
@@ -3233,6 +3241,10 @@ snapshots:
       '@kitschpatrol/tokei-win32-x64-msvc': 2.1.0
 
   '@kurkle/color@0.6.6': {}
+
+  '@lucide/svelte@1.87.0(svelte@5.60.1(@typescript-eslint/types@8.74.0))':
+    dependencies:
+      svelte: 5.60.1(@typescript-eslint/types@8.74.0)
 
   '@modelcontextprotocol/core@2.4.0':
     dependencies:

@@ -57,6 +57,10 @@ export const UI_STATE_SCHEMAS = {
 			.max(30)
 			.transform((items) => [...new Set(items)]),
 		defaultValue: ['CDI', 'IPCA'] as AvailableBenchmarkId[]
+	},
+	'nav.railExpanded': {
+		schema: z.boolean(),
+		defaultValue: false
 	}
 } as const;
 
