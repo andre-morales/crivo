@@ -82,7 +82,7 @@
 
 					<a href="/" class="brand">
 						<span class="brand__mark">Crivo</span>
-						<span class="badge">Alpha 2.0</span>
+						<span class="badge">Alpha 3.0</span>
 					</a>
 				</div>
 
