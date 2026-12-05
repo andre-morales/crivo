@@ -141,7 +141,7 @@
 		<div class="filter-bar__subrow">
 			{#if facets.rfTypes.length > 0}
 				<div class="filter-bar__group">
-					<span class="filter-bar__label">Tipo:</span>
+					<span class="filter-bar__label">Tipo de RF:</span>
 					<div class="pill-group">
 						{#each facets.rfTypes as opt (opt.value)}
 							<button

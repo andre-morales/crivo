@@ -90,7 +90,7 @@ const config: IConfiguration = {
 				path: '^src/lib/components/ui/'
 			},
 			to: {
-				path: '^(src/lib/finance/|src/lib/bills/|src/lib/server/|src/routes/|src/lib/components/(auth|charts|format|portfolio)/)'
+				path: '^(src/lib/finance/|src/lib/bills/|src/lib/server/|src/routes/|src/lib/components/(auth|bills|charts|format|portfolio)/)'
 			}
 		},
 		{

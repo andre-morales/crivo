@@ -91,7 +91,7 @@
 				<li class="alloc-item">
 					<div class="alloc-row">
 						<div class="alloc-label">
-							<svg class="legend-dot" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true">
+							<svg class="legend-dot" viewBox="0 0 10 10" width="10" height="10">
 								<circle cx="5" cy="5" r="5" fill={getAllocationSliceColor(item.key)} />
 							</svg>
 							<strong>{item.label}</strong>

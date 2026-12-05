@@ -75,7 +75,7 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 	if (workspace.evaluation.pendingEntryCount > 0) {
 		return {
 			ok: false,
-			error: `Ainda há ${workspace.evaluation.pendingEntryCount} lançamento(s) pendente(s). Confirme ou remova antes de fechar o ciclo.`
+			error: `Ainda há ${workspace.evaluation.pendingEntryCount} lançamentos pendentes. Confirme ou remova antes de fechar o ciclo.`
 		};
 	}
 

@@ -52,9 +52,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		return {
 			mode: 'CLOSED' as const,
 			topbar: {
-				title: 'Auditoria do fechamento',
+				title: 'Detalhes do fechamento',
 				backHref: '/bills',
-				backLabel: 'Voltar para Dashboard'
 			} satisfies ContextualTopbar,
 			cycles,
 			cycle,
@@ -68,7 +67,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		topbar: {
 			title: 'Detalhes do rateio',
 			backHref: '/bills',
-			backLabel: 'Voltar para Dashboard'
 		} satisfies ContextualTopbar,
 		cycles,
 		cycle,

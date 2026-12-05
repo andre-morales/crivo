@@ -3,7 +3,7 @@
 	align-items: baseline;
 	justify-content: center;
 	gap: 0.4rem;
-	font: inherit;
+	font-family: var(--font-sans);
 	font-size: 0.88rem;
 	font-weight: 600;
 	padding: 0.5rem 0.9rem;

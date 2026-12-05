@@ -75,8 +75,6 @@
 						<a
 							href={contextualTopbar.backHref}
 							class="topbar__back"
-							title={contextualTopbar.backLabel}
-							aria-label={contextualTopbar.backLabel}
 						>
 							<ArrowLeft size={20} strokeWidth={2.25} />
 						</a>
@@ -171,7 +169,7 @@
 	.topbar__left {
 		display: flex;
 		align-items: center;
-		gap: 0.65rem;
+		gap: 0.5rem;
 		min-width: 0;
 	}
 
@@ -182,9 +180,7 @@
 		width: 36px;
 		height: 36px;
 		flex-shrink: 0;
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		background: var(--surface-muted);
+		border-radius: var(--radius);
 		color: var(--text);
 		transition:
 			background-color 0.12s ease 1ms,

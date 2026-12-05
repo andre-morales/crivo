@@ -2,8 +2,8 @@
 	import { enhance } from '$app/forms';
 	import { BILL_CYCLE_STATUS_LABELS } from '#lib/bills/labels';
 	import { formatYearMonth } from '#lib/bills/year-month';
+	import DeleteCycleConfirmDialog from '#lib/components/bills/DeleteCycleConfirmDialog.svelte';
 	import Money from '#lib/components/format/Money.svelte';
-	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { BillCycleOverviewItem } from '#lib/server/bills/history';
@@ -17,7 +17,6 @@
 	let statusFilter = $state<CycleFilter>('OPEN');
 	let openCycleModal = $state(false);
 	let pendingDeleteItem = $state<BillCycleOverviewItem | null>(null);
-	let deleteFormEl = $state<HTMLFormElement | null>(null);
 
 	$effect(() => {
 		if (form?.cycleError) {
@@ -223,42 +222,12 @@
 		</form>
 	</ModalDialog>
 
-	<form
-		bind:this={deleteFormEl}
-		method="POST"
-		action="?/deleteCycle"
-		use:enhance={() =>
-			async ({ update }) => {
-				pendingDeleteItem = null;
-				await update();
-			}}
-		class="hidden-form"
-	>
-		<input type="hidden" name="cycleId" value={pendingDeleteItem?.cycleId ?? ''} />
-	</form>
-
-	<ConfirmDialog
-		open={pendingDeleteItem !== null}
-		title={pendingDeleteItem?.status === 'CLOSED' ? 'Excluir fechamento' : 'Excluir ciclo'}
-		confirmLabel={pendingDeleteItem?.status === 'CLOSED' ? 'Excluir fechamento' : 'Excluir ciclo'}
-		danger={true}
-		onCancel={() => {
+	<DeleteCycleConfirmDialog
+		cycle={pendingDeleteItem}
+		onClose={() => {
 			pendingDeleteItem = null;
 		}}
-		onConfirm={() => {
-			deleteFormEl?.requestSubmit();
-		}}
-	>
-		{#if pendingDeleteItem}
-			Excluir permanentemente o {pendingDeleteItem.status === 'CLOSED' ? 'fechamento' : 'ciclo'} de
-			<strong>{formatYearMonth(pendingDeleteItem.referenceMonth)}</strong>, suas rendas/tetos e os
-			<strong>{pendingDeleteItem.entryCount}</strong> lançamento(s) desse mês?
-			{#if pendingDeleteItem.status === 'CLOSED'}
-				A auditoria histórica congelada também será removida.
-			{/if}
-			Esta ação não pode ser desfeita.
-		{/if}
-	</ConfirmDialog>
+	/>
 {/if}
 
 <style>
@@ -330,8 +299,9 @@
 
 	.row-actions {
 		display: inline-flex;
+		width: 100%;
 		align-items: center;
-		justify-content: flex-end;
+		justify-content: space-between;
 		gap: 0.5rem;
 		white-space: nowrap;
 	}
@@ -347,9 +317,5 @@
 		justify-content: flex-end;
 		gap: 0.5rem;
 		margin-top: 0.25rem;
-	}
-
-	.hidden-form {
-		display: none;
 	}
 </style>

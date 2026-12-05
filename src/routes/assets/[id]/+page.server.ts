@@ -62,7 +62,6 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		topbar: {
 			title: 'Detalhes do ativo',
 			backHref: '/assets',
-			backLabel: 'Voltar para Ativos'
 		} satisfies ContextualTopbar,
 		asOfDate,
 		hasCustomAsOf: asOfParam !== null,

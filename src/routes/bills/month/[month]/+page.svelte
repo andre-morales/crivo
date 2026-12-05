@@ -4,10 +4,10 @@
 	import { BILL_CYCLE_STATUS_LABELS } from '#lib/bills/labels';
 	import { formatCycleSummaryText } from '#lib/bills/snapshot';
 	import { formatYearMonth } from '#lib/bills/year-month';
+	import DeleteCycleConfirmDialog from '#lib/components/bills/DeleteCycleConfirmDialog.svelte';
 	import Money from '#lib/components/format/Money.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
-	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import { isoToBrDate } from '#lib/utils/date';
@@ -24,7 +24,6 @@
 	let membersModal = $state(false);
 	let closeCycleModal = $state(false);
 	let deleteCycleConfirmOpen = $state(false);
-	let deleteCycleFormEl = $state<HTMLFormElement | null>(null);
 	let copied = $state(false);
 	let copyFailed = $state(false);
 
@@ -236,26 +235,15 @@
 		{/if}
 
 		<section class="control-row">
-			<form
-				bind:this={deleteCycleFormEl}
-				method="POST"
-				action="?/deleteCycle"
-				use:enhance={() =>
-					async ({ update }) => {
-						deleteCycleConfirmOpen = false;
-						await update();
-					}}
+			<button
+				class="btn btn--text btn--danger"
+				type="button"
+				onclick={() => {
+					deleteCycleConfirmOpen = true;
+				}}
 			>
-				<button
-					class="btn btn--text btn--danger"
-					type="button"
-					onclick={() => {
-						deleteCycleConfirmOpen = true;
-					}}
-				>
-					{isClosed ? 'Excluir fechamento permanentemente' : 'Excluir ciclo permanentemente'}
-				</button>
-			</form>
+				{isClosed ? 'Excluir fechamento permanentemente' : 'Excluir ciclo permanentemente'}
+			</button>
 			{#if data.mode === 'OPEN'}
 				<button class="btn btn--text" type="button" onclick={() => (closeCycleModal = true)}>
 					Fechar rateio
@@ -294,15 +282,14 @@
 			onClose={() => (closeCycleModal = false)}
 		>
 			{#snippet subtitle()}
-				Ao fechar, o cálculo e os lançamentos de {formatYearMonth(cycle.referenceMonth)} ficam congelados
-				em uma auditoria imutável.
+				Ao fechar, o cálculo e os lançamentos de {formatYearMonth(cycle.referenceMonth)} ficarão congelados.
 			{/snippet}
 			{#if form?.closeError}
 				<p class="alert alert--error">{form.closeError}</p>
 			{/if}
 			{#if evaluation && evaluation.pendingEntryCount > 0}
 				<p class="alert alert--error">
-					Há <strong>{evaluation.pendingEntryCount}</strong> lançamento(s) pendente(s). Confirme ou remova
+					Há <strong>{evaluation.pendingEntryCount}</strong> lançamentos pendentes. Confirme ou remova
 					antes de fechar este ciclo.
 				</p>
 			{/if}
@@ -350,26 +337,18 @@
 		</ModalDialog>
 	{/if}
 
-	<ConfirmDialog
-		open={deleteCycleConfirmOpen}
-		title={isClosed ? 'Excluir fechamento' : 'Excluir ciclo'}
-		confirmLabel={isClosed ? 'Excluir fechamento' : 'Excluir ciclo'}
-		danger={true}
-		onCancel={() => {
+	<DeleteCycleConfirmDialog
+		cycle={deleteCycleConfirmOpen
+			? {
+					referenceMonth: cycle.referenceMonth,
+					status: cycle.status,
+					entryCount
+				}
+			: null}
+		onClose={() => {
 			deleteCycleConfirmOpen = false;
 		}}
-		onConfirm={() => {
-			deleteCycleFormEl?.requestSubmit();
-		}}
-	>
-		Excluir permanentemente o {isClosed ? 'fechamento' : 'ciclo'} de
-		<strong>{formatYearMonth(cycle.referenceMonth)}</strong>, suas rendas/tetos e todos os
-		<strong>{entryCount}</strong> lançamento(s) desta competência?
-		{#if isClosed}
-			A auditoria histórica congelada também será removida.
-		{/if}
-		Esta ação não pode ser desfeita.
-	</ConfirmDialog>
+	/>
 {/key}
 
 <style>

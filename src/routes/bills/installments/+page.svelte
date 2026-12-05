@@ -77,7 +77,7 @@
 								<td class="num"><strong>{formatYearMonth(item.referenceMonth)}</strong></td>
 								<td class="num num-right">{item.sliceCount}</td>
 								<td class="num num-right"><strong><Money value={item.totalAmount} /></strong></td>
-								<td class="num-right">
+								<td>
 									{#if item.hasCycle}
 										<a href="/bills/month/{item.referenceMonth}" class="inline-link">
 											Ver no rateio →
@@ -281,5 +281,9 @@
 
 	.hidden-form {
 		display: none;
+	}
+
+	table td {
+		white-space: nowrap;
 	}
 </style>

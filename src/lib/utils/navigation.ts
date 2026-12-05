@@ -12,7 +12,6 @@ export interface TopbarNavItem {
 export interface ContextualTopbar {
 	title: string;
 	backHref: string;
-	backLabel: string;
 }
 
 const INVESTMENT_NAV_ITEMS: readonly TopbarNavItem[] = [

@@ -191,7 +191,6 @@
 					<input
 						class="input search-input"
 						type="search"
-						aria-label="Buscar ativos"
 						placeholder="Buscar ativo ou ticker..."
 						value={filter.query}
 						oninput={handleSearchInput}
