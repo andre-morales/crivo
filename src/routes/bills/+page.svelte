@@ -147,14 +147,10 @@
 					openLabel="Fechar lançamento"
 				/>
 			{/if}
+
 			<button class="btn btn--outlined" type="button" onclick={() => (membersModal = true)}>
 				Rendas e tetos
 			</button>
-			{#if !isClosed}
-				<button class="btn btn--outlined" type="button" onclick={() => (closeCycleModal = true)}>
-					Fechar rateio
-				</button>
-			{/if}
 			<button class="btn btn--outlined" type="button" onclick={() => (openCycleModal = true)}>
 				+ Abrir ciclo
 			</button>
@@ -241,7 +237,7 @@
 			{isClosed}
 		/>
 
-		<section class="danger-row">
+		<section class="control-row">
 			<form
 				bind:this={deleteCycleFormEl}
 				method="POST"
@@ -263,6 +259,11 @@
 					Excluir ciclo permanentemente
 				</button>
 			</form>
+			{#if !isClosed}
+				<button class="btn btn--text" type="button" onclick={() => (closeCycleModal = true)}>
+					Fechar rateio
+				</button>
+			{/if}
 		</section>
 	</div>
 
@@ -482,7 +483,7 @@
 		margin-top: 0.25rem;
 	}
 
-	.danger-row {
+	.control-row {
 		display: flex;
 		justify-content: flex-end;
 	}
