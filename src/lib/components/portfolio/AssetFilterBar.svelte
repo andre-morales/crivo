@@ -11,6 +11,8 @@
 	import {
 		type AssetFilter,
 		type AssetFilterFacets,
+		EMPTY_ASSET_FILTER,
+		hasFacetFilters,
 		hasRfSubFilters,
 		isAssetFilterEmpty
 	} from '#lib/utils/asset-filter';
@@ -26,6 +28,7 @@
 	const { facets, value, totalCount, filteredCount, onChange }: Props = $props();
 
 	const isEmpty = $derived(isAssetFilterEmpty(value));
+	const hasFacets = $derived(hasFacetFilters(value));
 	const showRfSubRow = $derived(
 		(value.assetClasses.includes('RENDA_FIXA') || hasRfSubFilters(value)) &&
 			(facets.rfTypes.length > 0 || facets.indexers.length > 0)
@@ -40,7 +43,8 @@
 		await onChange({
 			assetClasses: nextClasses,
 			rfTypes: keepRfSubFilters ? value.rfTypes : [],
-			indexers: keepRfSubFilters ? value.indexers : []
+			indexers: keepRfSubFilters ? value.indexers : [],
+			query: value.query
 		});
 	}
 
@@ -51,7 +55,8 @@
 		await onChange({
 			assetClasses: value.assetClasses,
 			rfTypes: toggleInOrder(value.rfTypes, rfType, RF_TYPE_OPTIONS),
-			indexers: value.indexers
+			indexers: value.indexers,
+			query: value.query
 		});
 	}
 
@@ -62,15 +67,23 @@
 		await onChange({
 			assetClasses: value.assetClasses,
 			rfTypes: value.rfTypes,
-			indexers: toggleInOrder(value.indexers, indexer, INDEXER_OPTIONS)
+			indexers: toggleInOrder(value.indexers, indexer, INDEXER_OPTIONS),
+			query: value.query
 		});
 	}
 
 	/**
-	 * Reset all active class, RF-type, and indexer filters.
+	 * Clear class, RF-type, and indexer facet pills while preserving any active text query.
+	 */
+	async function clearFacetFilters(): Promise<void> {
+		await onChange({ ...EMPTY_ASSET_FILTER, query: value.query });
+	}
+
+	/**
+	 * Reset all active facet filters and search query.
 	 */
 	async function clearFilter(): Promise<void> {
-		await onChange({ assetClasses: [], rfTypes: [], indexers: [] });
+		await onChange(EMPTY_ASSET_FILTER);
 	}
 
 	/**
@@ -91,7 +104,12 @@
 <div class="filter-bar">
 	<div class="filter-bar__row">
 		<div class="pill-group">
-			<button type="button" class="pill" class:pill--active={isEmpty} onclick={clearFilter}>
+			<button
+				type="button"
+				class="pill"
+				class:pill--active={!hasFacets}
+				onclick={clearFacetFilters}
+			>
 				Todos ({totalCount})
 			</button>
 			{#each facets.assetClasses as opt (opt.value)}

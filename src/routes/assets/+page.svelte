@@ -76,6 +76,13 @@
 	}
 
 	/**
+	 * Immutably update the search query inside `filter` on input changes.
+	 */
+	function handleSearchInput(event: Event): void {
+		filter = { ...filter, query: (event.currentTarget as HTMLInputElement).value };
+	}
+
+	/**
 	 * Update local hidden columns immediately and persist the selection to SQLite.
 	 */
 	async function handleHiddenColumnsChange(nextHidden: AssetTableColumn[]): Promise<void> {
@@ -180,11 +187,21 @@
 					onChange={handleFilterChange}
 				/>
 
-				<ColumnPicker
-					columns={TOGGLEABLE_COLUMNS}
-					hidden={hiddenColumns}
-					onChange={handleHiddenColumnsChange}
-				/>
+				<div class="toolbar-controls">
+					<input
+						class="input search-input"
+						type="search"
+						aria-label="Buscar ativos"
+						placeholder="Buscar ativo ou ticker..."
+						value={filter.query}
+						oninput={handleSearchInput}
+					/>
+					<ColumnPicker
+						columns={TOGGLEABLE_COLUMNS}
+						hidden={hiddenColumns}
+						onChange={handleHiddenColumnsChange}
+					/>
+				</div>
 			</div>
 
 			{#if assetsSort.rows.length === 0}
@@ -402,6 +419,31 @@
 		gap: 0.75rem 1rem;
 		flex-wrap: wrap;
 		margin-bottom: 0.65rem;
+	}
+
+	.toolbar-controls {
+		display: flex;
+		align-items: center;
+		justify-content: end;
+		gap: 0.5rem;
+		flex-wrap: wrap;
+	}
+
+	.search-input {
+		font-size: 0.84rem;
+		padding: 0.32rem 0.65rem;
+		width: min(260px, 100%);
+	}
+
+	@media (max-width: 640px) {
+		.toolbar-controls {
+			width: 100%;
+		}
+
+		.search-input {
+			flex: 1 1 180px;
+			width: auto;
+		}
 	}
 
 	.empty-filter {

@@ -58,6 +58,8 @@ export function getPortfolioComparison(
 	for (const { loaded } of evaluated) {
 		const { asset, terms } = loaded;
 		const filterable: FilterableAsset = {
+			name: asset.name,
+			ticker: asset.ticker,
 			assetClass: asset.assetClass,
 			rfType: asset.rfType,
 			indexer: terms?.indexer ?? null

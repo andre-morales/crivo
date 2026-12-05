@@ -164,7 +164,7 @@ describe('getPortfolioComparison integration', () => {
 		// Filter slice: CRA + IPCA_PLUS only (1 asset of 3), while facets remain portfolio-wide
 		const sliced = getPortfolioComparison(
 			ctx,
-			{ assetClasses: ['RENDA_FIXA'], rfTypes: ['CRA'], indexers: ['IPCA_PLUS'] },
+			{ assetClasses: ['RENDA_FIXA'], rfTypes: ['CRA'], indexers: ['IPCA_PLUS'], query: '' },
 			toIsoDate('2025-02-03')
 		);
 		expect(sliced.totalAssetCount).toBe(3);
@@ -178,7 +178,7 @@ describe('getPortfolioComparison integration', () => {
 		// Empty intersection
 		const emptySlice = getPortfolioComparison(
 			ctx,
-			{ assetClasses: ['RENDA_FIXA'], rfTypes: ['CRA'], indexers: ['PRE'] },
+			{ assetClasses: ['RENDA_FIXA'], rfTypes: ['CRA'], indexers: ['PRE'], query: '' },
 			toIsoDate('2025-02-03')
 		);
 		expect(emptySlice.totalAssetCount).toBe(3);
