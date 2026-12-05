@@ -18,6 +18,7 @@ import { createInstallmentPlan } from '#lib/server/bills/installments';
 import { instantiateRecurringBillsForCycle } from '#lib/server/bills/recurring';
 import { positiveInt, safeParseFormSchema } from '#lib/server/forms';
 import { getTodayIsoDate } from '#lib/utils/date';
+import type { ContextualTopbar } from '#lib/utils/navigation';
 import {
 	closeCycleSchema,
 	confirmEntrySchema,
@@ -50,6 +51,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		}
 		return {
 			mode: 'CLOSED' as const,
+			topbar: {
+				title: 'Auditoria do fechamento',
+				backHref: '/bills',
+				backLabel: 'Voltar para Dashboard'
+			} satisfies ContextualTopbar,
 			cycles,
 			cycle,
 			snapshot
@@ -59,6 +65,11 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const workspace = getCycleWorkspace(ctx, month);
 	return {
 		mode: 'OPEN' as const,
+		topbar: {
+			title: 'Detalhes do rateio',
+			backHref: '/bills',
+			backLabel: 'Voltar para Dashboard'
+		} satisfies ContextualTopbar,
 		cycles,
 		cycle,
 		workspace,

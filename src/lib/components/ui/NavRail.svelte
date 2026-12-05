@@ -142,15 +142,15 @@
 		gap: 0.7rem;
 		height: 40px;
 		padding: 0 11px;
-		border-radius: 6px;
+		border-radius: var(--radius);
 		color: var(--text-muted);
 		font-size: 0.9rem;
 		font-weight: 500;
 		white-space: nowrap;
 		overflow: hidden;
 		transition:
-			background-color 0.12s ease,
-			color 0.12s ease;
+			background-color 0.12s ease 1ms,
+			color 0.12s ease 1ms;
 	}
 
 	.rail__link:hover {

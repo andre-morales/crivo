@@ -106,7 +106,6 @@
 
 <section class="page-head">
 	<div>
-		<a href="/bills" class="inline-link back-link">← Dashboard</a>
 		<div class="title-row">
 			<h1>Rateio — {formatYearMonth(cycle.referenceMonth)}</h1>
 			<span class="badge" class:badge--positive={!isClosed}>
@@ -374,12 +373,6 @@
 {/key}
 
 <style>
-	.back-link {
-		display: inline-block;
-		margin-bottom: 0.35rem;
-		font-size: 0.85rem;
-	}
-
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;

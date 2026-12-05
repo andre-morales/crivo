@@ -66,8 +66,8 @@
 		flex-direction: column;
 		gap: 0.85rem;
 		transition:
-			border-color 0.14s ease,
-			background-color 0.14s ease;
+			border-color 0.14s ease 1ms,
+			background-color 0.14s ease 1ms;
 	}
 
 	.hub-card:hover {

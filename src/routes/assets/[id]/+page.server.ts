@@ -18,6 +18,7 @@ import {
 	syncAssetOnlineQuotes
 } from '#lib/server/quotes/sync';
 import { getTodayIsoDate, type IsoDate, isoToBrDate, toIsoDate } from '#lib/utils/date';
+import type { ContextualTopbar } from '#lib/utils/navigation';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -58,6 +59,11 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 
 	return {
 		...detail,
+		topbar: {
+			title: 'Detalhes do ativo',
+			backHref: '/assets',
+			backLabel: 'Voltar para Ativos'
+		} satisfies ContextualTopbar,
 		asOfDate,
 		hasCustomAsOf: asOfParam !== null,
 		todayIso: getTodayIsoDate(),

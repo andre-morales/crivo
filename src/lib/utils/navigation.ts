@@ -9,6 +9,12 @@ export interface TopbarNavItem {
 	exact?: boolean;
 }
 
+export interface ContextualTopbar {
+	title: string;
+	backHref: string;
+	backLabel: string;
+}
+
 const INVESTMENT_NAV_ITEMS: readonly TopbarNavItem[] = [
 	{ href: '/dashboard', label: 'Dashboard' },
 	{ href: '/compare', label: 'Comparador' },

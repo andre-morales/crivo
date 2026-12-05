@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../app.css';
-	import { House, Menu, Receipt, TrendingUp } from '@lucide/svelte';
+	import { ArrowLeft, House, Menu, Receipt, TrendingUp } from '@lucide/svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import NavRail, { type NavRailItem } from '#lib/components/ui/NavRail.svelte';
@@ -28,6 +28,8 @@
 
 	const activeArea = $derived(resolveActiveArea(page.url.pathname));
 	const topbarNavItems = $derived(AREA_NAV_ITEMS[activeArea]);
+	const contextualTopbar = $derived(data.user ? (page.data.topbar ?? null) : null);
+	const showTopbarNav = $derived(!contextualTopbar && topbarNavItems.length > 0);
 
 	const railItems = $derived<NavRailItem[]>([
 		{
@@ -66,29 +68,41 @@
 	{/if}
 
 	<div class="shell__main">
-		<header class="topbar">
+		<header class="topbar" class:topbar--contextual={contextualTopbar !== null}>
 			<div class="topbar__inner">
 				<div class="topbar__left">
-					{#if data.user}
-						<button
-							type="button"
-							class="btn btn--text btn--sm mobile-menu-btn"
-							title="Abrir menu"
-							onclick={() => (mobileDrawerOpen = true)}
+					{#if contextualTopbar}
+						<a
+							href={contextualTopbar.backHref}
+							class="topbar__back"
+							title={contextualTopbar.backLabel}
+							aria-label={contextualTopbar.backLabel}
 						>
-							<Menu size={20} />
-						</button>
-					{/if}
+							<ArrowLeft size={20} strokeWidth={2.25} />
+						</a>
+						<span class="topbar__context-title">{contextualTopbar.title}</span>
+					{:else}
+						{#if data.user}
+							<button
+								type="button"
+								class="btn btn--text btn--sm mobile-menu-btn"
+								title="Abrir menu"
+								onclick={() => (mobileDrawerOpen = true)}
+							>
+								<Menu size={20} />
+							</button>
+						{/if}
 
-					<a href="/" class="brand">
-						<span class="brand__mark">Crivo</span>
-						<span class="badge">Alpha 3.0</span>
-					</a>
+						<a href="/" class="brand">
+							<span class="brand__mark">Crivo</span>
+							<span class="badge">Alpha 3.0</span>
+						</a>
+					{/if}
 				</div>
 
 				{#if data.user}
 					<div class="topbar__right">
-						{#if topbarNavItems.length > 0}
+						{#if showTopbarNav}
 							<nav class="nav">
 								{#each topbarNavItems as item (item.href)}
 									<a
@@ -106,7 +120,7 @@
 							</nav>
 						{/if}
 
-						<div class="user-menu" class:user-menu--separated={topbarNavItems.length > 0}>
+						<div class="user-menu" class:user-menu--separated={showTopbarNav}>
 							<span class="badge">{data.user.username}</span>
 							<form method="POST" action="/logout">
 								<button class="btn btn--text btn--sm" type="submit">Sair</button>
@@ -144,8 +158,9 @@
 
 	.topbar__inner {
 		max-width: 1400px;
+		height: 100%;
 		margin: 0 auto;
-		padding: 0.75rem 1.25rem;
+		padding: 0 1.25rem;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -156,7 +171,46 @@
 	.topbar__left {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.65rem;
+		min-width: 0;
+	}
+
+	.topbar__back {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		flex-shrink: 0;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface-muted);
+		color: var(--text);
+		transition:
+			background-color 0.12s ease 1ms,
+			border-color 0.12s ease 1ms,
+			color 0.12s ease 1ms;
+	}
+
+	.topbar__back:hover {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent-hover);
+	}
+
+	.topbar__back:focus-visible {
+		outline: 2px solid var(--accent-soft);
+		outline-offset: 1px;
+	}
+
+	.topbar__context-title {
+		font-size: 1.05rem;
+		font-weight: 700;
+		letter-spacing: -0.015em;
+		color: var(--text);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.topbar__right {
@@ -198,8 +252,8 @@
 		font-weight: 500;
 		color: var(--text-muted);
 		transition:
-			background-color 0.12s ease,
-			color 0.12s ease;
+			background-color 0.12s ease 1ms,
+			color 0.12s ease 1ms;
 	}
 
 	.nav__link:hover {
