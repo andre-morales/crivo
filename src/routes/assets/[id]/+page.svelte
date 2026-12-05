@@ -119,10 +119,6 @@
 	});
 </script>
 
-<div class="breadcrumb">
-	<a href="/assets">← Voltar para Ativos</a>
-</div>
-
 <section class="detail-head">
 	<div>
 		<h1>{data.asset.name}</h1>
@@ -507,16 +503,6 @@
 </ConfirmDialog>
 
 <style>
-	.breadcrumb {
-		margin-bottom: 0.75rem;
-		font-size: 0.88rem;
-		color: var(--text-muted);
-	}
-
-	.breadcrumb a:hover {
-		color: var(--accent);
-	}
-
 	.detail-head {
 		display: flex;
 		align-items: flex-start;

@@ -95,7 +95,7 @@
 	}
 
 	.rail__head {
-		min-height: 55px;
+		height: 55px;
 		padding: 0 10px;
 		border-bottom: 1px solid var(--border);
 		display: flex;

@@ -9,6 +9,15 @@ import {
 	text,
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import {
+	BILL_CYCLE_STATUSES,
+	BILL_ENTRY_KINDS,
+	BILL_ENTRY_STATUSES,
+	BILL_SPLIT_SCOPES,
+	PAYMENT_METHOD_KINDS,
+	RECURRING_AMOUNT_MODES
+} from '#lib/bills/types';
+import type { YearMonth } from '#lib/bills/year-month';
 import { d } from '#lib/finance/decimal';
 import {
 	ASSET_CLASSES,
@@ -230,3 +239,219 @@ export const uiState = sqliteTable(
 	},
 	(table) => [primaryKey({ columns: [table.userId, table.key] })]
 );
+
+export const billMembers = sqliteTable(
+	'bill_members',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		defaultIncome: decimalText('default_income'),
+		incomeCapPercent: decimalText('income_cap_percent'),
+		defaultWeight: decimalText('default_weight')
+			.notNull()
+			.default(sql`'1'`),
+		active: integer('active', { mode: 'boolean' }).notNull().default(true),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [uniqueIndex('bill_members_user_name_uidx').on(table.userId, table.name)]
+);
+
+export const billPaymentMethods = sqliteTable(
+	'bill_payment_methods',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		kind: text('kind', { enum: PAYMENT_METHOD_KINDS }).notNull(),
+		ownerMemberId: integer('owner_member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		closingDay: integer('closing_day'),
+		dueDay: integer('due_day'),
+		active: integer('active', { mode: 'boolean' }).notNull().default(true),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [
+		uniqueIndex('bill_payment_methods_user_name_uidx').on(table.userId, table.name),
+		index('bill_payment_methods_user_owner_idx').on(table.userId, table.ownerMemberId)
+	]
+);
+
+export const billRecurringTemplates = sqliteTable(
+	'bill_recurring_templates',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		name: text('name').notNull(),
+		dueDay: integer('due_day').notNull(),
+		amountMode: text('amount_mode', { enum: RECURRING_AMOUNT_MODES }).notNull(),
+		defaultAmount: decimalText('default_amount'),
+		paymentMethodId: integer('payment_method_id').references(() => billPaymentMethods.id, {
+			onDelete: 'set null'
+		}),
+		paidByMemberId: integer('paid_by_member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		active: integer('active', { mode: 'boolean' }).notNull().default(true),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [uniqueIndex('bill_recurring_templates_user_name_uidx').on(table.userId, table.name)]
+);
+
+export const billRecurringTemplateParticipants = sqliteTable(
+	'bill_recurring_template_participants',
+	{
+		templateId: integer('template_id')
+			.notNull()
+			.references(() => billRecurringTemplates.id, { onDelete: 'cascade' }),
+		memberId: integer('member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		weight: decimalText('weight')
+			.notNull()
+			.default(sql`'1'`)
+	},
+	(table) => [primaryKey({ columns: [table.templateId, table.memberId] })]
+);
+
+export const billCycles = sqliteTable(
+	'bill_cycles',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		referenceMonth: text('reference_month').notNull().$type<YearMonth>(),
+		status: text('status', { enum: BILL_CYCLE_STATUSES }).notNull().default('OPEN'),
+		closedDate: text('closed_date').$type<IsoDate>(),
+		closedAt: text('closed_at'),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [uniqueIndex('bill_cycles_user_month_uidx').on(table.userId, table.referenceMonth)]
+);
+
+export const billCycleMembers = sqliteTable(
+	'bill_cycle_members',
+	{
+		cycleId: integer('cycle_id')
+			.notNull()
+			.references(() => billCycles.id, { onDelete: 'cascade' }),
+		memberId: integer('member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		income: decimalText('income'),
+		incomeCapPercent: decimalText('income_cap_percent'),
+		participates: integer('participates', { mode: 'boolean' }).notNull().default(true)
+	},
+	(table) => [primaryKey({ columns: [table.cycleId, table.memberId] })]
+);
+
+export const billInstallmentPlans = sqliteTable(
+	'bill_installment_plans',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		description: text('description').notNull(),
+		totalAmount: decimalText('total_amount').notNull(),
+		installmentCount: integer('installment_count').notNull(),
+		purchaseDate: text('purchase_date').notNull().$type<IsoDate>(),
+		firstReferenceMonth: text('first_reference_month').notNull().$type<YearMonth>(),
+		paymentMethodId: integer('payment_method_id').references(() => billPaymentMethods.id, {
+			onDelete: 'set null'
+		}),
+		paidByMemberId: integer('paid_by_member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [
+		index('bill_installment_plans_user_month_idx').on(table.userId, table.firstReferenceMonth)
+	]
+);
+
+export const billEntries = sqliteTable(
+	'bill_entries',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		referenceMonth: text('reference_month').notNull().$type<YearMonth>(),
+		kind: text('kind', { enum: BILL_ENTRY_KINDS }).notNull(),
+		splitScope: text('split_scope', { enum: BILL_SPLIT_SCOPES }).notNull().default('SHARED'),
+		status: text('status', { enum: BILL_ENTRY_STATUSES }).notNull().default('CONFIRMED'),
+		description: text('description').notNull(),
+		date: text('date').notNull().$type<IsoDate>(),
+		amount: decimalText('amount').notNull(),
+		paymentMethodId: integer('payment_method_id').references(() => billPaymentMethods.id, {
+			onDelete: 'set null'
+		}),
+		paidByMemberId: integer('paid_by_member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		installmentPlanId: integer('installment_plan_id').references(() => billInstallmentPlans.id, {
+			onDelete: 'set null'
+		}),
+		installmentNumber: integer('installment_number'),
+		installmentTotal: integer('installment_total'),
+		recurringTemplateId: integer('recurring_template_id').references(
+			() => billRecurringTemplates.id,
+			{ onDelete: 'set null' }
+		),
+		notes: text('notes'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('bill_entries_user_month_idx').on(table.userId, table.referenceMonth)]
+);
+
+export const billEntryParticipants = sqliteTable(
+	'bill_entry_participants',
+	{
+		entryId: integer('entry_id')
+			.notNull()
+			.references(() => billEntries.id, { onDelete: 'cascade' }),
+		memberId: integer('member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		weight: decimalText('weight')
+			.notNull()
+			.default(sql`'1'`)
+	},
+	(table) => [primaryKey({ columns: [table.entryId, table.memberId] })]
+);
+
+export const billCycleSnapshots = sqliteTable('bill_cycle_snapshots', {
+	cycleId: integer('cycle_id')
+		.primaryKey()
+		.references(() => billCycles.id, { onDelete: 'cascade' }),
+	snapshotJson: text('snapshot_json').notNull(),
+	createdAt: text('created_at')
+		.notNull()
+		.default(sql`CURRENT_TIMESTAMP`)
+});

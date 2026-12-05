@@ -1,0 +1,247 @@
+import { and, eq } from 'drizzle-orm';
+import { afterEach, describe, expect, it } from 'vitest';
+import { toYearMonth } from '#lib/bills/year-month';
+import { d, ONE } from '#lib/finance/decimal';
+import { getCycleWorkspace, openBillCycle } from '#lib/server/bills/cycles';
+import {
+	cancelFutureInstallments,
+	createInstallmentPlan,
+	listInstallmentPlans
+} from '#lib/server/bills/installments';
+import {
+	createBillMember,
+	createPaymentMethod,
+	listBillMembers,
+	listPaymentMethods
+} from '#lib/server/bills/settings';
+import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
+import { billCycles, users } from '#lib/server/db/schema';
+import { toIsoDate } from '#lib/utils/date';
+
+/**
+ * Create a test user and return its tenant-scoped `UserDb` context.
+ */
+function createTestUserDb(conn: DbConnection, username: string): UserDb {
+	const [user] = conn.db
+		.insert(users)
+		.values({ username, passwordHash: 'scrypt:00:00' })
+		.returning({ id: users.id })
+		.all();
+	return { db: conn.db, userId: user.id };
+}
+
+describe('bills installment plans', () => {
+	let conn: DbConnection | null = null;
+
+	afterEach(() => {
+		conn?.sqlite.close();
+		conn = null;
+	});
+
+	it('materializes cent-exact slices across year boundaries with copied weighted participants', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn, 'alice');
+
+		createBillMember(ctx, {
+			name: 'Alice',
+			defaultIncome: d('5000.00'),
+			incomeCapPercent: null,
+			defaultWeight: ONE,
+			notes: null
+		});
+		createBillMember(ctx, {
+			name: 'Bruno',
+			defaultIncome: d('4000.00'),
+			incomeCapPercent: null,
+			defaultWeight: ONE,
+			notes: null
+		});
+
+		const [alice, bruno] = listBillMembers(ctx);
+		createPaymentMethod(ctx, {
+			name: 'Cartão XP',
+			kind: 'CREDIT_CARD',
+			ownerMemberId: alice.id,
+			closingDay: 10,
+			dueDay: 17,
+			notes: null
+		});
+		const [card] = listPaymentMethods(ctx);
+
+		const res = createInstallmentPlan(ctx, {
+			description: 'Geladeira',
+			totalAmount: d('100.00'),
+			installmentCount: 3,
+			purchaseDate: toIsoDate('2026-11-12'),
+			firstReferenceMonth: toYearMonth('2026-11'),
+			splitScope: 'SHARED',
+			paymentMethodId: card.id,
+			participants: [
+				{ memberId: alice.id, weight: d('2') },
+				{ memberId: bruno.id, weight: ONE }
+			],
+			notes: 'Compra em 3x'
+		});
+		expect(res).toEqual({ ok: true });
+
+		const overview = listInstallmentPlans(ctx);
+		expect(overview.activePlansCount).toBe(1);
+		expect(overview.totalRemainingAmount.toFixed(2)).toBe('100.00');
+		expect(overview.plans).toHaveLength(1);
+		expect(overview.plans[0].slices.map((s) => s.referenceMonth)).toEqual([
+			'2026-11',
+			'2026-12',
+			'2027-01'
+		]);
+		expect(overview.plans[0].slices.map((s) => s.amount.toFixed(2))).toEqual([
+			'33.34',
+			'33.33',
+			'33.33'
+		]);
+
+		openBillCycle(ctx, { referenceMonth: toYearMonth('2027-01'), notes: null });
+		const janWorkspace = getCycleWorkspace(ctx, toYearMonth('2027-01'));
+		expect(janWorkspace.entries).toHaveLength(1);
+		expect(janWorkspace.entries[0].installmentNumber).toBe(3);
+		expect(janWorkspace.entries[0].installmentTotal).toBe(3);
+		expect(janWorkspace.entries[0].amount.toFixed(2)).toBe('33.33');
+		expect(janWorkspace.entries[0].participants).toHaveLength(2);
+	});
+
+	it('rejects non-credit-card methods and target months with closed cycles', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn, 'alice');
+
+		createBillMember(ctx, {
+			name: 'Alice',
+			defaultIncome: d('5000.00'),
+			incomeCapPercent: null,
+			defaultWeight: ONE,
+			notes: null
+		});
+		const [alice] = listBillMembers(ctx);
+
+		createPaymentMethod(ctx, {
+			name: 'Conta Pix',
+			kind: 'BANK_ACCOUNT',
+			ownerMemberId: alice.id,
+			closingDay: null,
+			dueDay: null,
+			notes: null
+		});
+		createPaymentMethod(ctx, {
+			name: 'Cartão XP',
+			kind: 'CREDIT_CARD',
+			ownerMemberId: alice.id,
+			closingDay: 10,
+			dueDay: 17,
+			notes: null
+		});
+		const methods = listPaymentMethods(ctx);
+		const bank = methods.find((m) => m.kind === 'BANK_ACCOUNT')!;
+		const card = methods.find((m) => m.kind === 'CREDIT_CARD')!;
+
+		const nonCardRes = createInstallmentPlan(ctx, {
+			description: 'Teste',
+			totalAmount: d('200.00'),
+			installmentCount: 2,
+			purchaseDate: toIsoDate('2026-11-05'),
+			firstReferenceMonth: toYearMonth('2026-11'),
+			splitScope: 'SHARED',
+			paymentMethodId: bank.id,
+			participants: [{ memberId: alice.id, weight: ONE }],
+			notes: null
+		});
+		expect(nonCardRes.ok).toBe(false);
+
+		openBillCycle(ctx, { referenceMonth: toYearMonth('2026-12'), notes: null });
+		conn.db
+			.update(billCycles)
+			.set({ status: 'CLOSED', closedDate: toIsoDate('2027-01-02') })
+			.where(
+				and(
+					eq(billCycles.userId, ctx.userId),
+					eq(billCycles.referenceMonth, toYearMonth('2026-12'))
+				)
+			)
+			.run();
+
+		const closedRes = createInstallmentPlan(ctx, {
+			description: 'Teste fechado',
+			totalAmount: d('300.00'),
+			installmentCount: 3,
+			purchaseDate: toIsoDate('2026-11-05'),
+			firstReferenceMonth: toYearMonth('2026-11'),
+			splitScope: 'SHARED',
+			paymentMethodId: card.id,
+			participants: [{ memberId: alice.id, weight: ONE }],
+			notes: null
+		});
+		expect(closedRes.ok).toBe(false);
+	});
+
+	it('cancels only open slices while preserving closed-cycle slices and isolates tenants', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const aliceCtx = createTestUserDb(conn, 'alice');
+		const bobCtx = createTestUserDb(conn, 'bob');
+
+		createBillMember(aliceCtx, {
+			name: 'Alice',
+			defaultIncome: d('5000.00'),
+			incomeCapPercent: null,
+			defaultWeight: ONE,
+			notes: null
+		});
+		const [alice] = listBillMembers(aliceCtx);
+		createPaymentMethod(aliceCtx, {
+			name: 'Cartão XP',
+			kind: 'CREDIT_CARD',
+			ownerMemberId: alice.id,
+			closingDay: 10,
+			dueDay: 17,
+			notes: null
+		});
+		const [card] = listPaymentMethods(aliceCtx);
+
+		createInstallmentPlan(aliceCtx, {
+			description: 'Notebook',
+			totalAmount: d('300.00'),
+			installmentCount: 3,
+			purchaseDate: toIsoDate('2026-11-02'),
+			firstReferenceMonth: toYearMonth('2026-11'),
+			splitScope: 'PERSONAL',
+			paymentMethodId: card.id,
+			participants: [{ memberId: alice.id, weight: ONE }],
+			notes: null
+		});
+
+		const [plan] = listInstallmentPlans(aliceCtx).plans;
+		expect(listInstallmentPlans(bobCtx).plans).toHaveLength(0);
+		expect(cancelFutureInstallments(bobCtx, plan.id).ok).toBe(false);
+
+		openBillCycle(aliceCtx, { referenceMonth: toYearMonth('2026-11'), notes: null });
+		conn.db
+			.update(billCycles)
+			.set({ status: 'CLOSED', closedDate: toIsoDate('2026-12-01') })
+			.where(
+				and(
+					eq(billCycles.userId, aliceCtx.userId),
+					eq(billCycles.referenceMonth, toYearMonth('2026-11'))
+				)
+			)
+			.run();
+
+		expect(cancelFutureInstallments(aliceCtx, plan.id)).toEqual({ ok: true });
+		const afterCancel = listInstallmentPlans(aliceCtx);
+		expect(afterCancel.plans).toHaveLength(1);
+		expect(afterCancel.plans[0].slices).toHaveLength(1);
+		expect(afterCancel.plans[0].slices[0].referenceMonth).toBe('2026-11');
+		expect(afterCancel.activePlansCount).toBe(0);
+		expect(afterCancel.totalRemainingAmount.toFixed(2)).toBe('0.00');
+
+		expect(cancelFutureInstallments(aliceCtx, plan.id).ok).toBe(false);
+	});
+});

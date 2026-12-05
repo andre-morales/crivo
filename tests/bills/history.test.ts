@@ -1,0 +1,287 @@
+import { eq } from 'drizzle-orm';
+import { afterEach, describe, expect, it } from 'vitest';
+import { toYearMonth } from '#lib/bills/year-month';
+import { d, ONE } from '#lib/finance/decimal';
+import {
+	deleteBillCycle,
+	deleteBillCycleByMonth,
+	getCycleWorkspace,
+	openBillCycle
+} from '#lib/server/bills/cycles';
+import { confirmPendingBillEntry, createBillEntry } from '#lib/server/bills/entries';
+import { closeBillCycle, getClosedCycleAudit, listClosedCycles } from '#lib/server/bills/history';
+import { createInstallmentPlan, listInstallmentPlans } from '#lib/server/bills/installments';
+import { createRecurringTemplate } from '#lib/server/bills/recurring';
+import {
+	createBillMember,
+	createPaymentMethod,
+	listBillMembers,
+	listPaymentMethods
+} from '#lib/server/bills/settings';
+import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
+import { billMembers, billPaymentMethods, users } from '#lib/server/db/schema';
+import { toIsoDate } from '#lib/utils/date';
+
+/**
+ * Create a test user and return its tenant-scoped `UserDb` context.
+ */
+function createTestUserDb(conn: DbConnection, username: string): UserDb {
+	const [user] = conn.db
+		.insert(users)
+		.values({ username, passwordHash: 'scrypt:00:00' })
+		.returning({ id: users.id })
+		.all();
+	return { db: conn.db, userId: user.id };
+}
+
+describe('bills manual cycle closing & immutable history', () => {
+	let conn: DbConnection | null = null;
+
+	afterEach(() => {
+		conn?.sqlite.close();
+		conn = null;
+	});
+
+	it('blocks closing when pending entries exist, then writes an immutable snapshot on close', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn, 'alice');
+		const month = toYearMonth('2026-12');
+
+		createBillMember(ctx, {
+			name: 'Alice',
+			defaultIncome: d('5000.00'),
+			incomeCapPercent: d('0.30'),
+			defaultWeight: ONE,
+			notes: null
+		});
+		createBillMember(ctx, {
+			name: 'Diego',
+			defaultIncome: d('1000.00'),
+			incomeCapPercent: d('0.30'),
+			defaultWeight: ONE,
+			notes: null
+		});
+		const [alice, diego] = listBillMembers(ctx);
+
+		createPaymentMethod(ctx, {
+			name: 'Cartão XP',
+			kind: 'CREDIT_CARD',
+			ownerMemberId: alice.id,
+			closingDay: 10,
+			dueDay: 17,
+			notes: null
+		});
+		createPaymentMethod(ctx, {
+			name: 'Conta Casa',
+			kind: 'BANK_ACCOUNT',
+			ownerMemberId: alice.id,
+			closingDay: null,
+			dueDay: null,
+			notes: null
+		});
+		const methods = listPaymentMethods(ctx);
+		const card = methods.find((m) => m.kind === 'CREDIT_CARD')!;
+		const conta = methods.find((m) => m.kind === 'BANK_ACCOUNT')!;
+
+		createRecurringTemplate(ctx, {
+			name: 'Energia',
+			dueDay: 20,
+			amountMode: 'VARIABLE',
+			defaultAmount: null,
+			paymentMethodId: conta.id,
+			participants: [
+				{ memberId: alice.id, weight: ONE },
+				{ memberId: diego.id, weight: ONE }
+			],
+			notes: null
+		});
+
+		openBillCycle(ctx, { referenceMonth: month, notes: null });
+		createBillEntry(ctx, {
+			referenceMonth: month,
+			kind: 'CARD_EXPENSE',
+			splitScope: 'SHARED',
+			description: 'Mercado',
+			date: toIsoDate('2026-12-10'),
+			amount: d('1000.00'),
+			paymentMethodId: card.id,
+			paidByMemberId: alice.id,
+			participants: [
+				{ memberId: alice.id, weight: ONE },
+				{ memberId: diego.id, weight: ONE }
+			],
+			notes: null
+		});
+
+		const workspace = getCycleWorkspace(ctx, month);
+		const cycle = workspace.activeCycle!;
+		const pendingEntry = workspace.entries.find((e) => e.status === 'PENDING')!;
+
+		const blocked = closeBillCycle(ctx, {
+			cycleId: cycle.id,
+			closedDate: toIsoDate('2027-01-03'),
+			notes: 'Tentativa'
+		});
+		expect(blocked.ok).toBe(false);
+
+		confirmPendingBillEntry(ctx, pendingEntry.id, d('200.00'));
+
+		const closed = closeBillCycle(ctx, {
+			cycleId: cycle.id,
+			closedDate: toIsoDate('2027-01-03'),
+			notes: 'Fechado no dia 3'
+		});
+		expect(closed).toEqual({ ok: true, referenceMonth: month });
+
+		// Reject double-closing
+		expect(
+			closeBillCycle(ctx, {
+				cycleId: cycle.id,
+				closedDate: toIsoDate('2027-01-04'),
+				notes: null
+			}).ok
+		).toBe(false);
+
+		// Mutate live member and payment method names AFTER closing
+		conn.db
+			.update(billMembers)
+			.set({ name: 'Alice Renomeada' })
+			.where(eq(billMembers.id, alice.id))
+			.run();
+		conn.db
+			.update(billPaymentMethods)
+			.set({ name: 'Cartão Renomeado' })
+			.where(eq(billPaymentMethods.id, card.id))
+			.run();
+
+		const history = listClosedCycles(ctx);
+		expect(history).toHaveLength(1);
+		expect(history[0].referenceMonth).toBe('2026-12');
+		expect(history[0].closedDate).toBe('2027-01-03');
+		expect(history[0].cappedMemberNames).toEqual(['Diego']);
+		expect(history[0].totalSharedGross.toFixed(2)).toBe('1200.00');
+
+		// Audit snapshot remains completely immutable
+		const audit = getClosedCycleAudit(ctx, month)!;
+		expect(audit).not.toBeNull();
+		expect(audit.cycleMembers.map((m) => m.memberName)).toEqual(['Alice', 'Diego']);
+		expect(audit.entries.find((e) => e.description === 'Mercado')?.paymentMethodName).toBe(
+			'Cartão XP'
+		);
+		expect(audit.evaluation.members[1].wasCapped).toBe(true);
+		expect(audit.evaluation.members[1].capLimit?.toFixed(2)).toBe('300.00');
+	});
+
+	it('enforces tenant isolation for closing, listing, and reading closed cycle audits', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const aliceCtx = createTestUserDb(conn, 'alice');
+		const bobCtx = createTestUserDb(conn, 'bob');
+		const month = toYearMonth('2026-12');
+
+		createBillMember(aliceCtx, {
+			name: 'Alice',
+			defaultIncome: d('4000.00'),
+			incomeCapPercent: null,
+			defaultWeight: ONE,
+			notes: null
+		});
+		openBillCycle(aliceCtx, { referenceMonth: month, notes: null });
+		const aliceCycle = getCycleWorkspace(aliceCtx, month).activeCycle!;
+
+		expect(
+			closeBillCycle(bobCtx, {
+				cycleId: aliceCycle.id,
+				closedDate: toIsoDate('2027-01-02'),
+				notes: null
+			}).ok
+		).toBe(false);
+
+		expect(
+			closeBillCycle(aliceCtx, {
+				cycleId: aliceCycle.id,
+				closedDate: toIsoDate('2027-01-02'),
+				notes: null
+			})
+		).toEqual({ ok: true, referenceMonth: month });
+
+		expect(listClosedCycles(bobCtx)).toHaveLength(0);
+		expect(getClosedCycleAudit(bobCtx, month)).toBeNull();
+	});
+
+	it('deletes open and closed cycles along with month entries while preserving other installment slices and tenant isolation', () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const aliceCtx = createTestUserDb(conn, 'alice');
+		const bobCtx = createTestUserDb(conn, 'bob');
+		const nov = toYearMonth('2026-11');
+		const dec = toYearMonth('2026-12');
+
+		createBillMember(aliceCtx, {
+			name: 'Alice',
+			defaultIncome: d('5000.00'),
+			incomeCapPercent: null,
+			defaultWeight: ONE,
+			notes: null
+		});
+		const [alice] = listBillMembers(aliceCtx);
+		createPaymentMethod(aliceCtx, {
+			name: 'Cartão XP',
+			kind: 'CREDIT_CARD',
+			ownerMemberId: alice.id,
+			closingDay: 10,
+			dueDay: 17,
+			notes: null
+		});
+		const [card] = listPaymentMethods(aliceCtx);
+
+		openBillCycle(aliceCtx, { referenceMonth: nov, notes: null });
+		openBillCycle(aliceCtx, { referenceMonth: dec, notes: null });
+
+		createInstallmentPlan(aliceCtx, {
+			description: 'Fone',
+			totalAmount: d('200.00'),
+			installmentCount: 2,
+			purchaseDate: toIsoDate('2026-11-05'),
+			firstReferenceMonth: nov,
+			splitScope: 'SHARED',
+			paymentMethodId: card.id,
+			participants: [{ memberId: alice.id, weight: ONE }],
+			notes: null
+		});
+
+		const novCycle = getCycleWorkspace(aliceCtx, nov).activeCycle!;
+		const decCycle = getCycleWorkspace(aliceCtx, dec).activeCycle!;
+
+		expect(deleteBillCycle(bobCtx, novCycle.id).ok).toBe(false);
+		expect(deleteBillCycleByMonth(bobCtx, dec).ok).toBe(false);
+
+		// Deleting open November removes November slice while preserving December slice & plan
+		expect(deleteBillCycle(aliceCtx, novCycle.id)).toEqual({ ok: true });
+		expect(listInstallmentPlans(aliceCtx).plans).toHaveLength(1);
+		expect(listInstallmentPlans(aliceCtx).plans[0].slices.map((s) => s.referenceMonth)).toEqual([
+			dec
+		]);
+
+		// Reopening November works cleanly with zero stale entries
+		expect(openBillCycle(aliceCtx, { referenceMonth: nov, notes: null })).toEqual({
+			ok: true,
+			referenceMonth: nov
+		});
+		expect(getCycleWorkspace(aliceCtx, nov).entries).toHaveLength(0);
+
+		// Close December, then delete historical December via deleteBillCycleByMonth
+		closeBillCycle(aliceCtx, {
+			cycleId: decCycle.id,
+			closedDate: toIsoDate('2027-01-03'),
+			notes: null
+		});
+		expect(listClosedCycles(aliceCtx)).toHaveLength(1);
+		expect(deleteBillCycleByMonth(aliceCtx, dec)).toEqual({ ok: true });
+		expect(listClosedCycles(aliceCtx)).toHaveLength(0);
+		expect(getClosedCycleAudit(aliceCtx, dec)).toBeNull();
+		// Last remaining slice was in December, so empty installment plan row is cleaned up too
+		expect(listInstallmentPlans(aliceCtx).plans).toHaveLength(0);
+	});
+});

@@ -27,6 +27,10 @@
 	margin-bottom: 1rem;
 }
 
+.span-3 {
+	grid-column: span 3;
+}
+
 .span-2 {
 	grid-column: span 2;
 }

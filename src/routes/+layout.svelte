@@ -94,7 +94,11 @@
 									<a
 										href={item.href}
 										class="nav__link"
-										class:nav__link--active={isNavItemActive(page.url.pathname, item.href)}
+										class:nav__link--active={isNavItemActive(
+											page.url.pathname,
+											item.href,
+											item.exact
+										)}
 									>
 										{item.label}
 									</a>
@@ -135,6 +139,7 @@
 	.topbar {
 		background: var(--surface);
 		border-bottom: 1px solid var(--border);
+		height: 55px;
 	}
 
 	.topbar__inner {

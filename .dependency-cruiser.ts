@@ -57,6 +57,20 @@ const config: IConfiguration = {
 			}
 		},
 		{
+			name: 'bills-pure-runtime',
+			severity: 'error',
+			comment:
+				'src/lib/bills/ must remain pure TypeScript with zero runtime imports from server/, routes/, components/, DB drivers, or Svelte.',
+			from: {
+				path: '^src/lib/bills/',
+				pathNot: '\\.test\\.ts$'
+			},
+			to: {
+				path: '^(src/lib/server/|src/routes/|src/lib/components/|node_modules/(drizzle-orm|better-sqlite3|svelte)/|\\$app/|\\$env/)',
+				dependencyTypesNot: ['type-only']
+			}
+		},
+		{
 			name: 'server-no-routes',
 			severity: 'error',
 			comment: 'src/lib/server/ must never depend on src/routes/.',
@@ -71,12 +85,12 @@ const config: IConfiguration = {
 			name: 'ui-components-domain-agnostic',
 			severity: 'error',
 			comment:
-				'src/lib/components/ui/ primitives must remain domain-agnostic and cannot import finance, server, routes, or domain component folders.',
+				'src/lib/components/ui/ primitives must remain domain-agnostic and cannot import finance, bills, server, routes, or domain component folders.',
 			from: {
 				path: '^src/lib/components/ui/'
 			},
 			to: {
-				path: '^(src/lib/finance/|src/lib/server/|src/routes/|src/lib/components/(auth|charts|format|portfolio)/)'
+				path: '^(src/lib/finance/|src/lib/bills/|src/lib/server/|src/routes/|src/lib/components/(auth|charts|format|portfolio)/)'
 			}
 		},
 		{

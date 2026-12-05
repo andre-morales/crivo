@@ -35,4 +35,10 @@ describe('isNavItemActive', () => {
 		expect(isNavItemActive('/dashboard', '/dashboard')).toBe(true);
 		expect(isNavItemActive('/bills', '/dashboard')).toBe(false);
 	});
+
+	it('respects exact flag so /bills/settings does not highlight /bills', () => {
+		expect(isNavItemActive('/bills', '/bills', true)).toBe(true);
+		expect(isNavItemActive('/bills/settings', '/bills', true)).toBe(false);
+		expect(isNavItemActive('/bills/settings', '/bills/settings')).toBe(true);
+	});
 });
