@@ -8,11 +8,15 @@
 	font-weight: 500;
 }
 
+.field-break {
+	grid-column: 1;
+}
+
 .input {
-	font: inherit;
-	font-size: 0.86rem;
 	height: $control-h-md;
 	padding: 0 0.6rem;
+	font: inherit;
+	font-size: 0.86rem;
 	line-height: 1;
 	border: 1px solid $border;
 	border-radius: 6px;
@@ -52,9 +56,10 @@ textarea.input {
 
 .form-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 	gap: 0.85rem;
 	margin-bottom: 1rem;
+	align-items: end;
 }
 
 .span-3 {

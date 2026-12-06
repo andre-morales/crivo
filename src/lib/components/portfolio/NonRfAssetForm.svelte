@@ -81,10 +81,10 @@
 	<input type="hidden" name="assetClass" value={assetClass} />
 
 	<div class="form-grid">
-		<label class="field span-2">
-			<span>Nome do ativo *</span>
+		<label class="field span-3">
+			<span>Nome do ativo</span>
 			<input
-				class="input input--lg"
+				class="input"
 				name="name"
 				type="text"
 				value={initial?.name ?? ''}
@@ -94,9 +94,23 @@
 		</label>
 
 		<label class="field">
-			<span>{assetClass === 'FUNDO' ? 'Código / CNPJ (opcional)' : 'Ticker (opcional)'}</span>
+			<span>Corretora (opcional)</span>
+			<select
+				class="input"
+				name="brokerId"
+				value={initial?.brokerId ? String(initial.brokerId) : ''}
+			>
+				<option value="">Sem corretora</option>
+				{#each brokers as broker (broker.id)}
+					<option value={String(broker.id)}>{broker.name}</option>
+				{/each}
+			</select>
+		</label>
+
+		<label class="field field-break">
+			<span>{assetClass === 'FUNDO' ? 'CNPJ' : 'Ticker'} (opcional)</span>
 			<input
-				class="input input--lg"
+				class="input"
 				name="ticker"
 				type="text"
 				value={initial?.ticker ?? ''}
@@ -105,6 +119,22 @@
 		</label>
 
 		<label class="field">
+			<span>Emissor (opcional)</span>
+			<input
+				class="input"
+				name="issuer"
+				type="text"
+				value={initial?.issuer ?? ''}
+				placeholder="Ex: BTG, BlackRock"
+			/>
+		</label>
+
+		<label class="field span-2">
+			<span>Observações (opcional)</span>
+			<input class="input" name="notes" type="text" value={initial?.notes ?? ''} placeholder="Ex: Estratégia longo prazo"	/>
+		</label>
+
+		<label class="field field-break">
 			<span>
 				Regime tributário
 				<HelpTooltip>
@@ -133,49 +163,11 @@
 					{/if}
 				</HelpTooltip>
 			</span>
-			<select class="input input--lg" name="taxRegime" bind:value={taxRegime}>
+			<select class="input" name="taxRegime" bind:value={taxRegime}>
 				{#each allowedTaxRegimes as regime (regime)}
 					<option value={regime}>{TAX_REGIME_LABELS[regime]}</option>
 				{/each}
 			</select>
-		</label>
-
-		<label class="field">
-			<span>Corretora (opcional)</span>
-			<select
-				class="input input--lg"
-				name="brokerId"
-				value={initial?.brokerId ? String(initial.brokerId) : ''}
-			>
-				<option value="">Sem corretora</option>
-				{#each brokers as broker (broker.id)}
-					<option value={String(broker.id)}>{broker.name}</option>
-				{/each}
-			</select>
-		</label>
-
-		<label class="field">
-			<span>{assetClass === 'FUNDO' ? 'Gestora (opcional)' : 'Gestora / Emissor (opcional)'}</span>
-			<input
-				class="input input--lg"
-				name="issuer"
-				type="text"
-				value={initial?.issuer ?? ''}
-				placeholder={assetClass === 'FUNDO'
-					? 'Ex: SPX, Verde, BTG'
-					: 'Ex: Credit Suisse, BlackRock'}
-			/>
-		</label>
-
-		<label class="field span-2">
-			<span>Observações (opcional)</span>
-			<input
-				class="input input--lg"
-				name="notes"
-				type="text"
-				value={initial?.notes ?? ''}
-				placeholder="Ex: Estratégia previdenciária / longo prazo"
-			/>
 		</label>
 	</div>
 

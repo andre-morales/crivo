@@ -671,7 +671,7 @@
 		margin: 0.75rem 0 1.25rem;
 		padding: 1rem;
 		border: 1px solid $accent;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		background: $accent-soft;
 	}
 

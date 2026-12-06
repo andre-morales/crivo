@@ -54,7 +54,7 @@
 
 <section class="page-head">
 	<div>
-		<h1>Dashboard — Portfólio Consolidado</h1>
+		<h1>Dashboard</h1>
 		<p class="muted">
 			Visão consolidada da carteira em <span class="num">{isoToBrDate(data.asOfDate)}</span>: Curva
 			vs. Mercado, Bruto vs. Líquido, TIR e alocações.

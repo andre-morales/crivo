@@ -252,7 +252,7 @@
 		gap: 0.28rem;
 		padding: 0.85rem 1rem;
 		border: 1px solid $border;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		background: $surface-muted;
 	}
 

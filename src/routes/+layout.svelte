@@ -179,7 +179,7 @@
 		width: 36px;
 		height: 36px;
 		flex-shrink: 0;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		color: $text;
 		transition:
 			background-color 0.12s ease 1ms,

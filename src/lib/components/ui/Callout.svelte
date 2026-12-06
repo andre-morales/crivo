@@ -27,7 +27,7 @@
 	.callout {
 		margin: 0 0 1rem;
 		padding: 0.65rem 0.9rem;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		font-size: 0.88rem;
 		border: 1px solid transparent;
 	}

@@ -99,8 +99,8 @@
 	<div class="form-grid">
 		{#if assets && !initial}
 			<label class="field span-2">
-				<span>Ativo *</span>
-				<select class="input input--lg" name="assetId" bind:value={selectedAssetId} required>
+				<span>Ativo</span>
+				<select class="input input" name="assetId" bind:value={selectedAssetId} required>
 					{#each assets as asset (asset.id)}
 						<option value={asset.id}>{asset.name}</option>
 					{/each}
@@ -109,8 +109,8 @@
 		{/if}
 
 		<label class="field">
-			<span>Tipo *</span>
-			<select class="input input--lg" name="type" bind:value={txType}>
+			<span>Tipo</span>
+			<select class="input input" name="type" bind:value={txType}>
 				{#each allowedTypes as typeOpt (typeOpt)}
 					<option value={typeOpt}>{TRANSACTION_TYPE_LABELS[typeOpt]}</option>
 				{/each}
@@ -118,14 +118,14 @@
 		</label>
 
 		<label class="field">
-			<span>Data *</span>
-			<DateInput size="lg" name="date" value={initial?.date ?? defaultDate} required />
+			<span>Data</span>
+			<DateInput name="date" value={initial?.date ?? defaultDate} required />
 		</label>
 
 		{#if isSplit}
 			<label class="field">
 				<span>
-					Fator de desdobramento *
+					Fator de desdobramento
 					<HelpTooltip>
 						Informe o multiplicador sobre a quantidade atual:<br />
 						• Desdobramento 10:1 → informe <strong>10</strong><br />
@@ -145,14 +145,14 @@
 		{:else if isComeCotas}
 			<label class="field">
 				<span>
-					Cotas deduzidas *
+					Cotas deduzidas
 					<HelpTooltip>
 						Reduz a quantidade de cotas em ordem FIFO preservando o custo investido e credita o IR
 						já recolhido para abater no resgate futuro.
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="quantity"
 					type="text"
 					inputmode="decimal"
@@ -163,9 +163,9 @@
 			</label>
 
 			<label class="field">
-				<span>IR pago via come-cotas (R$) *</span>
+				<span>IR pago via come-cotas (R$)</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="taxAmount"
 					type="text"
 					inputmode="decimal"
@@ -179,9 +179,9 @@
 		{:else}
 			{#if showQuantityFields}
 				<label class="field">
-					<span>Quantidade {quantityRequired ? '*' : '(vazio = tudo)'}</span>
+					<span>Quantidade {quantityRequired ? '' : '(vazio = tudo)'}</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="quantity"
 						type="text"
 						inputmode="decimal"
@@ -194,7 +194,7 @@
 				<label class="field">
 					<span>{activeAssetClass === 'RENDA_FIXA' ? 'PU / Preço Unitário' : 'Cotação (R$)'}</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="unitPrice"
 						type="text"
 						inputmode="decimal"
@@ -205,9 +205,9 @@
 			{/if}
 
 			<label class="field">
-				<span>Valor Bruto (R$) {showQuantityFields ? '' : '*'}</span>
+				<span>Valor Bruto (R$)</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="grossAmount"
 					type="text"
 					inputmode="decimal"
@@ -221,7 +221,7 @@
 				<label class="field">
 					<span>IR Retido (R$)</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="taxAmount"
 						type="text"
 						inputmode="decimal"
@@ -237,7 +237,7 @@
 				<label class="field">
 					<span>Taxas / Corretagem (R$)</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="feeAmount"
 						type="text"
 						inputmode="decimal"
@@ -253,7 +253,7 @@
 				<label class="field">
 					<span>Taxa do lote % (opcional)</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="contractedRatePercent"
 						type="text"
 						inputmode="decimal"
@@ -269,7 +269,7 @@
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
 			<input
-				class="input input--lg"
+				class="input"
 				name="notes"
 				type="text"
 				value={initial?.notes ?? ''}

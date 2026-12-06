@@ -81,7 +81,7 @@
 		z-index: 25;
 		min-width: 215px;
 		padding: 0.45rem;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		border: 1px solid $border;
 		background: $surface;
 		box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);

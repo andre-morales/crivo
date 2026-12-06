@@ -12,11 +12,13 @@
 </script>
 
 <section class="page-head">
-	<h1>Lançamentos</h1>
-	<p class="muted">
-		Registro global de compras, proventos, cupons, amortizações, vendas, come-cotas e
-		desdobramentos.
-	</p>
+	<div>
+		<h1>Lançamentos</h1>
+		<p class="muted">
+			Registro global de compras, proventos, cupons, amortizações, vendas, come-cotas e
+			desdobramentos.
+		</p>
+	</div>
 </section>
 
 <div class="stack">
@@ -98,7 +100,7 @@
 		margin: 0.75rem 0 1.25rem;
 		padding: 1rem;
 		border: 1px solid $accent;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		background: $accent-soft;
 	}
 

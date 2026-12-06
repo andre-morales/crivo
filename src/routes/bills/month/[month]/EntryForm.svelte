@@ -251,7 +251,7 @@
 					participantes.
 				</HelpTooltip>
 			</span>
-			<div class="segmented segmented--sm">
+			<div class="segmented">
 				{#each BILL_ENTRY_KIND_OPTIONS as option (option.value)}
 					<button
 						type="button"
@@ -281,7 +281,6 @@
 			<input type="hidden" name="paymentMethodId" value={resolvedSource.paymentMethodId ?? ''} />
 			<input type="hidden" name="paidByMemberId" value={resolvedSource.paidByMemberId} />
 			<PaymentSourceSelect
-				size="lg"
 				{members}
 				{paymentMethods}
 				value={paymentSource}
@@ -310,7 +309,7 @@
 						selecionado.
 					</HelpTooltip>
 				</span>
-				<div class="segmented segmented--sm">
+				<div class="segmented">
 					<button
 						type="button"
 						class="segmented__btn"
@@ -341,7 +340,7 @@
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="installmentCount"
 					type="number"
 					min="1"
@@ -378,7 +377,7 @@
 		<label class="field span-2 grid-row-break">
 			<span>Descrição</span>
 			<input
-				class="input input--lg"
+				class="input"
 				name="description"
 				type="text"
 				placeholder="Ex: Café da família, Presente pro irmão, Energia"
@@ -390,7 +389,7 @@
 		<label class="field">
 			<span>Valor (R$)</span>
 			<input
-				class="input num input--lg"
+				class="input num"
 				name="amount"
 				type="text"
 				inputmode="decimal"
@@ -402,12 +401,12 @@
 
 		<label class="field">
 			<span>Data</span>
-			<DateInput size="lg" name="date" value={dateValue} required />
+			<DateInput name="date" value={dateValue} required />
 		</label>
 
 		<label class="field">
 			<span>Observações (opcional)</span>
-			<input class="input input--lg" name="notes" type="text" bind:value={notesText} />
+			<input class="input" name="notes" type="text" bind:value={notesText} />
 		</label>
 	</div>
 

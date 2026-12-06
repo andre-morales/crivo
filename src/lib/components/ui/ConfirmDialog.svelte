@@ -75,7 +75,7 @@
 		padding: 0;
 		width: min(440px, calc(100vw - 2rem));
 		border: 1px solid $border;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		background: $surface;
 		color: $text;
 		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);

@@ -144,7 +144,7 @@
 		gap: 0.7rem;
 		height: 40px;
 		padding: 0 11px;
-		border-radius: $radius;
+		border-radius: $card-radius;
 		color: $text-muted;
 		font-size: 0.9rem;
 		font-weight: 500;

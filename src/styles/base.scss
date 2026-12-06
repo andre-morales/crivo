@@ -10,12 +10,10 @@ html,
 body {
 	margin: 0;
 	padding: 0;
+	font: 15px $font-sans;
+	line-height: 1.5;
 	background: $bg;
 	color: $text;
-	font-family: $font-sans;
-	font-size: 15px;
-	line-height: 1.5;
-	-webkit-font-smoothing: antialiased;
 }
 
 a {

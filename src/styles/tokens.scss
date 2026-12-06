@@ -14,7 +14,8 @@ $negative: hsl(0, 50%, 40%);
 $negative-soft: hsl(0, 40%, 90%);
 $warning: hsl(25, 50%, 45%);
 $info: hsl(210, 50%, 40%);
-$radius: 4px;
+$card-radius: 4px;
+
 $font-sans: Tahoma, sans-serif;
 $font-mono:
 	Noto Sans Mono,
@@ -24,3 +25,4 @@ $font-mono:
 $control-h-lg: 38px;
 $control-h-md: 32px;
 $control-h-sm: 28px;
+$control-radius: 6px;
