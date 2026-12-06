@@ -32,6 +32,17 @@
 	}
 </script>
 
+{#snippet kindHelpTooltip()}
+	<HelpTooltip>
+		<strong>Crédito:</strong> acumula gastos a quitar no Acerto Final — ex: cartão de crédito, conta
+		ou caixinha compartilhada da casa, boletos.
+		<br />
+		<br />
+		<strong>Débito:</strong> gasto pago na hora que gera abate direto no saldo do titular — ex: conta
+		corrente/débito ativa, VR/VA, benefícios.
+	</HelpTooltip>
+{/snippet}
+
 <section class="page-header">
 	<h1>Cadastros — Contas</h1>
 	<p class="muted">
@@ -232,15 +243,14 @@
 		<h2>
 			Meios de Pagamento
 			<HelpTooltip>
-				Em lançamentos do tipo <strong>Cartão</strong> ou <strong>Conta da casa</strong>, o meio
-				funciona como uma caixinha / fatura a pagar no Acerto Final (tendo o Titular como
-				responsável). Já em <strong>Direto / VR / VA</strong>, ele identifica de onde saiu o abate
-				de quem pagou.
+				Meios de <strong>Crédito</strong> acumulam gastos a quitar no Acerto Final (tendo o Titular
+				como responsável). Meios de <strong>Débito</strong> representam gastos já pagos que geram abate
+				direto no saldo do titular. Para Pix ou dinheiro avulso de um membro, não precisa criar meio aqui.
 			</HelpTooltip>
 		</h2>
 		<p class="muted">
-			Cadastre cartões de crédito, cartões VR/VA (que geram abate) ou contas/caixinhas e associe ao
-			titular responsável.
+			Cadastre cartões, contas ou benefícios no modelo Crédito ou Débito e associe ao titular
+			responsável.
 		</p>
 
 		{#if form?.paymentError}
@@ -258,10 +268,19 @@
 			<form method="POST" action="?/addPaymentMethod" use:enhance class="form-grid">
 				<label class="field">
 					<span>Nome</span>
-					<input class="input" name="name" type="text" placeholder="Ex: Cartão XP" required />
+					<input
+						class="input"
+						name="name"
+						type="text"
+						placeholder="Ex: Cartão XP, Conta da Casa, VR Alelo"
+						required
+					/>
 				</label>
 				<label class="field">
-					<span>Tipo</span>
+					<span>
+						Tipo
+						{@render kindHelpTooltip()}
+					</span>
 					<select class="input" name="kind" required>
 						{#each PAYMENT_METHOD_KIND_OPTIONS as option (option.value)}
 							<option value={option.value}>{option.label}</option>
@@ -391,7 +410,10 @@
 												<input class="input" name="name" type="text" value={method.name} required />
 											</label>
 											<label class="field">
-												<span>Tipo</span>
+												<span>
+													Tipo
+													{@render kindHelpTooltip()}
+												</span>
 												<select class="input" name="kind" value={method.kind} required>
 													{#each PAYMENT_METHOD_KIND_OPTIONS as option (option.value)}
 														<option value={option.value}>{option.label}</option>

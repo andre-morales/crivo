@@ -3,11 +3,7 @@
  */
 import type Decimal from 'decimal.js';
 import { and, asc, eq, ne } from 'drizzle-orm';
-import {
-	ALLOWED_PAYMENT_METHOD_KINDS,
-	type RecurringAmountMode,
-	type WeightedParticipant
-} from '#lib/bills/types';
+import type { PaymentMethodKind, RecurringAmountMode, WeightedParticipant } from '#lib/bills/types';
 import { buildIsoDateInMonth, type YearMonth } from '#lib/bills/year-month';
 import { ONE, ZERO } from '#lib/finance/decimal';
 import type { UserDb } from '#lib/server/db';
@@ -31,7 +27,8 @@ export interface RecurringTemplateInput {
 	dueDay: number;
 	amountMode: RecurringAmountMode;
 	defaultAmount: Decimal | null;
-	paymentMethodId: number;
+	paymentMethodId: number | null;
+	paidByMemberId: number;
 	participants: readonly WeightedParticipant[];
 	notes: string | null;
 }
@@ -47,6 +44,7 @@ export interface RecurringTemplateRow {
 	defaultAmount: Decimal | null;
 	paymentMethodId: number | null;
 	paymentMethodName: string | null;
+	paymentMethodKind: PaymentMethodKind | null;
 	paidByMemberId: number;
 	paidByMemberName: string;
 	active: boolean;
@@ -62,7 +60,7 @@ export type SyncRecurringResult = { ok: true; createdCount: number } | { ok: fal
 type PreparedTemplateResult =
 	| {
 			ok: true;
-			paymentMethodId: number;
+			paymentMethodId: number | null;
 			paidByMemberId: number;
 			defaultAmount: Decimal | null;
 	  }
@@ -91,13 +89,17 @@ export function listRecurringTemplates(ctx: UserDb): RecurringTemplateRow[] {
 			.all()
 			.map((row) => [row.id, row.name])
 	);
-	const methodNameById = new Map(
+	const methodById = new Map(
 		ctx.db
-			.select({ id: billPaymentMethods.id, name: billPaymentMethods.name })
+			.select({
+				id: billPaymentMethods.id,
+				name: billPaymentMethods.name,
+				kind: billPaymentMethods.kind
+			})
 			.from(billPaymentMethods)
 			.where(eq(billPaymentMethods.userId, ctx.userId))
 			.all()
-			.map((row) => [row.id, row.name])
+			.map((row) => [row.id, row])
 	);
 
 	const participantRows = ctx.db
@@ -129,23 +131,25 @@ export function listRecurringTemplates(ctx: UserDb): RecurringTemplateRow[] {
 		}
 	}
 
-	return templates.map((template) => ({
-		id: template.id,
-		name: template.name,
-		dueDay: template.dueDay,
-		amountMode: template.amountMode,
-		defaultAmount: template.defaultAmount,
-		paymentMethodId: template.paymentMethodId,
-		paymentMethodName:
-			template.paymentMethodId === null
-				? null
-				: (methodNameById.get(template.paymentMethodId) ?? null),
-		paidByMemberId: template.paidByMemberId,
-		paidByMemberName: memberNameById.get(template.paidByMemberId) ?? 'Membro removido',
-		active: template.active,
-		notes: template.notes,
-		participants: participantsByTemplate.get(template.id) ?? []
-	}));
+	return templates.map((template) => {
+		const method =
+			template.paymentMethodId === null ? null : (methodById.get(template.paymentMethodId) ?? null);
+		return {
+			id: template.id,
+			name: template.name,
+			dueDay: template.dueDay,
+			amountMode: template.amountMode,
+			defaultAmount: template.defaultAmount,
+			paymentMethodId: template.paymentMethodId,
+			paymentMethodName: method?.name ?? null,
+			paymentMethodKind: method?.kind ?? null,
+			paidByMemberId: template.paidByMemberId,
+			paidByMemberName: memberNameById.get(template.paidByMemberId) ?? 'Membro removido',
+			active: template.active,
+			notes: template.notes,
+			participants: participantsByTemplate.get(template.id) ?? []
+		};
+	});
 }
 
 /**
@@ -357,7 +361,7 @@ export function instantiateRecurringBillsForCycle(
 				.values({
 					userId: ctx.userId,
 					referenceMonth,
-					kind: 'HOUSEHOLD_BILL',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: isFixed ? 'CONFIRMED' : 'PENDING',
 					description: template.name,
@@ -464,10 +468,21 @@ function prepareRecurringTemplateInput(
 		seenParticipants.add(participant.memberId);
 	}
 
+	if (input.paymentMethodId === null) {
+		if (!ownedMemberIds.has(input.paidByMemberId)) {
+			return { ok: false, error: 'Pagador inválido ou não pertence à sua conta.' };
+		}
+		return {
+			ok: true,
+			paymentMethodId: null,
+			paidByMemberId: input.paidByMemberId,
+			defaultAmount: input.defaultAmount
+		};
+	}
+
 	const method = ctx.db
 		.select({
 			id: billPaymentMethods.id,
-			kind: billPaymentMethods.kind,
 			ownerMemberId: billPaymentMethods.ownerMemberId
 		})
 		.from(billPaymentMethods)
@@ -480,12 +495,6 @@ function prepareRecurringTemplateInput(
 		.get();
 	if (!method) {
 		return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
-	}
-	if (!ALLOWED_PAYMENT_METHOD_KINDS.HOUSEHOLD_BILL.includes(method.kind)) {
-		return {
-			ok: false,
-			error: 'Contas fixas aceitam apenas Conta / Pix / Dinheiro ou Cartão de crédito.'
-		};
 	}
 
 	return {

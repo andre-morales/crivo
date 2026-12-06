@@ -40,9 +40,9 @@ describe('evaluateCycleRateio', () => {
 	];
 
 	const paymentMethods: RateioPaymentMethodInput[] = [
-		{ id: 10, name: 'Cartão XP', kind: 'CREDIT_CARD', ownerMemberId: 1 },
-		{ id: 20, name: 'VR/VA Bruno', kind: 'BENEFIT_CARD', ownerMemberId: 2 },
-		{ id: 30, name: 'Conta Casa', kind: 'BANK_ACCOUNT', ownerMemberId: 1 }
+		{ id: 10, name: 'Cartão XP', kind: 'CREDIT', ownerMemberId: 1 },
+		{ id: 20, name: 'VR/VA Bruno', kind: 'DEBIT', ownerMemberId: 2 },
+		{ id: 30, name: 'Conta Casa', kind: 'CREDIT', ownerMemberId: 1 }
 	];
 
 	it('splits a shared card purchase so every participant including the card owner owes their share', () => {
@@ -75,11 +75,11 @@ describe('evaluateCycleRateio', () => {
 
 		const result = evaluateCycleRateio({
 			members: trio,
-			paymentMethods: [{ id: 10, name: 'Cartão XP', kind: 'CREDIT_CARD', ownerMemberId: 2 }],
+			paymentMethods: [{ id: 10, name: 'Cartão XP', kind: 'CREDIT', ownerMemberId: 2 }],
 			entries: [
 				{
 					id: 1,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('200.00'),
@@ -157,13 +157,13 @@ describe('evaluateCycleRateio', () => {
 		const result = evaluateCycleRateio({
 			members: trio,
 			paymentMethods: [
-				{ id: 10, name: 'Cartão XP', kind: 'CREDIT_CARD', ownerMemberId: 2 },
-				{ id: 20, name: 'VR Eu', kind: 'BENEFIT_CARD', ownerMemberId: 1 }
+				{ id: 10, name: 'Cartão XP', kind: 'CREDIT', ownerMemberId: 2 },
+				{ id: 20, name: 'VR Eu', kind: 'DEBIT', ownerMemberId: 1 }
 			],
 			entries: [
 				{
 					id: 1,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('200.00'),
@@ -173,7 +173,7 @@ describe('evaluateCycleRateio', () => {
 				},
 				{
 					id: 2,
-					kind: 'DIRECT_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('150.00'),
@@ -213,7 +213,7 @@ describe('evaluateCycleRateio', () => {
 			entries: [
 				{
 					id: 1,
-					kind: 'HOUSEHOLD_BILL',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('2000.00'),
@@ -223,7 +223,7 @@ describe('evaluateCycleRateio', () => {
 				},
 				{
 					id: 2,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('200.00'),
@@ -233,7 +233,7 @@ describe('evaluateCycleRateio', () => {
 				},
 				{
 					id: 3,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('150.00'),
@@ -243,7 +243,7 @@ describe('evaluateCycleRateio', () => {
 				},
 				{
 					id: 4,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'PERSONAL',
 					status: 'CONFIRMED',
 					amount: d('100.00'),
@@ -253,7 +253,7 @@ describe('evaluateCycleRateio', () => {
 				},
 				{
 					id: 5,
-					kind: 'DIRECT_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('400.00'),
@@ -323,6 +323,13 @@ describe('evaluateCycleRateio', () => {
 		const xpCard = result.paymentMethods.find((m) => m.paymentMethodId === 10);
 		expect(xpCard?.totalAmount.toFixed(2)).toBe('450.00');
 		expect(sum(xpCard!.memberShares.map((s) => s.amount)).toFixed(2)).toBe('450.00');
+
+		// sharedByMethod breaks down shared expenses per bucket dynamically
+		expect(alice.sharedByMethod.map((s) => [s.paymentMethodName, s.amount.toFixed(2)])).toEqual([
+			['Cartão XP', '100.00'],
+			['Conta Casa', '500.00'],
+			['VR/VA Bruno', '100.00']
+		]);
 	});
 
 	it('excludes PENDING entries from calculations while counting them', () => {
@@ -332,7 +339,7 @@ describe('evaluateCycleRateio', () => {
 			entries: [
 				{
 					id: 1,
-					kind: 'HOUSEHOLD_BILL',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('100.00'),
@@ -345,7 +352,7 @@ describe('evaluateCycleRateio', () => {
 				},
 				{
 					id: 2,
-					kind: 'HOUSEHOLD_BILL',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'PENDING',
 					amount: d('500.00'),
@@ -399,14 +406,14 @@ describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 		const result = evaluateCycleRateio({
 			members: trio,
 			paymentMethods: [
-				{ id: 10, name: 'Cartao XP', kind: 'CREDIT_CARD', ownerMemberId: 2 },
-				{ id: 20, name: 'Casa', kind: 'BANK_ACCOUNT', ownerMemberId: 3 },
-				{ id: 30, name: 'Meu VR', kind: 'BENEFIT_CARD', ownerMemberId: 1 }
+				{ id: 10, name: 'Cartao XP', kind: 'CREDIT', ownerMemberId: 2 },
+				{ id: 20, name: 'Casa', kind: 'CREDIT', ownerMemberId: 3 },
+				{ id: 30, name: 'Meu VR', kind: 'DEBIT', ownerMemberId: 1 }
 			],
 			entries: [
 				{
 					id: 1,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('200.00'),
@@ -416,7 +423,7 @@ describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 				},
 				{
 					id: 2,
-					kind: 'HOUSEHOLD_BILL',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('150.00'),
@@ -426,7 +433,7 @@ describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 				},
 				{
 					id: 3,
-					kind: 'DIRECT_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('30.00'),
@@ -475,5 +482,61 @@ describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 			{ from: 3, kind: 'PAYMENT_METHOD', target: 'Cartao XP', amount: '66.66' },
 			{ from: 3, kind: 'PAYMENT_METHOD', target: 'Casa', amount: '50.00' }
 		]);
+	});
+
+	it('treats raw member expenses (paymentMethodId = null) as direct abates with Pix reimbursement', () => {
+		const duo: RateioMemberInput[] = [
+			{
+				id: 1,
+				name: 'Alice',
+				income: null,
+				incomeCapPercent: null,
+				defaultWeight: ONE,
+				participates: true
+			},
+			{
+				id: 2,
+				name: 'Bruno',
+				income: null,
+				incomeCapPercent: null,
+				defaultWeight: ONE,
+				participates: true
+			}
+		];
+
+		const result = evaluateCycleRateio({
+			members: duo,
+			paymentMethods: [],
+			entries: [
+				{
+					id: 1,
+					kind: 'EXPENSE',
+					splitScope: 'SHARED',
+					status: 'CONFIRMED',
+					amount: d('120.00'),
+					paymentMethodId: null,
+					paidByMemberId: 1,
+					participants: [
+						{ memberId: 1, weight: ONE },
+						{ memberId: 2, weight: ONE }
+					]
+				}
+			]
+		});
+
+		expect(result.totalExternalBills.eq(ZERO)).toBe(true);
+		expect(result.totalAbates.toFixed(2)).toBe('120.00');
+		expect(result.members[0].abatesByMethod[0].paymentMethodName).toBe('Direto (Pix / Dinheiro)');
+		expect(result.members[0].sharedByMethod[0].paymentMethodName).toBe('Direto (Pix / Dinheiro)');
+		expect(result.members.map((m) => m.netBalance.toFixed(2))).toEqual(['-60.00', '60.00']);
+		expect(
+			result.payments.map((p) => ({
+				from: p.fromMemberId,
+				kind: p.targetKind,
+				target: p.targetLabel,
+				amount: p.amount.toFixed(2)
+			}))
+		).toEqual([{ from: 2, kind: 'MEMBER_REIMBURSEMENT', target: 'Alice', amount: '60.00' }]);
+		expect(result.detailedPayments).toEqual(result.payments);
 	});
 });

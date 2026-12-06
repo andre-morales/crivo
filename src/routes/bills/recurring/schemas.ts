@@ -4,6 +4,7 @@ import { RECURRING_AMOUNT_MODES } from '#lib/bills/types';
 import { d, ZERO } from '#lib/finance/decimal';
 import {
 	optionalDecimal,
+	optionalPositiveInt,
 	optionalString,
 	positiveInt,
 	requiredEnum,
@@ -42,7 +43,8 @@ const templateBaseFields = {
 	dueDay: dueDaySchema,
 	amountMode: requiredEnum(RECURRING_AMOUNT_MODES, 'Selecione o modo de valor.'),
 	defaultAmount: optionalDecimal('Valor padrão'),
-	paymentMethodId: positiveInt,
+	paymentMethodId: optionalPositiveInt,
+	paidByMemberId: positiveInt,
 	participantsJson: participantsArraySchema,
 	notes: optionalString
 };

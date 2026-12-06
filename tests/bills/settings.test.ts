@@ -99,7 +99,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 		expect(
 			createPaymentMethod(ctx, {
 				name: 'Cartão XP',
-				kind: 'CREDIT_CARD',
+				kind: 'CREDIT',
 				ownerMemberId: alice.id,
 				closingDay: 10,
 				dueDay: 17,
@@ -140,7 +140,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 		expect(
 			createPaymentMethod(bobCtx, {
 				name: 'Cartão Invasor',
-				kind: 'CREDIT_CARD',
+				kind: 'CREDIT',
 				ownerMemberId: aliceMember.id,
 				closingDay: null,
 				dueDay: null,
@@ -151,7 +151,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 		expect(
 			createPaymentMethod(aliceCtx, {
 				name: 'VR Alelo',
-				kind: 'BENEFIT_CARD',
+				kind: 'DEBIT',
 				ownerMemberId: aliceMember.id,
 				closingDay: null,
 				dueDay: null,
@@ -178,7 +178,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 		expect(
 			updatePaymentMethod(bobCtx, alelo.id, {
 				name: 'Hacked Card',
-				kind: 'BANK_ACCOUNT',
+				kind: 'CREDIT',
 				ownerMemberId: bobMember.id,
 				closingDay: null,
 				dueDay: null,
@@ -192,7 +192,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 		expect(
 			updatePaymentMethod(aliceCtx, alelo.id, {
 				name: 'VR/VA Alelo',
-				kind: 'BENEFIT_CARD',
+				kind: 'DEBIT',
 				ownerMemberId: aliceMember.id,
 				closingDay: null,
 				dueDay: null,
@@ -207,7 +207,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 			.values({
 				userId: aliceCtx.userId,
 				referenceMonth: toYearMonth('2026-12'),
-				kind: 'DIRECT_EXPENSE',
+				kind: 'EXPENSE',
 				splitScope: 'SHARED',
 				status: 'CONFIRMED',
 				description: 'Mercado',

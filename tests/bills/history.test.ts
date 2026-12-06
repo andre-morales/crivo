@@ -70,7 +70,7 @@ describe('bills manual cycle closing & immutable history', () => {
 
 		createPaymentMethod(ctx, {
 			name: 'Cartão XP',
-			kind: 'CREDIT_CARD',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: 10,
 			dueDay: 17,
@@ -78,15 +78,15 @@ describe('bills manual cycle closing & immutable history', () => {
 		});
 		createPaymentMethod(ctx, {
 			name: 'Conta Casa',
-			kind: 'BANK_ACCOUNT',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: null,
 			dueDay: null,
 			notes: null
 		});
 		const methods = listPaymentMethods(ctx);
-		const card = methods.find((m) => m.kind === 'CREDIT_CARD')!;
-		const conta = methods.find((m) => m.kind === 'BANK_ACCOUNT')!;
+		const card = methods.find((m) => m.name === 'Cartão XP')!;
+		const conta = methods.find((m) => m.name === 'Conta Casa')!;
 
 		createRecurringTemplate(ctx, {
 			name: 'Energia',
@@ -94,6 +94,7 @@ describe('bills manual cycle closing & immutable history', () => {
 			amountMode: 'VARIABLE',
 			defaultAmount: null,
 			paymentMethodId: conta.id,
+			paidByMemberId: alice.id,
 			participants: [
 				{ memberId: alice.id, weight: ONE },
 				{ memberId: diego.id, weight: ONE }
@@ -104,7 +105,7 @@ describe('bills manual cycle closing & immutable history', () => {
 		openBillCycle(ctx, { referenceMonth: month, notes: null });
 		createBillEntry(ctx, {
 			referenceMonth: month,
-			kind: 'CARD_EXPENSE',
+			kind: 'EXPENSE',
 			splitScope: 'SHARED',
 			description: 'Mercado',
 			date: toIsoDate('2026-12-10'),
@@ -182,6 +183,13 @@ describe('bills manual cycle closing & immutable history', () => {
 		expect(audit.entries.find((e) => e.description === 'Mercado')?.paymentMethodName).toBe(
 			'Cartão XP'
 		);
+		expect(audit.entries.find((e) => e.description === 'Mercado')?.paymentMethodKind).toBe(
+			'CREDIT'
+		);
+		expect(audit.evaluation.members[0].sharedByMethod.map((s) => s.paymentMethodName)).toEqual([
+			'Cartão XP',
+			'Conta Casa'
+		]);
 		expect(audit.evaluation.members[1].wasCapped).toBe(true);
 		expect(audit.evaluation.members[1].capLimit?.toFixed(2)).toBe('300.00');
 	});
@@ -241,7 +249,7 @@ describe('bills manual cycle closing & immutable history', () => {
 		const [alice] = listBillMembers(aliceCtx);
 		createPaymentMethod(aliceCtx, {
 			name: 'Cartão XP',
-			kind: 'CREDIT_CARD',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: 10,
 			dueDay: 17,
@@ -260,6 +268,7 @@ describe('bills manual cycle closing & immutable history', () => {
 			firstReferenceMonth: nov,
 			splitScope: 'SHARED',
 			paymentMethodId: card.id,
+			paidByMemberId: alice.id,
 			participants: [{ memberId: alice.id, weight: ONE }],
 			notes: null
 		});

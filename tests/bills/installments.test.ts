@@ -61,7 +61,7 @@ describe('bills installment plans', () => {
 		const [alice, bruno] = listBillMembers(ctx);
 		createPaymentMethod(ctx, {
 			name: 'Cartão XP',
-			kind: 'CREDIT_CARD',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: 10,
 			dueDay: 17,
@@ -77,6 +77,7 @@ describe('bills installment plans', () => {
 			firstReferenceMonth: toYearMonth('2026-11'),
 			splitScope: 'SHARED',
 			paymentMethodId: card.id,
+			paidByMemberId: alice.id,
 			participants: [
 				{ memberId: alice.id, weight: d('2') },
 				{ memberId: bruno.id, weight: ONE }
@@ -116,7 +117,7 @@ describe('bills installment plans', () => {
 		expect(janWorkspace.entries[0].participants).toHaveLength(2);
 	});
 
-	it('rejects non-credit-card methods and target months with closed cycles', () => {
+	it('supports installments on DEBIT buckets and raw members, while rejecting closed cycles', () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn, 'alice');
@@ -131,8 +132,8 @@ describe('bills installment plans', () => {
 		const [alice] = listBillMembers(ctx);
 
 		createPaymentMethod(ctx, {
-			name: 'Conta Pix',
-			kind: 'BANK_ACCOUNT',
+			name: 'VR Alice',
+			kind: 'DEBIT',
 			ownerMemberId: alice.id,
 			closingDay: null,
 			dueDay: null,
@@ -140,28 +141,54 @@ describe('bills installment plans', () => {
 		});
 		createPaymentMethod(ctx, {
 			name: 'Cartão XP',
-			kind: 'CREDIT_CARD',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: 10,
 			dueDay: 17,
 			notes: null
 		});
 		const methods = listPaymentMethods(ctx);
-		const bank = methods.find((m) => m.kind === 'BANK_ACCOUNT')!;
-		const card = methods.find((m) => m.kind === 'CREDIT_CARD')!;
+		const vr = methods.find((m) => m.kind === 'DEBIT')!;
+		const card = methods.find((m) => m.kind === 'CREDIT')!;
 
-		const nonCardRes = createInstallmentPlan(ctx, {
-			description: 'Teste',
-			totalAmount: d('200.00'),
-			installmentCount: 2,
-			purchaseDate: toIsoDate('2026-11-05'),
-			firstReferenceMonth: toYearMonth('2026-11'),
-			splitScope: 'SHARED',
-			paymentMethodId: bank.id,
-			participants: [{ memberId: alice.id, weight: ONE }],
-			notes: null
-		});
-		expect(nonCardRes.ok).toBe(false);
+		expect(
+			createInstallmentPlan(ctx, {
+				description: 'Parcelado VR',
+				totalAmount: d('200.00'),
+				installmentCount: 2,
+				purchaseDate: toIsoDate('2026-10-05'),
+				firstReferenceMonth: toYearMonth('2026-10'),
+				splitScope: 'SHARED',
+				paymentMethodId: vr.id,
+				paidByMemberId: alice.id,
+				participants: [{ memberId: alice.id, weight: ONE }],
+				notes: null
+			})
+		).toEqual({ ok: true });
+
+		expect(
+			createInstallmentPlan(ctx, {
+				description: 'Parcelado Pix',
+				totalAmount: d('300.00'),
+				installmentCount: 3,
+				purchaseDate: toIsoDate('2026-10-05'),
+				firstReferenceMonth: toYearMonth('2026-10'),
+				splitScope: 'SHARED',
+				paymentMethodId: null,
+				paidByMemberId: alice.id,
+				participants: [{ memberId: alice.id, weight: ONE }],
+				notes: null
+			})
+		).toEqual({ ok: true });
+
+		const overview = listInstallmentPlans(ctx);
+		expect(overview.plans).toHaveLength(2);
+		expect(
+			overview.plans.find((p) => p.description === 'Parcelado Pix')?.paymentMethodId
+		).toBeNull();
+		expect(overview.plans.find((p) => p.description === 'Parcelado VR')?.paymentMethodKind).toBe(
+			'DEBIT'
+		);
 
 		openBillCycle(ctx, { referenceMonth: toYearMonth('2026-12'), notes: null });
 		conn.db
@@ -183,6 +210,7 @@ describe('bills installment plans', () => {
 			firstReferenceMonth: toYearMonth('2026-11'),
 			splitScope: 'SHARED',
 			paymentMethodId: card.id,
+			paidByMemberId: alice.id,
 			participants: [{ memberId: alice.id, weight: ONE }],
 			notes: null
 		});
@@ -205,7 +233,7 @@ describe('bills installment plans', () => {
 		const [alice] = listBillMembers(aliceCtx);
 		createPaymentMethod(aliceCtx, {
 			name: 'Cartão XP',
-			kind: 'CREDIT_CARD',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: 10,
 			dueDay: 17,
@@ -221,6 +249,7 @@ describe('bills installment plans', () => {
 			firstReferenceMonth: toYearMonth('2026-11'),
 			splitScope: 'PERSONAL',
 			paymentMethodId: card.id,
+			paidByMemberId: alice.id,
 			participants: [{ memberId: alice.id, weight: ONE }],
 			notes: null
 		});

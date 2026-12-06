@@ -4,7 +4,8 @@
 		BILL_ENTRY_KIND_LABELS,
 		BILL_ENTRY_KIND_OPTIONS,
 		BILL_ENTRY_STATUS_LABELS,
-		BILL_SPLIT_SCOPE_LABELS
+		BILL_SPLIT_SCOPE_LABELS,
+		DIRECT_PAYMENT_LABEL
 	} from '#lib/bills/labels';
 	import type { YearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
@@ -106,6 +107,13 @@
 		);
 		return [...activeMembers, ...extras];
 	}
+
+	/**
+	 * Return active payment methods plus any inactive method still referenced by the edited entry.
+	 */
+	function methodsForEntry(entry: BillEntryRow): PaymentMethodRow[] {
+		return paymentMethods.filter((m) => m.active || m.id === entry.paymentMethodId);
+	}
 </script>
 
 <section class="card">
@@ -134,7 +142,7 @@
 		</select>
 		<select class="input" bind:value={methodFilter}>
 			<option value="">Todos os meios</option>
-			<option value="NONE">Sem meio vinculado</option>
+			<option value="NONE">{DIRECT_PAYMENT_LABEL}</option>
 			{#each paymentMethods as method (method.id)}
 				<option value={String(method.id)}>{method.name}</option>
 			{/each}
@@ -202,16 +210,20 @@
 								</div>
 							</td>
 							<td>
-								<div>{entry.paymentMethodName ?? 'Sem meio'}</div>
+								<div>
+									{#if entry.kind === 'CASH_INFLOW'}
+										Reembolso
+									{:else}
+										{entry.paymentMethodName ?? DIRECT_PAYMENT_LABEL}
+									{/if}
+								</div>
 								<div class="sub muted">
 									{#if entry.kind === 'CASH_INFLOW'}
 										Recebido por: {entry.paidByMemberName}
-									{:else if entry.kind === 'DIRECT_EXPENSE'}
+									{:else if entry.paymentMethodId === null || entry.paymentMethodKind === 'DEBIT'}
 										Abate para: {entry.paidByMemberName}
-									{:else if entry.paymentMethodName}
-										Titular: {entry.paidByMemberName}
 									{:else}
-										Responsável: {entry.paidByMemberName}
+										Titular: {entry.paidByMemberName}
 									{/if}
 								</div>
 							</td>
@@ -264,7 +276,7 @@
 										{referenceMonth}
 										{todayIso}
 										members={membersForEntry(entry)}
-										{paymentMethods}
+										paymentMethods={methodsForEntry(entry)}
 										action="?/updateEntry"
 										submitLabel="Salvar alterações"
 										initialEntry={entry}

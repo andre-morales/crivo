@@ -103,9 +103,6 @@ export const actions: Actions = {
 
 		const { participantsJson, installmentCount, firstReferenceMonth, ...fields } = parsed.data;
 		if (installmentCount > 1) {
-			if (fields.paymentMethodId === null) {
-				return fail(400, { entryError: 'Selecione um cartão de crédito para o parcelamento.' });
-			}
 			const planRes = createInstallmentPlan(ctx, {
 				description: fields.description,
 				totalAmount: fields.amount,
@@ -114,6 +111,7 @@ export const actions: Actions = {
 				firstReferenceMonth: firstReferenceMonth ?? fields.referenceMonth,
 				splitScope: fields.splitScope,
 				paymentMethodId: fields.paymentMethodId,
+				paidByMemberId: fields.paidByMemberId,
 				participants: participantsJson,
 				notes: fields.notes
 			});

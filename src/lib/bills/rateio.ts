@@ -1,6 +1,7 @@
 import type Decimal from 'decimal.js';
 import { roundMoney, sum, ZERO } from '#lib/finance/decimal';
 import { applyIncomeCaps } from './cap';
+import { DIRECT_PAYMENT_LABEL } from './labels';
 import { computeSettlementPayments } from './settlement';
 import { allocateByWeights } from './split';
 import type {
@@ -19,16 +20,13 @@ import type {
 
 interface MemberAccumulator {
 	member: RateioMemberInput;
-	householdBillsShare: Decimal;
-	cardSharedShare: Decimal;
-	directSharedShare: Decimal;
 	sharedGross: Decimal;
 	inflowCredit: Decimal;
 	personalTotal: Decimal;
 	totalAbates: Decimal;
 	cashInflowsReceived: Decimal;
 	abatesByMethod: Map<number | null, Decimal>;
-	owedByMethod: Map<number | null, Decimal>;
+	sharedByMethod: Map<number | null, Decimal>;
 	externalOwedByMethod: Map<number | null, Decimal>;
 }
 
@@ -40,8 +38,8 @@ interface MethodAccumulator {
 
 /**
  * Evaluate a monthly rateio cycle under the external-bill pool model:
- * household bills and card expenses create shared/personal obligations to settle,
- * while direct/VR/VA expenses generate abates for the member who paid them.
+ * `CREDIT` expenses create shared/personal obligations to settle,
+ * while `DEBIT` buckets and direct member payments generate abates for the payer.
  * Produces both simplified person-to-person transfers (netting owned bills)
  * and detailed per-bucket settlement payments.
  */
@@ -66,7 +64,6 @@ export function evaluateCycleRateio(input: {
 	}
 
 	const ownedExternalBillsByMember = new Map<number, Decimal>();
-	let unlinkedExternalBills = ZERO;
 
 	let totalSharedGross = ZERO;
 	let totalInflows = ZERO;
@@ -95,18 +92,18 @@ export function evaluateCycleRateio(input: {
 			continue;
 		}
 
-		if (entry.kind === 'DIRECT_EXPENSE') {
+		const method =
+			entry.paymentMethodId === null ? undefined : methodInputMap.get(entry.paymentMethodId);
+		const isDirectAbate = method === undefined || method.kind === 'DEBIT';
+
+		if (isDirectAbate) {
 			totalAbates = totalAbates.plus(roundedAmount);
 			payer.totalAbates = payer.totalAbates.plus(roundedAmount);
 			addToDecimalMap(payer.abatesByMethod, entry.paymentMethodId, roundedAmount);
 		} else {
 			totalExternalBills = totalExternalBills.plus(roundedAmount);
-			const externalMethod =
-				entry.paymentMethodId === null ? undefined : methodInputMap.get(entry.paymentMethodId);
-			if (externalMethod && memberMap.has(externalMethod.ownerMemberId)) {
-				addToDecimalMap(ownedExternalBillsByMember, externalMethod.ownerMemberId, roundedAmount);
-			} else {
-				unlinkedExternalBills = unlinkedExternalBills.plus(roundedAmount);
+			if (memberMap.has(method.ownerMemberId)) {
+				addToDecimalMap(ownedExternalBillsByMember, method.ownerMemberId, roundedAmount);
 			}
 		}
 
@@ -118,8 +115,7 @@ export function evaluateCycleRateio(input: {
 
 		for (const [memberId, share] of allocations) {
 			const participant = getMemberAccumulator(memberMap, memberId);
-			addToDecimalMap(participant.owedByMethod, entry.paymentMethodId, share);
-			if (entry.kind !== 'DIRECT_EXPENSE') {
+			if (!isDirectAbate) {
 				addToDecimalMap(participant.externalOwedByMethod, entry.paymentMethodId, share);
 			}
 			if (methodAcc) {
@@ -132,7 +128,7 @@ export function evaluateCycleRateio(input: {
 			} else {
 				totalSharedGross = totalSharedGross.plus(share);
 				participant.sharedGross = participant.sharedGross.plus(share);
-				addSharedBucketShare(participant, entry.kind, share);
+				addToDecimalMap(participant.sharedByMethod, entry.paymentMethodId, share);
 			}
 		}
 	}
@@ -172,9 +168,6 @@ export function evaluateCycleRateio(input: {
 		return {
 			memberId: member.id,
 			memberName: member.name,
-			householdBillsShare: roundMoney(acc.householdBillsShare),
-			cardSharedShare: roundMoney(acc.cardSharedShare),
-			directSharedShare: roundMoney(acc.directSharedShare),
 			sharedGross: roundMoney(acc.sharedGross),
 			inflowCredit: roundMoney(acc.inflowCredit),
 			sharedBeforeCap,
@@ -189,15 +182,11 @@ export function evaluateCycleRateio(input: {
 			cashInflowsReceived: roundMoney(acc.cashInflowsReceived),
 			netBalance,
 			abatesByMethod: toPaymentSummaryList(acc.abatesByMethod, methodInputMap),
-			owedByMethod: toPaymentSummaryList(acc.owedByMethod, methodInputMap)
+			sharedByMethod: toPaymentSummaryList(acc.sharedByMethod, methodInputMap)
 		};
 	});
 
-	const payments = buildSimplifiedPayments(
-		memberResults,
-		ownedExternalBillsByMember,
-		unlinkedExternalBills
-	);
+	const payments = buildSimplifiedPayments(memberResults, ownedExternalBillsByMember);
 	const detailedPayments = buildDetailedPayments(memberResults, memberMap, methodInputMap);
 	const paymentMethods = buildMethodBreakdowns(input.paymentMethods, methodBreakdownMap, memberMap);
 
@@ -236,17 +225,17 @@ function buildDetailedPayments(
 		}
 
 		for (const [paymentMethodId, amount] of acc.externalOwedByMethod.entries()) {
+			if (paymentMethodId === null) {
+				continue;
+			}
 			const rounded = roundMoney(amount);
 			if (!rounded.gt(ZERO)) {
 				continue;
 			}
-			const isUnlinked = paymentMethodId === null;
 			externalPayments.push({
 				fromMemberId: member.memberId,
-				targetKind: isUnlinked ? 'UNLINKED_BILLS' : 'PAYMENT_METHOD',
-				targetLabel: isUnlinked
-					? 'Contas sem meio vinculado'
-					: (methodMap.get(paymentMethodId)?.name ?? `Meio #${paymentMethodId}`),
+				targetKind: 'PAYMENT_METHOD',
+				targetLabel: methodMap.get(paymentMethodId)?.name ?? `Meio #${paymentMethodId}`,
 				targetPaymentMethodId: paymentMethodId,
 				targetMemberId: null,
 				amount: rounded
@@ -292,8 +281,7 @@ function buildDetailedPayments(
  */
 function buildSimplifiedPayments(
 	memberResults: readonly RateioMemberResult[],
-	ownedExternalBillsByMember: Map<number, Decimal>,
-	unlinkedExternalBills: Decimal
+	ownedExternalBillsByMember: Map<number, Decimal>
 ): SettlementPayment[] {
 	const balances: SettlementMemberBalance[] = [];
 	const destinations: SettlementDestination[] = [];
@@ -316,18 +304,6 @@ function buildSimplifiedPayments(
 		}
 	}
 
-	const roundedUnlinked = roundMoney(unlinkedExternalBills);
-	if (roundedUnlinked.gt(ZERO)) {
-		destinations.push({
-			kind: 'UNLINKED_BILLS',
-			label: 'Contas sem meio vinculado',
-			paymentMethodId: null,
-			targetMemberId: null,
-			ownerMemberId: null,
-			amount: roundedUnlinked
-		});
-	}
-
 	return computeSettlementPayments(balances, destinations);
 }
 
@@ -337,16 +313,13 @@ function buildSimplifiedPayments(
 function createMemberAccumulator(member: RateioMemberInput): MemberAccumulator {
 	return {
 		member,
-		householdBillsShare: ZERO,
-		cardSharedShare: ZERO,
-		directSharedShare: ZERO,
 		sharedGross: ZERO,
 		inflowCredit: ZERO,
 		personalTotal: ZERO,
 		totalAbates: ZERO,
 		cashInflowsReceived: ZERO,
 		abatesByMethod: new Map(),
-		owedByMethod: new Map(),
+		sharedByMethod: new Map(),
 		externalOwedByMethod: new Map()
 	};
 }
@@ -363,27 +336,6 @@ function getMemberAccumulator(
 		throw new Error(`Unknown memberId ${memberId} in rateio evaluation`);
 	}
 	return found;
-}
-
-/**
- * Add a shared expense slice to its corresponding category bucket.
- */
-function addSharedBucketShare(
-	participant: MemberAccumulator,
-	kind: Exclude<RateioEntryInput['kind'], 'CASH_INFLOW'>,
-	share: Decimal
-): void {
-	switch (kind) {
-		case 'HOUSEHOLD_BILL':
-			participant.householdBillsShare = participant.householdBillsShare.plus(share);
-			break;
-		case 'CARD_EXPENSE':
-			participant.cardSharedShare = participant.cardSharedShare.plus(share);
-			break;
-		case 'DIRECT_EXPENSE':
-			participant.directSharedShare = participant.directSharedShare.plus(share);
-			break;
-	}
 }
 
 /**
@@ -409,7 +361,7 @@ function toPaymentSummaryList(
 		}
 		const methodName =
 			paymentMethodId === null
-				? 'Sem meio vinculado'
+				? DIRECT_PAYMENT_LABEL
 				: (methodMap.get(paymentMethodId)?.name ?? `Meio #${paymentMethodId}`);
 		rows.push({
 			paymentMethodId,

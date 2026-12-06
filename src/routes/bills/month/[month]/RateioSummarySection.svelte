@@ -56,23 +56,17 @@
 				</div>
 
 				<dl class="breakdown">
-					{#if member.householdBillsShare.gt(ZERO)}
+					{#if member.sharedGross.gt(ZERO)}
 						<div class="breakdown__row">
-							<dt>Contas da casa</dt>
-							<dd class="num"><Money value={member.householdBillsShare} /></dd>
+							<dt>Despesas compartilhadas</dt>
+							<dd class="num"><Money value={member.sharedGross} /></dd>
 						</div>
-					{/if}
-					{#if member.cardSharedShare.gt(ZERO)}
-						<div class="breakdown__row">
-							<dt>Cartão (compartilhado)</dt>
-							<dd class="num"><Money value={member.cardSharedShare} /></dd>
-						</div>
-					{/if}
-					{#if member.directSharedShare.gt(ZERO)}
-						<div class="breakdown__row">
-							<dt>Direto / VR / VA</dt>
-							<dd class="num"><Money value={member.directSharedShare} /></dd>
-						</div>
+						{#each member.sharedByMethod as methodSummary (methodSummary.paymentMethodName)}
+							<div class="breakdown__row breakdown__row--sub muted">
+								<dt>{methodSummary.paymentMethodName}</dt>
+								<dd class="num"><Money value={methodSummary.amount} /></dd>
+							</div>
+						{/each}
 					{/if}
 					{#if member.inflowCredit.gt(ZERO)}
 						<div class="breakdown__row">
@@ -106,7 +100,7 @@
 
 					{#if member.totalAbates.gt(ZERO)}
 						<div class="breakdown__row">
-							<dt>Abates (VR / Direto)</dt>
+							<dt>Abates</dt>
 							<dd class="num positive">-<Money value={member.totalAbates} /></dd>
 						</div>
 						{#each member.abatesByMethod as methodSummary (methodSummary.paymentMethodName)}
@@ -155,8 +149,8 @@
 				Acerto Final
 				<HelpTooltip>
 					<strong>Simplificado</strong> calcula as transferências mínimas entre participantes (Pix),
-					já descontando as contas e cartões de cada titular. <strong>Por destino</strong> mostra a fatia
-					exata de cada pessoa por conta/cartão e eventuais ajustes entre participantes.
+					já descontando os meios de Crédito de cada titular. <strong>Por destino</strong> mostra a fatia
+					exata de cada pessoa por meio de Crédito e eventuais ajustes entre participantes.
 				</HelpTooltip>
 			</h2>
 			<div class="segmented segmented--sm">
@@ -205,9 +199,9 @@
 		<h2>
 			Resumo por Meio de Pagamento
 			<HelpTooltip>
-				Cartões e contas da casa mostram o total da fatura/caixinha a pagar e a fatia de cada
-				participante. Meios usados em <strong>Direto / VR / VA</strong> aparecem aqui para controle do
-				gasto e são abatidos no saldo de quem pagou.
+				Meios de <strong>Crédito</strong> mostram o total a quitar no Acerto Final e a fatia de cada
+				participante. Meios de <strong>Débito</strong> aparecem aqui para controle do gasto e são abatidos
+				no saldo de quem pagou.
 			</HelpTooltip>
 		</h2>
 		{#if evaluation.paymentMethods.length === 0}

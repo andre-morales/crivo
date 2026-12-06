@@ -59,9 +59,9 @@
 			Visão consolidada da carteira em <span class="num">{isoToBrDate(data.asOfDate)}</span>: Curva
 			vs. Mercado, Bruto vs. Líquido, TIR e alocações.
 			{#if d.estimatedPositionCount > 0}
-				<br/>
-				{d.estimatedPositionCount} posições em aberto utilizam taxas estimadas para dias sem informações do
-				BCB.
+				<br />
+				{d.estimatedPositionCount} posições em aberto utilizam taxas estimadas para dias sem informações
+				do BCB.
 			{/if}
 		</p>
 	</div>
@@ -260,7 +260,8 @@
 			<span class="kpi__label">
 				Segurança da Carteira
 				<HelpTooltip>
-					Percentual do patrimônio na curva alocado em títulos soberanos (Tesouro) ou protegidos pelo FGC (CDB, LCI e LCA).
+					Percentual do patrimônio na curva alocado em títulos soberanos (Tesouro) ou protegidos
+					pelo FGC (CDB, LCI e LCA).
 				</HelpTooltip>
 			</span>
 			{#if d.safety.protectedShare}

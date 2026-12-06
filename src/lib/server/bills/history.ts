@@ -105,6 +105,7 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 			amount: entry.amount,
 			paymentMethodId: entry.paymentMethodId,
 			paymentMethodName: entry.paymentMethodName,
+			paymentMethodKind: entry.paymentMethodKind,
 			paidByMemberId: entry.paidByMemberId,
 			paidByMemberName: entry.paidByMemberName,
 			installmentNumber: entry.installmentNumber,

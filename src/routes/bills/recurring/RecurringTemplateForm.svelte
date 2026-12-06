@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { RECURRING_AMOUNT_MODE_OPTIONS } from '#lib/bills/labels';
+	import {
+		defaultPaymentSource,
+		encodePaymentSource,
+		resolvePaymentSource
+	} from '#lib/bills/payment-source';
 	import type { RecurringAmountMode } from '#lib/bills/types';
+	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
 	import { ONE } from '#lib/finance/decimal';
 	import type { RecurringTemplateRow } from '#lib/server/bills/recurring';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
@@ -69,18 +75,19 @@
 	let defaultAmountText = $derived(
 		initialTemplate?.defaultAmount ? initialTemplate.defaultAmount.toFixed(2).replace('.', ',') : ''
 	);
-	let selectedMethodId = $derived.by(() => {
-		if (initialTemplate?.paymentMethodId) {
-			return String(initialTemplate.paymentMethodId);
-		}
-		return paymentMethods.length > 0 ? String(paymentMethods[0].id) : '';
-	});
+	let paymentSource = $derived(
+		initialTemplate
+			? encodePaymentSource(initialTemplate.paymentMethodId, initialTemplate.paidByMemberId)
+			: defaultPaymentSource(paymentMethods, members)
+	);
 	let notesText = $derived(initialTemplate?.notes ?? '');
 	let showCustomWeights = $derived(
 		initialTemplate ? initialTemplate.participants.some((p) => !p.weight.eq(ONE)) : false
 	);
 	let selectedMap = $derived(buildInitialSelection(initialTemplate, members));
 	let weightsMap = $derived(buildInitialWeights(initialTemplate, members));
+
+	const resolvedSource = $derived(resolvePaymentSource(paymentSource, paymentMethods, members));
 
 	const selectedCount = $derived(members.filter((m) => selectedMap[m.id]).length);
 
@@ -159,6 +166,8 @@
 	{/if}
 	<input type="hidden" name="amountMode" value={amountMode} />
 	<input type="hidden" name="participantsJson" value={participantsJson} />
+	<input type="hidden" name="paymentMethodId" value={resolvedSource.paymentMethodId ?? ''} />
+	<input type="hidden" name="paidByMemberId" value={resolvedSource.paidByMemberId} />
 
 	<div class="form-grid">
 		<label class="field span-2">
@@ -217,16 +226,15 @@
 			/>
 		</label>
 
-		<label class="field">
-			<span>Meio de pagamento</span>
-			<select class="input" name="paymentMethodId" bind:value={selectedMethodId} required>
-				{#each paymentMethods as method (method.id)}
-					<option value={String(method.id)}>
-						{method.name} ({method.ownerMemberName})
-					</option>
-				{/each}
-			</select>
-		</label>
+		<PaymentSourceSelect
+			{members}
+			{paymentMethods}
+			value={paymentSource}
+			onChange={(next: string) => {
+				paymentSource = next;
+			}}
+			label="Pago via"
+		/>
 
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
@@ -284,7 +292,7 @@
 		{#if onCancel}
 			<button class="btn btn--outlined" type="button" onclick={onCancel}>Cancelar</button>
 		{/if}
-		<button class="btn btn--filled" type="submit" disabled={paymentMethods.length === 0}>
+		<button class="btn btn--filled" type="submit" disabled={members.length === 0}>
 			{submitLabel}
 		</button>
 	</div>

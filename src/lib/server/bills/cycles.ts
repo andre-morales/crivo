@@ -9,6 +9,7 @@ import type {
 	BillEntryKind,
 	BillEntryStatus,
 	BillSplitScope,
+	PaymentMethodKind,
 	RateioEntryInput,
 	RateioEvaluationResult,
 	RateioMemberInput
@@ -90,6 +91,7 @@ export interface BillEntryRow {
 	amount: Decimal;
 	paymentMethodId: number | null;
 	paymentMethodName: string | null;
+	paymentMethodKind: PaymentMethodKind | null;
 	paidByMemberId: number;
 	paidByMemberName: string;
 	installmentNumber: number | null;
@@ -516,27 +518,29 @@ function loadCycleEntries(
 		list.sort((a, b) => a.memberName.localeCompare(b.memberName, 'pt-BR'));
 	}
 
-	return entryRows.map((row) => ({
-		id: row.id,
-		referenceMonth: row.referenceMonth,
-		kind: row.kind,
-		splitScope: row.splitScope,
-		status: row.status,
-		description: row.description,
-		date: row.date,
-		amount: row.amount,
-		paymentMethodId: row.paymentMethodId,
-		paymentMethodName:
-			row.paymentMethodId === null
-				? null
-				: (paymentMethodById.get(row.paymentMethodId)?.name ?? null),
-		paidByMemberId: row.paidByMemberId,
-		paidByMemberName: memberById.get(row.paidByMemberId)?.name ?? `#${row.paidByMemberId}`,
-		installmentNumber: row.installmentNumber,
-		installmentTotal: row.installmentTotal,
-		notes: row.notes,
-		participants: participantsByEntryId.get(row.id) ?? []
-	}));
+	return entryRows.map((row) => {
+		const method =
+			row.paymentMethodId === null ? null : (paymentMethodById.get(row.paymentMethodId) ?? null);
+		return {
+			id: row.id,
+			referenceMonth: row.referenceMonth,
+			kind: row.kind,
+			splitScope: row.splitScope,
+			status: row.status,
+			description: row.description,
+			date: row.date,
+			amount: row.amount,
+			paymentMethodId: row.paymentMethodId,
+			paymentMethodName: method?.name ?? null,
+			paymentMethodKind: method?.kind ?? null,
+			paidByMemberId: row.paidByMemberId,
+			paidByMemberName: memberById.get(row.paidByMemberId)?.name ?? `#${row.paidByMemberId}`,
+			installmentNumber: row.installmentNumber,
+			installmentTotal: row.installmentTotal,
+			notes: row.notes,
+			participants: participantsByEntryId.get(row.id) ?? []
+		};
+	});
 }
 
 /**

@@ -1,5 +1,4 @@
 import { fail } from '@sveltejs/kit';
-import { ALLOWED_PAYMENT_METHOD_KINDS } from '#lib/bills/types';
 import { requireUserDb } from '#lib/server/auth/session';
 import {
 	createRecurringTemplate,
@@ -22,16 +21,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const ctx = requireUserDb(locals);
 	const allMembers = listBillMembers(ctx);
 	const activeMembers = allMembers.filter((member) => member.active);
-	const paymentMethods = listPaymentMethods(ctx).filter(
-		(method) => method.active && ALLOWED_PAYMENT_METHOD_KINDS.HOUSEHOLD_BILL.includes(method.kind)
-	);
+	const allPaymentMethods = listPaymentMethods(ctx);
+	const paymentMethods = allPaymentMethods.filter((method) => method.active);
 	const templates = listRecurringTemplates(ctx);
 
 	return {
 		templates,
 		activeMembers,
 		allMembers,
-		paymentMethods
+		paymentMethods,
+		allPaymentMethods
 	};
 };
 

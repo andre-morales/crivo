@@ -74,7 +74,7 @@ describe('bills SQLite schema & migration', () => {
 			.values({
 				userId: alice.id,
 				name: 'Cartão XP',
-				kind: 'CREDIT_CARD',
+				kind: 'CREDIT',
 				ownerMemberId: memberA.id,
 				closingDay: 10,
 				dueDay: 17
@@ -88,7 +88,7 @@ describe('bills SQLite schema & migration', () => {
 				.values({
 					userId: alice.id,
 					name: 'Cartão XP',
-					kind: 'CREDIT_CARD',
+					kind: 'CREDIT',
 					ownerMemberId: memberA.id
 				})
 				.run();
@@ -155,7 +155,7 @@ describe('bills SQLite schema & migration', () => {
 			.values({
 				userId: alice.id,
 				referenceMonth: month,
-				kind: 'CARD_EXPENSE',
+				kind: 'EXPENSE',
 				splitScope: 'SHARED',
 				status: 'CONFIRMED',
 				description: 'Geladeira (1/3)',

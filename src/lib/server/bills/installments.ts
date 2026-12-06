@@ -8,6 +8,7 @@ import type {
 	BillCycleStatus,
 	BillEntryStatus,
 	BillSplitScope,
+	PaymentMethodKind,
 	WeightedParticipant
 } from '#lib/bills/types';
 import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
@@ -34,7 +35,8 @@ export interface CreateInstallmentPlanInput {
 	purchaseDate: IsoDate;
 	firstReferenceMonth: YearMonth;
 	splitScope: BillSplitScope;
-	paymentMethodId: number;
+	paymentMethodId: number | null;
+	paidByMemberId: number;
 	participants: readonly WeightedParticipant[];
 	notes: string | null;
 }
@@ -65,6 +67,7 @@ export interface InstallmentPlanSummary {
 	firstReferenceMonth: YearMonth;
 	paymentMethodId: number | null;
 	paymentMethodName: string | null;
+	paymentMethodKind: PaymentMethodKind | null;
 	paidByMemberId: number;
 	paidByMemberName: string;
 	notes: string | null;
@@ -139,25 +142,30 @@ export function createInstallmentPlan(
 		seenParticipants.add(participant.memberId);
 	}
 
-	const method = ctx.db
-		.select({
-			id: billPaymentMethods.id,
-			kind: billPaymentMethods.kind,
-			ownerMemberId: billPaymentMethods.ownerMemberId
-		})
-		.from(billPaymentMethods)
-		.where(
-			and(
-				eq(billPaymentMethods.id, input.paymentMethodId),
-				eq(billPaymentMethods.userId, ctx.userId)
+	let effectivePaymentMethodId: number | null = null;
+	let effectivePaidByMemberId = input.paidByMemberId;
+
+	if (input.paymentMethodId !== null) {
+		const method = ctx.db
+			.select({
+				id: billPaymentMethods.id,
+				ownerMemberId: billPaymentMethods.ownerMemberId
+			})
+			.from(billPaymentMethods)
+			.where(
+				and(
+					eq(billPaymentMethods.id, input.paymentMethodId),
+					eq(billPaymentMethods.userId, ctx.userId)
+				)
 			)
-		)
-		.get();
-	if (!method) {
-		return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
-	}
-	if (method.kind !== 'CREDIT_CARD') {
-		return { ok: false, error: 'Compras parceladas exigem um cartão de crédito.' };
+			.get();
+		if (!method) {
+			return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
+		}
+		effectivePaymentMethodId = method.id;
+		effectivePaidByMemberId = method.ownerMemberId;
+	} else if (!ownedMemberIds.has(input.paidByMemberId)) {
+		return { ok: false, error: 'Pagador inválido ou não pertence à sua conta.' };
 	}
 
 	const slices = generateInstallmentSchedule(
@@ -194,8 +202,8 @@ export function createInstallmentPlan(
 				installmentCount: input.installmentCount,
 				purchaseDate: input.purchaseDate,
 				firstReferenceMonth: input.firstReferenceMonth,
-				paymentMethodId: method.id,
-				paidByMemberId: method.ownerMemberId,
+				paymentMethodId: effectivePaymentMethodId,
+				paidByMemberId: effectivePaidByMemberId,
 				notes: input.notes
 			})
 			.returning({ id: billInstallmentPlans.id })
@@ -207,14 +215,14 @@ export function createInstallmentPlan(
 				.values({
 					userId: ctx.userId,
 					referenceMonth: slice.referenceMonth,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: input.splitScope,
 					status: 'CONFIRMED',
 					description: input.description,
 					date: input.purchaseDate,
 					amount: slice.amount,
-					paymentMethodId: method.id,
-					paidByMemberId: method.ownerMemberId,
+					paymentMethodId: effectivePaymentMethodId,
+					paidByMemberId: effectivePaidByMemberId,
 					installmentPlanId: plan.id,
 					installmentNumber: slice.installmentNumber,
 					installmentTotal: slice.installmentTotal,
@@ -266,13 +274,17 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 			.all()
 			.map((row) => [row.id, row.name])
 	);
-	const methodNameById = new Map(
+	const methodById = new Map(
 		ctx.db
-			.select({ id: billPaymentMethods.id, name: billPaymentMethods.name })
+			.select({
+				id: billPaymentMethods.id,
+				name: billPaymentMethods.name,
+				kind: billPaymentMethods.kind
+			})
 			.from(billPaymentMethods)
 			.where(eq(billPaymentMethods.userId, ctx.userId))
 			.all()
-			.map((row) => [row.id, row.name])
+			.map((row) => [row.id, row])
 	);
 	const cycleStatusByMonth = new Map<YearMonth, BillCycleStatus>(
 		ctx.db
@@ -365,6 +377,8 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 		}
 		totalRemainingAmount = totalRemainingAmount.plus(remainingAmount);
 
+		const method =
+			plan.paymentMethodId === null ? null : (methodById.get(plan.paymentMethodId) ?? null);
 		return {
 			id: plan.id,
 			description: plan.description,
@@ -373,8 +387,8 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 			purchaseDate: plan.purchaseDate,
 			firstReferenceMonth: plan.firstReferenceMonth,
 			paymentMethodId: plan.paymentMethodId,
-			paymentMethodName:
-				plan.paymentMethodId === null ? null : (methodNameById.get(plan.paymentMethodId) ?? null),
+			paymentMethodName: method?.name ?? null,
+			paymentMethodKind: method?.kind ?? null,
 			paidByMemberId: plan.paidByMemberId,
 			paidByMemberName: memberNameById.get(plan.paidByMemberId) ?? 'Membro removido',
 			notes: plan.notes,

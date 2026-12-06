@@ -75,21 +75,14 @@ export const createEntrySchema = z
 		firstReferenceMonth: optionalYearMonth('1ª fatura'),
 		...entryBaseFields
 	})
-	.refine((data) => data.kind === 'CASH_INFLOW' || data.paymentMethodId !== null, {
-		error: 'Selecione um meio de pagamento para este lançamento.'
-	})
-	.refine((data) => data.installmentCount === 1 || data.kind === 'CARD_EXPENSE', {
-		error: 'Compras parceladas estão disponíveis apenas para o tipo Cartão.'
+	.refine((data) => data.installmentCount === 1 || data.kind === 'EXPENSE', {
+		error: 'Parcelamento está disponível apenas para despesas.'
 	});
 
-export const updateEntrySchema = z
-	.object({
-		id: positiveInt,
-		...entryBaseFields
-	})
-	.refine((data) => data.kind === 'CASH_INFLOW' || data.paymentMethodId !== null, {
-		error: 'Selecione um meio de pagamento para este lançamento.'
-	});
+export const updateEntrySchema = z.object({
+	id: positiveInt,
+	...entryBaseFields
+});
 
 export const confirmEntrySchema = z.object({
 	id: positiveInt,

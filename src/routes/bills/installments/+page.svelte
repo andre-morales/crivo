@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { DIRECT_PAYMENT_LABEL } from '#lib/bills/labels';
 	import { formatYearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
@@ -26,9 +27,9 @@
 	<div>
 		<h1>Parcelas</h1>
 		<p class="muted">
-			Acompanhe compras parceladas no cartão. Novos parcelamentos são lançados em
+			Acompanhe despesas parceladas. Novos parcelamentos são lançados em
 			<a href="/bills" class="inline-link">Dashboard</a> → ciclo aberto →
-			<strong>+ Novo lançamento → Cartão</strong>.
+			<strong>+ Novo lançamento</strong>.
 		</p>
 	</div>
 </section>
@@ -100,8 +101,8 @@
 		{#if data.plans.length === 0}
 			<p class="muted empty">
 				Nenhuma compra parcelada registrada ainda. Abra um ciclo no
-				<a href="/bills" class="inline-link">Dashboard</a>, escolha <strong>Cartão</strong> e informe
-				2 ou mais parcelas.
+				<a href="/bills" class="inline-link">Dashboard</a>, registre uma despesa e informe 2 ou mais
+				parcelas.
 			</p>
 		{:else}
 			<div class="table-wrap">
@@ -109,7 +110,7 @@
 					<thead>
 						<tr>
 							<th>Compra</th>
-							<th>Cartão / Titular</th>
+							<th>Meio / Pagador</th>
 							<th>Data</th>
 							<th class="num-right">Total</th>
 							<th class="num-right">Progresso</th>
@@ -127,8 +128,12 @@
 									{/if}
 								</td>
 								<td>
-									<div>{plan.paymentMethodName ?? 'Cartão removido'}</div>
-									<div class="sub muted">Titular: {plan.paidByMemberName}</div>
+									<div>{plan.paymentMethodName ?? DIRECT_PAYMENT_LABEL}</div>
+									<div class="sub muted">
+										{plan.paymentMethodId === null || plan.paymentMethodKind === 'DEBIT'
+											? 'Abate para'
+											: 'Titular'}: {plan.paidByMemberName}
+									</div>
 								</td>
 								<td class="num muted">{isoToBrDate(plan.purchaseDate)}</td>
 								<td class="num num-right"><Money value={plan.totalAmount} /></td>

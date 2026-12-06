@@ -1,27 +1,13 @@
 import type Decimal from 'decimal.js';
 import type { YearMonth } from './year-month';
 
-export const PAYMENT_METHOD_KINDS = ['CREDIT_CARD', 'BENEFIT_CARD', 'BANK_ACCOUNT'] as const;
+export const PAYMENT_METHOD_KINDS = ['CREDIT', 'DEBIT'] as const;
 
 export type PaymentMethodKind = (typeof PAYMENT_METHOD_KINDS)[number];
 
-export const BILL_ENTRY_KINDS = [
-	'HOUSEHOLD_BILL',
-	'CARD_EXPENSE',
-	'DIRECT_EXPENSE',
-	'CASH_INFLOW'
-] as const;
+export const BILL_ENTRY_KINDS = ['EXPENSE', 'CASH_INFLOW'] as const;
 
 export type BillEntryKind = (typeof BILL_ENTRY_KINDS)[number];
-
-export const ALLOWED_PAYMENT_METHOD_KINDS: Readonly<
-	Record<BillEntryKind, readonly PaymentMethodKind[]>
-> = {
-	CARD_EXPENSE: ['CREDIT_CARD'],
-	HOUSEHOLD_BILL: ['BANK_ACCOUNT', 'CREDIT_CARD'],
-	DIRECT_EXPENSE: ['BENEFIT_CARD', 'BANK_ACCOUNT'],
-	CASH_INFLOW: []
-};
 
 export const BILL_SPLIT_SCOPES = ['SHARED', 'PERSONAL'] as const;
 
@@ -80,7 +66,7 @@ export interface CapEvaluationResult {
 	allMembersCapped: boolean;
 }
 
-export type SettlementTargetKind = 'PAYMENT_METHOD' | 'UNLINKED_BILLS' | 'MEMBER_REIMBURSEMENT';
+export type SettlementTargetKind = 'PAYMENT_METHOD' | 'MEMBER_REIMBURSEMENT';
 
 /**
  * Net cycle balance for a single member prior to settlement payment matching.
@@ -175,9 +161,6 @@ export interface RateioMemberPaymentSummary {
 export interface RateioMemberResult {
 	memberId: number;
 	memberName: string;
-	householdBillsShare: Decimal;
-	cardSharedShare: Decimal;
-	directSharedShare: Decimal;
 	sharedGross: Decimal;
 	inflowCredit: Decimal;
 	sharedBeforeCap: Decimal;
@@ -192,7 +175,7 @@ export interface RateioMemberResult {
 	cashInflowsReceived: Decimal;
 	netBalance: Decimal;
 	abatesByMethod: RateioMemberPaymentSummary[];
-	owedByMethod: RateioMemberPaymentSummary[];
+	sharedByMethod: RateioMemberPaymentSummary[];
 }
 
 /**

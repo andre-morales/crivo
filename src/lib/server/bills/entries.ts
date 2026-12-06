@@ -3,12 +3,7 @@
  */
 import type Decimal from 'decimal.js';
 import { and, eq } from 'drizzle-orm';
-import {
-	ALLOWED_PAYMENT_METHOD_KINDS,
-	type BillEntryKind,
-	type BillSplitScope,
-	type WeightedParticipant
-} from '#lib/bills/types';
+import type { BillEntryKind, BillSplitScope, WeightedParticipant } from '#lib/bills/types';
 import type { YearMonth } from '#lib/bills/year-month';
 import { ZERO } from '#lib/finance/decimal';
 import type { UserDb } from '#lib/server/db';
@@ -267,7 +262,7 @@ function prepareEntryInput(
 
 	const effectiveScope: BillSplitScope = input.kind === 'CASH_INFLOW' ? 'SHARED' : input.splitScope;
 
-	if (input.kind === 'CASH_INFLOW') {
+	if (input.kind === 'CASH_INFLOW' || input.paymentMethodId === null) {
 		return {
 			ok: true,
 			effectiveScope,
@@ -276,14 +271,9 @@ function prepareEntryInput(
 		};
 	}
 
-	if (input.paymentMethodId === null) {
-		return { ok: false, error: 'Selecione um meio de pagamento para este lançamento.' };
-	}
-
 	const method = ctx.db
 		.select({
 			id: billPaymentMethods.id,
-			kind: billPaymentMethods.kind,
 			ownerMemberId: billPaymentMethods.ownerMemberId
 		})
 		.from(billPaymentMethods)
@@ -298,20 +288,10 @@ function prepareEntryInput(
 		return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
 	}
 
-	if (!ALLOWED_PAYMENT_METHOD_KINDS[input.kind].includes(method.kind)) {
-		return {
-			ok: false,
-			error: 'Este meio de pagamento não é permitido para o tipo de lançamento selecionado.'
-		};
-	}
-
-	const effectivePaidByMemberId =
-		input.kind === 'DIRECT_EXPENSE' ? input.paidByMemberId : method.ownerMemberId;
-
 	return {
 		ok: true,
 		effectiveScope,
 		effectivePaymentMethodId: method.id,
-		effectivePaidByMemberId
+		effectivePaidByMemberId: method.ownerMemberId
 	};
 }

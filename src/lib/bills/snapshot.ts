@@ -53,6 +53,7 @@ export interface SnapshotEntry {
 	amount: Decimal;
 	paymentMethodId: number | null;
 	paymentMethodName: string | null;
+	paymentMethodKind: PaymentMethodKind | null;
 	paidByMemberId: number;
 	paidByMemberName: string;
 	installmentNumber: number | null;
@@ -84,9 +85,6 @@ interface SerializedPaymentSummary {
 interface SerializedMemberResult {
 	memberId: number;
 	memberName: string;
-	householdBillsShare: string;
-	cardSharedShare: string;
-	directSharedShare: string;
 	sharedGross: string;
 	inflowCredit: string;
 	sharedBeforeCap: string;
@@ -101,7 +99,7 @@ interface SerializedMemberResult {
 	cashInflowsReceived: string;
 	netBalance: string;
 	abatesByMethod: SerializedPaymentSummary[];
-	owedByMethod: SerializedPaymentSummary[];
+	sharedByMethod: SerializedPaymentSummary[];
 }
 
 interface SerializedMethodBreakdown {
@@ -147,6 +145,7 @@ interface SerializedClosedCycleSnapshot {
 		amount: string;
 		paymentMethodId: number | null;
 		paymentMethodName: string | null;
+		paymentMethodKind: PaymentMethodKind | null;
 		paidByMemberId: number;
 		paidByMemberName: string;
 		installmentNumber: number | null;
@@ -200,6 +199,7 @@ export function serializeCycleSnapshot(snapshot: ClosedCycleSnapshot): string {
 			amount: entry.amount.toString(),
 			paymentMethodId: entry.paymentMethodId,
 			paymentMethodName: entry.paymentMethodName,
+			paymentMethodKind: entry.paymentMethodKind,
 			paidByMemberId: entry.paidByMemberId,
 			paidByMemberName: entry.paidByMemberName,
 			installmentNumber: entry.installmentNumber,
@@ -266,6 +266,7 @@ export function deserializeCycleSnapshot(rawJson: string): ClosedCycleSnapshot {
 			amount: d(entry.amount),
 			paymentMethodId: entry.paymentMethodId,
 			paymentMethodName: entry.paymentMethodName,
+			paymentMethodKind: entry.paymentMethodKind,
 			paidByMemberId: entry.paidByMemberId,
 			paidByMemberName: entry.paidByMemberName,
 			installmentNumber: entry.installmentNumber,
@@ -383,9 +384,6 @@ function serializeMemberResult(member: RateioMemberResult): SerializedMemberResu
 	return {
 		memberId: member.memberId,
 		memberName: member.memberName,
-		householdBillsShare: member.householdBillsShare.toString(),
-		cardSharedShare: member.cardSharedShare.toString(),
-		directSharedShare: member.directSharedShare.toString(),
 		sharedGross: member.sharedGross.toString(),
 		inflowCredit: member.inflowCredit.toString(),
 		sharedBeforeCap: member.sharedBeforeCap.toString(),
@@ -400,7 +398,7 @@ function serializeMemberResult(member: RateioMemberResult): SerializedMemberResu
 		cashInflowsReceived: member.cashInflowsReceived.toString(),
 		netBalance: member.netBalance.toString(),
 		abatesByMethod: member.abatesByMethod.map(serializePaymentSummary),
-		owedByMethod: member.owedByMethod.map(serializePaymentSummary)
+		sharedByMethod: member.sharedByMethod.map(serializePaymentSummary)
 	};
 }
 
@@ -408,9 +406,6 @@ function deserializeMemberResult(member: SerializedMemberResult): RateioMemberRe
 	return {
 		memberId: member.memberId,
 		memberName: member.memberName,
-		householdBillsShare: d(member.householdBillsShare),
-		cardSharedShare: d(member.cardSharedShare),
-		directSharedShare: d(member.directSharedShare),
 		sharedGross: d(member.sharedGross),
 		inflowCredit: d(member.inflowCredit),
 		sharedBeforeCap: d(member.sharedBeforeCap),
@@ -425,7 +420,7 @@ function deserializeMemberResult(member: SerializedMemberResult): RateioMemberRe
 		cashInflowsReceived: d(member.cashInflowsReceived),
 		netBalance: d(member.netBalance),
 		abatesByMethod: member.abatesByMethod.map(deserializePaymentSummary),
-		owedByMethod: member.owedByMethod.map(deserializePaymentSummary)
+		sharedByMethod: member.sharedByMethod.map(deserializePaymentSummary)
 	};
 }
 

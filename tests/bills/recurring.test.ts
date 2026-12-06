@@ -63,7 +63,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 
 		createPaymentMethod(ctx, {
 			name: 'Conta Casa',
-			kind: 'BANK_ACCOUNT',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: null,
 			dueDay: null,
@@ -71,27 +71,44 @@ describe('bills recurring templates & cycle instantiation', () => {
 		});
 		createPaymentMethod(ctx, {
 			name: 'VR Bruno',
-			kind: 'BENEFIT_CARD',
+			kind: 'DEBIT',
 			ownerMemberId: bruno.id,
 			closingDay: null,
 			dueDay: null,
 			notes: null
 		});
 		const methods = listPaymentMethods(ctx);
-		const conta = methods.find((m) => m.kind === 'BANK_ACCOUNT')!;
-		const vr = methods.find((m) => m.kind === 'BENEFIT_CARD')!;
+		const conta = methods.find((m) => m.kind === 'CREDIT')!;
+		const vr = methods.find((m) => m.kind === 'DEBIT')!;
 
 		expect(
 			createRecurringTemplate(ctx, {
-				name: 'Inválida VR',
+				name: 'VR Mensal',
 				dueDay: 10,
 				amountMode: 'FIXED',
 				defaultAmount: d('100.00'),
 				paymentMethodId: vr.id,
+				paidByMemberId: alice.id, // Locked to bucket owner (Bruno)
 				participants: [{ memberId: alice.id, weight: ONE }],
 				notes: null
-			}).ok
-		).toBe(false);
+			})
+		).toEqual({ ok: true });
+
+		expect(
+			createRecurringTemplate(ctx, {
+				name: 'Faxina Pix',
+				dueDay: 12,
+				amountMode: 'FIXED',
+				defaultAmount: d('200.00'),
+				paymentMethodId: null,
+				paidByMemberId: bruno.id,
+				participants: [
+					{ memberId: alice.id, weight: ONE },
+					{ memberId: bruno.id, weight: ONE }
+				],
+				notes: null
+			})
+		).toEqual({ ok: true });
 
 		expect(
 			createRecurringTemplate(ctx, {
@@ -100,6 +117,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 				amountMode: 'FIXED',
 				defaultAmount: null,
 				paymentMethodId: conta.id,
+				paidByMemberId: alice.id,
 				participants: [{ memberId: alice.id, weight: ONE }],
 				notes: null
 			}).ok
@@ -112,6 +130,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 				amountMode: 'FIXED',
 				defaultAmount: d('2000.00'),
 				paymentMethodId: conta.id,
+				paidByMemberId: alice.id,
 				participants: [
 					{ memberId: alice.id, weight: ONE },
 					{ memberId: bruno.id, weight: ONE }
@@ -127,6 +146,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 				amountMode: 'VARIABLE',
 				defaultAmount: null,
 				paymentMethodId: conta.id,
+				paidByMemberId: alice.id,
 				participants: [
 					{ memberId: alice.id, weight: ONE },
 					{ memberId: bruno.id, weight: ONE }
@@ -142,21 +162,25 @@ describe('bills recurring templates & cycle instantiation', () => {
 				amountMode: 'FIXED',
 				defaultAmount: d('50.00'),
 				paymentMethodId: conta.id,
+				paidByMemberId: alice.id,
 				participants: [{ memberId: alice.id, weight: ONE }],
 				notes: null
 			})
 		).toEqual({ ok: true });
 
 		const templates = listRecurringTemplates(ctx);
+		expect(templates.find((t) => t.name === 'VR Mensal')?.paidByMemberId).toBe(bruno.id);
+		expect(templates.find((t) => t.name === 'Faxina Pix')?.paymentMethodId).toBeNull();
 		const inativa = templates.find((t) => t.name === 'Inativa')!;
 		toggleRecurringTemplateActive(ctx, inativa.id, false);
 
 		openBillCycle(ctx, { referenceMonth: toYearMonth('2026-02'), notes: null });
 		const feb = getCycleWorkspace(ctx, toYearMonth('2026-02'));
-		expect(feb.entries).toHaveLength(2);
+		expect(feb.entries).toHaveLength(4);
 
 		const aluguel = feb.entries.find((e) => e.description === 'Aluguel')!;
 		const energia = feb.entries.find((e) => e.description === 'Energia')!;
+		expect(aluguel.kind).toBe('EXPENSE');
 		expect(aluguel.status).toBe('CONFIRMED');
 		expect(aluguel.amount.toFixed(2)).toBe('2000.00');
 		expect(aluguel.date).toBe('2026-02-05');
@@ -165,12 +189,12 @@ describe('bills recurring templates & cycle instantiation', () => {
 		expect(energia.amount.toFixed(2)).toBe('0.00');
 		expect(energia.date).toBe('2026-02-28');
 		expect(feb.evaluation?.pendingEntryCount).toBe(1);
-		expect(feb.evaluation?.totalSharedGross.toFixed(2)).toBe('2000.00');
+		expect(feb.evaluation?.totalSharedGross.toFixed(2)).toBe('2300.00');
 
 		expect(confirmPendingBillEntry(ctx, energia.id, d('300.00'))).toEqual({ ok: true });
 		const febAfterConfirm = getCycleWorkspace(ctx, toYearMonth('2026-02'));
 		expect(febAfterConfirm.evaluation?.pendingEntryCount).toBe(0);
-		expect(febAfterConfirm.evaluation?.totalSharedGross.toFixed(2)).toBe('2300.00');
+		expect(febAfterConfirm.evaluation?.totalSharedGross.toFixed(2)).toBe('2600.00');
 
 		expect(instantiateRecurringBillsForCycle(ctx, toYearMonth('2026-02'))).toEqual({
 			ok: true,
@@ -200,7 +224,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 		const [alice] = listBillMembers(aliceCtx);
 		createPaymentMethod(aliceCtx, {
 			name: 'Conta Alice',
-			kind: 'BANK_ACCOUNT',
+			kind: 'CREDIT',
 			ownerMemberId: alice.id,
 			closingDay: null,
 			dueDay: null,
@@ -214,6 +238,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 			amountMode: 'FIXED',
 			defaultAmount: d('120.00'),
 			paymentMethodId: conta.id,
+			paidByMemberId: alice.id,
 			participants: [{ memberId: alice.id, weight: ONE }],
 			notes: null
 		});
@@ -227,6 +252,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 				amountMode: 'FIXED',
 				defaultAmount: d('1.00'),
 				paymentMethodId: conta.id,
+				paidByMemberId: alice.id,
 				participants: [{ memberId: alice.id, weight: ONE }],
 				notes: null
 			}).ok

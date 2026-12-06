@@ -10,10 +10,11 @@ import {
 	type RecurringAmountMode
 } from './types';
 
+export const DIRECT_PAYMENT_LABEL = 'Direto (Pix / Dinheiro)';
+
 export const PAYMENT_METHOD_KIND_LABELS: Record<PaymentMethodKind, string> = {
-	CREDIT_CARD: 'Cartão',
-	BENEFIT_CARD: 'Benefício',
-	BANK_ACCOUNT: 'Conta'
+	CREDIT: 'Crédito',
+	DEBIT: 'Débito'
 };
 
 export const PAYMENT_METHOD_KIND_OPTIONS: ReadonlyArray<{
@@ -25,9 +26,7 @@ export const PAYMENT_METHOD_KIND_OPTIONS: ReadonlyArray<{
 }));
 
 export const BILL_ENTRY_KIND_LABELS: Record<BillEntryKind, string> = {
-	HOUSEHOLD_BILL: 'Conta',
-	CARD_EXPENSE: 'Cartão',
-	DIRECT_EXPENSE: 'Direto',
+	EXPENSE: 'Despesa',
 	CASH_INFLOW: 'Reembolso'
 };
 

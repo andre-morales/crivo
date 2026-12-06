@@ -2,10 +2,11 @@
 	import { enhance } from '$app/forms';
 	import { BILL_ENTRY_KIND_OPTIONS } from '#lib/bills/labels';
 	import {
-		ALLOWED_PAYMENT_METHOD_KINDS,
-		type BillEntryKind,
-		type BillSplitScope
-	} from '#lib/bills/types';
+		defaultPaymentSource,
+		encodePaymentSource,
+		resolvePaymentSource
+	} from '#lib/bills/payment-source';
+	import type { BillEntryKind, BillSplitScope } from '#lib/bills/types';
 	import {
 		addMonths,
 		formatYearMonth,
@@ -13,6 +14,7 @@
 		toYearMonth,
 		type YearMonth
 	} from '#lib/bills/year-month';
+	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { d, ONE, roundMoney, ZERO } from '#lib/finance/decimal';
@@ -79,12 +81,14 @@
 		return map;
 	}
 
-	let kind = $derived<BillEntryKind>(initialEntry?.kind ?? 'CARD_EXPENSE');
+	let kind = $derived<BillEntryKind>(initialEntry?.kind ?? 'EXPENSE');
 	let splitScope = $derived<BillSplitScope>(initialEntry?.splitScope ?? 'SHARED');
-	let selectedMethodId = $derived(
-		initialEntry?.paymentMethodId ? String(initialEntry.paymentMethodId) : ''
+	let paymentSource = $derived(
+		initialEntry
+			? encodePaymentSource(initialEntry.paymentMethodId, initialEntry.paidByMemberId)
+			: defaultPaymentSource(paymentMethods, members)
 	);
-	let paidByMemberId = $derived(
+	let inflowMemberId = $derived(
 		initialEntry?.paidByMemberId ?? (members.length > 0 ? members[0].id : 0)
 	);
 	let description = $derived(initialEntry?.description ?? '');
@@ -99,6 +103,14 @@
 	let installmentCount = $state(1);
 	let firstMonthOverride = $state<YearMonth | null>(null);
 
+	const resolvedSource = $derived(resolvePaymentSource(paymentSource, paymentMethods, members));
+
+	const selectedMethod = $derived(
+		resolvedSource.paymentMethodId === null
+			? null
+			: (paymentMethods.find((method) => method.id === resolvedSource.paymentMethodId) ?? null)
+	);
+
 	const suggestedFirstMonth = $derived.by(() => {
 		try {
 			return suggestReferenceMonth(toIsoDate(dateValue), selectedMethod?.closingDay ?? null);
@@ -110,7 +122,7 @@
 	const effectiveFirstMonth = $derived(firstMonthOverride ?? suggestedFirstMonth);
 
 	const installmentPreview = $derived.by(() => {
-		if (initialEntry || kind !== 'CARD_EXPENSE' || installmentCount <= 1) {
+		if (initialEntry || kind !== 'EXPENSE' || installmentCount <= 1) {
 			return null;
 		}
 		const lastMonth = addMonths(effectiveFirstMonth, installmentCount - 1);
@@ -132,25 +144,6 @@
 
 	const effectiveScope = $derived<BillSplitScope>(kind === 'CASH_INFLOW' ? 'SHARED' : splitScope);
 
-	const allowedKinds = $derived(ALLOWED_PAYMENT_METHOD_KINDS[kind]);
-
-	const availableMethods = $derived(
-		paymentMethods.filter((method) => allowedKinds.includes(method.kind))
-	);
-
-	const selectedMethod = $derived(
-		availableMethods.find((method) => String(method.id) === selectedMethodId) ??
-			(availableMethods.length > 0 ? availableMethods[0] : null)
-	);
-
-	const effectiveMethodId = $derived(selectedMethod ? String(selectedMethod.id) : '');
-
-	const lockPayerToMethodOwner = $derived(
-		kind !== 'DIRECT_EXPENSE' && kind !== 'CASH_INFLOW' && selectedMethod !== null
-	);
-
-	const missingRequiredMethod = $derived(kind !== 'CASH_INFLOW' && availableMethods.length === 0);
-
 	const selectedCount = $derived(members.filter((m) => selectedMap[m.id]).length);
 
 	const participantsJson = $derived(
@@ -165,35 +158,13 @@
 	);
 
 	/**
-	 * Switch entry kind and sync payment method + payer to the first compatible option.
+	 * Switch between Despesa and Reembolso, resetting installment state on inflow.
 	 */
-	function handleKindChange(event: Event): void {
-		const nextKind = (event.currentTarget as HTMLSelectElement).value as BillEntryKind;
+	function handleKindChange(nextKind: BillEntryKind): void {
 		kind = nextKind;
-		const nextAllowed = ALLOWED_PAYMENT_METHOD_KINDS[nextKind];
-		const firstCompatible = paymentMethods.find((item) => nextAllowed.includes(item.kind)) ?? null;
-		selectedMethodId = firstCompatible ? String(firstCompatible.id) : '';
-		if (firstCompatible) {
-			paidByMemberId = firstCompatible.ownerMemberId;
-		}
-		if (nextKind !== 'CARD_EXPENSE') {
+		if (nextKind !== 'EXPENSE') {
 			installmentCount = 1;
 			firstMonthOverride = null;
-		}
-	}
-
-	/**
-	 * Auto-select the payment method's owner as payer when choosing a payment method.
-	 */
-	function handleMethodChange(event: Event): void {
-		const value = (event.currentTarget as HTMLSelectElement).value;
-		selectedMethodId = value;
-		if (!value) {
-			return;
-		}
-		const method = paymentMethods.find((item) => item.id === Number(value));
-		if (method) {
-			paidByMemberId = method.ownerMemberId;
 		}
 	}
 
@@ -207,26 +178,6 @@
 		}
 		selectedMap = next;
 		splitScope = 'SHARED';
-	}
-
-	/**
-	 * Mark the purchase as personal to a single member (keeping current single selection or payer).
-	 */
-	function selectPersonalOnly(): void {
-		const currentlySelected = members.filter((member) => selectedMap[member.id]);
-		const targetMemberId =
-			lockPayerToMethodOwner && currentlySelected.length === 1
-				? currentlySelected[0].id
-				: (selectedMethod?.ownerMemberId ?? paidByMemberId);
-
-		const next: Record<number, boolean> = {};
-		for (const member of members) {
-			next[member.id] = member.id === targetMemberId;
-		}
-		selectedMap = next;
-		if (kind !== 'CASH_INFLOW') {
-			splitScope = 'PERSONAL';
-		}
 	}
 
 	/**
@@ -283,88 +234,69 @@
 	{:else}
 		<input type="hidden" name="referenceMonth" value={referenceMonth} />
 	{/if}
+	<input type="hidden" name="kind" value={kind} />
 	<input type="hidden" name="splitScope" value={effectiveScope} />
 	<input type="hidden" name="participantsJson" value={participantsJson} />
 
 	<div class="form-grid">
-		<label class="field">
+		<div class="field">
 			<span>
-				Tipo de Gasto
+				Tipo
 				<HelpTooltip>
-					<strong>Conta:</strong> Conta fixa ou boleto.
+					<strong>Despesa:</strong> Gasto lançado em um meio (Crédito ou Débito) ou pago diretamente
+					por um participante (abate).
 					<br />
 					<br />
-					<strong>Cartão:</strong> Entra na fatura do cartão selecionado.
-					<br />
-					<br />
-					<strong>Direto:</strong> Vira abate automático no saldo de quem pagou.
-					<br />
-					<br />
-					<strong>Reembolso:</strong> Entra no caixa de quem recebeu e reduz a parte compartilhada dos participantes.
+					<strong>Reembolso:</strong> Entra no caixa de quem recebeu e reduz a parte compartilhada dos
+					participantes.
 				</HelpTooltip>
 			</span>
-			<select class="input" name="kind" value={kind} onchange={handleKindChange} required>
+			<div class="segmented segmented--sm">
 				{#each BILL_ENTRY_KIND_OPTIONS as option (option.value)}
-					<option value={option.value}>{option.label}</option>
+					<button
+						type="button"
+						class="segmented__btn"
+						class:segmented__btn--active={kind === option.value}
+						onclick={() => {
+							handleKindChange(option.value);
+						}}
+					>
+						{option.label}
+					</button>
 				{/each}
-			</select>
-		</label>
+			</div>
+		</div>
 
 		{#if kind === 'CASH_INFLOW'}
 			<input type="hidden" name="paymentMethodId" value="" />
-		{:else}
 			<label class="field">
-				<span>
-					Meio de pagamento
-					<HelpTooltip>
-						Filtrado pelo tipo de lançamento. Em <strong>Cartão</strong> e
-						<strong>Conta da casa</strong>, atua como destino/fatura a quitar no Acerto Final (sem
-						gerar abate ao titular). Em <strong>Direto / VR / VA</strong>, identifica a origem do
-						gasto que gera abate para quem pagou.
-					</HelpTooltip>
-				</span>
-				{#if missingRequiredMethod}
-					<p class="muted method-empty">
-						Nenhum meio compatível cadastrado.
-						<a href="/bills/settings" class="inline-link">Cadastrar →</a>
-					</p>
-				{:else}
-					<select
-						class="input"
-						name="paymentMethodId"
-						value={effectiveMethodId}
-						onchange={handleMethodChange}
-						required
-					>
-						{#each availableMethods as method (method.id)}
-							<option value={String(method.id)}>
-								{method.name} ({method.ownerMemberName})
-							</option>
-						{/each}
-					</select>
-				{/if}
-			</label>
-		{/if}
-
-		{#if lockPayerToMethodOwner && selectedMethod}
-			<input type="hidden" name="paidByMemberId" value={selectedMethod.ownerMemberId} />
-		{:else}
-			<label class="field">
-				<span>
-					{#if kind === 'CASH_INFLOW'}
-						Recebido por (entra em caixa)
-					{:else if kind === 'DIRECT_EXPENSE'}
-						Pago por (gera abate)
-					{:else}
-						Responsável pela conta
-					{/if}
-				</span>
-				<select class="input" name="paidByMemberId" bind:value={paidByMemberId} required>
+				<span>Recebido por (entra em caixa)</span>
+				<select class="input" name="paidByMemberId" bind:value={inflowMemberId} required>
 					{#each members as member (member.id)}
 						<option value={member.id}>{member.name}</option>
 					{/each}
 				</select>
 			</label>
+		{:else}
+			<input type="hidden" name="paymentMethodId" value={resolvedSource.paymentMethodId ?? ''} />
+			<input type="hidden" name="paidByMemberId" value={resolvedSource.paidByMemberId} />
+			<PaymentSourceSelect
+				{members}
+				{paymentMethods}
+				value={paymentSource}
+				onChange={(next: string) => {
+					paymentSource = next;
+				}}
+				label="Pago via"
+			>
+				{#snippet tooltip()}
+					<HelpTooltip>
+						Escolha um meio de <strong>Crédito</strong> (entra como destino a quitar no Acerto
+						Final), um meio de <strong>Débito</strong> (como conta ativa ou VR/VA — gera abate) ou
+						diretamente uma <strong>Pessoa</strong> (Pix/dinheiro que gera abate automático).
+					</HelpTooltip>
+				{/snippet}
+			</PaymentSourceSelect>
 		{/if}
 
 		{#if kind !== 'CASH_INFLOW'}
@@ -396,6 +328,50 @@
 					</button>
 				</div>
 			</div>
+		{/if}
+
+		{#if !initialEntry && kind === 'EXPENSE'}
+			<label class="field">
+				<span>
+					Parcelas
+					<HelpTooltip>
+						Use <strong>1</strong> para compra à vista ou informe de <strong>2 a 60</strong> para parcelar
+						automaticamente nos próximos meses.
+					</HelpTooltip>
+				</span>
+				<input
+					class="input num"
+					name="installmentCount"
+					type="number"
+					min="1"
+					max="60"
+					bind:value={installmentCount}
+				/>
+			</label>
+
+			{#if installmentCount > 1}
+				<label class="field">
+					<span>1ª parcela (mês)</span>
+					<input
+						class="input num"
+						name="firstReferenceMonth"
+						type="month"
+						value={effectiveFirstMonth}
+						onchange={(event) => {
+							const raw = event.currentTarget.value.trim();
+							if (!raw) {
+								firstMonthOverride = null;
+								return;
+							}
+							try {
+								firstMonthOverride = toYearMonth(raw);
+							} catch {
+								firstMonthOverride = null;
+							}
+						}}
+					/>
+				</label>
+			{/if}
 		{/if}
 
 		<label class="field span-2 grid-row-break">
@@ -432,55 +408,11 @@
 			<span>Observações (opcional)</span>
 			<input class="input" name="notes" type="text" bind:value={notesText} />
 		</label>
-
-		{#if !initialEntry && kind === 'CARD_EXPENSE'}
-			<label class="field">
-				<span>
-					Parcelas
-					<HelpTooltip>
-						Use <strong>1</strong> para compra à vista ou informe de <strong>2 a 60</strong> para parcelar
-						automaticamente nos próximos meses.
-					</HelpTooltip>
-				</span>
-				<input
-					class="input num"
-					name="installmentCount"
-					type="number"
-					min="1"
-					max="60"
-					bind:value={installmentCount}
-				/>
-			</label>
-
-			{#if installmentCount > 1}
-				<label class="field">
-					<span>1ª fatura (mês)</span>
-					<input
-						class="input num"
-						name="firstReferenceMonth"
-						type="month"
-						value={effectiveFirstMonth}
-						onchange={(event) => {
-							const raw = event.currentTarget.value.trim();
-							if (!raw) {
-								firstMonthOverride = null;
-								return;
-							}
-							try {
-								firstMonthOverride = toYearMonth(raw);
-							} catch {
-								firstMonthOverride = null;
-							}
-						}}
-					/>
-				</label>
-			{/if}
-
-			{#if installmentPreview}
-				<p class="muted installment-preview">{installmentPreview}</p>
-			{/if}
-		{/if}
 	</div>
+
+	{#if installmentPreview}
+		<p class="muted installment-preview">{installmentPreview}</p>
+	{/if}
 
 	<div class="participants-box">
 		<div class="participants-head">
@@ -491,9 +423,6 @@
 
 			<div class="participants-presets">
 				<button type="button" class="pill pill--sm" onclick={selectAllMembers}>Todos</button>
-				{#if kind !== 'CASH_INFLOW'}
-					<button type="button" class="pill pill--sm" onclick={selectPersonalOnly}>Pessoal</button>
-				{/if}
 				<button type="button" class="pill pill--sm" onclick={invertSelection}>Inverter</button>
 				<button
 					type="button"
@@ -534,7 +463,7 @@
 	</div>
 
 	<div class="entry-form__footer">
-		<button class="btn btn--filled" type="submit" disabled={missingRequiredMethod}>
+		<button class="btn btn--filled" type="submit" disabled={members.length === 0}>
 			{submitLabel}
 		</button>
 	</div>
@@ -602,11 +531,6 @@
 	.entry-form__footer {
 		display: flex;
 		justify-content: flex-start;
-	}
-
-	.method-empty {
-		margin: 0.25rem 0 0;
-		font-size: 0.84rem;
 	}
 
 	.grid-row-break {

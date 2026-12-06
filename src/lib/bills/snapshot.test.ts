@@ -35,14 +35,14 @@ describe('closed cycle snapshot serialization & summary', () => {
 				{
 					id: 10,
 					name: 'Cartão XP',
-					kind: 'CREDIT_CARD',
+					kind: 'CREDIT',
 					ownerMemberId: 1
 				}
 			],
 			entries: [
 				{
 					id: 100,
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					amount: d('1000.00'),
@@ -84,7 +84,7 @@ describe('closed cycle snapshot serialization & summary', () => {
 				{
 					id: 100,
 					referenceMonth: toYearMonth('2026-12'),
-					kind: 'CARD_EXPENSE',
+					kind: 'EXPENSE',
 					splitScope: 'SHARED',
 					status: 'CONFIRMED',
 					description: 'Mercado',
@@ -92,6 +92,7 @@ describe('closed cycle snapshot serialization & summary', () => {
 					amount: d('1000.00'),
 					paymentMethodId: 10,
 					paymentMethodName: 'Cartão XP',
+					paymentMethodKind: 'CREDIT',
 					paidByMemberId: 1,
 					paidByMemberName: 'Alice',
 					installmentNumber: null,
@@ -115,6 +116,8 @@ describe('closed cycle snapshot serialization & summary', () => {
 		expect(restored.cycleMembers[0].income?.toFixed(2)).toBe('5000.00');
 		expect(restored.cycleMembers[1].incomeCapPercent).toBeNull();
 		expect(restored.entries[0].amount.toFixed(2)).toBe('1000.00');
+		expect(restored.entries[0].paymentMethodKind).toBe('CREDIT');
+		expect(restored.evaluation.members[0].sharedByMethod[0].paymentMethodName).toBe('Cartão XP');
 		expect(restored.evaluation.totalSharedGross.toFixed(2)).toBe('1000.00');
 		expect(restored.evaluation.members[1].wasCapped).toBe(true);
 		expect(restored.evaluation.members[1].capLimit?.toFixed(2)).toBe('300.00');

@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { RECURRING_AMOUNT_MODE_LABELS } from '#lib/bills/labels';
+	import { DIRECT_PAYMENT_LABEL, RECURRING_AMOUNT_MODE_LABELS } from '#lib/bills/labels';
 	import Money from '#lib/components/format/Money.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import type { RecurringTemplateRow } from '#lib/server/bills/recurring';
-	import type { BillMemberRow } from '#lib/server/bills/settings';
+	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
 	import type { ActionData, PageData } from './$types';
 	import RecurringTemplateForm from './RecurringTemplateForm.svelte';
 
@@ -43,9 +43,18 @@
 	function membersForTemplate(template: RecurringTemplateRow): BillMemberRow[] {
 		const activeIds = new Set(data.activeMembers.map((m) => m.id));
 		const extras = data.allMembers.filter(
-			(m) => !activeIds.has(m.id) && template.participants.some((p) => p.memberId === m.id)
+			(m) =>
+				!activeIds.has(m.id) &&
+				(m.id === template.paidByMemberId || template.participants.some((p) => p.memberId === m.id))
 		);
 		return [...data.activeMembers, ...extras];
+	}
+
+	/**
+	 * Return active payment methods plus any inactive method still referenced by the edited template.
+	 */
+	function methodsForTemplate(template: RecurringTemplateRow): PaymentMethodRow[] {
+		return data.allPaymentMethods.filter((m) => m.active || m.id === template.paymentMethodId);
 	}
 </script>
 
@@ -56,7 +65,7 @@
 			Contas recorrentes da casa são lançadas automaticamente ao abrir um novo ciclo mensal.
 		</p>
 	</div>
-	{#if data.activeMembers.length > 0 && data.paymentMethods.length > 0}
+	{#if data.activeMembers.length > 0}
 		<button class="btn btn--filled" type="button" onclick={() => (createModalOpen = true)}>
 			+ Nova conta fixa
 		</button>
@@ -70,13 +79,10 @@
 	<Callout variant="success">{form.success}</Callout>
 {/if}
 
-{#if data.activeMembers.length === 0 || data.paymentMethods.length === 0}
+{#if data.activeMembers.length === 0}
 	<section class="card empty-card">
 		<h2>Pré-requisitos pendentes</h2>
-		<p class="muted">
-			Cadastre ao menos um participante ativo e um meio de pagamento compatível (Conta / Pix /
-			Dinheiro ou Cartão de crédito) antes de criar contas fixas.
-		</p>
+		<p class="muted">Cadastre ao menos um participante ativo antes de criar contas fixas.</p>
 		<a href="/bills/settings" class="btn btn--filled">Ir para Cadastros →</a>
 	</section>
 {:else}
@@ -95,7 +101,7 @@
 							<th>Vencimento</th>
 							<th>Modo</th>
 							<th class="num-right">Valor padrão</th>
-							<th>Meio / Titular</th>
+							<th>Meio / Pagador</th>
 							<th>Participantes</th>
 							<th>Status</th>
 							<th class="col-actions"></th>
@@ -122,8 +128,12 @@
 									{/if}
 								</td>
 								<td>
-									<div>{template.paymentMethodName ?? 'Meio removido'}</div>
-									<div class="sub muted">Titular: {template.paidByMemberName}</div>
+									<div>{template.paymentMethodName ?? DIRECT_PAYMENT_LABEL}</div>
+									<div class="sub muted">
+										{template.paymentMethodId === null || template.paymentMethodKind === 'DEBIT'
+											? 'Abate para'
+											: 'Titular'}: {template.paidByMemberName}
+									</div>
 								</td>
 								<td class="muted">{formatParticipantsSummary(template)}</td>
 								<td>
@@ -196,7 +206,7 @@
 	{#if editingTemplate}
 		<RecurringTemplateForm
 			members={membersForTemplate(editingTemplate)}
-			paymentMethods={data.paymentMethods}
+			paymentMethods={methodsForTemplate(editingTemplate)}
 			action="?/updateTemplate"
 			submitLabel="Salvar alterações"
 			initialTemplate={editingTemplate}

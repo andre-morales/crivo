@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { BILL_ENTRY_KIND_LABELS, BILL_SPLIT_SCOPE_LABELS } from '#lib/bills/labels';
+	import {
+		BILL_ENTRY_KIND_LABELS,
+		BILL_SPLIT_SCOPE_LABELS,
+		DIRECT_PAYMENT_LABEL
+	} from '#lib/bills/labels';
 	import type { ClosedCycleSnapshot, SnapshotEntry } from '#lib/bills/snapshot';
 	import Money from '#lib/components/format/Money.svelte';
 	import { HUNDRED } from '#lib/finance/decimal';
@@ -112,16 +116,20 @@
 								</div>
 							</td>
 							<td>
-								<div>{entry.paymentMethodName ?? 'Sem meio'}</div>
+								<div>
+									{#if entry.kind === 'CASH_INFLOW'}
+										Reembolso
+									{:else}
+										{entry.paymentMethodName ?? DIRECT_PAYMENT_LABEL}
+									{/if}
+								</div>
 								<div class="sub muted">
 									{#if entry.kind === 'CASH_INFLOW'}
 										Recebido por: {entry.paidByMemberName}
-									{:else if entry.kind === 'DIRECT_EXPENSE'}
+									{:else if entry.paymentMethodId === null || entry.paymentMethodKind === 'DEBIT'}
 										Abate para: {entry.paidByMemberName}
-									{:else if entry.paymentMethodName}
-										Titular: {entry.paidByMemberName}
 									{:else}
-										Responsável: {entry.paidByMemberName}
+										Titular: {entry.paidByMemberName}
 									{/if}
 								</div>
 							</td>
