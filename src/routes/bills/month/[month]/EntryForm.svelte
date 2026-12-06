@@ -289,22 +289,18 @@
 	<div class="form-grid">
 		<label class="field">
 			<span>
-				Tipo
+				Tipo de Gasto
 				<HelpTooltip>
-					<strong>Conta:</strong> Conta fixa ou eventual da casa vinculada ao meio escolhido e
-					dividida entre os participantes regularmente.
+					<strong>Conta:</strong> Conta fixa ou boleto.
 					<br />
 					<br />
-					<strong>Cartão:</strong> Entra na fatura do cartão selecionado e é dividido entre os
-					participantes escolhidos (sem gerar abate ao titular).
+					<strong>Cartão:</strong> Entra na fatura do cartão selecionado.
 					<br />
 					<br />
-					<strong>Direto:</strong> Gasto já pago diretamente (ex.: VR/VA ou Pix pessoal): entra no
-					rateio e gera abate automático no saldo de quem pagou.
+					<strong>Direto:</strong> Vira abate automático no saldo de quem pagou.
 					<br />
 					<br />
-					<strong>Reembolso:</strong> Valor recebido em nome da família (ex.: reembolso de convênio):
-					reduz a parte compartilhada dos participantes e entra no caixa de quem recebeu.
+					<strong>Reembolso:</strong> Entra no caixa de quem recebeu e reduz a parte compartilhada dos participantes.
 				</HelpTooltip>
 			</span>
 			<select class="input" name="kind" value={kind} onchange={handleKindChange} required>

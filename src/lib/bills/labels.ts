@@ -11,9 +11,9 @@ import {
 } from './types';
 
 export const PAYMENT_METHOD_KIND_LABELS: Record<PaymentMethodKind, string> = {
-	CREDIT_CARD: 'Cartão de crédito',
-	BENEFIT_CARD: 'VR / VA (Benefício)',
-	BANK_ACCOUNT: 'Conta / Pix / Dinheiro'
+	CREDIT_CARD: 'Cartão',
+	BENEFIT_CARD: 'Benefício',
+	BANK_ACCOUNT: 'Conta'
 };
 
 export const PAYMENT_METHOD_KIND_OPTIONS: ReadonlyArray<{

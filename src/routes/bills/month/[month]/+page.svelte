@@ -191,30 +191,18 @@
 				<article class="card kpi">
 					<span class="kpi__label">Total Compartilhado</span>
 					<strong class="kpi__value"><Money value={evaluation.totalSharedGross} /></strong>
-					<span class="kpi__sub muted">Contas da casa, cartão e despesas diretas</span>
 				</article>
 				<article class="card kpi">
 					<span class="kpi__label">Reembolsos / Créditos</span>
 					<strong class="kpi__value positive"><Money value={evaluation.totalInflows} /></strong>
-					<span class="kpi__sub muted">Abatidos das obrigações compartilhadas</span>
 				</article>
 				<article class="card kpi">
 					<span class="kpi__label">Total Pessoal</span>
 					<strong class="kpi__value"><Money value={evaluation.totalPersonal} /></strong>
-					<span class="kpi__sub muted">Fora do teto protetivo de renda</span>
 				</article>
 				<article class="card kpi">
 					<span class="kpi__label">Lançamentos</span>
 					<strong class="kpi__value num">{entryCount}</strong>
-					<span class="kpi__sub muted">
-						{#if isClosed}
-							Registro congelado no fechamento
-						{:else if evaluation.pendingEntryCount > 0}
-							{evaluation.pendingEntryCount} pendente(s)
-						{:else}
-							Todos confirmados
-						{/if}
-					</span>
 				</article>
 			</section>
 
