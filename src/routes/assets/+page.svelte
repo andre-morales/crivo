@@ -4,6 +4,7 @@
 	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
 	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
 	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
@@ -132,10 +133,10 @@
 </section>
 
 {#if form?.deleteError}
-	<p class="alert alert--error">{form.deleteError}</p>
+	<Callout variant="error">{form.deleteError}</Callout>
 {/if}
 {#if form?.deleteSuccess}
-	<p class="alert alert--success">{form.deleteSuccess}</p>
+	<Callout variant="success">{form.deleteSuccess}</Callout>
 {/if}
 
 <div class="stack">

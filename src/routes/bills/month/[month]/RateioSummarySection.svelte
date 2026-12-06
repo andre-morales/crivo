@@ -2,6 +2,7 @@
 	import { PAYMENT_METHOD_KIND_LABELS } from '#lib/bills/labels';
 	import type { RateioEvaluationResult } from '#lib/bills/types';
 	import Money from '#lib/components/format/Money.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { ZERO } from '#lib/finance/decimal';
 
@@ -19,18 +20,18 @@
 </script>
 
 {#if evaluation.pendingEntryCount > 0}
-	<p class="alert alert--warning">
+	<Callout variant="warning">
 		Há <strong>{evaluation.pendingEntryCount}</strong> lançamento(s) pendente(s) que ainda não entram
 		no cálculo.
-	</p>
+	</Callout>
 {/if}
 
 {#if evaluation.allMembersCapped}
-	<p class="alert alert--warning">
+	<Callout variant="warning">
 		<strong>Todos os participantes atingiram o teto de renda.</strong>
 		Sobrou um excedente de <Money value={evaluation.unabsorbedExcess} /> sem membro desbloqueado para
 		absorção.
-	</p>
+	</Callout>
 {/if}
 
 <section class="summary-section">

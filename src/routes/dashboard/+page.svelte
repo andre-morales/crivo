@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
@@ -57,6 +58,11 @@
 		<p class="muted">
 			Visão consolidada da carteira em <span class="num">{isoToBrDate(data.asOfDate)}</span>: Curva
 			vs. Mercado, Bruto vs. Líquido, TIR e alocações.
+			{#if d.estimatedPositionCount > 0}
+				<br/>
+				{d.estimatedPositionCount} posições em aberto utilizam taxas estimadas para dias sem informações do
+				BCB.
+			{/if}
 		</p>
 	</div>
 
@@ -78,19 +84,10 @@
 
 {#if d.evaluationErrors.length > 0}
 	{#each d.evaluationErrors as err (err.assetId)}
-		<p class="alert alert--error">
+		<Callout variant="error">
 			Erro ao calcular <strong>{err.assetName}</strong>: {err.error}
-		</p>
+		</Callout>
 	{/each}
-{/if}
-
-{#if d.estimatedPositionCount > 0}
-	<p class="alert alert--warning">
-		<strong>Curva estimada:</strong>
-		{d.estimatedPositionCount} posições em aberto utilizam taxas estimadas para dias sem histórico do
-		BCB.
-		<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
-	</p>
 {/if}
 
 {#if d.totalAssetCount === 0}
@@ -131,10 +128,11 @@
 			{#if valuationMode === 'CURVE'}
 				Indicadores na curva ANBIMA (RF) e última cotação (RV/Fundos).
 			{:else if d.market}
-				Marcação a mercado em {d.market.markedToMarketCount} de {d.market.openPositionCount} posição(ões)
-				em aberto; demais usam Curva como fallback.
+				Marcação a mercado em {d.market.markedToMarketCount} de {d.market.openPositionCount} posições
+				em aberto.
+				<HelpTooltip>Posições sem marcação utilizarão o valor de curva.</HelpTooltip>
 			{:else}
-				Nenhuma marcação a mercado registrada até {isoToBrDate(data.asOfDate)}.
+				Nenhuma marcação a mercado registrada até a data atual.
 			{/if}
 		</p>
 	</div>
@@ -150,12 +148,9 @@
 						Ações, com IR estimado por ativo/lote.
 					{:else}
 						Soma os valores de mercado dos ativos com PU registrado até a data-base e utiliza o
-						valor na curva como fallback para os demais ativos em aberto.
+						valor na curva para os demais ativos em aberto sem marcação especifica.
 					{/if}
 				</HelpTooltip>
-				{#if valuationMode === 'CURVE' && d.estimatedPositionCount > 0}
-					<span class="badge badge--warning">Estimado</span>
-				{/if}
 			</span>
 			{#if valuation}
 				<strong class="kpi__value"><Money value={valuation.grossValue} /></strong>
@@ -265,11 +260,7 @@
 			<span class="kpi__label">
 				Segurança da Carteira
 				<HelpTooltip>
-					Percentual do patrimônio na curva alocado em títulos soberanos ou protegidos pelo FGC
-					(Tesouro, CDB, LCI e LCA). CRI, CRA, Debêntures e demais classes são contabilizados como
-					não protegidos.
-					<br /><br />
-					Cálculo simplificado por tipo de ativo (não verifica o teto por emissor do FGC).
+					Percentual do patrimônio na curva alocado em títulos soberanos (Tesouro) ou protegidos pelo FGC (CDB, LCI e LCA).
 				</HelpTooltip>
 			</span>
 			{#if d.safety.protectedShare}

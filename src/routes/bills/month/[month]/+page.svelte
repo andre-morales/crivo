@@ -6,6 +6,7 @@
 	import { formatYearMonth } from '#lib/bills/year-month';
 	import DeleteCycleConfirmDialog from '#lib/components/bills/DeleteCycleConfirmDialog.svelte';
 	import Money from '#lib/components/format/Money.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
@@ -153,21 +154,21 @@
 </section>
 
 {#if form?.deleteCycleError}
-	<p class="alert alert--error">{form.deleteCycleError}</p>
+	<Callout variant="error">{form.deleteCycleError}</Callout>
 {/if}
 {#if copyFailed}
-	<p class="alert alert--error">
+	<Callout variant="error">
 		Não foi possível copiar automaticamente. Verifique as permissões da área de transferência.
-	</p>
+	</Callout>
 {/if}
 {#if form?.membersSuccess}
-	<p class="alert alert--success">{form.membersSuccess}</p>
+	<Callout variant="success">{form.membersSuccess}</Callout>
 {/if}
 {#if form?.entryError}
-	<p class="alert alert--error">{form.entryError}</p>
+	<Callout variant="error">{form.entryError}</Callout>
 {/if}
 {#if form?.entrySuccess}
-	<p class="alert alert--success">{form.entrySuccess}</p>
+	<Callout variant="success">{form.entrySuccess}</Callout>
 {/if}
 
 {#key cycle.id}
@@ -265,7 +266,7 @@
 				)}.
 			{/snippet}
 			{#if form?.membersError}
-				<p class="alert alert--error">{form.membersError}</p>
+				<Callout variant="error">{form.membersError}</Callout>
 			{/if}
 			<CycleMembersCard
 				cycleId={cycle.id}
@@ -285,25 +286,25 @@
 				Ao fechar, o cálculo e os lançamentos de {formatYearMonth(cycle.referenceMonth)} ficarão congelados.
 			{/snippet}
 			{#if form?.closeError}
-				<p class="alert alert--error">{form.closeError}</p>
+				<Callout variant="error">{form.closeError}</Callout>
 			{/if}
 			{#if evaluation && evaluation.pendingEntryCount > 0}
-				<p class="alert alert--error">
+				<Callout variant="error">
 					Há <strong>{evaluation.pendingEntryCount}</strong> lançamentos pendentes. Confirme ou remova
 					antes de fechar este ciclo.
-				</p>
+				</Callout>
 			{/if}
 			{#if evaluation?.allMembersCapped}
-				<p class="alert alert--warning">
+				<Callout variant="warning">
 					<strong>Todos os participantes atingiram o teto de renda.</strong> Há um excedente não
 					absorvido de <Money value={evaluation.unabsorbedExcess} />.
-				</p>
+				</Callout>
 			{/if}
 			{#if missingIncomeMembers.length > 0}
-				<p class="alert alert--warning">
+				<Callout variant="warning">
 					Membro(s) com teto (%) configurado sem renda informada neste ciclo:
 					<strong>{missingIncomeMembers.map((m) => m.memberName).join(', ')}</strong>.
-				</p>
+				</Callout>
 			{/if}
 			<form method="POST" action="?/closeCycle" use:enhance class="modal-form">
 				<input type="hidden" name="cycleId" value={cycle.id} />

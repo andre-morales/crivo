@@ -4,6 +4,7 @@
 	import { formatYearMonth } from '#lib/bills/year-month';
 	import DeleteCycleConfirmDialog from '#lib/components/bills/DeleteCycleConfirmDialog.svelte';
 	import Money from '#lib/components/format/Money.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { BillCycleOverviewItem } from '#lib/server/bills/history';
@@ -63,10 +64,10 @@
 </section>
 
 {#if form?.error}
-	<p class="alert alert--error">{form.error}</p>
+	<Callout variant="error">{form.error}</Callout>
 {/if}
 {#if form?.success}
-	<p class="alert alert--success">{form.success}</p>
+	<Callout variant="success">{form.success}</Callout>
 {/if}
 
 {#if !data.hasActiveMembers}
@@ -185,7 +186,7 @@
 		onClose={() => (openCycleModal = false)}
 	>
 		{#if form?.cycleError}
-			<p class="alert alert--error">{form.cycleError}</p>
+			<Callout variant="error">{form.cycleError}</Callout>
 		{/if}
 		<form
 			method="POST"

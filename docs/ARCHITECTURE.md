@@ -30,7 +30,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/styles/base.css` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.css` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.css` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.css` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.alert*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
+- `src/styles/primitives.css` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 
@@ -151,6 +151,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
 - `portfolio/TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
 - `portfolio/TransactionTable.svelte` — Shared transaction history table with configurable columns (`showAsset`, `showUnitPrice`, `showFee`, `showContractedRate`) and Edit/Delete row actions.
+- `ui/Callout.svelte` — Reusable status callout box supporting `error`, `warning`, `info`, and `success` variants.
 - `ui/ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ui/CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
 - `ui/CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.

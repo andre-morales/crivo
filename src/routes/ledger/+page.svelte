@@ -1,6 +1,7 @@
 <script lang="ts">
 	import TransactionForm from '#lib/components/portfolio/TransactionForm.svelte';
 	import TransactionTable from '#lib/components/portfolio/TransactionTable.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
@@ -42,7 +43,7 @@
 		<h2>Todos os Lançamentos</h2>
 
 		{#if form?.txEditSuccess && !editingTx}
-			<p class="alert alert--success">{form.txEditSuccess}</p>
+			<Callout variant="success">{form.txEditSuccess}</Callout>
 		{/if}
 
 		{#if editingTx}

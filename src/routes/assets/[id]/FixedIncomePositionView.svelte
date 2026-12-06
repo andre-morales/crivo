@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { formatPU, formatQuantity } from '#lib/finance/decimal';
 	import type { FixedIncomePositionSummary } from '#lib/finance/assets/fixed-income/position';
@@ -27,7 +28,7 @@
 </script>
 
 {#if position.curve.isEstimated}
-	<p class="alert alert--warning">
+	<Callout variant="info">
 		<strong>Curva estimada:</strong> o cache do BCB está disponível até
 		<span class="num">
 			{position.curve.dataAvailableUntil
@@ -35,7 +36,7 @@
 				: 'sem histórico'}
 		</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
 		<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
-	</p>
+	</Callout>
 {/if}
 
 <!-- Valuation Mode Toolbar & 6-card 3x2 KPI Grid -->
@@ -87,9 +88,6 @@
 					deduzindo o IR regressivo estimado por lote.
 				{/if}
 			</HelpTooltip>
-			{#if valuationMode === 'CURVE' && position.curve.isEstimated}
-				<span class="badge badge--warning">Estimado</span>
-			{/if}
 		</span>
 		{#if activeValuation}
 			<strong class="kpi__value"><Money value={activeValuation.grossValue} /></strong>

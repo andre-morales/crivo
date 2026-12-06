@@ -4,6 +4,7 @@
 	import { PAYMENT_METHOD_KIND_LABELS, PAYMENT_METHOD_KIND_OPTIONS } from '#lib/bills/labels';
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import { HUNDRED } from '#lib/finance/decimal';
 	import type { ActionData, PageData } from './$types';
@@ -48,10 +49,10 @@
 		</p>
 
 		{#if form?.memberError}
-			<p class="alert alert--error">{form.memberError}</p>
+			<Callout variant="error">{form.memberError}</Callout>
 		{/if}
 		{#if form?.memberSuccess}
-			<p class="alert alert--success">{form.memberSuccess}</p>
+			<Callout variant="success">{form.memberSuccess}</Callout>
 		{/if}
 
 		<form method="POST" action="?/addMember" use:enhance class="form-grid">
@@ -243,10 +244,10 @@
 		</p>
 
 		{#if form?.paymentError}
-			<p class="alert alert--error">{form.paymentError}</p>
+			<Callout variant="error">{form.paymentError}</Callout>
 		{/if}
 		{#if form?.paymentSuccess}
-			<p class="alert alert--success">{form.paymentSuccess}</p>
+			<Callout variant="success">{form.paymentSuccess}</Callout>
 		{/if}
 
 		{#if activeMembers.length === 0}

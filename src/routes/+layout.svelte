@@ -72,10 +72,7 @@
 			<div class="topbar__inner">
 				<div class="topbar__left">
 					{#if contextualTopbar}
-						<a
-							href={contextualTopbar.backHref}
-							class="topbar__back"
-						>
+						<a href={contextualTopbar.backHref} class="topbar__back">
 							<ArrowLeft size={20} strokeWidth={2.25} />
 						</a>
 						<span class="topbar__context-title">{contextualTopbar.title}</span>

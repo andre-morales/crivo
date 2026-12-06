@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { RECURRING_AMOUNT_MODE_LABELS } from '#lib/bills/labels';
 	import Money from '#lib/components/format/Money.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import type { RecurringTemplateRow } from '#lib/server/bills/recurring';
@@ -63,10 +64,10 @@
 </section>
 
 {#if form?.error}
-	<p class="alert alert--error">{form.error}</p>
+	<Callout variant="error">{form.error}</Callout>
 {/if}
 {#if form?.success}
-	<p class="alert alert--success">{form.success}</p>
+	<Callout variant="success">{form.success}</Callout>
 {/if}
 
 {#if data.activeMembers.length === 0 || data.paymentMethods.length === 0}
@@ -171,7 +172,7 @@
 	onClose={() => (createModalOpen = false)}
 >
 	{#if form?.formError && form.actionKind === 'create'}
-		<p class="alert alert--error">{form.formError}</p>
+		<Callout variant="error">{form.formError}</Callout>
 	{/if}
 	<RecurringTemplateForm
 		members={data.activeMembers}
@@ -190,7 +191,7 @@
 	onClose={() => (editingTemplate = null)}
 >
 	{#if form?.formError && form.actionKind === 'edit'}
-		<p class="alert alert--error">{form.formError}</p>
+		<Callout variant="error">{form.formError}</Callout>
 	{/if}
 	{#if editingTemplate}
 		<RecurringTemplateForm

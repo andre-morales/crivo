@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
@@ -51,17 +52,17 @@
 </section>
 
 {#if form?.addSuccess}
-	<p class="alert alert--success">{form.addSuccess}</p>
+	<Callout variant="success">{form.addSuccess}</Callout>
 {/if}
 {#if form?.deleteSuccess}
-	<p class="alert alert--success">{form.deleteSuccess}</p>
+	<Callout variant="success">{form.deleteSuccess}</Callout>
 {/if}
 {#if form?.deleteError}
-	<p class="alert alert--error">{form.deleteError}</p>
+	<Callout variant="error">{form.deleteError}</Callout>
 {/if}
 
 {#if data.evaluationErrors.length > 0}
-	<div class="alert alert--warning">
+	<Callout variant="warning">
 		<strong>Alguns ativos não puderam ser avaliados:</strong>
 		<ul class="error-list">
 			{#each data.evaluationErrors as item (item.assetId)}
@@ -70,7 +71,7 @@
 				</li>
 			{/each}
 		</ul>
-	</div>
+	</Callout>
 {/if}
 
 <div class="stack">
@@ -82,7 +83,7 @@
 		{/snippet}
 
 		{#if form?.addError}
-			<p class="alert alert--error">{form.addError}</p>
+			<Callout variant="error">{form.addError}</Callout>
 		{/if}
 
 		<form

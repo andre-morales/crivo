@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 
 	export interface SyncCardRow {
@@ -95,7 +96,7 @@
 	</div>
 
 	{#if error}
-		<p class="alert alert--warning">{error}</p>
+		<Callout variant="warning">{error}</Callout>
 	{/if}
 
 	{#if results}

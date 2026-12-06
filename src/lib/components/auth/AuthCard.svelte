@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 
 	interface Props {
 		title: string;
@@ -20,7 +21,7 @@
 		</div>
 
 		{#if error}
-			<p class="alert alert--error">{error}</p>
+			<Callout variant="error">{error}</Callout>
 		{/if}
 
 		{@render children()}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import type { IndexSyncResult, IndexSyncStatus } from '#lib/server/bcb/sync';
 	import type { SymbolSyncResult, SymbolSyncStatus } from '#lib/server/quotes/sync';
 	import type { ActionData, PageData } from './$types';
@@ -136,10 +137,10 @@
 		</p>
 
 		{#if form?.assumptionError}
-			<p class="alert alert--error">{form.assumptionError}</p>
+			<Callout variant="error">{form.assumptionError}</Callout>
 		{/if}
 		{#if form?.assumptionSuccess}
-			<p class="alert alert--success">{form.assumptionSuccess}</p>
+			<Callout variant="success">{form.assumptionSuccess}</Callout>
 		{/if}
 
 		<form method="POST" action="?/saveAssumptions" use:enhance class="assumptions-form">
@@ -174,10 +175,10 @@
 		<p class="muted">Cadastro opcional para registrar onde cada aplicação está custodiada.</p>
 
 		{#if form?.brokerError}
-			<p class="alert alert--error">{form.brokerError}</p>
+			<Callout variant="error">{form.brokerError}</Callout>
 		{/if}
 		{#if form?.brokerSuccess}
-			<p class="alert alert--success">{form.brokerSuccess}</p>
+			<Callout variant="success">{form.brokerSuccess}</Callout>
 		{/if}
 
 		<form method="POST" action="?/addBroker" use:enhance class="inline-form">

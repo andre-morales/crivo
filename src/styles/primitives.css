@@ -76,32 +76,6 @@
 	border-bottom: none;
 }
 
-.alert {
-	margin: 0 0 1rem;
-	padding: 0.65rem 0.9rem;
-	border-radius: 6px;
-	font-size: 0.88rem;
-	border: 1px solid transparent;
-}
-
-.alert--success {
-	background: #f0fdf4;
-	border-color: #bbf7d0;
-	color: var(--positive);
-}
-
-.alert--error {
-	background: var(--negative-soft);
-	border-color: #fecaca;
-	color: var(--negative);
-}
-
-.alert--warning {
-	background: #fffbeb;
-	border-color: #fde68a;
-	color: var(--warning);
-}
-
 .segmented {
 	display: inline-flex;
 	padding: 0.2rem;

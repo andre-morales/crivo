@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { formatYearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type { InstallmentPlanSummary } from '#lib/server/bills/installments';
 	import { isoToBrDate } from '#lib/utils/date';
@@ -33,10 +34,10 @@
 </section>
 
 {#if form?.error}
-	<p class="alert alert--error">{form.error}</p>
+	<Callout variant="error">{form.error}</Callout>
 {/if}
 {#if form?.success}
-	<p class="alert alert--success">{form.success}</p>
+	<Callout variant="success">{form.success}</Callout>
 {/if}
 
 <div class="stack">

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import type { AssetClass, TaxRegime } from '#lib/finance/interfaces';
 	import {
@@ -59,10 +60,10 @@
 </script>
 
 {#if error}
-	<p class="alert alert--error">{error}</p>
+	<Callout variant="error">{error}</Callout>
 {/if}
 {#if success}
-	<p class="alert alert--success">{success}</p>
+	<Callout variant="success">{success}</Callout>
 {/if}
 
 <form

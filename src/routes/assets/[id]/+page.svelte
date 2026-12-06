@@ -4,6 +4,7 @@
 	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
 	import TransactionForm from '#lib/components/portfolio/TransactionForm.svelte';
 	import TransactionTable from '#lib/components/portfolio/TransactionTable.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
@@ -198,7 +199,7 @@
 </section>
 
 {#if form?.editSuccess && !editDrawer.isOpen}
-	<p class="alert alert--success">{form.editSuccess}</p>
+	<Callout variant="success">{form.editSuccess}</Callout>
 {/if}
 
 {#if editDrawer.isOpen}
@@ -234,7 +235,7 @@
 {/if}
 
 {#if data.evaluationError}
-	<p class="alert alert--error">Erro ao calcular posição: {data.evaluationError}</p>
+	<Callout variant="error">Erro ao calcular posição: {data.evaluationError}</Callout>
 {/if}
 
 {#if data.kind === 'RENDA_FIXA'}
@@ -338,16 +339,16 @@
 			{/if}
 
 			{#if form?.onlineSyncError}
-				<p class="alert alert--error">{form.onlineSyncError}</p>
+				<Callout variant="error">{form.onlineSyncError}</Callout>
 			{/if}
 			{#if form?.onlineSyncSuccess}
-				<p class="alert alert--success">{form.onlineSyncSuccess}</p>
+				<Callout variant="success">{form.onlineSyncSuccess}</Callout>
 			{/if}
 			{#if form?.valError}
-				<p class="alert alert--error">{form.valError}</p>
+				<Callout variant="error">{form.valError}</Callout>
 			{/if}
 			{#if form?.valSuccess}
-				<p class="alert alert--success">{form.valSuccess}</p>
+				<Callout variant="success">{form.valSuccess}</Callout>
 			{/if}
 
 			{#if isOnlineSyncEligible && onlineSyncEnabled}
@@ -436,7 +437,7 @@
 		<h2>Histórico de Lançamentos</h2>
 
 		{#if form?.txEditSuccess && !editingTx}
-			<p class="alert alert--success">{form.txEditSuccess}</p>
+			<Callout variant="success">{form.txEditSuccess}</Callout>
 		{/if}
 
 		{#if editingTx}
