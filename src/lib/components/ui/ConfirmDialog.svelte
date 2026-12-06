@@ -62,15 +62,17 @@
 	</div>
 </dialog>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.confirm-dialog {
 		margin: auto;
 		padding: 0;
 		width: min(440px, calc(100vw - 2rem));
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface);
-		color: var(--text);
+		border: 1px solid $border;
+		border-radius: $radius;
+		background: $surface;
+		color: $text;
 		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
 	}
 
@@ -92,7 +94,7 @@
 
 	.confirm-dialog__body {
 		font-size: 0.92rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.confirm-dialog__actions {

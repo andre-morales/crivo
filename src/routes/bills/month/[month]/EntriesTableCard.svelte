@@ -292,7 +292,9 @@
 	{/if}
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.section-head {
 		display: flex;
 		align-items: center;
@@ -347,7 +349,7 @@
 	}
 
 	.edit-row {
-		background: var(--surface-muted);
+		background: $surface-muted;
 	}
 
 	.empty {

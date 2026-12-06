@@ -77,7 +77,9 @@
 	</section>
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -95,14 +97,14 @@
 	.tx-edit-box {
 		margin: 0.75rem 0 1.25rem;
 		padding: 1rem;
-		border: 1px solid var(--accent);
-		border-radius: var(--radius);
-		background: var(--accent-soft);
+		border: 1px solid $accent;
+		border-radius: $radius;
+		background: $accent-soft;
 	}
 
 	.tx-edit-box h3 {
 		margin: 0 0 0.75rem;
 		font-size: 0.95rem;
-		color: var(--accent);
+		color: $accent;
 	}
 </style>

@@ -1,3 +1,5 @@
+@use './tokens' as *;
+
 .field {
 	display: flex;
 	flex-direction: column;
@@ -9,15 +11,15 @@
 .input {
 	font: inherit;
 	padding: 0.48rem 0.65rem;
-	border: 1px solid var(--border);
+	border: 1px solid $border;
 	border-radius: 6px;
-	background: var(--surface);
-	color: var(--text);
+	background: $surface;
+	color: $text;
 }
 
 .input:focus {
-	outline: 2px solid var(--accent-soft);
-	border-color: var(--accent);
+	outline: 2px solid $accent-soft;
+	border-color: $accent;
 }
 
 .form-grid {

@@ -45,7 +45,9 @@
 	</a>
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -71,15 +73,15 @@
 	}
 
 	.hub-card:hover {
-		border-color: var(--accent);
+		border-color: $accent;
 	}
 
 	.hub-card__icon {
 		width: 40px;
 		height: 40px;
 		border-radius: 8px;
-		background: var(--accent-soft);
-		color: var(--accent);
+		background: $accent-soft;
+		color: $accent;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -105,6 +107,6 @@
 		gap: 0.35rem;
 		font-size: 0.88rem;
 		font-weight: 600;
-		color: var(--accent);
+		color: $accent;
 	}
 </style>

@@ -153,7 +153,9 @@
 	/>
 </span>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.date-input {
 		position: relative;
 		display: flex;
@@ -180,13 +182,13 @@
 		border: none;
 		border-radius: 4px;
 		background: transparent;
-		color: var(--text-muted);
+		color: $text-muted;
 		cursor: pointer;
 	}
 
 	.date-input__btn:hover {
-		background: var(--surface-muted);
-		color: var(--text);
+		background: $surface-muted;
+		color: $text;
 	}
 
 	.date-input__picker {

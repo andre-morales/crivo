@@ -1,7 +1,9 @@
+@use './tokens' as *;
+
 .card {
-	background: var(--surface);
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
+	background: $surface;
+	border: 1px solid $border;
+	border-radius: $radius;
 	padding: 1.25rem;
 }
 
@@ -15,28 +17,28 @@
 	font-weight: 600;
 	white-space: nowrap;
 	font-variant-numeric: tabular-nums;
-	background: var(--tonal-soft);
-	color: var(--text-muted);
+	background: $tonal-soft;
+	color: $text-muted;
 }
 
 .badge--accent {
-	background: var(--accent-soft);
-	color: var(--accent);
+	background: $accent-soft;
+	color: $accent;
 }
 
 .badge--warning {
 	background: #fffbeb;
-	color: var(--warning);
+	color: $warning;
 }
 
 .badge--positive {
 	background: #f0fdf4;
-	color: var(--positive);
+	color: $positive;
 }
 
 .badge--negative {
-	background: var(--negative-soft);
-	color: var(--negative);
+	background: $negative-soft;
+	color: $negative;
 }
 
 .table-wrap {
@@ -53,13 +55,13 @@
 .table td {
 	text-align: left;
 	padding: 0.6rem 0.75rem;
-	border-bottom: 1px solid var(--border);
+	border-bottom: 1px solid $border;
 }
 
 .table th {
 	font-size: 0.8rem;
 	font-weight: 600;
-	color: var(--text-muted);
+	color: $text-muted;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
 }
@@ -80,8 +82,8 @@
 	display: inline-flex;
 	padding: 0.2rem;
 	border-radius: 8px;
-	border: 1px solid var(--tonal);
-	background: var(--surface);
+	border: 1px solid $tonal;
+	background: $surface;
 	gap: 0.2rem;
 }
 
@@ -90,7 +92,7 @@
 	border: none;
 	border-radius: 6px;
 	background: transparent;
-	color: var(--text-muted);
+	color: $text-muted;
 	font-size: 0.84rem;
 	font-weight: 600;
 	cursor: pointer;
@@ -100,12 +102,12 @@
 }
 
 .segmented__btn:hover {
-	color: var(--accent);
+	color: $accent;
 }
 
 .segmented__btn--active {
-	background: var(--tonal-soft);
-	color: var(--text);
+	background: $tonal-soft;
+	color: $text;
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
@@ -130,9 +132,9 @@
 .pill {
 	padding: 0.35rem 0.75rem;
 	border-radius: 999px;
-	border: 1px solid var(--tonal);
-	background: var(--surface);
-	color: var(--text-muted);
+	border: 1px solid $tonal;
+	background: $surface;
+	color: $text-muted;
 	font: inherit;
 	font-size: 0.84rem;
 	font-weight: 600;
@@ -144,14 +146,14 @@
 }
 
 .pill:hover {
-	border-color: var(--accent);
-	color: var(--accent);
+	border-color: $accent;
+	color: $accent;
 }
 
 .pill--active {
-	background: var(--tonal-soft);
-	border-color: var(--accent);
-	color: var(--text);
+	background: $tonal-soft;
+	border-color: $accent;
+	color: $text;
 }
 
 .pill--sm {
@@ -176,7 +178,7 @@
 }
 
 .inline-link {
-	color: var(--accent);
+	color: $accent;
 	text-decoration: underline;
 	font-weight: 600;
 }
@@ -198,7 +200,7 @@
 .kpi__label {
 	font-size: 0.8rem;
 	font-weight: 600;
-	color: var(--text-muted);
+	color: $text-muted;
 	text-transform: uppercase;
 	letter-spacing: 0.03em;
 	display: flex;
@@ -318,9 +320,9 @@
 	gap: 0.4rem;
 	padding: 0.3rem 0.65rem;
 	border-radius: 999px;
-	border: 1px solid var(--tonal);
-	background: var(--surface);
-	color: var(--text-muted);
+	border: 1px solid $tonal;
+	background: $surface;
+	color: $text-muted;
 	font-size: 0.82rem;
 	cursor: pointer;
 	opacity: 0.62;
@@ -332,14 +334,14 @@
 
 .legend-chip:hover {
 	opacity: 0.9;
-	border-color: var(--accent);
+	border-color: $accent;
 }
 
 .legend-chip--active,
 .legend-chip--static {
 	opacity: 1;
-	color: var(--text);
-	background: var(--tonal-soft);
+	color: $text;
+	background: $tonal-soft;
 }
 
 .legend-chip--static {
@@ -354,7 +356,7 @@
 
 .legend-chip--disabled:hover {
 	opacity: 0.42;
-	border-color: var(--border);
+	border-color: $border;
 }
 
 .legend-chip__label {
@@ -369,7 +371,7 @@
 }
 
 .estimated-mark {
-	color: var(--warning);
+	color: $warning;
 	font-weight: 700;
 }
 
@@ -392,25 +394,25 @@
 	padding: 0.35rem 0.45rem;
 	border-radius: 5px;
 	font-size: 0.85rem;
-	color: var(--text);
+	color: $text;
 	cursor: pointer;
 	user-select: none;
 }
 
 .popover-item:hover {
-	background: var(--surface-muted);
+	background: $surface-muted;
 }
 
 .popover-item input[type='checkbox'] {
 	margin: 0;
-	accent-color: var(--accent);
+	accent-color: $accent;
 	cursor: pointer;
 }
 
 .popover-footer {
 	margin-top: 0.35rem;
 	padding-top: 0.35rem;
-	border-top: 1px solid var(--border);
+	border-top: 1px solid $border;
 }
 
 .popover-reset {

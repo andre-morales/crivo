@@ -52,16 +52,18 @@
 	{/if}
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.popover {
 		position: relative;
 		display: inline-block;
 	}
 
 	.popover__trigger--active {
-		border-color: var(--tonal);
-		color: var(--text);
-		background: var(--tonal-soft);
+		border-color: $tonal;
+		color: $text;
+		background: $tonal-soft;
 	}
 
 	.popover__caret {
@@ -76,9 +78,9 @@
 		z-index: 25;
 		min-width: 215px;
 		padding: 0.45rem;
-		border-radius: var(--radius);
-		border: 1px solid var(--border);
-		background: var(--surface);
+		border-radius: $radius;
+		border: 1px solid $border;
+		background: $surface;
 		box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
 	}
 

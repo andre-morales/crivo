@@ -474,7 +474,9 @@
 	</section>
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-header {
 		margin-bottom: 1.25rem;
 	}
@@ -511,7 +513,7 @@
 	}
 
 	.edit-row {
-		background: var(--surface-muted);
+		background: $surface-muted;
 	}
 
 	.edit-grid {

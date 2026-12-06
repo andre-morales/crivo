@@ -33,7 +33,9 @@
 			<optgroup label="Meios">
 				{#each paymentMethods as method (method.id)}
 					<option value="method:{method.id}">
-						{method.name} ({method.ownerMemberName} · {method.kind === 'DEBIT' ? 'Débito' : 'Crédito'})&nbsp;
+						{method.name} ({method.ownerMemberName} · {method.kind === 'DEBIT'
+							? 'Débito'
+							: 'Crédito'})&nbsp;
 					</option>
 				{/each}
 			</optgroup>

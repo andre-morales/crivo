@@ -34,7 +34,9 @@
 	</section>
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.auth-shell {
 		min-height: calc(100vh - 10rem);
 		display: flex;
@@ -63,9 +65,9 @@
 
 	.auth-footer {
 		padding-top: 0.75rem;
-		border-top: 1px solid var(--border);
+		border-top: 1px solid $border;
 		font-size: 0.88rem;
-		color: var(--text-muted);
+		color: $text-muted;
 		text-align: center;
 	}
 </style>

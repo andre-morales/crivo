@@ -469,7 +469,9 @@
 	</div>
 </form>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.entry-form {
 		display: flex;
 		flex-direction: column;
@@ -482,9 +484,9 @@
 
 	.participants-box {
 		padding: 0.85rem;
-		border: 1px solid var(--border);
+		border: 1px solid $border;
 		border-radius: 6px;
-		background: var(--surface-muted);
+		background: $surface-muted;
 		display: flex;
 		flex-direction: column;
 		gap: 0.65rem;

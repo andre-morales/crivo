@@ -503,7 +503,9 @@
 	Remover <strong>{data.asset.name}</strong> e todos os seus lançamentos? Esta ação não pode ser desfeita.
 </ConfirmDialog>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.detail-head {
 		display: flex;
 		align-items: flex-start;
@@ -539,7 +541,7 @@
 	}
 
 	.meta-item dt {
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.meta-item dt::after {
@@ -549,7 +551,7 @@
 	.meta-item dd {
 		margin: 0;
 		font-weight: 500;
-		color: var(--text);
+		color: $text;
 	}
 
 	.meta-notes {
@@ -586,7 +588,7 @@
 	h3 {
 		margin: 1.25rem 0 0.5rem;
 		font-size: 0.95rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	section > p.muted {
@@ -607,7 +609,7 @@
 	}
 
 	.val-history {
-		border-top: 1px solid var(--border);
+		border-top: 1px solid $border;
 		margin-top: 1.25rem;
 	}
 
@@ -644,19 +646,19 @@
 	}
 
 	.status-dot--ok {
-		background: var(--positive);
+		background: $positive;
 	}
 
 	.status-dot--stale {
-		background: var(--warning);
+		background: $warning;
 	}
 
 	.status-dot--error {
-		background: var(--negative);
+		background: $negative;
 	}
 
 	.status-dot--off {
-		background: var(--text-muted);
+		background: $text-muted;
 	}
 
 	.manual-toggle-row {
@@ -667,14 +669,14 @@
 	.tx-edit-box {
 		margin: 0.75rem 0 1.25rem;
 		padding: 1rem;
-		border: 1px solid var(--accent);
-		border-radius: var(--radius);
-		background: var(--accent-soft);
+		border: 1px solid $accent;
+		border-radius: $radius;
+		background: $accent-soft;
 	}
 
 	.tx-edit-box h3 {
 		margin: 0 0 0.75rem;
-		color: var(--accent);
+		color: $accent;
 	}
 
 	.danger-row {

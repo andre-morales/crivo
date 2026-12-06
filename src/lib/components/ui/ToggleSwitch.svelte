@@ -26,14 +26,16 @@
 	{/if}
 </label>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.switch-toggle {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.45rem;
 		font-size: 0.84rem;
 		font-weight: 500;
-		color: var(--text-muted);
+		color: $text-muted;
 		cursor: pointer;
 	}
 
@@ -49,7 +51,7 @@
 		width: 2rem;
 		height: 1.125rem;
 		border-radius: 999px;
-		background: var(--border);
+		background: $border;
 		transition: background 0.15s ease;
 		flex-shrink: 0;
 	}
@@ -62,12 +64,12 @@
 		width: calc(1.125rem - 4px);
 		height: calc(1.125rem - 4px);
 		border-radius: 50%;
-		background: var(--surface);
+		background: $surface;
 		transition: transform 0.15s ease;
 	}
 
 	.switch-toggle input:checked + .switch-track {
-		background: var(--accent);
+		background: $accent;
 	}
 
 	.switch-toggle input:checked + .switch-track::after {

@@ -231,7 +231,9 @@
 	{/if}
 </ConfirmDialog>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -259,7 +261,7 @@
 	}
 
 	.slices-row {
-		background: var(--surface-muted);
+		background: $surface-muted;
 	}
 
 	.slices-grid {
@@ -274,9 +276,9 @@
 		align-items: center;
 		gap: 0.5rem;
 		padding: 0.35rem 0.65rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
-		background: var(--surface);
+		border: 1px solid $border;
+		border-radius: $radius;
+		background: $surface;
 		font-size: 0.84rem;
 	}
 

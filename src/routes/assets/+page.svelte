@@ -398,7 +398,9 @@
 	{/if}
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -452,7 +454,7 @@
 	}
 
 	.asset-link {
-		color: var(--accent);
+		color: $accent;
 	}
 
 	.asset-link:hover {
@@ -475,11 +477,11 @@
 	.table-legend {
 		margin: 0.65rem 0 0;
 		font-size: 0.82rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.estimated-value {
-		color: var(--warning);
+		color: $warning;
 		font-weight: 600;
 	}
 </style>

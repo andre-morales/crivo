@@ -454,7 +454,9 @@
 	{/if}
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.picker-label {
 		font-weight: 500;
 	}
@@ -471,12 +473,12 @@
 
 	.comparison-table-wrap {
 		margin-top: 0.25rem;
-		border-top: 1px solid var(--border);
+		border-top: 1px solid $border;
 		padding-top: 0.5rem;
 	}
 
 	.summary-portfolio-row {
-		background: var(--tonal-soft);
+		background: $tonal-soft;
 	}
 
 	.series-cell {

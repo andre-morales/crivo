@@ -169,7 +169,9 @@
 	{/if}
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -197,7 +199,7 @@
 		gap: 0.5rem;
 		margin-top: 1rem;
 		padding-top: 0.85rem;
-		border-top: 1px dashed var(--border);
+		border-top: 1px dashed $border;
 	}
 
 	.benchmark-chip {
@@ -206,8 +208,8 @@
 		gap: 0.35rem;
 		padding: 0.2rem 0.4rem 0.2rem 0.7rem;
 		border-radius: 999px;
-		border: 1px solid var(--border);
-		background: var(--surface-muted);
+		border: 1px solid $border;
+		background: $surface-muted;
 		font-size: 0.85rem;
 	}
 

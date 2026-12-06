@@ -21,16 +21,16 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 
 ## Root & Styling (`src/`, `src/styles/`)
 
-- `src/app.css` — Entry stylesheet importing all `src/styles/*` layers in order.
+- `src/app.scss` — Entry stylesheet `@use`-ing all `src/styles/*` layers in order.
 - `src/app.d.ts` — SvelteKit `App.Locals` type declarations (`user`, `sessionId`).
 - `src/app.html` — SvelteKit HTML shell.
 - `src/hooks.ts` — SvelteKit universal transport hooks (lossless `Decimal` serialization).
 - `src/hooks.server.ts` — Server request hook resolving session cookies and guarding authenticated routes.
-- `src/styles/tokens.css` — CSS custom properties (colors, surfaces, borders, radii, semantic status tones).
-- `src/styles/base.css` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
-- `src/styles/buttons.css` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
-- `src/styles/forms.css` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.css` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
+- `src/styles/tokens.scss` — Static Sass variables resolved at compile time, imported explicitly with `@use 'tokens' as *;` (resolved via Vite `loadPaths: ['src/styles']`) (colors, surfaces, borders, radii, semantic status tones).
+- `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
+- `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
+- `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
+- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 

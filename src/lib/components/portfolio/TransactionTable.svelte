@@ -132,7 +132,9 @@
 	</div>
 {/if}
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.row-actions {
 		display: flex;
 		align-items: center;
@@ -140,7 +142,7 @@
 	}
 
 	.asset-link {
-		color: var(--accent);
+		color: $accent;
 	}
 
 	.asset-link:hover {

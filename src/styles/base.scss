@@ -1,3 +1,5 @@
+@use './tokens' as *;
+
 *,
 *::before,
 *::after {
@@ -8,9 +10,9 @@ html,
 body {
 	margin: 0;
 	padding: 0;
-	background: var(--bg);
-	color: var(--text);
-	font-family: var(--font-sans);
+	background: $bg;
+	color: $text;
+	font-family: $font-sans;
 	font-size: 15px;
 	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
@@ -26,7 +28,7 @@ button {
 }
 
 .num {
-	font-family: var(--font-mono);
+	font-family: $font-mono;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -35,13 +37,13 @@ button {
 }
 
 .muted {
-	color: var(--text-muted);
+	color: $text-muted;
 }
 
 .positive {
-	color: var(--positive);
+	color: $positive;
 }
 
 .negative {
-	color: var(--negative);
+	color: $negative;
 }

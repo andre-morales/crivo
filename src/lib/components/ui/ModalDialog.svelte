@@ -54,15 +54,17 @@
 	</div>
 </dialog>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.modal-dialog {
 		margin: auto;
 		padding: 0;
 		width: min(480px, calc(100vw - 2rem));
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface);
-		color: var(--text);
+		border: 1px solid $border;
+		border-radius: $radius;
+		background: $surface;
+		color: $text;
 		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
 	}
 
@@ -102,23 +104,23 @@
 	.modal-dialog__subtitle {
 		margin: 0;
 		font-size: 0.86rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.modal-dialog__close {
 		border: none;
 		background: transparent;
-		color: var(--text-muted);
+		color: $text-muted;
 		font-size: 1.35rem;
 		line-height: 1;
 		padding: 0.1rem 0.35rem;
-		border-radius: var(--radius-sm);
+		border-radius: $radius;
 		cursor: pointer;
 	}
 
 	.modal-dialog__close:hover {
-		background: var(--surface-alt);
-		color: var(--text);
+		background: $surface-muted;
+		color: $text;
 	}
 
 	.modal-dialog__body {

@@ -109,7 +109,9 @@
 	{/if}
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.alloc-card {
 		display: flex;
 		flex-direction: column;
@@ -152,12 +154,12 @@
 	.pie-center__value {
 		font-size: 1.1rem;
 		line-height: 1.15;
-		color: var(--text);
+		color: $text;
 	}
 
 	.pie-center__label {
 		font-size: 0.74rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.alloc-list {

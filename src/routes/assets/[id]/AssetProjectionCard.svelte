@@ -200,7 +200,9 @@
 	{/if}
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.proj-head {
 		display: flex;
 		align-items: flex-start;
@@ -249,15 +251,15 @@
 		flex-direction: column;
 		gap: 0.28rem;
 		padding: 0.85rem 1rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius);
-		background: var(--surface-muted);
+		border: 1px solid $border;
+		border-radius: $radius;
+		background: $surface-muted;
 	}
 
 	.proj-kpi__label {
 		font-size: 0.78rem;
 		font-weight: 600;
-		color: var(--text-muted);
+		color: $text-muted;
 		text-transform: uppercase;
 		letter-spacing: 0.03em;
 	}
@@ -272,7 +274,7 @@
 	}
 
 	.proj-lots {
-		border-top: 1px solid var(--border);
+		border-top: 1px solid $border;
 		margin-top: 1.15rem;
 		padding-top: 0.9rem;
 	}
@@ -280,7 +282,7 @@
 	.proj-lots h3 {
 		margin: 0 0 0.5rem;
 		font-size: 0.95rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.empty {

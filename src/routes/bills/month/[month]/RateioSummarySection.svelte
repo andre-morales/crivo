@@ -234,7 +234,9 @@
 	</article>
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.summary-section h2,
 	.two-col h2 {
 		margin: 0 0 0.75rem;
@@ -295,13 +297,13 @@
 	.breakdown__row--total {
 		padding-top: 0.4rem;
 		margin-top: 0.2rem;
-		border-top: 1px solid var(--border);
+		border-top: 1px solid $border;
 	}
 
 	.breakdown__row--final {
 		padding-top: 0.45rem;
 		margin-top: 0.2rem;
-		border-top: 1px solid var(--border);
+		border-top: 1px solid $border;
 		font-size: 0.95rem;
 	}
 
@@ -339,9 +341,9 @@
 		justify-content: space-between;
 		gap: 0.75rem;
 		padding: 0.55rem 0.75rem;
-		border: 1px solid var(--border);
+		border: 1px solid $border;
 		border-radius: 6px;
-		background: var(--surface-muted);
+		background: $surface-muted;
 	}
 
 	.settlement-item__route {
@@ -359,7 +361,7 @@
 
 	.method-box {
 		padding: 0.7rem 0.8rem;
-		border: 1px solid var(--border);
+		border: 1px solid $border;
 		border-radius: 6px;
 	}
 

@@ -34,7 +34,9 @@
 	</button>
 </th>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.sort-btn {
 		display: inline-flex;
 		align-items: center;
@@ -52,17 +54,17 @@
 	}
 
 	.sort-btn:hover {
-		color: var(--text);
+		color: $text;
 	}
 
 	.sort-btn:focus-visible {
-		outline: 2px solid var(--accent);
+		outline: 2px solid $accent;
 		outline-offset: 2px;
 		border-radius: 3px;
 	}
 
 	.sort-btn--active {
-		color: var(--accent);
+		color: $accent;
 	}
 
 	.sort-icon {

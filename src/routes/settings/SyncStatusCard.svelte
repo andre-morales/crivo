@@ -168,7 +168,9 @@
 	</div>
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	h2 {
 		margin: 0 0 0.25rem;
 		font-size: 1.1rem;
@@ -191,7 +193,7 @@
 	.sync-log {
 		margin: 0 0 1rem;
 		padding: 0.75rem 1rem 0.75rem 2rem;
-		background: var(--surface-muted);
+		background: $surface-muted;
 		border-radius: 6px;
 		font-size: 0.88rem;
 	}

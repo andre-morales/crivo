@@ -1,16 +1,18 @@
+@use './tokens' as *;
+
 .btn {
 	display: inline-flex;
 	align-items: baseline;
 	justify-content: center;
 	gap: 0.4rem;
-	font-family: var(--font-sans);
+	font-family: $font-sans;
 	font-size: 0.88rem;
 	font-weight: 600;
 	padding: 0.5rem 0.9rem;
 	border-radius: 6px;
 	border: 1px solid transparent;
 	background: transparent;
-	color: var(--text);
+	color: $text;
 	cursor: pointer;
 	white-space: nowrap;
 	transition:
@@ -20,7 +22,7 @@
 }
 
 .btn:focus-visible {
-	outline: 2px solid var(--accent-soft);
+	outline: 2px solid $accent-soft;
 	outline-offset: 1px;
 }
 
@@ -31,19 +33,19 @@
 
 /* Filled (primary CTA) */
 .btn--filled {
-	background: var(--accent);
-	border-color: var(--accent);
+	background: $accent;
+	border-color: $accent;
 	color: #ffffff;
 }
 
 .btn--filled:hover:not(:disabled) {
-	background: var(--accent-hover);
-	border-color: var(--accent-hover);
+	background: $accent-hover;
+	border-color: $accent-hover;
 }
 
 .btn--filled.btn--danger {
-	background: var(--negative);
-	border-color: var(--negative);
+	background: $negative;
+	border-color: $negative;
 }
 
 .btn--filled.btn--danger:hover:not(:disabled) {
@@ -53,41 +55,41 @@
 
 /* Outlined (secondary action) */
 .btn--outlined {
-	background: var(--surface);
-	border-color: var(--border);
-	color: var(--text);
+	background: $surface;
+	border-color: $border;
+	color: $text;
 }
 
 .btn--outlined:hover:not(:disabled) {
-	background: var(--surface-muted);
+	background: $surface-muted;
 }
 
 .btn--outlined.btn--danger {
 	border-color: #fecaca;
-	color: var(--negative);
+	color: $negative;
 }
 
 .btn--outlined.btn--danger:hover:not(:disabled) {
-	background: var(--negative-soft);
+	background: $negative-soft;
 }
 
 /* Text (low-emphasis / inline row action) */
 .btn--text {
 	background: transparent;
 	border-color: transparent;
-	color: var(--accent);
+	color: $accent;
 }
 
 .btn--text:hover:not(:disabled) {
-	background: var(--accent-soft);
+	background: $accent-soft;
 }
 
 .btn--text.btn--danger {
-	color: var(--negative);
+	color: $negative;
 }
 
 .btn--text.btn--danger:hover:not(:disabled) {
-	background: var(--negative-soft);
+	background: $negative-soft;
 }
 
 /* Compact size modifier (tables & tight toolbars) */

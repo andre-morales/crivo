@@ -117,9 +117,9 @@ export default defineConfig(
 			'@typescript-eslint/no-unsafe-call': 'off',
 			// Svelte 5 `generics="T extends Foo"` is lowered to `type T = Foo` by svelte-eslint-parser, triggering false positives when Foo is a default type parameter
 			'@typescript-eslint/no-unnecessary-type-arguments': 'off',
-			'svelte/block-lang': ['error', { script: ['ts'] }],
+			'svelte/block-lang': ['error', { script: ['ts'], style: ['scss', null] }],
 			'svelte/sort-attributes': 'off',
-			// Global design-system classes live in src/styles/*.css outside component <style> blocks
+			// Global design-system classes live in src/styles/*.scss outside component <style> blocks
 			'svelte/no-unused-class-name': 'off',
 			// Scoped .class selectors are preferred over #id and bare element selectors
 			'svelte/consistent-selector-style': 'off'

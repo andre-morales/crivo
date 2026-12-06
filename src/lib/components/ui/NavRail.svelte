@@ -71,7 +71,9 @@
 	</nav>
 </aside>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.rail-backdrop {
 		display: none;
 	}
@@ -82,8 +84,8 @@
 		height: 100vh;
 		width: 60px;
 		flex-shrink: 0;
-		background: var(--surface);
-		border-right: 1px solid var(--border);
+		background: $surface;
+		border-right: 1px solid $border;
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
@@ -97,7 +99,7 @@
 	.rail__head {
 		height: 55px;
 		padding: 0 10px;
-		border-bottom: 1px solid var(--border);
+		border-bottom: 1px solid $border;
 		display: flex;
 		align-items: center;
 		justify-content: flex-start;
@@ -113,7 +115,7 @@
 		border: none;
 		border-radius: 6px;
 		background: transparent;
-		color: var(--text-muted);
+		color: $text-muted;
 		cursor: pointer;
 		transition:
 			background-color 0.12s ease,
@@ -121,8 +123,8 @@
 	}
 
 	.rail__icon-btn:hover {
-		background: var(--surface-muted);
-		color: var(--text);
+		background: $surface-muted;
+		color: $text;
 	}
 
 	.rail__close-btn {
@@ -142,8 +144,8 @@
 		gap: 0.7rem;
 		height: 40px;
 		padding: 0 11px;
-		border-radius: var(--radius);
-		color: var(--text-muted);
+		border-radius: $radius;
+		color: $text-muted;
 		font-size: 0.9rem;
 		font-weight: 500;
 		white-space: nowrap;
@@ -154,13 +156,13 @@
 	}
 
 	.rail__link:hover {
-		background: var(--surface-muted);
-		color: var(--text);
+		background: $surface-muted;
+		color: $text;
 	}
 
 	.rail__link--active {
-		background: var(--accent-soft);
-		color: var(--accent);
+		background: $accent-soft;
+		color: $accent;
 	}
 
 	.rail__icon {

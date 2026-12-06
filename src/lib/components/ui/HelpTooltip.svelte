@@ -9,7 +9,9 @@
 	<span class="help-tip__bubble">{@render children()}</span>
 </span>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.help-tip {
 		position: relative;
 		display: inline-flex;
@@ -23,9 +25,9 @@
 		height: 1.1rem;
 		padding: 0;
 		border-radius: 999px;
-		border: 1px solid var(--tonal);
-		background: var(--tonal-soft);
-		color: var(--text-muted);
+		border: 1px solid $tonal;
+		background: $tonal-soft;
+		color: $text-muted;
 		font-size: 0.72rem;
 		font-weight: 700;
 		line-height: 1;
@@ -37,9 +39,9 @@
 
 	.help-tip__trigger:hover,
 	.help-tip__trigger:focus-visible {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: var(--accent-soft);
+		border-color: $accent;
+		color: $accent;
+		background: $accent-soft;
 		outline: none;
 	}
 
@@ -52,8 +54,8 @@
 		max-width: 280px;
 		padding: 0.55rem 0.7rem;
 		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--text);
+		border: 1px solid $border;
+		background: $text;
 		color: #ffffff;
 		font-size: 0.78rem;
 		font-weight: 400;

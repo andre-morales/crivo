@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '../app.css';
+	import '../app.scss';
 	import { ArrowLeft, House, Menu, Receipt, TrendingUp } from '@lucide/svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
@@ -132,7 +132,9 @@
 	</div>
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.shell {
 		min-height: 100vh;
 		display: flex;
@@ -146,8 +148,8 @@
 	}
 
 	.topbar {
-		background: var(--surface);
-		border-bottom: 1px solid var(--border);
+		background: $surface;
+		border-bottom: 1px solid $border;
 		height: 55px;
 	}
 
@@ -177,8 +179,8 @@
 		width: 36px;
 		height: 36px;
 		flex-shrink: 0;
-		border-radius: var(--radius);
-		color: var(--text);
+		border-radius: $radius;
+		color: $text;
 		transition:
 			background-color 0.12s ease 1ms,
 			border-color 0.12s ease 1ms,
@@ -186,13 +188,13 @@
 	}
 
 	.topbar__back:hover {
-		background: var(--accent-soft);
-		border-color: var(--accent);
-		color: var(--accent-hover);
+		background: $accent-soft;
+		border-color: $accent;
+		color: $accent-hover;
 	}
 
 	.topbar__back:focus-visible {
-		outline: 2px solid var(--accent-soft);
+		outline: 2px solid $accent-soft;
 		outline-offset: 1px;
 	}
 
@@ -200,7 +202,7 @@
 		font-size: 1.05rem;
 		font-weight: 700;
 		letter-spacing: -0.015em;
-		color: var(--text);
+		color: $text;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -216,7 +218,7 @@
 	.mobile-menu-btn {
 		display: none;
 		padding: 0.35rem;
-		color: var(--text-muted);
+		color: $text-muted;
 	}
 
 	.brand {
@@ -243,20 +245,20 @@
 		border-radius: 6px;
 		font-size: 0.9rem;
 		font-weight: 500;
-		color: var(--text-muted);
+		color: $text-muted;
 		transition:
 			background-color 0.12s ease 1ms,
 			color 0.12s ease 1ms;
 	}
 
 	.nav__link:hover {
-		background: var(--surface-muted);
-		color: var(--text);
+		background: $surface-muted;
+		color: $text;
 	}
 
 	.nav__link--active {
-		background: var(--accent-soft);
-		color: var(--accent);
+		background: $accent-soft;
+		color: $accent;
 	}
 
 	.user-menu {
@@ -267,7 +269,7 @@
 
 	.user-menu--separated {
 		padding-left: 0.75rem;
-		border-left: 1px solid var(--border);
+		border-left: 1px solid $border;
 	}
 
 	.container {

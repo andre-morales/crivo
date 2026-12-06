@@ -53,7 +53,9 @@
 	{/if}
 </section>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.alloc-card {
 		display: flex;
 		flex-direction: column;
@@ -118,23 +120,23 @@
 		width: 100%;
 		border: none;
 		border-radius: 999px;
-		background: var(--surface-muted);
+		background: $surface-muted;
 		overflow: hidden;
 	}
 
 	.alloc-bar::-webkit-progress-bar {
 		border-radius: 999px;
-		background: var(--surface-muted);
+		background: $surface-muted;
 	}
 
 	.alloc-bar::-webkit-progress-value {
 		border-radius: 999px;
-		background: var(--tonal);
+		background: $tonal;
 	}
 
 	.alloc-bar::-moz-progress-bar {
 		border-radius: 999px;
-		background: var(--tonal);
+		background: $tonal;
 	}
 
 	.alloc-net {

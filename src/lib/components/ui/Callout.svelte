@@ -21,11 +21,13 @@
 	{@render children()}
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.callout {
 		margin: 0 0 1rem;
 		padding: 0.65rem 0.9rem;
-		border-radius: var(--radius);
+		border-radius: $radius;
 		font-size: 0.88rem;
 		border: 1px solid transparent;
 	}
@@ -33,24 +35,24 @@
 	.callout--success {
 		background: #f0fdf4;
 		border-color: #bbf7d0;
-		color: var(--positive);
+		color: $positive;
 	}
 
 	.callout--error {
-		background: var(--negative-soft);
+		background: $negative-soft;
 		border-color: #fecaca;
-		color: var(--negative);
+		color: $negative;
 	}
 
 	.callout--warning {
 		background: #fffbeb;
 		border-color: #fde68a;
-		color: var(--warning);
+		color: $warning;
 	}
 
 	.callout--info {
-		background: var(--tonal-soft);
-		border-color: var(--tonal);
-		color: var(--text-muted);
+		background: $tonal-soft;
+		border-color: $tonal;
+		color: $text-muted;
 	}
 </style>

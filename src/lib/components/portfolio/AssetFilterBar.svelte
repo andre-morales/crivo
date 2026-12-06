@@ -178,7 +178,9 @@
 	{/if}
 </div>
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.filter-bar {
 		display: flex;
 		flex-direction: column;
@@ -211,7 +213,7 @@
 		align-items: center;
 		gap: 0.65rem 1.25rem;
 		padding-top: 0.55rem;
-		border-top: 1px dashed var(--border);
+		border-top: 1px dashed $border;
 	}
 
 	.filter-bar__group {
@@ -224,7 +226,7 @@
 	.filter-bar__label {
 		font-size: 0.78rem;
 		font-weight: 600;
-		color: var(--text-muted);
+		color: $text-muted;
 		text-transform: uppercase;
 		letter-spacing: 0.03em;
 	}

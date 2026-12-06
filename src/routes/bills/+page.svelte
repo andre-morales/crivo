@@ -231,7 +231,9 @@
 	/>
 {/if}
 
-<style>
+<style lang="scss">
+	@use 'tokens' as *;
+
 	.page-head h1 {
 		margin: 0 0 0.25rem;
 		font-size: 1.45rem;
@@ -275,7 +277,7 @@
 	}
 
 	.cycle-link {
-		color: var(--accent);
+		color: $accent;
 	}
 
 	.cycle-link:hover {
