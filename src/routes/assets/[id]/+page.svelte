@@ -182,14 +182,15 @@
 				<span>Data-base</span>
 				<div class="asof-row">
 					<div class="asof-input">
-						<DateInput name="asOf" value={data.asOfDate} required />
+						<DateInput size="lg" name="asOf" value={data.asOfDate} required />
 					</div>
-					<button class="btn btn--outlined" type="submit">Calcular</button>
+					<button class="btn btn--outlined btn--lg" type="submit">Calcular</button>
 				</div>
 			</label>
 		</form>
 
 		<CollapsibleToggle
+			size="lg"
 			disclosure={editDrawer}
 			closedLabel="Editar ativo"
 			openLabel="Fechar edição"
@@ -364,7 +365,7 @@
 					<div class="form-grid">
 						<label class="field">
 							<span>Data *</span>
-							<DateInput name="date" value={data.todayIso} required />
+							<DateInput size="lg" name="date" value={data.todayIso} required />
 						</label>
 
 						<label class="field">
@@ -372,7 +373,7 @@
 								{data.kind === 'RENDA_FIXA' ? 'PU de Mercado (R$) *' : 'Cotação / Cota (R$) *'}
 							</span>
 							<input
-								class="input num"
+								class="input num input--lg"
 								name="unitPrice"
 								type="text"
 								inputmode="decimal"
@@ -384,7 +385,7 @@
 						<label class="field span-2">
 							<span>Observações (opcional)</span>
 							<input
-								class="input"
+								class="input input--lg"
 								name="notes"
 								type="text"
 								placeholder="Ex: Fechamento B3 / Extrato"
@@ -392,7 +393,7 @@
 						</label>
 					</div>
 
-					<button class="btn btn--filled" type="submit">Salvar marcação</button>
+					<button class="btn btn--filled btn--lg" type="submit">Salvar marcação</button>
 				</form>
 			{/if}
 
@@ -475,7 +476,7 @@
 	<section class="danger-row">
 		<form bind:this={deleteAssetFormEl} method="POST" action="?/deleteAsset">
 			<button
-				class="btn btn--text btn--danger"
+				class="btn btn--text btn--danger btn--lg"
 				type="button"
 				onclick={() => {
 					showDeleteDialog = true;

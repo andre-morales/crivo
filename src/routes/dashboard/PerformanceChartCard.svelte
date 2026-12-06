@@ -189,11 +189,12 @@
 
 		<div class="chart-card__controls">
 			<SegmentedControl
+				size="sm"
 				options={TAX_BASIS_OPTIONS}
 				value={taxBasis}
 				onChange={handleTaxBasisChange}
 			/>
-			<TimeframeSelector value={timeframe} onChange={handleTimeframeChange} />
+			<TimeframeSelector size="sm" value={timeframe} onChange={handleTimeframeChange} />
 		</div>
 	</div>
 
@@ -209,7 +210,7 @@
 	{:else if windowed}
 		<div class="chart-card__legend-row">
 			<div class="chart-card__legend-strip">
-				<div class="legend-chip legend-chip--static">
+				<div class="legend-chip legend-chip--sm legend-chip--static">
 					<svg class="dot" viewBox="0 0 10 10" width="9" height="9">
 						<circle cx="5" cy="5" r="5" fill={getPerformanceSeriesColor('PORTFOLIO')} />
 					</svg>
@@ -220,7 +221,7 @@
 				{#each windowed.benchmarks as bench (bench.id)}
 					<button
 						type="button"
-						class="legend-chip"
+						class="legend-chip legend-chip--sm"
 						class:legend-chip--active={bench.hasData && Boolean(enabledBenchmarks[bench.id])}
 						class:legend-chip--disabled={!bench.hasData}
 						disabled={!bench.hasData}

@@ -6,12 +6,14 @@
 		name,
 		value = '',
 		required = false,
-		placeholder = 'DD/MM/AAAA'
+		placeholder = 'DD/MM/AAAA',
+		size = 'md'
 	}: {
 		name: string;
 		value?: string;
 		required?: boolean;
 		placeholder?: string;
+		size?: 'lg' | 'md' | 'sm';
 	} = $props();
 
 	/**
@@ -121,6 +123,8 @@
 	<input
 		bind:this={textEl}
 		class="input num date-input__text"
+		class:input--lg={size === 'lg'}
+		class:input--sm={size === 'sm'}
 		type="text"
 		inputmode="numeric"
 		maxlength="10"
@@ -176,8 +180,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 1.6rem;
-		height: 1.6rem;
+		width: 22px;
+		height: 22px;
 		padding: 0;
 		border: none;
 		border-radius: 4px;

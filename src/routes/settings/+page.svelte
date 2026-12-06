@@ -149,7 +149,7 @@
 					<label class="field">
 						<span>{item.indexName} (% a.a.)</span>
 						<input
-							class="input num"
+							class="input num input--lg"
 							name={item.indexName}
 							type="text"
 							inputmode="decimal"
@@ -164,7 +164,7 @@
 			</div>
 
 			<div class="actions">
-				<button class="btn btn--filled" type="submit">Salvar premissas</button>
+				<button class="btn btn--filled btn--lg" type="submit">Salvar premissas</button>
 			</div>
 		</form>
 	</section>
@@ -184,13 +184,19 @@
 		<form method="POST" action="?/addBroker" use:enhance class="inline-form">
 			<label class="field">
 				<span>Nome</span>
-				<input class="input" name="name" type="text" placeholder="Ex: BTG Pactual" required />
+				<input
+					class="input input--lg"
+					name="name"
+					type="text"
+					placeholder="Ex: BTG Pactual"
+					required
+				/>
 			</label>
 			<label class="field">
 				<span>Observações (opcional)</span>
-				<input class="input" name="notes" type="text" placeholder="Ex: Conta principal" />
+				<input class="input input--lg" name="notes" type="text" placeholder="Ex: Conta principal" />
 			</label>
-			<button class="btn btn--filled" type="submit">Adicionar</button>
+			<button class="btn btn--filled btn--lg" type="submit">Adicionar</button>
 		</form>
 
 		{#if data.brokers.length === 0}

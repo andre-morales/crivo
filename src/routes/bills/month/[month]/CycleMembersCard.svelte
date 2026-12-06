@@ -140,7 +140,7 @@
 						</td>
 						<td class="num-right">
 							<input
-								class="input num compact-input"
+								class="input num compact-input input--lg"
 								type="text"
 								inputmode="decimal"
 								placeholder="Sem renda"
@@ -155,7 +155,7 @@
 						</td>
 						<td class="num-right">
 							<input
-								class="input num compact-input"
+								class="input num compact-input input--lg"
 								type="text"
 								inputmode="decimal"
 								placeholder="Sem teto"
@@ -184,9 +184,9 @@
 	{#if !isClosed}
 		<div class="actions">
 			{#if onCancel}
-				<button class="btn btn--outlined" type="button" onclick={onCancel}>Cancelar</button>
+				<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>Cancelar</button>
 			{/if}
-			<button class="btn btn--filled" type="submit">Salvar rendas e tetos</button>
+			<button class="btn btn--filled btn--lg" type="submit">Salvar rendas e tetos</button>
 		</div>
 	{/if}
 </form>

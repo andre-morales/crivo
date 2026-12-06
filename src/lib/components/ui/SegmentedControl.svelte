@@ -2,14 +2,14 @@
 	interface Props {
 		options: ReadonlyArray<{ value: T; label: string }>;
 		value: T;
-		size?: 'md' | 'sm';
+		size?: 'lg' | 'md' | 'sm';
 		onChange: (next: T) => void;
 	}
 
-	const { options, value, size = 'sm', onChange }: Props = $props();
+	const { options, value, size = 'md', onChange }: Props = $props();
 </script>
 
-<div class="segmented" class:segmented--sm={size === 'sm'}>
+<div class="segmented" class:segmented--lg={size === 'lg'} class:segmented--sm={size === 'sm'}>
 	{#each options as opt (opt.value)}
 		<button
 			type="button"

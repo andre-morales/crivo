@@ -15,7 +15,7 @@
 		<label class="field">
 			<span>Usuário</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="username"
 				type="text"
 				autocomplete="username"
@@ -28,7 +28,7 @@
 		<label class="field">
 			<span>Senha</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="password"
 				type="password"
 				autocomplete="new-password"
@@ -40,7 +40,7 @@
 		<label class="field">
 			<span>Confirmar senha</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="confirmPassword"
 				type="password"
 				autocomplete="new-password"
@@ -49,7 +49,7 @@
 			/>
 		</label>
 
-		<button class="btn btn--filled" type="submit">Criar conta</button>
+		<button class="btn btn--filled btn--lg" type="submit">Criar conta</button>
 	</form>
 
 	{#snippet footer()}

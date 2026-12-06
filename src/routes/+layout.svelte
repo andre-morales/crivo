@@ -217,7 +217,7 @@
 
 	.mobile-menu-btn {
 		display: none;
-		padding: 0.35rem;
+		padding: 0 0.35rem;
 		color: $text-muted;
 	}
 

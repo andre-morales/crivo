@@ -52,10 +52,15 @@
 			{@render children()}
 		</div>
 		<div class="confirm-dialog__actions">
-			<button class="btn btn--outlined" type="button" onclick={onCancel}>
+			<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>
 				{cancelLabel}
 			</button>
-			<button class="btn btn--filled" class:btn--danger={danger} type="button" onclick={onConfirm}>
+			<button
+				class="btn btn--filled btn--lg"
+				class:btn--danger={danger}
+				type="button"
+				onclick={onConfirm}
+			>
 				{confirmLabel}
 			</button>
 		</div>

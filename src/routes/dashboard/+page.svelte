@@ -72,13 +72,13 @@
 				<span>Data-base</span>
 				<div class="asof-row">
 					<div class="asof-input">
-						<DateInput name="asOf" value={data.asOfDate} required />
+						<DateInput size="lg" name="asOf" value={data.asOfDate} required />
 					</div>
-					<button class="btn btn--outlined" type="submit">Calcular</button>
+					<button class="btn btn--outlined btn--lg" type="submit">Calcular</button>
 				</div>
 			</label>
 		</form>
-		<a href="/assets" class="btn btn--filled">+ Novo ativo</a>
+		<a href="/assets" class="btn btn--filled btn--lg">+ Novo ativo</a>
 	</div>
 </section>
 
@@ -98,8 +98,8 @@
 			evolução na curva, marcação a mercado, IR estimado e projeções até o vencimento.
 		</p>
 		<div class="empty-actions">
-			<a href="/assets" class="btn btn--filled">Cadastrar primeiro ativo</a>
-			<a href="/settings" class="btn btn--outlined">Configurar corretoras e índices BCB</a>
+			<a href="/assets" class="btn btn--filled btn--lg">Cadastrar primeiro ativo</a>
+			<a href="/settings" class="btn btn--outlined btn--lg">Configurar corretoras e índices BCB</a>
 		</div>
 	</section>
 {:else}

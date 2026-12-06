@@ -301,21 +301,24 @@
 
 		<div class="chart-card__controls">
 			<SegmentedControl
+				size="sm"
 				options={CHART_MODE_OPTIONS}
 				value={chartMode}
 				onChange={handleChartModeChange}
 			/>
 			<SegmentedControl
+				size="sm"
 				options={VALUATION_MODE_OPTIONS}
 				value={valuationMode}
 				onChange={handleValuationModeChange}
 			/>
 			<SegmentedControl
+				size="sm"
 				options={TAX_BASIS_OPTIONS}
 				value={taxBasis}
 				onChange={handleTaxBasisChange}
 			/>
-			<TimeframeSelector value={timeframe} onChange={handleTimeframeChange} />
+			<TimeframeSelector size="sm" value={timeframe} onChange={handleTimeframeChange} />
 		</div>
 	</div>
 
@@ -332,7 +335,7 @@
 	{:else if windowed}
 		<div class="chart-card__legend-row">
 			<div class="chart-card__legend-strip">
-				<div class="legend-chip legend-chip--static">
+				<div class="legend-chip legend-chip--sm legend-chip--static">
 					<svg class="dot" viewBox="0 0 10 10" width="9" height="9">
 						<circle cx="5" cy="5" r="5" fill={getPerformanceSeriesColor('PORTFOLIO')} />
 					</svg>
@@ -349,7 +352,7 @@
 				{#if chartMode === 'WEALTH'}
 					<button
 						type="button"
-						class="legend-chip"
+						class="legend-chip legend-chip--sm"
 						class:legend-chip--active={showTotalInvested}
 						onclick={() => (showTotalInvested = !showTotalInvested)}
 					>
@@ -361,7 +364,7 @@
 					</button>
 				{/if}
 
-				<PopoverMenu align="left" active={enabledBenchmarks.length > 0}>
+				<PopoverMenu size="sm" align="left" active={enabledBenchmarks.length > 0}>
 					{#snippet trigger()}
 						<span>Benchmarks</span>
 						<span class="popover-count num">

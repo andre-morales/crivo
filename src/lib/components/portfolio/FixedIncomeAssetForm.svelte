@@ -109,7 +109,7 @@
 		<label class="field span-2">
 			<span>Nome do ativo *</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="name"
 				type="text"
 				value={initial?.name ?? ''}
@@ -121,7 +121,7 @@
 		<label class="field">
 			<span>Tipo *</span>
 			<select
-				class="input"
+				class="input input--lg"
 				name="rfType"
 				value={rfType}
 				onchange={(e) => {
@@ -136,7 +136,7 @@
 
 		<label class="field">
 			<span>Indexador *</span>
-			<select class="input" name="indexer" bind:value={indexer}>
+			<select class="input input--lg" name="indexer" bind:value={indexer}>
 				{#each SUPPORTED_CURVE_INDEXERS as idxOption (idxOption)}
 					<option value={idxOption}>{INDEXER_LABELS[idxOption]}</option>
 				{/each}
@@ -146,7 +146,7 @@
 		<label class="field">
 			<span>{rateLabel} *</span>
 			<input
-				class="input num"
+				class="input num input--lg"
 				name="ratePercent"
 				type="text"
 				inputmode="decimal"
@@ -158,7 +158,7 @@
 
 		<label class="field">
 			<span>Regime tributário</span>
-			<select class="input" name="taxRegime" bind:value={taxRegime}>
+			<select class="input input--lg" name="taxRegime" bind:value={taxRegime}>
 				<option value="EXEMPT">{TAX_REGIME_LABELS.EXEMPT}</option>
 				<option value="REGRESSIVE_RF">{TAX_REGIME_LABELS.REGRESSIVE_RF}</option>
 			</select>
@@ -176,7 +176,7 @@
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="anniversaryDay"
 					type="number"
 					min="1"
@@ -197,7 +197,7 @@
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="indexLagMonths"
 					type="number"
 					min="0"
@@ -210,7 +210,7 @@
 		<label class="field">
 			<span>Corretora (opcional)</span>
 			<select
-				class="input"
+				class="input input--lg"
 				name="brokerId"
 				value={initial?.brokerId ? String(initial.brokerId) : ''}
 			>
@@ -224,7 +224,7 @@
 		<label class="field">
 			<span>Código / Ticker (opcional)</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="ticker"
 				type="text"
 				value={initial?.ticker ?? ''}
@@ -235,7 +235,7 @@
 		<label class="field">
 			<span>Emissor (opcional)</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="issuer"
 				type="text"
 				value={initial?.issuer ?? ''}
@@ -245,18 +245,18 @@
 
 		<label class="field">
 			<span>Data de emissão (opcional)</span>
-			<DateInput name="issueDate" value={initial?.issueDate ?? ''} />
+			<DateInput size="lg" name="issueDate" value={initial?.issueDate ?? ''} />
 		</label>
 
 		<label class="field">
 			<span>Vencimento (opcional)</span>
-			<DateInput name="maturityDate" value={initial?.maturityDate ?? ''} />
+			<DateInput size="lg" name="maturityDate" value={initial?.maturityDate ?? ''} />
 		</label>
 
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="notes"
 				type="text"
 				value={initial?.notes ?? ''}
@@ -266,7 +266,7 @@
 	</div>
 
 	<div class="form-actions">
-		<button class="btn btn--filled" type="submit">{submitLabel}</button>
+		<button class="btn btn--filled btn--lg" type="submit">{submitLabel}</button>
 	</div>
 </form>
 

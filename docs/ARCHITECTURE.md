@@ -26,7 +26,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/app.html` — SvelteKit HTML shell.
 - `src/hooks.ts` — SvelteKit universal transport hooks (lossless `Decimal` serialization).
 - `src/hooks.server.ts` — Server request hook resolving session cookies and guarding authenticated routes.
-- `src/styles/tokens.scss` — Static Sass variables resolved at compile time, imported explicitly with `@use 'tokens' as *;` (resolved via Vite `loadPaths: ['src/styles']`) (colors, surfaces, borders, radii, semantic status tones).
+- `src/styles/tokens.scss` — Static Sass variables resolved at compile time, imported explicitly with `@use 'tokens' as *;` (resolved via Vite `loadPaths: ['src/styles']`) (control heights `$control-h-lg/md/sm` = 38/32/28px, colors, surfaces, borders, radii, semantic status tones).
 - `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).

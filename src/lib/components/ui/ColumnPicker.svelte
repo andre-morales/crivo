@@ -5,9 +5,10 @@
 		columns: ReadonlyArray<{ key: K; label: string }>;
 		hidden: readonly K[];
 		onChange: (hidden: K[]) => void | Promise<void>;
+		size?: 'lg' | 'md' | 'sm';
 	}
 
-	const { columns, hidden, onChange }: Props = $props();
+	const { columns, hidden, onChange, size = 'md' }: Props = $props();
 
 	const visibleCount = $derived(columns.filter((col) => !hidden.includes(col.key)).length);
 	const hasHidden = $derived(visibleCount < columns.length);
@@ -31,7 +32,7 @@
 	}
 </script>
 
-<PopoverMenu active={hasHidden}>
+<PopoverMenu active={hasHidden} {size}>
 	{#snippet trigger()}
 		<span>Colunas</span>
 		{#if hasHidden}

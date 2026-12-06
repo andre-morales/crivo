@@ -173,7 +173,7 @@
 		<label class="field span-2">
 			<span>Nome da conta</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="name"
 				type="text"
 				placeholder="Ex: Aluguel, Energia, Internet"
@@ -185,7 +185,7 @@
 		<label class="field">
 			<span>Dia de vencimento</span>
 			<input
-				class="input num"
+				class="input num input--lg"
 				name="dueDay"
 				type="number"
 				min="1"
@@ -216,7 +216,7 @@
 				{amountMode === 'FIXED' ? 'Valor mensal (R$)' : 'Valor estimado (opcional)'}
 			</span>
 			<input
-				class="input num"
+				class="input num input--lg"
 				name="defaultAmount"
 				type="text"
 				inputmode="decimal"
@@ -227,6 +227,7 @@
 		</label>
 
 		<PaymentSourceSelect
+			size="lg"
 			{members}
 			{paymentMethods}
 			value={paymentSource}
@@ -238,7 +239,7 @@
 
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
-			<input class="input" name="notes" type="text" bind:value={notesText} />
+			<input class="input input--lg" name="notes" type="text" bind:value={notesText} />
 		</label>
 	</div>
 
@@ -290,9 +291,9 @@
 
 	<div class="form-footer">
 		{#if onCancel}
-			<button class="btn btn--outlined" type="button" onclick={onCancel}>Cancelar</button>
+			<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>Cancelar</button>
 		{/if}
-		<button class="btn btn--filled" type="submit" disabled={members.length === 0}>
+		<button class="btn btn--filled btn--lg" type="submit" disabled={members.length === 0}>
 			{submitLabel}
 		</button>
 	</div>
@@ -355,8 +356,6 @@
 
 	.weight-input {
 		width: 64px;
-		padding: 0.28rem 0.45rem;
-		font-size: 0.82rem;
 	}
 
 	.form-footer {

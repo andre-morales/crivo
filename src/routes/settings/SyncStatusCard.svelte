@@ -90,7 +90,7 @@
 			<h2>{title}</h2>
 			<p class="muted">{description}</p>
 		</div>
-		<button class="btn btn--filled" type="button" onclick={triggerSync} disabled={syncing}>
+		<button class="btn btn--filled btn--lg" type="button" onclick={triggerSync} disabled={syncing}>
 			{syncing ? 'Sincronizando...' : buttonLabel}
 		</button>
 	</div>

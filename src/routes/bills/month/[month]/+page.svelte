@@ -127,7 +127,7 @@
 	<div class="head-controls">
 		<label class="field cycle-picker">
 			<span>Ciclo</span>
-			<select class="input" value={cycle.referenceMonth} onchange={handleCycleChange}>
+			<select class="input input--lg" value={cycle.referenceMonth} onchange={handleCycleChange}>
 				{#each data.cycles as item (item.id)}
 					<option value={item.referenceMonth}>
 						{formatYearMonth(item.referenceMonth)} ({BILL_CYCLE_STATUS_LABELS[item.status]})
@@ -138,15 +138,16 @@
 
 		{#if data.mode === 'OPEN'}
 			<CollapsibleToggle
+				size="lg"
 				disclosure={newEntryDrawer}
 				closedLabel="+ Novo lançamento"
 				openLabel="Fechar lançamento"
 			/>
-			<button class="btn btn--outlined" type="button" onclick={() => (membersModal = true)}>
+			<button class="btn btn--outlined btn--lg" type="button" onclick={() => (membersModal = true)}>
 				Rendas e tetos
 			</button>
 		{:else}
-			<button class="btn btn--filled" type="button" onclick={copySummary}>
+			<button class="btn btn--filled btn--lg" type="button" onclick={copySummary}>
 				{copied ? 'Resumo copiado!' : 'Copiar resumo'}
 			</button>
 		{/if}
@@ -225,7 +226,7 @@
 
 		<section class="control-row">
 			<button
-				class="btn btn--text btn--danger"
+				class="btn btn--text btn--danger btn--lg"
 				type="button"
 				onclick={() => {
 					deleteCycleConfirmOpen = true;
@@ -234,7 +235,11 @@
 				{isClosed ? 'Excluir fechamento permanentemente' : 'Excluir ciclo permanentemente'}
 			</button>
 			{#if data.mode === 'OPEN'}
-				<button class="btn btn--text" type="button" onclick={() => (closeCycleModal = true)}>
+				<button
+					class="btn btn--text btn--lg"
+					type="button"
+					onclick={() => (closeCycleModal = true)}
+				>
 					Fechar rateio
 				</button>
 			{/if}
@@ -298,12 +303,12 @@
 				<input type="hidden" name="cycleId" value={cycle.id} />
 				<label class="field">
 					<span>Data de fechamento</span>
-					<DateInput name="closedDate" value={data.todayIso} required />
+					<DateInput size="lg" name="closedDate" value={data.todayIso} required />
 				</label>
 				<label class="field">
 					<span>Observações do fechamento (opcional)</span>
 					<input
-						class="input"
+						class="input input--lg"
 						name="notes"
 						type="text"
 						value={cycle.notes ?? ''}
@@ -311,11 +316,15 @@
 					/>
 				</label>
 				<div class="modal-form__actions">
-					<button class="btn btn--outlined" type="button" onclick={() => (closeCycleModal = false)}>
+					<button
+						class="btn btn--outlined btn--lg"
+						type="button"
+						onclick={() => (closeCycleModal = false)}
+					>
 						Cancelar
 					</button>
 					<button
-						class="btn btn--filled"
+						class="btn btn--filled btn--lg"
 						type="submit"
 						disabled={(evaluation?.pendingEntryCount ?? 0) > 0}
 					>

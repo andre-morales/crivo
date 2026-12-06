@@ -4,11 +4,12 @@
 	interface Props {
 		active?: boolean;
 		align?: 'left' | 'right';
+		size?: 'lg' | 'md' | 'sm';
 		trigger: Snippet;
 		children: Snippet;
 	}
 
-	const { active = false, align = 'right', trigger, children }: Props = $props();
+	const { active = false, align = 'right', size = 'md', trigger, children }: Props = $props();
 
 	let open = $state(false);
 	let rootEl = $state<HTMLDivElement | null>(null);
@@ -37,7 +38,9 @@
 <div class="popover" bind:this={rootEl}>
 	<button
 		type="button"
-		class="btn btn--outlined btn--sm popover__trigger"
+		class="btn btn--outlined popover__trigger"
+		class:btn--lg={size === 'lg'}
+		class:btn--sm={size === 'sm'}
 		class:popover__trigger--active={open || active}
 		onclick={() => (open = !open)}
 	>

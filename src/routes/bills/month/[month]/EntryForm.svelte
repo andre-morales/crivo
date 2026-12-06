@@ -271,7 +271,7 @@
 			<input type="hidden" name="paymentMethodId" value="" />
 			<label class="field">
 				<span>Recebido por (entra em caixa)</span>
-				<select class="input" name="paidByMemberId" bind:value={inflowMemberId} required>
+				<select class="input input--lg" name="paidByMemberId" bind:value={inflowMemberId} required>
 					{#each members as member (member.id)}
 						<option value={member.id}>{member.name}</option>
 					{/each}
@@ -281,6 +281,7 @@
 			<input type="hidden" name="paymentMethodId" value={resolvedSource.paymentMethodId ?? ''} />
 			<input type="hidden" name="paidByMemberId" value={resolvedSource.paidByMemberId} />
 			<PaymentSourceSelect
+				size="lg"
 				{members}
 				{paymentMethods}
 				value={paymentSource}
@@ -340,7 +341,7 @@
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="installmentCount"
 					type="number"
 					min="1"
@@ -353,7 +354,7 @@
 				<label class="field">
 					<span>1ª parcela (mês)</span>
 					<input
-						class="input num"
+						class="input num input--lg"
 						name="firstReferenceMonth"
 						type="month"
 						value={effectiveFirstMonth}
@@ -377,7 +378,7 @@
 		<label class="field span-2 grid-row-break">
 			<span>Descrição</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="description"
 				type="text"
 				placeholder="Ex: Café da família, Presente pro irmão, Energia"
@@ -389,7 +390,7 @@
 		<label class="field">
 			<span>Valor (R$)</span>
 			<input
-				class="input num"
+				class="input num input--lg"
 				name="amount"
 				type="text"
 				inputmode="decimal"
@@ -401,12 +402,12 @@
 
 		<label class="field">
 			<span>Data</span>
-			<DateInput name="date" value={dateValue} required />
+			<DateInput size="lg" name="date" value={dateValue} required />
 		</label>
 
 		<label class="field">
 			<span>Observações (opcional)</span>
-			<input class="input" name="notes" type="text" bind:value={notesText} />
+			<input class="input input--lg" name="notes" type="text" bind:value={notesText} />
 		</label>
 	</div>
 
@@ -463,7 +464,7 @@
 	</div>
 
 	<div class="entry-form__footer">
-		<button class="btn btn--filled" type="submit" disabled={members.length === 0}>
+		<button class="btn btn--filled btn--lg" type="submit" disabled={members.length === 0}>
 			{submitLabel}
 		</button>
 	</div>
@@ -526,8 +527,6 @@
 
 	.weight-input {
 		width: 64px;
-		padding: 0.28rem 0.45rem;
-		font-size: 0.82rem;
 	}
 
 	.entry-form__footer {

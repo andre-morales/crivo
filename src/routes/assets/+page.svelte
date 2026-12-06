@@ -126,6 +126,7 @@
 		</p>
 	</div>
 	<CollapsibleToggle
+		size="lg"
 		disclosure={createDrawer}
 		closedLabel="+ Novo ativo"
 		openLabel="Fechar formulário"
@@ -432,8 +433,6 @@
 	}
 
 	.search-input {
-		font-size: 0.84rem;
-		padding: 0.32rem 0.65rem;
 		width: min(260px, 100%);
 	}
 

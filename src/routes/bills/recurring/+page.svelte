@@ -66,7 +66,7 @@
 		</p>
 	</div>
 	{#if data.activeMembers.length > 0}
-		<button class="btn btn--filled" type="button" onclick={() => (createModalOpen = true)}>
+		<button class="btn btn--filled btn--lg" type="button" onclick={() => (createModalOpen = true)}>
 			+ Nova conta fixa
 		</button>
 	{/if}
@@ -83,7 +83,7 @@
 	<section class="card empty-card">
 		<h2>Pré-requisitos pendentes</h2>
 		<p class="muted">Cadastre ao menos um participante ativo antes de criar contas fixas.</p>
-		<a href="/bills/settings" class="btn btn--filled">Ir para Cadastros →</a>
+		<a href="/bills/settings" class="btn btn--filled btn--lg">Ir para Cadastros →</a>
 	</section>
 {:else}
 	<section class="card">

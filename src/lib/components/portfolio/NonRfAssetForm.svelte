@@ -84,7 +84,7 @@
 		<label class="field span-2">
 			<span>Nome do ativo *</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="name"
 				type="text"
 				value={initial?.name ?? ''}
@@ -96,7 +96,7 @@
 		<label class="field">
 			<span>{assetClass === 'FUNDO' ? 'Código / CNPJ (opcional)' : 'Ticker (opcional)'}</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="ticker"
 				type="text"
 				value={initial?.ticker ?? ''}
@@ -133,7 +133,7 @@
 					{/if}
 				</HelpTooltip>
 			</span>
-			<select class="input" name="taxRegime" bind:value={taxRegime}>
+			<select class="input input--lg" name="taxRegime" bind:value={taxRegime}>
 				{#each allowedTaxRegimes as regime (regime)}
 					<option value={regime}>{TAX_REGIME_LABELS[regime]}</option>
 				{/each}
@@ -143,7 +143,7 @@
 		<label class="field">
 			<span>Corretora (opcional)</span>
 			<select
-				class="input"
+				class="input input--lg"
 				name="brokerId"
 				value={initial?.brokerId ? String(initial.brokerId) : ''}
 			>
@@ -157,7 +157,7 @@
 		<label class="field">
 			<span>{assetClass === 'FUNDO' ? 'Gestora (opcional)' : 'Gestora / Emissor (opcional)'}</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="issuer"
 				type="text"
 				value={initial?.issuer ?? ''}
@@ -170,7 +170,7 @@
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="notes"
 				type="text"
 				value={initial?.notes ?? ''}
@@ -180,7 +180,7 @@
 	</div>
 
 	<div class="form-actions">
-		<button class="btn btn--filled" type="submit">{submitLabel}</button>
+		<button class="btn btn--filled btn--lg" type="submit">{submitLabel}</button>
 	</div>
 </form>
 

@@ -80,21 +80,29 @@
 
 .segmented {
 	display: inline-flex;
-	padding: 0.2rem;
-	border-radius: 8px;
+	align-items: stretch;
+	height: $control-h-md;
+	padding: 2px;
+	border-radius: 7px;
 	border: 1px solid $tonal;
 	background: $surface;
-	gap: 0.2rem;
+	gap: 2px;
 }
 
 .segmented__btn {
-	padding: 0.35rem 0.8rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: 100%;
+	padding: 0 0.7rem;
 	border: none;
-	border-radius: 6px;
+	border-radius: 5px;
 	background: transparent;
 	color: $text-muted;
 	font-size: 0.84rem;
 	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
 	cursor: pointer;
 	transition:
 		background-color 0.12s ease 1ms,
@@ -111,15 +119,42 @@
 	box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
-.segmented--sm {
-	padding: 0.18rem;
+.segmented--lg {
+	height: $control-h-lg;
+	padding: 3px;
+	border-radius: 8px;
+	gap: 3px;
+}
+
+.segmented--lg .segmented__btn {
+	padding: 0 0.85rem;
+	border-radius: 6px;
+	font-size: 0.88rem;
+}
+
+.segmented--md {
+	height: $control-h-md;
+	padding: 2px;
 	border-radius: 7px;
-	gap: 0.18rem;
+	gap: 2px;
+}
+
+.segmented--md .segmented__btn {
+	padding: 0 0.7rem;
+	border-radius: 5px;
+	font-size: 0.84rem;
+}
+
+.segmented--sm {
+	height: $control-h-sm;
+	padding: 2px;
+	border-radius: 6px;
+	gap: 2px;
 }
 
 .segmented--sm .segmented__btn {
-	padding: 0.25rem 0.65rem;
-	border-radius: 5px;
+	padding: 0 0.6rem;
+	border-radius: 4px;
 	font-size: 0.8rem;
 }
 
@@ -130,7 +165,11 @@
 }
 
 .pill {
-	padding: 0.35rem 0.75rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	height: $control-h-md;
+	padding: 0 0.75rem;
 	border-radius: 999px;
 	border: 1px solid $tonal;
 	background: $surface;
@@ -138,6 +177,8 @@
 	font: inherit;
 	font-size: 0.84rem;
 	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
 	cursor: pointer;
 	transition:
 		background-color 0.12s ease,
@@ -156,8 +197,21 @@
 	color: $text;
 }
 
+.pill--lg {
+	height: $control-h-lg;
+	padding: 0 0.9rem;
+	font-size: 0.88rem;
+}
+
+.pill--md {
+	height: $control-h-md;
+	padding: 0 0.75rem;
+	font-size: 0.84rem;
+}
+
 .pill--sm {
-	padding: 0.25rem 0.55rem;
+	height: $control-h-sm;
+	padding: 0 0.55rem;
 	border-radius: 6px;
 	font-size: 0.78rem;
 }
@@ -318,12 +372,15 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4rem;
-	padding: 0.3rem 0.65rem;
+	height: $control-h-md;
+	padding: 0 0.7rem;
 	border-radius: 999px;
 	border: 1px solid $tonal;
 	background: $surface;
 	color: $text-muted;
-	font-size: 0.82rem;
+	font-size: 0.84rem;
+	line-height: 1;
+	white-space: nowrap;
 	cursor: pointer;
 	opacity: 0.62;
 	transition:
@@ -346,6 +403,24 @@
 
 .legend-chip--static {
 	cursor: default;
+}
+
+.legend-chip--lg {
+	height: $control-h-lg;
+	padding: 0 0.85rem;
+	font-size: 0.88rem;
+}
+
+.legend-chip--md {
+	height: $control-h-md;
+	padding: 0 0.7rem;
+	font-size: 0.84rem;
+}
+
+.legend-chip--sm {
+	height: $control-h-sm;
+	padding: 0 0.65rem;
+	font-size: 0.82rem;
 }
 
 .legend-chip--disabled {

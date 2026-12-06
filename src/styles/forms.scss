@@ -10,7 +10,10 @@
 
 .input {
 	font: inherit;
-	padding: 0.48rem 0.65rem;
+	font-size: 0.86rem;
+	height: $control-h-md;
+	padding: 0 0.6rem;
+	line-height: 1;
 	border: 1px solid $border;
 	border-radius: 6px;
 	background: $surface;
@@ -20,6 +23,31 @@
 .input:focus {
 	outline: 2px solid $accent-soft;
 	border-color: $accent;
+}
+
+.input--lg {
+	height: $control-h-lg;
+	padding: 0 0.65rem;
+	font-size: 1rem;
+}
+
+.input--md {
+	height: $control-h-md;
+	padding: 0 0.6rem;
+	font-size: 0.86rem;
+}
+
+.input--sm {
+	height: $control-h-sm;
+	padding: 0 0.45rem;
+	font-size: 0.82rem;
+}
+
+textarea.input {
+	height: auto;
+	min-height: $control-h-lg;
+	padding-block: 0.45rem;
+	line-height: 1.5;
 }
 
 .form-grid {

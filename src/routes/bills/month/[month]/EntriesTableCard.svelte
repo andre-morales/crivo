@@ -129,25 +129,25 @@
 
 	<div class="filter-bar">
 		<input
-			class="input"
+			class="input input--lg"
 			type="search"
 			placeholder="Buscar por descrição ou observação..."
 			bind:value={searchQuery}
 		/>
-		<select class="input" bind:value={kindFilter}>
+		<select class="input input--lg" bind:value={kindFilter}>
 			<option value="">Todos os tipos</option>
 			{#each BILL_ENTRY_KIND_OPTIONS as option (option.value)}
 				<option value={option.value}>{option.label}</option>
 			{/each}
 		</select>
-		<select class="input" bind:value={methodFilter}>
+		<select class="input input--lg" bind:value={methodFilter}>
 			<option value="">Todos os meios</option>
 			<option value="NONE">{DIRECT_PAYMENT_LABEL}</option>
 			{#each paymentMethods as method (method.id)}
 				<option value={String(method.id)}>{method.name}</option>
 			{/each}
 		</select>
-		<select class="input" bind:value={payerFilter}>
+		<select class="input input--lg" bind:value={payerFilter}>
 			<option value="">Todos os pagadores</option>
 			{#each allMembers as member (member.id)}
 				<option value={String(member.id)}>{member.name}</option>
@@ -232,7 +232,7 @@
 									<form method="POST" action="?/confirmEntry" use:enhance class="confirm-inline">
 										<input type="hidden" name="id" value={entry.id} />
 										<input
-											class="input num confirm-inline__input"
+											class="input num confirm-inline__input input--sm"
 											name="amount"
 											type="text"
 											inputmode="decimal"
@@ -318,8 +318,6 @@
 
 	.confirm-inline__input {
 		width: 96px;
-		padding: 0.25rem 0.45rem;
-		font-size: 0.84rem;
 		text-align: right;
 	}
 

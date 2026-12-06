@@ -45,6 +45,7 @@
 	</div>
 
 	<CollapsibleToggle
+		size="lg"
 		disclosure={benchmarksDrawer}
 		closedLabel="+ Benchmark"
 		openLabel="Fechar benchmarks"
@@ -101,7 +102,7 @@
 			<label class="field">
 				<span>Ticker</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="symbol"
 					type="text"
 					placeholder="Ex: IMAB11.SA, B5P211.SA, ^GSPC"
@@ -109,7 +110,7 @@
 				/>
 			</label>
 
-			<button class="btn btn--filled" type="submit" disabled={addingBenchmark}>
+			<button class="btn btn--filled btn--lg" type="submit" disabled={addingBenchmark}>
 				{addingBenchmark ? 'Sincronizando...' : 'Adicionar e sincronizar'}
 			</button>
 		</form>
@@ -138,7 +139,7 @@
 				Cadastre seus investimentos e lançamentos para comparar o desempenho com benchmarks de
 				mercado.
 			</p>
-			<a class="btn btn--filled" href="/assets">Ir para Ativos</a>
+			<a class="btn btn--filled btn--lg" href="/assets">Ir para Ativos</a>
 		</section>
 	{:else}
 		<section class="card">

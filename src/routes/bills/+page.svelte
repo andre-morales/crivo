@@ -56,7 +56,7 @@
 
 	{#if data.hasActiveMembers}
 		<div class="head-controls">
-			<button class="btn btn--filled" type="button" onclick={() => (openCycleModal = true)}>
+			<button class="btn btn--filled btn--lg" type="button" onclick={() => (openCycleModal = true)}>
 				+ Abrir ciclo
 			</button>
 		</div>
@@ -77,13 +77,14 @@
 			Adicione os integrantes da família (e opcionalmente renda padrão, teto % e cartões/VR) na
 			página de Cadastros antes de abrir o primeiro ciclo.
 		</p>
-		<a href="/bills/settings" class="btn btn--filled">Ir para Cadastros →</a>
+		<a href="/bills/settings" class="btn btn--filled btn--lg">Ir para Cadastros →</a>
 	</section>
 {:else}
 	<section class="card">
 		<div class="section-head">
 			<h2>Rateios ({filteredCycles.length})</h2>
 			<SegmentedControl
+				size="sm"
 				options={filterOptions}
 				value={statusFilter}
 				onChange={handleFilterChange}
@@ -203,7 +204,7 @@
 			<label class="field">
 				<span>Mês de referência</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="referenceMonth"
 					type="month"
 					value={data.currentYearMonth}
@@ -212,13 +213,22 @@
 			</label>
 			<label class="field">
 				<span>Observações (opcional)</span>
-				<input class="input" name="notes" type="text" placeholder="Ex: Fechamento de dezembro" />
+				<input
+					class="input input--lg"
+					name="notes"
+					type="text"
+					placeholder="Ex: Fechamento de dezembro"
+				/>
 			</label>
 			<div class="modal-form__actions">
-				<button class="btn btn--outlined" type="button" onclick={() => (openCycleModal = false)}>
+				<button
+					class="btn btn--outlined btn--lg"
+					type="button"
+					onclick={() => (openCycleModal = false)}
+				>
 					Cancelar
 				</button>
-				<button class="btn btn--filled" type="submit">Abrir ciclo</button>
+				<button class="btn btn--filled btn--lg" type="submit">Abrir ciclo</button>
 			</div>
 		</form>
 	</ModalDialog>

@@ -71,11 +71,11 @@
 				<span>Data-alvo</span>
 				<div class="proj-controls">
 					<div class="proj-input">
-						<DateInput name="projectTo" value={projectionTargetDate ?? ''} required />
+						<DateInput size="lg" name="projectTo" value={projectionTargetDate ?? ''} required />
 					</div>
-					<button class="btn btn--outlined" type="submit">Projetar</button>
+					<button class="btn btn--outlined btn--lg" type="submit">Projetar</button>
 					{#if isCustomProjectionTarget && maturityDate}
-						<a href={resetHref} class="btn btn--text">Vencimento</a>
+						<a href={resetHref} class="btn btn--text btn--lg">Vencimento</a>
 					{/if}
 				</div>
 			</label>

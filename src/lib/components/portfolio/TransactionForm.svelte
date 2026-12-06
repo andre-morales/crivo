@@ -100,7 +100,7 @@
 		{#if assets && !initial}
 			<label class="field span-2">
 				<span>Ativo *</span>
-				<select class="input" name="assetId" bind:value={selectedAssetId} required>
+				<select class="input input--lg" name="assetId" bind:value={selectedAssetId} required>
 					{#each assets as asset (asset.id)}
 						<option value={asset.id}>{asset.name}</option>
 					{/each}
@@ -110,7 +110,7 @@
 
 		<label class="field">
 			<span>Tipo *</span>
-			<select class="input" name="type" bind:value={txType}>
+			<select class="input input--lg" name="type" bind:value={txType}>
 				{#each allowedTypes as typeOpt (typeOpt)}
 					<option value={typeOpt}>{TRANSACTION_TYPE_LABELS[typeOpt]}</option>
 				{/each}
@@ -119,7 +119,7 @@
 
 		<label class="field">
 			<span>Data *</span>
-			<DateInput name="date" value={initial?.date ?? defaultDate} required />
+			<DateInput size="lg" name="date" value={initial?.date ?? defaultDate} required />
 		</label>
 
 		{#if isSplit}
@@ -133,7 +133,7 @@
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="splitRatio"
 					type="text"
 					inputmode="decimal"
@@ -152,7 +152,7 @@
 					</HelpTooltip>
 				</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="quantity"
 					type="text"
 					inputmode="decimal"
@@ -165,7 +165,7 @@
 			<label class="field">
 				<span>IR pago via come-cotas (R$) *</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="taxAmount"
 					type="text"
 					inputmode="decimal"
@@ -181,7 +181,7 @@
 				<label class="field">
 					<span>Quantidade {quantityRequired ? '*' : '(vazio = tudo)'}</span>
 					<input
-						class="input num"
+						class="input num input--lg"
 						name="quantity"
 						type="text"
 						inputmode="decimal"
@@ -194,7 +194,7 @@
 				<label class="field">
 					<span>{activeAssetClass === 'RENDA_FIXA' ? 'PU / Preço Unitário' : 'Cotação (R$)'}</span>
 					<input
-						class="input num"
+						class="input num input--lg"
 						name="unitPrice"
 						type="text"
 						inputmode="decimal"
@@ -207,7 +207,7 @@
 			<label class="field">
 				<span>Valor Bruto (R$) {showQuantityFields ? '' : '*'}</span>
 				<input
-					class="input num"
+					class="input num input--lg"
 					name="grossAmount"
 					type="text"
 					inputmode="decimal"
@@ -221,7 +221,7 @@
 				<label class="field">
 					<span>IR Retido (R$)</span>
 					<input
-						class="input num"
+						class="input num input--lg"
 						name="taxAmount"
 						type="text"
 						inputmode="decimal"
@@ -237,7 +237,7 @@
 				<label class="field">
 					<span>Taxas / Corretagem (R$)</span>
 					<input
-						class="input num"
+						class="input num input--lg"
 						name="feeAmount"
 						type="text"
 						inputmode="decimal"
@@ -253,7 +253,7 @@
 				<label class="field">
 					<span>Taxa do lote % (opcional)</span>
 					<input
-						class="input num"
+						class="input num input--lg"
 						name="contractedRatePercent"
 						type="text"
 						inputmode="decimal"
@@ -269,7 +269,7 @@
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="notes"
 				type="text"
 				value={initial?.notes ?? ''}
@@ -279,9 +279,9 @@
 	</div>
 
 	<div class="actions">
-		<button class="btn btn--filled" type="submit">{submitLabel}</button>
+		<button class="btn btn--filled btn--lg" type="submit">{submitLabel}</button>
 		{#if onCancel}
-			<button class="btn btn--outlined" type="button" onclick={onCancel}>Cancelar</button>
+			<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>Cancelar</button>
 		{/if}
 	</div>
 </form>

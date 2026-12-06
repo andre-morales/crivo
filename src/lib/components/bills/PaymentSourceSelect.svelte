@@ -9,9 +9,18 @@
 		onChange: (next: string) => void;
 		label?: string;
 		tooltip?: Snippet;
+		size?: 'lg' | 'md' | 'sm';
 	}
 
-	const { members, paymentMethods, value, onChange, label = 'Pago via', tooltip }: Props = $props();
+	const {
+		members,
+		paymentMethods,
+		value,
+		onChange,
+		label = 'Pago via',
+		tooltip,
+		size = 'md'
+	}: Props = $props();
 </script>
 
 <label class="field">
@@ -23,6 +32,8 @@
 	</span>
 	<select
 		class="input"
+		class:input--lg={size === 'lg'}
+		class:input--sm={size === 'sm'}
 		{value}
 		onchange={(event) => {
 			onChange(event.currentTarget.value);

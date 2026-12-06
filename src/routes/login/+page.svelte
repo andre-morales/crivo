@@ -11,7 +11,7 @@
 		<label class="field">
 			<span>Usuário</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="username"
 				type="text"
 				autocomplete="username"
@@ -23,7 +23,7 @@
 		<label class="field">
 			<span>Senha</span>
 			<input
-				class="input"
+				class="input input--lg"
 				name="password"
 				type="password"
 				autocomplete="current-password"
@@ -31,7 +31,7 @@
 			/>
 		</label>
 
-		<button class="btn btn--filled" type="submit">Entrar</button>
+		<button class="btn btn--filled btn--lg" type="submit">Entrar</button>
 	</form>
 
 	{#snippet footer()}

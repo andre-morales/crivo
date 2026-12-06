@@ -2,13 +2,15 @@
 
 .btn {
 	display: inline-flex;
-	align-items: baseline;
+	align-items: center;
 	justify-content: center;
 	gap: 0.4rem;
 	font-family: $font-sans;
-	font-size: 0.88rem;
+	font-size: 0.86rem;
 	font-weight: 600;
-	padding: 0.5rem 0.9rem;
+	height: $control-h-md;
+	padding: 0 0.75rem;
+	line-height: 1;
 	border-radius: 6px;
 	border: 1px solid transparent;
 	background: transparent;
@@ -92,8 +94,21 @@
 	background: $negative-soft;
 }
 
-/* Compact size modifier (tables & tight toolbars) */
+/* Size modifiers (default .btn is medium) */
+.btn--lg {
+	height: $control-h-lg;
+	padding: 0 0.9rem;
+	font-size: 0.88rem;
+}
+
+.btn--md {
+	height: $control-h-md;
+	padding: 0 0.75rem;
+	font-size: 0.86rem;
+}
+
 .btn--sm {
-	font-size: 0.84rem;
-	padding: 0.3rem 0.55rem;
+	height: $control-h-sm;
+	padding: 0 0.55rem;
+	font-size: 0.82rem;
 }
