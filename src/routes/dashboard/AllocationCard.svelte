@@ -14,39 +14,39 @@
 	const { title, subtitle, items, emptyMessage = 'Nenhuma posição em aberto.' }: Props = $props();
 </script>
 
-<section class="card alloc-card">
-	<div class="alloc-head">
+<section class="card panel">
+	<div class="head">
 		<h2>{title}</h2>
 		{#if subtitle}
-			<span class="muted alloc-sub">{subtitle}</span>
+			<span class="muted subtitle">{subtitle}</span>
 		{/if}
 	</div>
 
 	{#if items.length === 0}
 		<p class="muted empty">{emptyMessage}</p>
 	{:else}
-		<ul class="alloc-list">
+		<ul class="list">
 			{#each items as item (item.key)}
-				<li class="alloc-item">
-					<div class="alloc-row">
-						<div class="alloc-label">
+				<li class="item">
+					<div class="row">
+						<div class="label">
 							<strong>{item.label}</strong>
 							<span class="badge">{item.assetCount}</span>
 						</div>
-						<div class="alloc-metrics num">
+						<div class="metrics num">
 							<strong><Percent value={item.share} decimals={1} /></strong>
 							<span class="muted">· <Money value={item.grossValue} /></span>
 						</div>
 					</div>
 					<progress
-						class="alloc-bar"
+						class="bar"
 						max="100"
 						value={Math.min(
 							100,
 							Math.max(2, item.share.times(HUNDRED).toDecimalPlaces(2).toNumber())
 						)}
 					></progress>
-					<div class="alloc-net muted num">Líq.: <Money value={item.netValue} /></div>
+					<div class="net muted num">Líq.: <Money value={item.netValue} /></div>
 				</li>
 			{/each}
 		</ul>
@@ -56,29 +56,29 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.alloc-card {
+	.panel {
 		display: flex;
 		flex-direction: column;
 		gap: 0.85rem;
 	}
 
-	.alloc-head {
+	.head {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
 		gap: 0.5rem;
+
+		h2 {
+			margin: 0;
+			font-size: 1.05rem;
+		}
 	}
 
-	.alloc-head h2 {
-		margin: 0;
-		font-size: 1.05rem;
-	}
-
-	.alloc-sub {
+	.subtitle {
 		font-size: 0.82rem;
 	}
 
-	.alloc-list {
+	.list {
 		list-style: none;
 		margin: 0;
 		padding: 0;
@@ -87,13 +87,13 @@
 		gap: 0.85rem;
 	}
 
-	.alloc-item {
+	.item {
 		display: flex;
 		flex-direction: column;
 		gap: 0.3rem;
 	}
 
-	.alloc-row {
+	.row {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -101,19 +101,19 @@
 		font-size: 0.88rem;
 	}
 
-	.alloc-label {
+	.label {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.4rem;
 		min-width: 0;
 	}
 
-	.alloc-metrics {
+	.metrics {
 		white-space: nowrap;
 		font-size: 0.86rem;
 	}
 
-	.alloc-bar {
+	.bar {
 		appearance: none;
 		display: block;
 		height: 6px;
@@ -122,24 +122,24 @@
 		border-radius: 999px;
 		background: $surface-muted;
 		overflow: hidden;
+
+		&::-webkit-progress-bar {
+			border-radius: 999px;
+			background: $surface-muted;
+		}
+
+		&::-webkit-progress-value {
+			border-radius: 999px;
+			background: $tonal;
+		}
+
+		&::-moz-progress-bar {
+			border-radius: 999px;
+			background: $tonal;
+		}
 	}
 
-	.alloc-bar::-webkit-progress-bar {
-		border-radius: 999px;
-		background: $surface-muted;
-	}
-
-	.alloc-bar::-webkit-progress-value {
-		border-radius: 999px;
-		background: $tonal;
-	}
-
-	.alloc-bar::-moz-progress-bar {
-		border-radius: 999px;
-		background: $tonal;
-	}
-
-	.alloc-net {
+	.net {
 		font-size: 0.78rem;
 		text-align: right;
 	}

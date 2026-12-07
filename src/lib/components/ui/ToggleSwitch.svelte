@@ -11,7 +11,7 @@
 	const { checked, label, disabled = false, name, value, onChange }: Props = $props();
 </script>
 
-<label class="switch-toggle">
+<label class="switch">
 	<input
 		type="checkbox"
 		{name}
@@ -20,7 +20,7 @@
 		{disabled}
 		onchange={(event) => onChange?.(event.currentTarget.checked)}
 	/>
-	<span class="switch-track"></span>
+	<span class="track"></span>
 	{#if label}
 		<span>{label}</span>
 	{/if}
@@ -29,7 +29,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.switch-toggle {
+	.switch {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.45rem;
@@ -37,16 +37,28 @@
 		font-weight: 500;
 		color: $text-muted;
 		cursor: pointer;
+
+		input {
+			position: absolute;
+			opacity: 0;
+			width: 0;
+			height: 0;
+
+			&:checked + .track {
+				background: $accent;
+
+				&::after {
+					transform: translateX(0.875rem);
+				}
+			}
+
+			&:disabled + .track {
+				opacity: 0.6;
+			}
+		}
 	}
 
-	.switch-toggle input {
-		position: absolute;
-		opacity: 0;
-		width: 0;
-		height: 0;
-	}
-
-	.switch-track {
+	.track {
 		position: relative;
 		width: 2rem;
 		height: 1.125rem;
@@ -54,29 +66,17 @@
 		background: $border;
 		transition: background 0.15s ease;
 		flex-shrink: 0;
-	}
 
-	.switch-track::after {
-		content: '';
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: calc(1.125rem - 4px);
-		height: calc(1.125rem - 4px);
-		border-radius: 50%;
-		background: $surface;
-		transition: transform 0.15s ease;
-	}
-
-	.switch-toggle input:checked + .switch-track {
-		background: $accent;
-	}
-
-	.switch-toggle input:checked + .switch-track::after {
-		transform: translateX(0.875rem);
-	}
-
-	.switch-toggle input:disabled + .switch-track {
-		opacity: 0.6;
+		&::after {
+			content: '';
+			position: absolute;
+			top: 2px;
+			left: 2px;
+			width: calc(1.125rem - 4px);
+			height: calc(1.125rem - 4px);
+			border-radius: 50%;
+			background: $surface;
+			transition: transform 0.15s ease;
+		}
 	}
 </style>

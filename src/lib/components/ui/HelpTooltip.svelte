@@ -4,23 +4,29 @@
 	const { children }: { children: Snippet } = $props();
 </script>
 
-<span class="help-tip">
-	<button type="button" class="help-tip__trigger">?</button>
-	<span class="help-tip__bubble">{@render children()}</span>
+<span class="tip">
+	<button type="button" class="trigger">?</button>
+	<span class="bubble">{@render children()}</span>
 </span>
 
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.help-tip {
+	.tip {
 		position: relative;
 		display: inline-flex;
 		align-items: center;
 		vertical-align: middle;
 		margin-left: 0.3rem;
+
+		&:hover .bubble,
+		&:focus-within .bubble {
+			opacity: 1;
+			visibility: visible;
+		}
 	}
 
-	.help-tip__trigger {
+	.trigger {
 		width: 1.1rem;
 		height: 1.1rem;
 		padding: 0;
@@ -35,17 +41,17 @@
 		align-items: center;
 		justify-content: center;
 		cursor: help;
+
+		&:hover,
+		&:focus-visible {
+			border-color: $accent;
+			color: $accent;
+			background: $accent-soft;
+			outline: none;
+		}
 	}
 
-	.help-tip__trigger:hover,
-	.help-tip__trigger:focus-visible {
-		border-color: $accent;
-		color: $accent;
-		background: $accent-soft;
-		outline: none;
-	}
-
-	.help-tip__bubble {
+	.bubble {
 		position: absolute;
 		left: 50%;
 		bottom: calc(100% + 0.45rem);
@@ -69,11 +75,5 @@
 		pointer-events: none;
 		transition: opacity 0.12s ease;
 		z-index: 30;
-	}
-
-	.help-tip:hover .help-tip__bubble,
-	.help-tip:focus-within .help-tip__bubble {
-		opacity: 1;
-		visibility: visible;
 	}
 </style>

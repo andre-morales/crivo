@@ -101,13 +101,12 @@
 	}
 </script>
 
-<div class="filter-bar">
-	<div class="filter-bar__row">
+<div class="bar">
+	<div class="row">
 		<div class="pill-group">
 			<button
 				type="button"
-				class="pill"
-				class:pill--active={!hasFacets}
+				class={['pill', { 'pill--active': !hasFacets }]}
 				onclick={clearFacetFilters}
 			>
 				Todos ({totalCount})
@@ -115,8 +114,7 @@
 			{#each facets.assetClasses as opt (opt.value)}
 				<button
 					type="button"
-					class="pill"
-					class:pill--active={value.assetClasses.includes(opt.value)}
+					class={['pill', { 'pill--active': value.assetClasses.includes(opt.value) }]}
 					onclick={async () => toggleClass(opt.value)}
 				>
 					{ASSET_CLASS_LABELS[opt.value]} ({opt.count})
@@ -125,8 +123,8 @@
 		</div>
 
 		{#if !isEmpty}
-			<div class="filter-bar__meta">
-				<span class="filter-bar__count muted num">
+			<div class="meta">
+				<span class="count muted num">
 					Mostrando {filteredCount} de {totalCount}
 					{totalCount === 1 ? 'ativo' : 'ativos'}
 				</span>
@@ -138,16 +136,15 @@
 	</div>
 
 	{#if showRfSubRow}
-		<div class="filter-bar__subrow">
+		<div class="subrow">
 			{#if facets.rfTypes.length > 0}
-				<div class="filter-bar__group">
-					<span class="filter-bar__label">Tipo de RF:</span>
+				<div class="group">
+					<span class="label">Tipo de RF:</span>
 					<div class="pill-group">
 						{#each facets.rfTypes as opt (opt.value)}
 							<button
 								type="button"
-								class="pill pill--sm"
-								class:pill--active={value.rfTypes.includes(opt.value)}
+								class={['pill pill--sm', { 'pill--active': value.rfTypes.includes(opt.value) }]}
 								onclick={async () => toggleRfType(opt.value)}
 							>
 								{RF_TYPE_LABELS[opt.value]} ({opt.count})
@@ -158,14 +155,13 @@
 			{/if}
 
 			{#if facets.indexers.length > 0}
-				<div class="filter-bar__group">
-					<span class="filter-bar__label">Indexador:</span>
+				<div class="group">
+					<span class="label">Indexador:</span>
 					<div class="pill-group">
 						{#each facets.indexers as opt (opt.value)}
 							<button
 								type="button"
-								class="pill pill--sm"
-								class:pill--active={value.indexers.includes(opt.value)}
+								class={['pill pill--sm', { 'pill--active': value.indexers.includes(opt.value) }]}
 								onclick={async () => toggleIndexer(opt.value)}
 							>
 								{INDEXER_LABELS[opt.value]} ({opt.count})
@@ -181,7 +177,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.filter-bar {
+	.bar {
 		display: flex;
 		flex-direction: column;
 		gap: 0.65rem;
@@ -189,25 +185,25 @@
 		min-width: 0;
 	}
 
-	.filter-bar__row {
+	.row {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.6rem 1rem;
 	}
 
-	.filter-bar__meta {
+	.meta {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
 		flex-wrap: wrap;
 	}
 
-	.filter-bar__count {
+	.count {
 		font-size: 0.82rem;
 	}
 
-	.filter-bar__subrow {
+	.subrow {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -216,14 +212,14 @@
 		border-top: 1px dashed $border;
 	}
 
-	.filter-bar__group {
+	.group {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.45rem;
 	}
 
-	.filter-bar__label {
+	.label {
 		font-size: 0.78rem;
 		font-weight: 600;
 		color: $text-muted;

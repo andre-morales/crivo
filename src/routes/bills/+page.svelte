@@ -124,7 +124,7 @@
 									{/if}
 								</td>
 								<td>
-									<span class="badge" class:badge--positive={item.status === 'OPEN'}>
+									<span class={['badge', { 'badge--positive': item.status === 'OPEN' }]}>
 										{BILL_CYCLE_STATUS_LABELS[item.status]}
 									</span>
 									{#if item.status === 'CLOSED' && item.closedDate}
@@ -213,7 +213,7 @@
 					placeholder="Ex: Fechamento de dezembro"
 				/>
 			</label>
-			<div class="modal-form__actions">
+			<div class="actions">
 				<button
 					class="btn btn--outlined btn--lg"
 					type="button"
@@ -237,13 +237,15 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
+	.page-head {
+		h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.45rem;
+		}
 
-	.page-head p {
-		margin: 0;
+		p {
+			margin: 0;
+		}
 	}
 
 	.head-controls {
@@ -258,11 +260,11 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.65rem;
-	}
 
-	.empty-card h2,
-	.empty-card p {
-		margin: 0;
+		h2,
+		p {
+			margin: 0;
+		}
 	}
 
 	.section-head {
@@ -272,19 +274,19 @@
 		gap: 0.75rem;
 		flex-wrap: wrap;
 		margin-bottom: 0.85rem;
-	}
 
-	.section-head h2 {
-		margin: 0;
-		font-size: 1.1rem;
+		h2 {
+			margin: 0;
+			font-size: 1.1rem;
+		}
 	}
 
 	.cycle-link {
 		color: $accent;
-	}
 
-	.cycle-link:hover {
-		text-decoration: underline;
+		&:hover {
+			text-decoration: underline;
+		}
 	}
 
 	.sub {
@@ -316,12 +318,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.85rem;
-	}
 
-	.modal-form__actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 0.25rem;
+		.actions {
+			display: flex;
+			justify-content: flex-end;
+			gap: 0.5rem;
+			margin-top: 0.25rem;
+		}
 	}
 </style>

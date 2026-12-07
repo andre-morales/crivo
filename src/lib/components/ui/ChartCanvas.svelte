@@ -44,12 +44,12 @@
 	});
 </script>
 
-<div class="chart-canvas">
+<div class="container">
 	<canvas bind:this={canvasEl}></canvas>
 </div>
 
 <style>
-	.chart-canvas {
+	.container {
 		position: relative;
 		width: 100%;
 		height: 100%;

@@ -13,9 +13,9 @@
 	const { title, subtitle, error = null, children, footer }: Props = $props();
 </script>
 
-<div class="auth-shell">
-	<section class="card auth-card">
-		<div class="auth-head">
+<div class="shell">
+	<section class="card panel">
+		<div class="head">
 			<h1>{title}</h1>
 			<p class="muted">{subtitle}</p>
 		</div>
@@ -27,7 +27,7 @@
 		{@render children()}
 
 		{#if footer}
-			<div class="auth-footer">
+			<div class="footer">
 				{@render footer()}
 			</div>
 		{/if}
@@ -37,7 +37,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.auth-shell {
+	.shell {
 		min-height: calc(100vh - 10rem);
 		display: flex;
 		align-items: center;
@@ -45,7 +45,7 @@
 		padding: 1.5rem 0;
 	}
 
-	.auth-card {
+	.panel {
 		width: 100%;
 		max-width: 400px;
 		display: flex;
@@ -53,17 +53,19 @@
 		gap: 1rem;
 	}
 
-	.auth-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.4rem;
+	.head {
+		h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.4rem;
+		}
+
+		p {
+			margin: 0;
+			font-size: 0.9rem;
+		}
 	}
 
-	.auth-head p {
-		margin: 0;
-		font-size: 0.9rem;
-	}
-
-	.auth-footer {
+	.footer {
 		padding-top: 0.75rem;
 		border-top: 1px solid $border;
 		font-size: 0.88rem;

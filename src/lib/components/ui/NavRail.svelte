@@ -25,14 +25,14 @@
 </script>
 
 {#if mobileOpen}
-	<button type="button" class="rail-backdrop" title="Fechar menu" onclick={onclosemobile}></button>
+	<button type="button" class="backdrop" title="Fechar menu" onclick={onclosemobile}></button>
 {/if}
 
-<aside class="rail" class:rail--expanded={expanded} class:rail--mobile-open={mobileOpen}>
-	<div class="rail__head">
+<aside class={['rail', { expanded, 'mobile-open': mobileOpen }]}>
+	<div class="head">
 		<button
 			type="button"
-			class="btn btn--icon btn--lg rail__toggle-btn"
+			class="btn btn--icon btn--lg toggle-btn"
 			title={expanded ? 'Recolher menu' : 'Expandir menu'}
 			onclick={ontoggle}
 		>
@@ -45,7 +45,7 @@
 
 		<button
 			type="button"
-			class="btn btn--icon btn--lg rail__close-btn"
+			class="btn btn--icon btn--lg close-btn"
 			title="Fechar menu"
 			onclick={onclosemobile}
 		>
@@ -53,19 +53,18 @@
 		</button>
 	</div>
 
-	<nav class="rail__nav">
+	<nav class="nav">
 		{#each items as item (item.id)}
 			<a
 				href={item.href}
-				class="rail__link"
-				class:rail__link--active={item.active}
+				class={['link', { active: item.active }]}
 				title={expanded ? undefined : item.label}
 				onclick={onclosemobile}
 			>
-				<span class="rail__icon">
+				<span class="icon">
 					<item.icon size={20} />
 				</span>
-				<span class="rail__label">{item.label}</span>
+				<span class="label">{item.label}</span>
 			</a>
 		{/each}
 	</nav>
@@ -74,7 +73,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.rail-backdrop {
+	.backdrop {
 		display: none;
 	}
 
@@ -90,13 +89,17 @@
 		flex-direction: column;
 		overflow: hidden;
 		transition: width 0.18s ease;
+
+		&.expanded {
+			width: 220px;
+
+			.label {
+				opacity: 1;
+			}
+		}
 	}
 
-	.rail--expanded {
-		width: 220px;
-	}
-
-	.rail__head {
+	.head {
 		height: 55px;
 		padding: 0 10px;
 		border-bottom: 1px solid $border;
@@ -105,18 +108,18 @@
 		justify-content: flex-start;
 	}
 
-	.rail__close-btn {
+	.close-btn {
 		display: none;
 	}
 
-	.rail__nav {
+	.nav {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
 		padding: 0.65rem 8px;
 	}
 
-	.rail__link {
+	.link {
 		display: flex;
 		align-items: center;
 		gap: 0.7rem;
@@ -131,19 +134,19 @@
 		transition:
 			background-color 0.12s ease 1ms,
 			color 0.12s ease 1ms;
+
+		&:hover {
+			background: $surface-muted;
+			color: $text;
+		}
+
+		&.active {
+			background: $accent-soft;
+			color: $accent;
+		}
 	}
 
-	.rail__link:hover {
-		background: $surface-muted;
-		color: $text;
-	}
-
-	.rail__link--active {
-		background: $accent-soft;
-		color: $accent;
-	}
-
-	.rail__icon {
+	.icon {
 		width: 20px;
 		display: inline-flex;
 		align-items: center;
@@ -151,17 +154,13 @@
 		flex-shrink: 0;
 	}
 
-	.rail__label {
+	.label {
 		opacity: 0;
 		transition: opacity 0.12s ease;
 	}
 
-	.rail--expanded .rail__label {
-		opacity: 1;
-	}
-
 	@media (max-width: 768px) {
-		.rail-backdrop {
+		.backdrop {
 			display: block;
 			position: fixed;
 			inset: 0;
@@ -178,33 +177,33 @@
 			width: 240px;
 			transform: translateX(-100%);
 			transition: transform 0.2s ease;
+
+			&.mobile-open {
+				transform: translateX(0);
+				box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+			}
 		}
 
-		.rail--mobile-open {
-			transform: translateX(0);
-			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-		}
-
-		.rail__head {
+		.head {
 			justify-content: flex-end;
 		}
 
-		.rail__toggle-btn {
+		.toggle-btn {
 			display: none;
 		}
 
-		.rail__close-btn {
+		.close-btn {
 			display: inline-flex;
 		}
 
-		.rail__label {
+		.label {
 			opacity: 1;
 		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {
 		.rail,
-		.rail__label {
+		.label {
 			transition: none;
 		}
 	}

@@ -33,9 +33,9 @@
 </script>
 
 <section class="card">
-	<div class="proj-head">
+	<div class="head">
 		<div>
-			<h2 class="proj-title">
+			<h2 class="title">
 				Projeção na Curva
 				<HelpTooltip>
 					Projeta o saldo atual na curva em dias úteis ANBIMA (252 d.u./ano) usando as premissas
@@ -46,7 +46,7 @@
 				</HelpTooltip>
 			</h2>
 			{#if projection}
-				<p class="muted proj-sub">
+				<p class="muted subtitle">
 					Horizonte: <span class="num">{projection.businessDays} d.u.</span>
 					(<span class="num">{projection.calendarDays}</span> dias corridos) ·
 					{#if projection.assumedIndex}
@@ -63,14 +63,14 @@
 			{/if}
 		</div>
 
-		<form method="GET" class="proj-form">
+		<form method="GET">
 			{#if hasCustomAsOf}
 				<input type="hidden" name="asOf" value={asOfDate} />
 			{/if}
 			<label class="field">
 				<span>Data-alvo</span>
-				<div class="proj-controls">
-					<div class="proj-input">
+				<div class="controls">
+					<div class="date-field">
 						<DateInput size="lg" name="projectTo" value={projectionTargetDate ?? ''} required />
 					</div>
 					<button class="btn btn--outlined btn--lg" type="submit">Projetar</button>
@@ -83,13 +83,13 @@
 	</div>
 
 	{#if projection}
-		<div class="proj-grid">
-			<article class="proj-kpi">
-				<span class="proj-kpi__label">Valor Projetado (Bruto)</span>
-				<strong class="proj-kpi__value">
+		<div class="grid">
+			<article class="metric">
+				<span class="label">Valor Projetado (Bruto)</span>
+				<strong class="value">
 					<Money value={projection.projectedGrossValue} />
 				</strong>
-				<span class="proj-kpi__sub muted">
+				<span class="sub muted">
 					{#if projection.projectedUnitPrice}
 						PU proj.: <span class="num">{formatPU(projection.projectedUnitPrice)}</span>
 					{/if}
@@ -102,12 +102,12 @@
 				</span>
 			</article>
 
-			<article class="proj-kpi">
-				<span class="proj-kpi__label">Valor Projetado (Líquido)</span>
-				<strong class="proj-kpi__value">
+			<article class="metric">
+				<span class="label">Valor Projetado (Líquido)</span>
+				<strong class="value">
 					<Money value={projection.projectedNetValue} />
 				</strong>
-				<span class="proj-kpi__sub muted">
+				<span class="sub muted">
 					IR est.: <Money value={projection.projectedEstimatedIr} />
 					{#if projection.lots.length === 1}
 						<span class="num">
@@ -118,22 +118,22 @@
 				</span>
 			</article>
 
-			<article class="proj-kpi">
-				<span class="proj-kpi__label">Crescimento até a Data-alvo</span>
-				<strong class="proj-kpi__value">
+			<article class="metric">
+				<span class="label">Crescimento até a Data-alvo</span>
+				<strong class="value">
 					<Money value={projection.projectedAdditionalGrossGain} signed />
 				</strong>
-				<span class="proj-kpi__sub muted num">
+				<span class="sub muted num">
 					{isoToBrDate(projection.asOfDate)} → {isoToBrDate(projection.targetDate)}
 				</span>
 			</article>
 
-			<article class="proj-kpi">
-				<span class="proj-kpi__label">Lucro Total Projetado</span>
-				<strong class="proj-kpi__value">
+			<article class="metric">
+				<span class="label">Lucro Total Projetado</span>
+				<strong class="value">
 					<Money value={projection.projectedTotalReturnGross} signed />
 				</strong>
-				<span class="proj-kpi__sub">
+				<span class="sub">
 					{#if projection.projectedTotalReturnPercentGross}
 						<Percent value={projection.projectedTotalReturnPercentGross} signed />
 						<span class="muted">bruto · Líq.:</span>
@@ -149,7 +149,7 @@
 		</div>
 
 		{#if projection.lots.length > 1}
-			<div class="proj-lots">
+			<div class="lots">
 				<h3>Projeção por Lote na Data-alvo</h3>
 				<div class="table-wrap">
 					<table class="table">
@@ -203,7 +203,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.proj-head {
+	.head {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
@@ -212,7 +212,7 @@
 		margin-bottom: 1rem;
 	}
 
-	.proj-title {
+	.title {
 		margin: 0 0 0.3rem;
 		font-size: 1.1rem;
 		display: flex;
@@ -220,7 +220,7 @@
 		gap: 0.4rem;
 	}
 
-	.proj-sub {
+	.subtitle {
 		margin: 0;
 		font-size: 0.88rem;
 	}
@@ -229,24 +229,24 @@
 		margin-left: 0.35rem;
 	}
 
-	.proj-controls {
+	.controls {
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
 		flex-wrap: wrap;
 	}
 
-	.proj-input {
+	.date-field {
 		width: 145px;
 	}
 
-	.proj-grid {
+	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 		gap: 0.9rem;
 	}
 
-	.proj-kpi {
+	.metric {
 		display: flex;
 		flex-direction: column;
 		gap: 0.28rem;
@@ -254,35 +254,35 @@
 		border: 1px solid $border;
 		border-radius: $card-radius;
 		background: $surface-muted;
+
+		.label {
+			font-size: 0.78rem;
+			font-weight: 600;
+			color: $text-muted;
+			text-transform: uppercase;
+			letter-spacing: 0.03em;
+		}
+
+		.value {
+			font-size: 1.18rem;
+			line-height: 1.25;
+		}
+
+		.sub {
+			font-size: 0.8rem;
+		}
 	}
 
-	.proj-kpi__label {
-		font-size: 0.78rem;
-		font-weight: 600;
-		color: $text-muted;
-		text-transform: uppercase;
-		letter-spacing: 0.03em;
-	}
-
-	.proj-kpi__value {
-		font-size: 1.18rem;
-		line-height: 1.25;
-	}
-
-	.proj-kpi__sub {
-		font-size: 0.8rem;
-	}
-
-	.proj-lots {
+	.lots {
 		border-top: 1px solid $border;
 		margin-top: 1.15rem;
 		padding-top: 0.9rem;
-	}
 
-	.proj-lots h3 {
-		margin: 0 0 0.5rem;
-		font-size: 0.95rem;
-		color: $text-muted;
+		h3 {
+			margin: 0 0 0.5rem;
+			font-size: 0.95rem;
+			color: $text-muted;
+		}
 	}
 
 	.empty {

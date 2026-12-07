@@ -69,7 +69,7 @@
 	</div>
 
 	<div class="head-controls">
-		<form method="GET" class="asof-form">
+		<form method="GET">
 			<label class="field">
 				<span>Data-base</span>
 				<div class="asof-row">
@@ -347,7 +347,7 @@
 									{item.maturityDate ? isoToBrDate(item.maturityDate) : '—'}
 								</td>
 								<td class="num num-right">
-									<div class:estimated-value={item.isEstimated}>
+									<div class={{ 'estimated-value': item.isEstimated }}>
 										<Money value={item.curve.grossValue} prefix={item.isEstimated ? '~' : ''} />
 									</div>
 									<div class="sub muted">Líq.: <Money value={item.curve.netValue} /></div>
@@ -385,13 +385,15 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
+	.page-head {
+		h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.45rem;
+		}
 
-	.page-head p {
-		margin: 0;
+		p {
+			margin: 0;
+		}
 	}
 
 	.head-controls {
@@ -420,11 +422,11 @@
 		flex-direction: column;
 		gap: 0.65rem;
 		align-items: flex-start;
-	}
 
-	.empty-card h2,
-	.empty-card p {
-		margin: 0;
+		h2,
+		p {
+			margin: 0;
+		}
 	}
 
 	.empty-actions {
@@ -452,19 +454,19 @@
 		gap: 0.75rem;
 		flex-wrap: wrap;
 		margin-bottom: 0.75rem;
-	}
 
-	.section-head h2 {
-		margin: 0;
-		font-size: 1.1rem;
+		h2 {
+			margin: 0;
+			font-size: 1.1rem;
+		}
 	}
 
 	.asset-link {
 		color: $accent;
-	}
 
-	.asset-link:hover {
-		text-decoration: underline;
+		&:hover {
+			text-decoration: underline;
+		}
 	}
 
 	.sub {

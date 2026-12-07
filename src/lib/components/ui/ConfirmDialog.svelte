@@ -35,7 +35,7 @@
 
 <dialog
 	bind:this={dialogEl}
-	class="confirm-dialog"
+	class="dialog"
 	oncancel={(e) => {
 		e.preventDefault();
 		onCancel();
@@ -46,18 +46,17 @@
 		}
 	}}
 >
-	<div class="confirm-dialog__content">
+	<div class="content">
 		<h2>{title}</h2>
-		<div class="confirm-dialog__body">
+		<div class="body">
 			{@render children()}
 		</div>
-		<div class="confirm-dialog__actions">
+		<div class="actions">
 			<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>
 				{cancelLabel}
 			</button>
 			<button
-				class="btn btn--filled btn--lg"
-				class:btn--danger={danger}
+				class={['btn btn--filled btn--lg', { 'btn--danger': danger }]}
 				type="button"
 				onclick={onConfirm}
 			>
@@ -70,7 +69,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.confirm-dialog {
+	.dialog {
 		margin: auto;
 		padding: 0;
 		width: min(440px, calc(100vw - 2rem));
@@ -79,30 +78,30 @@
 		background: $surface;
 		color: $text;
 		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+
+		&::backdrop {
+			background: rgba(15, 23, 42, 0.45);
+		}
 	}
 
-	.confirm-dialog::backdrop {
-		background: rgba(15, 23, 42, 0.45);
-	}
-
-	.confirm-dialog__content {
+	.content {
 		padding: 1.25rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
+
+		h2 {
+			margin: 0;
+			font-size: 1.08rem;
+		}
 	}
 
-	.confirm-dialog__content h2 {
-		margin: 0;
-		font-size: 1.08rem;
-	}
-
-	.confirm-dialog__body {
+	.body {
 		font-size: 0.92rem;
 		color: $text-muted;
 	}
 
-	.confirm-dialog__actions {
+	.actions {
 		display: flex;
 		justify-content: flex-end;
 		gap: 0.5rem;

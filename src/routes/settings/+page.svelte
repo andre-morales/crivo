@@ -225,18 +225,18 @@
 	</section>
 </div>
 
-<style>
+<style lang="scss">
 	.page-header {
 		margin-bottom: 1.25rem;
-	}
 
-	.page-header h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
+		h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.45rem;
+		}
 
-	.page-header p {
-		margin: 0;
+		p {
+			margin: 0;
+		}
 	}
 
 	h2 {

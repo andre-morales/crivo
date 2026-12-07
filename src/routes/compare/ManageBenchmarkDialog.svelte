@@ -36,7 +36,7 @@
 	<form
 		method="POST"
 		action="?/addBenchmark"
-		class="benchmark-form"
+		class="form"
 		use:enhance={() => {
 			addingBenchmark = true;
 			addError = null;
@@ -65,16 +65,16 @@
 		</button>
 	</form>
 
-	<div class="benchmark-section">
-		<h3 class="benchmark-section__title">
+	<div class="section">
+		<h3 class="title">
 			Benchmarks cadastrados ({marketBenchmarks.length})
 		</h3>
 		{#if marketBenchmarks.length === 0}
-			<p class="muted empty-benchmarks">Nenhum benchmark de mercado cadastrado.</p>
+			<p class="muted empty">Nenhum benchmark de mercado cadastrado.</p>
 		{:else}
-			<div class="benchmark-list">
+			<div class="list">
 				{#each marketBenchmarks as symbol (symbol)}
-					<div class="benchmark-chip">
+					<div class="chip">
 						<span class="num"><strong>{symbol}</strong></span>
 						<form
 							method="POST"
@@ -106,19 +106,19 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.benchmark-form {
+	.form {
 		display: flex;
 		align-items: flex-end;
 		gap: 0.65rem;
 		flex-wrap: wrap;
+
+		.field {
+			flex: 1 1 12rem;
+			min-width: 0;
+		}
 	}
 
-	.benchmark-form .field {
-		flex: 1 1 12rem;
-		min-width: 0;
-	}
-
-	.benchmark-section {
+	.section {
 		display: flex;
 		flex-direction: column;
 		gap: 0.55rem;
@@ -126,20 +126,20 @@
 		border-top: 1px dashed $border;
 	}
 
-	.benchmark-section__title {
+	.title {
 		margin: 0;
 		font-size: 0.88rem;
 		font-weight: 600;
 		color: $text-muted;
 	}
 
-	.benchmark-list {
+	.list {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.5rem;
 	}
 
-	.benchmark-chip {
+	.chip {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
@@ -150,7 +150,7 @@
 		font-size: 0.85rem;
 	}
 
-	.empty-benchmarks {
+	.empty {
 		margin: 0;
 		font-size: 0.88rem;
 	}

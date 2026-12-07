@@ -17,20 +17,16 @@
 
 {#if disclosure.isOpen}
 	<section class="card">
-		<div class="collapsible-card__head">
+		<div class="head">
 			<div>
 				<h2>{title}</h2>
 				{#if subtitle}
-					<p class="muted collapsible-card__subtitle">{@render subtitle()}</p>
+					<p class="muted subtitle">{@render subtitle()}</p>
 				{/if}
 			</div>
 
 			{#if disclosure.canClose}
-				<button
-					class="btn btn--text btn--sm collapsible-card__close"
-					type="button"
-					onclick={disclosure.close}
-				>
+				<button class="btn btn--text btn--sm close" type="button" onclick={disclosure.close}>
 					Fechar
 				</button>
 			{/if}
@@ -40,26 +36,26 @@
 	</section>
 {/if}
 
-<style>
-	.collapsible-card__head {
+<style lang="scss">
+	.head {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.75rem 1rem;
 		margin-bottom: 0.9rem;
+
+		h2 {
+			margin: 0;
+			font-size: 1.1rem;
+		}
 	}
 
-	.collapsible-card__head h2 {
-		margin: 0;
-		font-size: 1.1rem;
-	}
-
-	.collapsible-card__subtitle {
+	.subtitle {
 		margin: 0.25rem 0 0;
 		font-size: 0.9rem;
 	}
 
-	.collapsible-card__close {
+	.close {
 		flex-shrink: 0;
 	}
 </style>

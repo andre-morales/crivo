@@ -130,7 +130,7 @@
 								</td>
 								<td class="muted">{formatParticipantsSummary(template)}</td>
 								<td>
-									<span class="badge" class:badge--positive={template.active}>
+									<span class={['badge', { 'badge--positive': template.active }]}>
 										{template.active ? 'Ativa' : 'Inativa'}
 									</span>
 								</td>
@@ -237,14 +237,16 @@
 	{/if}
 </ConfirmDialog>
 
-<style>
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
+<style lang="scss">
+	.page-head {
+		h1 {
+			margin: 0 0 0.25rem;
+			font-size: 1.45rem;
+		}
 
-	.page-head p {
-		margin: 0;
+		p {
+			margin: 0;
+		}
 	}
 
 	.section-title {
@@ -257,11 +259,11 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 0.65rem;
-	}
 
-	.empty-card h2,
-	.empty-card p {
-		margin: 0;
+		h2,
+		p {
+			margin: 0;
+		}
 	}
 
 	.sub {

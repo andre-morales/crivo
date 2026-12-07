@@ -118,13 +118,11 @@
 	}
 </script>
 
-<span class="date-input">
+<span class="wrap">
 	<input type="hidden" {name} value={isoValue} />
 	<input
 		bind:this={textEl}
-		class="input num date-input__text"
-		class:input--lg={size === 'lg'}
-		class:input--sm={size === 'sm'}
+		class={['input num text', { 'input--lg': size === 'lg', 'input--sm': size === 'sm' }]}
 		type="text"
 		inputmode="numeric"
 		maxlength="10"
@@ -136,7 +134,7 @@
 	/>
 	<button
 		type="button"
-		class="date-input__btn"
+		class="trigger"
 		title="Selecionar no calendário"
 		onclick={openCalendarPicker}
 	>
@@ -149,7 +147,7 @@
 	</button>
 	<input
 		bind:this={pickerEl}
-		class="date-input__picker"
+		class="picker"
 		type="date"
 		tabindex="-1"
 		value={isoValue}
@@ -160,19 +158,19 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.date-input {
+	.wrap {
 		position: relative;
 		display: flex;
 		align-items: center;
 		width: 100%;
 	}
 
-	.date-input__text {
+	.text {
 		width: 100%;
 		padding-right: 2.15rem;
 	}
 
-	.date-input__btn {
+	.trigger {
 		position: absolute;
 		right: 0.35rem;
 		top: 50%;
@@ -188,14 +186,14 @@
 		background: transparent;
 		color: $text-muted;
 		cursor: pointer;
+
+		&:hover {
+			background: $surface-muted;
+			color: $text;
+		}
 	}
 
-	.date-input__btn:hover {
-		background: $surface-muted;
-		color: $text;
-	}
-
-	.date-input__picker {
+	.picker {
 		position: absolute;
 		width: 0;
 		height: 0;

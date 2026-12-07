@@ -161,7 +161,7 @@
 				onSaved?.();
 			}
 		}}
-	class="recurring-form"
+	class="form"
 >
 	{#if initialTemplate}
 		<input type="hidden" name="id" value={initialTemplate.id} />
@@ -239,12 +239,12 @@
 		</label>
 	</div>
 
-	<div class="participants-box">
-		<div class="participants-head">
-			<span class="participants-title">
+	<div class="participants">
+		<div class="head">
+			<span class="title">
 				Participantes padrão <span class="muted">({selectedCount} selecionado(s))</span>
 			</span>
-			<div class="participants-presets">
+			<div class="presets">
 				<button type="button" class="btn btn--outlined btn--sm" onclick={selectAllMembers}>
 					Todos
 				</button>
@@ -261,13 +261,12 @@
 			</div>
 		</div>
 
-		<div class="participants-list">
+		<div class="list">
 			{#each members as member (member.id)}
-				<div class="participant-chip">
+				<div class="chip">
 					<button
 						type="button"
-						class="pill"
-						class:pill--active={selectedMap[member.id]}
+						class={['pill', { 'pill--active': selectedMap[member.id] }]}
 						onclick={() => {
 							toggleParticipant(member.id);
 						}}
@@ -276,7 +275,7 @@
 					</button>
 					{#if showCustomWeights && selectedMap[member.id]}
 						<input
-							class="input num weight-input"
+							class="input num weight"
 							type="text"
 							inputmode="decimal"
 							title="Peso de {member.name}"
@@ -288,7 +287,7 @@
 		</div>
 	</div>
 
-	<div class="form-footer">
+	<div class="footer">
 		{#if onCancel}
 			<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>Cancelar</button>
 		{/if}
@@ -301,17 +300,17 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.recurring-form {
+	.form {
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;
+
+		.form-grid {
+			margin-bottom: 0;
+		}
 	}
 
-	.recurring-form .form-grid {
-		margin-bottom: 0;
-	}
-
-	.participants-box {
+	.participants {
 		padding: 0.85rem;
 		border: 1px solid $border;
 		border-radius: 6px;
@@ -321,7 +320,7 @@
 		gap: 0.65rem;
 	}
 
-	.participants-head {
+	.head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
@@ -329,36 +328,36 @@
 		flex-wrap: wrap;
 	}
 
-	.participants-title {
+	.title {
 		font-size: 0.88rem;
 		font-weight: 600;
 	}
 
-	.participants-presets {
+	.presets {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.35rem 0.5rem;
 	}
 
-	.participants-list {
+	.list {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.45rem;
 		align-items: center;
 	}
 
-	.participant-chip {
+	.chip {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
 	}
 
-	.weight-input {
+	.weight {
 		width: 64px;
 	}
 
-	.form-footer {
+	.footer {
 		display: flex;
 		justify-content: flex-end;
 		gap: 0.5rem;

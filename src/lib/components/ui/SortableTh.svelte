@@ -22,22 +22,21 @@
 	});
 </script>
 
-<th class:num-right={align === 'right'}>
+<th class={{ 'num-right': align === 'right' }}>
 	<button
 		type="button"
-		class="sort-btn"
-		class:sort-btn--active={isActive}
+		class={['trigger', { active: isActive }]}
 		onclick={async () => sort.toggle(column)}
 	>
 		<span>{@render children()}</span>
-		<span class="sort-icon">{sortIcon}</span>
+		<span class="icon">{sortIcon}</span>
 	</button>
 </th>
 
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.sort-btn {
+	.trigger {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.3rem;
@@ -51,34 +50,34 @@
 		letter-spacing: inherit;
 		cursor: pointer;
 		text-align: inherit;
+
+		&:hover {
+			color: $text;
+
+			.icon {
+				opacity: 0.75;
+			}
+		}
+
+		&:focus-visible {
+			outline: 2px solid $accent;
+			outline-offset: 2px;
+			border-radius: 3px;
+		}
+
+		&.active {
+			color: $accent;
+
+			.icon {
+				opacity: 1;
+			}
+		}
 	}
 
-	.sort-btn:hover {
-		color: $text;
-	}
-
-	.sort-btn:focus-visible {
-		outline: 2px solid $accent;
-		outline-offset: 2px;
-		border-radius: 3px;
-	}
-
-	.sort-btn--active {
-		color: $accent;
-	}
-
-	.sort-icon {
+	.icon {
 		font-size: 0.78rem;
 		line-height: 1;
 		opacity: 0.35;
 		flex-shrink: 0;
-	}
-
-	.sort-btn:hover .sort-icon {
-		opacity: 0.75;
-	}
-
-	.sort-btn--active .sort-icon {
-		opacity: 1;
 	}
 </style>

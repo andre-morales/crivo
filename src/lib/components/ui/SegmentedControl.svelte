@@ -9,12 +9,11 @@
 	const { options, value, size = 'md', onChange }: Props = $props();
 </script>
 
-<div class="segmented" class:segmented--lg={size === 'lg'} class:segmented--sm={size === 'sm'}>
+<div class={['segmented', { lg: size === 'lg', sm: size === 'sm' }]}>
 	{#each options as opt (opt.value)}
 		<button
 			type="button"
-			class="segmented__btn"
-			class:segmented__btn--active={value === opt.value}
+			class={['option', { active: value === opt.value }]}
 			onclick={() => {
 				onChange(opt.value);
 			}}
@@ -30,7 +29,6 @@
 	.segmented {
 		display: inline-flex;
 		align-items: stretch;
-		/*width: fit-content;*/
 		max-width: 100%;
 		height: $control-h-md;
 		padding: 2px;
@@ -38,9 +36,35 @@
 		border: 1px solid $tonal;
 		border-radius: 7px;
 		background: $surface;
+
+		&.lg {
+			height: $control-h-lg;
+			padding: 3px;
+			border-radius: 8px;
+			gap: 3px;
+
+			.option {
+				padding: 0 0.85rem;
+				border-radius: 6px;
+				font-size: 0.88rem;
+			}
+		}
+
+		&.sm {
+			height: $control-h-sm;
+			padding: 2px;
+			border-radius: 6px;
+			gap: 2px;
+
+			.option {
+				padding: 0 0.6rem;
+				border-radius: 4px;
+				font-size: 0.8rem;
+			}
+		}
 	}
 
-	.segmented__btn {
+	.option {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -58,40 +82,14 @@
 		transition:
 			background-color 0.12s ease 1ms,
 			color 0.12s ease 1ms;
-	}
 
-	.segmented__btn:hover {
-		color: $accent;
-	}
+		&:hover {
+			color: $accent;
+		}
 
-	.segmented__btn--active {
-		background: $tonal-soft;
-		color: $text;
-	}
-
-	.segmented--lg {
-		height: $control-h-lg;
-		padding: 3px;
-		border-radius: 8px;
-		gap: 3px;
-	}
-
-	.segmented--lg .segmented__btn {
-		padding: 0 0.85rem;
-		border-radius: 6px;
-		font-size: 0.88rem;
-	}
-
-	.segmented--sm {
-		height: $control-h-sm;
-		padding: 2px;
-		border-radius: 6px;
-		gap: 2px;
-	}
-
-	.segmented--sm .segmented__btn {
-		padding: 0 0.6rem;
-		border-radius: 4px;
-		font-size: 0.8rem;
+		&.active {
+			background: $tonal-soft;
+			color: $text;
+		}
 	}
 </style>

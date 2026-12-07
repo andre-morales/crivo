@@ -38,18 +38,18 @@
 <div class="popover" bind:this={rootEl}>
 	<button
 		type="button"
-		class="btn btn--outlined popover__trigger"
-		class:btn--lg={size === 'lg'}
-		class:btn--sm={size === 'sm'}
-		class:popover__trigger--active={open || active}
+		class={[
+			'btn btn--outlined',
+			{ 'btn--lg': size === 'lg', 'btn--sm': size === 'sm', active: open || active }
+		]}
 		onclick={() => (open = !open)}
 	>
 		{@render trigger()}
-		<span class="popover__caret">▾</span>
+		<span class="caret">▾</span>
 	</button>
 
 	{#if open}
-		<div class="popover__menu" class:popover__menu--left={align === 'left'}>
+		<div class={['menu', { left: align === 'left' }]}>
 			{@render children()}
 		</div>
 	{/if}
@@ -63,18 +63,18 @@
 		display: inline-block;
 	}
 
-	.popover__trigger--active {
+	.active {
 		border-color: $tonal;
 		color: $text;
 		background: $tonal-soft;
 	}
 
-	.popover__caret {
+	.caret {
 		font-size: 0.72rem;
 		line-height: 1;
 	}
 
-	.popover__menu {
+	.menu {
 		position: absolute;
 		right: 0;
 		top: calc(100% + 0.35rem);
@@ -85,10 +85,10 @@
 		border: 1px solid $border;
 		background: $surface;
 		box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12);
-	}
 
-	.popover__menu--left {
-		left: 0;
-		right: auto;
+		&.left {
+			left: 0;
+			right: auto;
+		}
 	}
 </style>

@@ -42,14 +42,14 @@
 	</Callout>
 {/if}
 
-<section class="summary-section">
+<section class="summary">
 	<h2>Resumo por Membro</h2>
 	<div class="member-grid">
 		{#each evaluation.members as member (member.memberId)}
-			<article class="card member-card">
-				<div class="member-card__head">
+			<article class="card member">
+				<div class="head">
 					<strong>{member.memberName}</strong>
-					<div class="member-card__badges">
+					<div class="badges">
 						{#if member.wasCapped}
 							<span class="badge badge--warning">Teto aplicado</span>
 						{/if}
@@ -65,54 +65,54 @@
 
 				<dl class="breakdown">
 					{#if member.sharedGross.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Despesas compartilhadas</dt>
 							<dd class="num"><Money value={member.sharedGross} /></dd>
 						</div>
 						{#each member.sharedByMethod as methodSummary (methodSummary.paymentMethodName)}
-							<div class="breakdown__row breakdown__row--sub muted">
+							<div class="row sub muted">
 								<dt>{methodSummary.paymentMethodName}</dt>
 								<dd class="num"><Money value={methodSummary.amount} /></dd>
 							</div>
 						{/each}
 					{/if}
 					{#if member.inflowCredit.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Crédito de reembolsos</dt>
 							<dd class="num positive">-<Money value={member.inflowCredit} /></dd>
 						</div>
 					{/if}
 					{#if member.capRelief.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Alívio de teto</dt>
 							<dd class="num positive">-<Money value={member.capRelief} /></dd>
 						</div>
 					{/if}
 					{#if member.capSurcharge.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Redistribuição de teto</dt>
 							<dd class="num negative">+<Money value={member.capSurcharge} /></dd>
 						</div>
 					{/if}
 					{#if member.personalTotal.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Despesas pessoais</dt>
 							<dd class="num"><Money value={member.personalTotal} /></dd>
 						</div>
 					{/if}
 
-					<div class="breakdown__row breakdown__row--total">
+					<div class="row total">
 						<dt>Total responsabilidade</dt>
 						<dd class="num"><strong><Money value={member.totalResponsibility} /></strong></dd>
 					</div>
 
 					{#if member.totalAbates.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Abates</dt>
 							<dd class="num positive">-<Money value={member.totalAbates} /></dd>
 						</div>
 						{#each member.abatesByMethod as methodSummary (methodSummary.paymentMethodName)}
-							<div class="breakdown__row breakdown__row--sub muted">
+							<div class="row sub muted">
 								<dt>{methodSummary.paymentMethodName}</dt>
 								<dd class="num"><Money value={methodSummary.amount} /></dd>
 							</div>
@@ -120,13 +120,13 @@
 					{/if}
 
 					{#if member.cashInflowsReceived.gt(ZERO)}
-						<div class="breakdown__row">
+						<div class="row">
 							<dt>Reembolsos em caixa</dt>
 							<dd class="num">+<Money value={member.cashInflowsReceived} /></dd>
 						</div>
 					{/if}
 
-					<div class="breakdown__row breakdown__row--final">
+					<div class="row final">
 						<dt>
 							{#if member.netBalance.gt(ZERO)}
 								Saldo a pagar
@@ -137,9 +137,13 @@
 							{/if}
 						</dt>
 						<dd
-							class="num"
-							class:negative={member.netBalance.gt(ZERO)}
-							class:positive={member.netBalance.isNegative()}
+							class={[
+								'num',
+								{
+									negative: member.netBalance.gt(ZERO),
+									positive: member.netBalance.isNegative()
+								}
+							]}
 						>
 							<strong><Money value={member.netBalance.abs()} /></strong>
 						</dd>
@@ -176,7 +180,7 @@
 			<ul class="settlement-list">
 				{#each displayedPayments as payment (`${payment.fromMemberId}-${payment.targetKind}-${payment.targetLabel}`)}
 					<li class="settlement-item">
-						<span class="settlement-item__route">
+						<span class="route">
 							<strong>
 								{memberNameById.get(payment.fromMemberId) ?? `#${payment.fromMemberId}`}
 							</strong>
@@ -207,18 +211,18 @@
 		{:else}
 			<div class="method-list">
 				{#each evaluation.paymentMethods as method (method.paymentMethodId)}
-					<div class="method-box">
-						<div class="method-box__head">
+					<div class="method">
+						<div class="head">
 							<div>
 								<strong>{method.paymentMethodName}</strong>
 								<span class="badge">{PAYMENT_METHOD_KIND_LABELS[method.kind]}</span>
 							</div>
 							<strong class="num"><Money value={method.totalAmount} /></strong>
 						</div>
-						<p class="muted method-box__owner">
+						<p class="muted owner">
 							Titular: {memberNameById.get(method.ownerMemberId) ?? `#${method.ownerMemberId}`}
 						</p>
-						<div class="method-shares">
+						<div class="shares">
 							{#each method.memberShares as share (share.memberId)}
 								<span class="badge">
 									{share.memberName}: <span class="num"><Money value={share.amount} /></span>
@@ -235,10 +239,12 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.summary-section h2,
-	.two-col h2 {
-		margin: 0 0 0.75rem;
-		font-size: 1.1rem;
+	.summary,
+	.two-col {
+		h2 {
+			margin: 0 0 0.75rem;
+			font-size: 1.1rem;
+		}
 	}
 
 	.member-grid {
@@ -247,24 +253,24 @@
 		gap: 0.9rem;
 	}
 
-	.member-card {
+	.member {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
-	}
 
-	.member-card__head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		flex-wrap: wrap;
-	}
+		.head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.5rem;
+			flex-wrap: wrap;
+		}
 
-	.member-card__badges {
-		display: inline-flex;
-		gap: 0.35rem;
-		flex-wrap: wrap;
+		.badges {
+			display: inline-flex;
+			gap: 0.35rem;
+			flex-wrap: wrap;
+		}
 	}
 
 	.breakdown {
@@ -273,36 +279,36 @@
 		flex-direction: column;
 		gap: 0.35rem;
 		font-size: 0.88rem;
-	}
 
-	.breakdown__row {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 0.5rem;
-	}
+		.row {
+			display: flex;
+			align-items: baseline;
+			justify-content: space-between;
+			gap: 0.5rem;
 
-	.breakdown__row dt,
-	.breakdown__row dd {
-		margin: 0;
-	}
+			dt,
+			dd {
+				margin: 0;
+			}
 
-	.breakdown__row--sub {
-		padding-left: 0.75rem;
-		font-size: 0.8rem;
-	}
+			&.sub {
+				padding-left: 0.75rem;
+				font-size: 0.8rem;
+			}
 
-	.breakdown__row--total {
-		padding-top: 0.4rem;
-		margin-top: 0.2rem;
-		border-top: 1px solid $border;
-	}
+			&.total {
+				padding-top: 0.4rem;
+				margin-top: 0.2rem;
+				border-top: 1px solid $border;
+			}
 
-	.breakdown__row--final {
-		padding-top: 0.45rem;
-		margin-top: 0.2rem;
-		border-top: 1px solid $border;
-		font-size: 0.95rem;
+			&.final {
+				padding-top: 0.45rem;
+				margin-top: 0.2rem;
+				border-top: 1px solid $border;
+				font-size: 0.95rem;
+			}
+		}
 	}
 
 	.two-col {
@@ -318,10 +324,10 @@
 		gap: 0.75rem;
 		flex-wrap: wrap;
 		margin-bottom: 0.75rem;
-	}
 
-	.settlement-head h2 {
-		margin: 0;
+		h2 {
+			margin: 0;
+		}
 	}
 
 	.settlement-list {
@@ -342,13 +348,13 @@
 		border: 1px solid $border;
 		border-radius: 6px;
 		background: $surface-muted;
-	}
 
-	.settlement-item__route {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		flex-wrap: wrap;
+		.route {
+			display: inline-flex;
+			align-items: center;
+			gap: 0.4rem;
+			flex-wrap: wrap;
+		}
 	}
 
 	.method-list {
@@ -357,36 +363,36 @@
 		gap: 0.75rem;
 	}
 
-	.method-box {
+	.method {
 		padding: 0.7rem 0.8rem;
 		border: 1px solid $border;
 		border-radius: 6px;
-	}
 
-	.method-box__head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		flex-wrap: wrap;
-	}
+		.head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 0.5rem;
+			flex-wrap: wrap;
 
-	.method-box__head > div {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.45rem;
-		flex-wrap: wrap;
-	}
+			> div {
+				display: inline-flex;
+				align-items: center;
+				gap: 0.45rem;
+				flex-wrap: wrap;
+			}
+		}
 
-	.method-box__owner {
-		margin: 0.25rem 0 0.5rem;
-		font-size: 0.82rem;
-	}
+		.owner {
+			margin: 0.25rem 0 0.5rem;
+			font-size: 0.82rem;
+		}
 
-	.method-shares {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem;
+		.shares {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.35rem;
+		}
 	}
 
 	.empty {
