@@ -100,7 +100,11 @@
 	{/if}
 </div>
 
-<AddBenchmarkDialog open={benchmarksDialogOpen} onClose={closeBenchmarksDialog} marketBenchmarks={data.marketBenchmarks} />
+<AddBenchmarkDialog
+	open={benchmarksDialogOpen}
+	onClose={closeBenchmarksDialog}
+	marketBenchmarks={data.marketBenchmarks}
+/>
 
 <style lang="scss">
 	.page-head {

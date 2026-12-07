@@ -56,6 +56,9 @@
 		<strong>{cycle.entryCount}</strong> lançamentos desse mês?
 		<br />
 		<br />
+		Contas fixas e parcelas ativas serão recriadas automaticamente caso este ciclo seja reaberto.
+		<br />
+		<br />
 		Esta ação <strong>não pode ser desfeita</strong>.
 	{/if}
 </ConfirmDialog>

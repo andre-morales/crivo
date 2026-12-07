@@ -383,6 +383,8 @@ export const billInstallmentPlans = sqliteTable(
 		paidByMemberId: integer('paid_by_member_id')
 			.notNull()
 			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		splitScope: text('split_scope', { enum: BILL_SPLIT_SCOPES }).notNull().default('SHARED'),
+		active: integer('active', { mode: 'boolean' }).notNull().default(true),
 		notes: text('notes'),
 		createdAt: text('created_at')
 			.notNull()
@@ -391,6 +393,22 @@ export const billInstallmentPlans = sqliteTable(
 	(table) => [
 		index('bill_installment_plans_user_month_idx').on(table.userId, table.firstReferenceMonth)
 	]
+);
+
+export const billInstallmentPlanParticipants = sqliteTable(
+	'bill_installment_plan_participants',
+	{
+		planId: integer('plan_id')
+			.notNull()
+			.references(() => billInstallmentPlans.id, { onDelete: 'cascade' }),
+		memberId: integer('member_id')
+			.notNull()
+			.references(() => billMembers.id, { onDelete: 'cascade' }),
+		weight: decimalText('weight')
+			.notNull()
+			.default(sql`'1'`)
+	},
+	(table) => [primaryKey({ columns: [table.planId, table.memberId] })]
 );
 
 export const billEntries = sqliteTable(

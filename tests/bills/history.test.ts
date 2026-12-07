@@ -8,7 +8,11 @@ import {
 	getCycleWorkspace,
 	openBillCycle
 } from '#lib/server/bills/cycles';
-import { confirmPendingBillEntry, createBillEntry } from '#lib/server/bills/entries';
+import {
+	confirmPendingBillEntry,
+	createBillEntry,
+	deleteBillEntry
+} from '#lib/server/bills/entries';
 import {
 	closeBillCycle,
 	getClosedCycleAudit,
@@ -23,7 +27,7 @@ import {
 	listPaymentMethods
 } from '#lib/server/bills/settings';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { billMembers, billPaymentMethods, users } from '#lib/server/db/schema';
+import { billEntries, billMembers, billPaymentMethods, users } from '#lib/server/db/schema';
 import { toIsoDate } from '#lib/utils/date';
 
 /**
@@ -231,7 +235,7 @@ describe('bills manual cycle closing & immutable history', () => {
 		expect(getClosedCycleAudit(bobCtx, month)).toBeNull();
 	});
 
-	it('deletes open and closed cycles along with month entries while preserving other installment slices and tenant isolation', () => {
+	it('deletes cycles along with all month entries while re-instantiating active installments on reopen and keeping tenant isolation', () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const aliceCtx = createTestUserDb(conn, 'alice');
@@ -260,6 +264,21 @@ describe('bills manual cycle closing & immutable history', () => {
 		openBillCycle(aliceCtx, { referenceMonth: nov, notes: null });
 		openBillCycle(aliceCtx, { referenceMonth: dec, notes: null });
 
+		for (const month of [nov, dec]) {
+			createBillEntry(aliceCtx, {
+				referenceMonth: month,
+				kind: 'EXPENSE',
+				splitScope: 'SHARED',
+				description: `Avulso ${month}`,
+				date: toIsoDate(`${month}-15`),
+				amount: d('50.00'),
+				paymentMethodId: card.id,
+				paidByMemberId: alice.id,
+				participants: [{ memberId: alice.id, weight: ONE }],
+				notes: null
+			});
+		}
+
 		createInstallmentPlan(aliceCtx, {
 			description: 'Fone',
 			totalAmount: d('200.00'),
@@ -279,36 +298,53 @@ describe('bills manual cycle closing & immutable history', () => {
 		expect(deleteBillCycle(bobCtx, novCycle.id).ok).toBe(false);
 		expect(deleteBillCycleByMonth(bobCtx, dec).ok).toBe(false);
 
-		// Deleting open November removes November slice while preserving December slice & plan
+		// Deleting open November removes all November entries while active plan projects November
 		expect(deleteBillCycle(aliceCtx, novCycle.id)).toEqual({ ok: true });
-		expect(listInstallmentPlans(aliceCtx).plans).toHaveLength(1);
-		expect(listInstallmentPlans(aliceCtx).plans[0].slices.map((s) => s.referenceMonth)).toEqual([
-			dec
+		expect(
+			conn.db.select().from(billEntries).where(eq(billEntries.referenceMonth, nov)).all()
+		).toHaveLength(0);
+		const afterNovDelete = listInstallmentPlans(aliceCtx).plans;
+		expect(afterNovDelete).toHaveLength(1);
+		expect(afterNovDelete[0].slices.map((s) => [s.referenceMonth, s.hasCycle])).toEqual([
+			[nov, false],
+			[dec, true]
 		]);
 
-		// Reopening November works cleanly with zero stale entries
-		expect(openBillCycle(aliceCtx, { referenceMonth: nov, notes: null })).toEqual({
-			ok: true,
-			referenceMonth: nov
-		});
-		expect(getCycleWorkspace(aliceCtx, nov).entries).toHaveLength(0);
+		// Reopening November re-instantiates Fone 1/2 (without the deleted one-off entry)
+		openBillCycle(aliceCtx, { referenceMonth: nov, notes: null });
+		const novEntries = getCycleWorkspace(aliceCtx, nov).entries;
+		expect(novEntries.map((e) => [e.description, e.installmentNumber])).toEqual([['Fone', 1]]);
 
-		// Close December, then delete historical December via deleteBillCycleByMonth
+		// Removing Fone 2/2 from December, then deleting & reopening December brings it back
+		const decSlice = getCycleWorkspace(aliceCtx, dec).entries.find(
+			(e) => e.description === 'Fone'
+		)!;
+		expect(deleteBillEntry(aliceCtx, decSlice.id)).toEqual({ ok: true });
+		expect(deleteBillCycle(aliceCtx, decCycle.id)).toEqual({ ok: true });
+		openBillCycle(aliceCtx, { referenceMonth: dec, notes: null });
+		const decEntries = getCycleWorkspace(aliceCtx, dec).entries;
+		expect(decEntries.map((e) => [e.description, e.installmentNumber])).toEqual([['Fone', 2]]);
+
+		// Close December, then delete the closed cycle
+		const reopenedDec = getCycleWorkspace(aliceCtx, dec).activeCycle!;
 		closeBillCycle(aliceCtx, {
-			cycleId: decCycle.id,
+			cycleId: reopenedDec.id,
 			closedDate: toIsoDate('2027-01-03'),
 			notes: null
 		});
-		expect(listBillCycleOverviews(aliceCtx).map((c) => [c.referenceMonth, c.status])).toEqual([
-			[dec, 'CLOSED'],
-			[nov, 'OPEN']
-		]);
 		expect(deleteBillCycleByMonth(aliceCtx, dec)).toEqual({ ok: true });
 		expect(listBillCycleOverviews(aliceCtx).map((c) => [c.referenceMonth, c.status])).toEqual([
 			[nov, 'OPEN']
 		]);
 		expect(getClosedCycleAudit(aliceCtx, dec)).toBeNull();
-		// Last remaining slice was in December, so empty installment plan row is cleaned up too
-		expect(listInstallmentPlans(aliceCtx).plans).toHaveLength(0);
+
+		const finalPlans = listInstallmentPlans(aliceCtx).plans;
+		expect(finalPlans).toHaveLength(1);
+		expect(
+			finalPlans[0].slices.map((s) => [s.referenceMonth, s.hasCycle, s.isClosedCycle])
+		).toEqual([
+			[nov, true, false],
+			[dec, false, false]
+		]);
 	});
 });

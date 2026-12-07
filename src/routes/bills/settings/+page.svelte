@@ -45,9 +45,7 @@
 
 <section class="page-header">
 	<h1>Cadastros</h1>
-	<p class="muted">
-		Configure os participantes do rateio e os meios de pagamento.
-	</p>
+	<p class="muted">Configure os participantes do rateio e os meios de pagamento.</p>
 </section>
 
 <div class="stack">
@@ -93,13 +91,7 @@
 			</label>
 			<label class="field">
 				<span>Peso padrão</span>
-				<input
-					class="input num"
-					name="defaultWeight"
-					type="text"
-					inputmode="decimal"
-					value="1"
-				/>
+				<input class="input num" name="defaultWeight" type="text" inputmode="decimal" value="1" />
 			</label>
 			<label class="field">
 				<span>Observações (opcional)</span>
@@ -336,12 +328,7 @@
 				</label>
 				<label class="field">
 					<span>Observações (opcional)</span>
-					<input
-						class="input"
-						name="notes"
-						type="text"
-						placeholder="Ex: Fatura compartilhada"
-					/>
+					<input class="input" name="notes" type="text" placeholder="Ex: Fatura compartilhada" />
 				</label>
 				<div class="form-action">
 					<button class="btn btn--filled btn--lg" type="submit">Adicionar meio</button>

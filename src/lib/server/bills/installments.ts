@@ -12,12 +12,13 @@ import type {
 	WeightedParticipant
 } from '#lib/bills/types';
 import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
-import { ZERO } from '#lib/finance/decimal';
+import { ONE, ZERO } from '#lib/finance/decimal';
 import type { UserDb } from '#lib/server/db';
 import {
 	billCycles,
 	billEntries,
 	billEntryParticipants,
+	billInstallmentPlanParticipants,
 	billInstallmentPlans,
 	billMembers,
 	billPaymentMethods
@@ -45,12 +46,12 @@ export interface CreateInstallmentPlanInput {
  * Single monthly installment slice materialized under a parent installment plan.
  */
 export interface InstallmentPlanSlice {
-	entryId: number;
+	entryId: number | null;
 	referenceMonth: YearMonth;
 	installmentNumber: number;
 	installmentTotal: number;
 	amount: Decimal;
-	status: BillEntryStatus;
+	status: BillEntryStatus | null;
 	isClosedCycle: boolean;
 	hasCycle: boolean;
 }
@@ -97,6 +98,12 @@ export interface InstallmentPlansOverview {
 	totalRemainingAmount: Decimal;
 	activePlansCount: number;
 }
+
+/**
+ * Result of instantiating missing active installment slices into a cycle.
+ */
+export type SyncInstallmentsResult =
+	{ ok: true; createdCount: number } | { ok: false; error: string };
 
 /**
  * Materialize an installment plan and all of its monthly card entries in a single transaction.
@@ -174,23 +181,21 @@ export function createInstallmentPlan(
 		input.firstReferenceMonth
 	);
 	const targetMonths = slices.map((slice) => slice.referenceMonth);
-	const closedCycle = ctx.db
-		.select({ referenceMonth: billCycles.referenceMonth })
+	const existingCycles = ctx.db
+		.select({ referenceMonth: billCycles.referenceMonth, status: billCycles.status })
 		.from(billCycles)
-		.where(
-			and(
-				eq(billCycles.userId, ctx.userId),
-				eq(billCycles.status, 'CLOSED'),
-				inArray(billCycles.referenceMonth, targetMonths)
-			)
-		)
-		.get();
+		.where(and(eq(billCycles.userId, ctx.userId), inArray(billCycles.referenceMonth, targetMonths)))
+		.all();
+	const closedCycle = existingCycles.find((cycle) => cycle.status === 'CLOSED');
 	if (closedCycle) {
 		return {
 			ok: false,
 			error: `O ciclo ${formatYearMonth(closedCycle.referenceMonth)} já está fechado.`
 		};
 	}
+	const openMonths = new Set(
+		existingCycles.filter((cycle) => cycle.status === 'OPEN').map((cycle) => cycle.referenceMonth)
+	);
 
 	ctx.db.transaction((tx) => {
 		const [plan] = tx
@@ -204,12 +209,27 @@ export function createInstallmentPlan(
 				firstReferenceMonth: input.firstReferenceMonth,
 				paymentMethodId: effectivePaymentMethodId,
 				paidByMemberId: effectivePaidByMemberId,
+				splitScope: input.splitScope,
+				active: true,
 				notes: input.notes
 			})
 			.returning({ id: billInstallmentPlans.id })
 			.all();
 
+		tx.insert(billInstallmentPlanParticipants)
+			.values(
+				input.participants.map((participant) => ({
+					planId: plan.id,
+					memberId: participant.memberId,
+					weight: participant.weight
+				}))
+			)
+			.run();
+
 		for (const slice of slices) {
+			if (!openMonths.has(slice.referenceMonth)) {
+				continue;
+			}
 			const [entry] = tx
 				.insert(billEntries)
 				.values({
@@ -244,6 +264,140 @@ export function createInstallmentPlan(
 	});
 
 	return { ok: true };
+}
+
+/**
+ * Instantiate any active installment plan slices not yet present in `referenceMonth`.
+ */
+export function instantiateInstallmentsForCycle(
+	ctx: UserDb,
+	referenceMonth: YearMonth
+): SyncInstallmentsResult {
+	const cycle = ctx.db
+		.select({ status: billCycles.status })
+		.from(billCycles)
+		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
+		.get();
+	if (cycle?.status === 'CLOSED') {
+		return { ok: false, error: 'Ciclo fechado não pode receber parcelas.' };
+	}
+
+	const activePlans = ctx.db
+		.select()
+		.from(billInstallmentPlans)
+		.where(and(eq(billInstallmentPlans.userId, ctx.userId), eq(billInstallmentPlans.active, true)))
+		.all();
+	if (activePlans.length === 0) {
+		return { ok: true, createdCount: 0 };
+	}
+
+	const existingPlanIds = new Set(
+		ctx.db
+			.select({ installmentPlanId: billEntries.installmentPlanId })
+			.from(billEntries)
+			.where(
+				and(
+					eq(billEntries.userId, ctx.userId),
+					eq(billEntries.referenceMonth, referenceMonth),
+					isNotNull(billEntries.installmentPlanId)
+				)
+			)
+			.all()
+			.map((row) => row.installmentPlanId)
+			.filter((id): id is number => id !== null)
+	);
+
+	const pendingSlices = activePlans
+		.filter((plan) => !existingPlanIds.has(plan.id))
+		.flatMap((plan) => {
+			const slice = generateInstallmentSchedule(
+				plan.totalAmount,
+				plan.installmentCount,
+				plan.firstReferenceMonth
+			).find((item) => item.referenceMonth === referenceMonth);
+			return slice ? [{ plan, slice }] : [];
+		});
+
+	if (pendingSlices.length === 0) {
+		return { ok: true, createdCount: 0 };
+	}
+
+	const participantRows = ctx.db
+		.select({
+			planId: billInstallmentPlanParticipants.planId,
+			memberId: billInstallmentPlanParticipants.memberId,
+			weight: billInstallmentPlanParticipants.weight
+		})
+		.from(billInstallmentPlanParticipants)
+		.where(
+			inArray(
+				billInstallmentPlanParticipants.planId,
+				pendingSlices.map(({ plan }) => plan.id)
+			)
+		)
+		.all();
+
+	const participantsByPlan = new Map<number, WeightedParticipant[]>();
+	for (const row of participantRows) {
+		const list = participantsByPlan.get(row.planId);
+		const participant: WeightedParticipant = { memberId: row.memberId, weight: row.weight };
+		if (list) {
+			list.push(participant);
+		} else {
+			participantsByPlan.set(row.planId, [participant]);
+		}
+	}
+
+	const fallbackMembers = ctx.db
+		.select({ id: billMembers.id })
+		.from(billMembers)
+		.where(and(eq(billMembers.userId, ctx.userId), eq(billMembers.active, true)))
+		.all();
+
+	ctx.db.transaction((tx) => {
+		for (const { plan, slice } of pendingSlices) {
+			const [entry] = tx
+				.insert(billEntries)
+				.values({
+					userId: ctx.userId,
+					referenceMonth,
+					kind: 'EXPENSE',
+					splitScope: plan.splitScope,
+					status: 'CONFIRMED',
+					description: plan.description,
+					date: plan.purchaseDate,
+					amount: slice.amount,
+					paymentMethodId: plan.paymentMethodId,
+					paidByMemberId: plan.paidByMemberId,
+					installmentPlanId: plan.id,
+					installmentNumber: slice.installmentNumber,
+					installmentTotal: slice.installmentTotal,
+					notes: plan.notes
+				})
+				.returning({ id: billEntries.id })
+				.all();
+
+			const planParticipants = participantsByPlan.get(plan.id);
+			const participantsToCopy =
+				planParticipants && planParticipants.length > 0
+					? planParticipants
+					: fallbackMembers.map((member) => ({ memberId: member.id, weight: ONE }));
+
+			if (participantsToCopy.length > 0) {
+				tx.insert(billEntryParticipants)
+					.values(
+						participantsToCopy.map((participant) => ({
+							entryId: entry.id,
+							memberId: participant.memberId,
+							weight: participant.weight
+						}))
+					)
+					.run();
+			}
+		}
+	});
+
+	return { ok: true, createdCount: pendingSlices.length };
 }
 
 /**
@@ -310,65 +464,80 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 		.orderBy(asc(billEntries.installmentNumber))
 		.all();
 
-	const slicesByPlan = new Map<number, InstallmentPlanSlice[]>();
-	const commitmentMap = new Map<YearMonth, MonthlyInstallmentCommitment>();
-
+	const entryByPlanMonth = new Map<string, (typeof sliceRows)[number]>();
 	for (const row of sliceRows) {
 		if (row.installmentPlanId === null) continue;
-		const cycleStatus = cycleStatusByMonth.get(row.referenceMonth);
-		const hasCycle = cycleStatus !== undefined;
-		const isClosedCycle = cycleStatus === 'CLOSED';
-		const slice: InstallmentPlanSlice = {
-			entryId: row.id,
-			referenceMonth: row.referenceMonth,
-			installmentNumber: row.installmentNumber ?? 1,
-			installmentTotal: row.installmentTotal ?? 1,
-			amount: row.amount,
-			status: row.status,
-			isClosedCycle,
-			hasCycle
-		};
-		const list = slicesByPlan.get(row.installmentPlanId);
-		if (list) {
-			list.push(slice);
-		} else {
-			slicesByPlan.set(row.installmentPlanId, [slice]);
-		}
-
-		if (!isClosedCycle) {
-			const existing = commitmentMap.get(row.referenceMonth);
-			if (existing) {
-				existing.totalAmount = existing.totalAmount.plus(row.amount);
-				existing.sliceCount += 1;
-			} else {
-				commitmentMap.set(row.referenceMonth, {
-					referenceMonth: row.referenceMonth,
-					totalAmount: row.amount,
-					sliceCount: 1,
-					isClosed: false,
-					hasCycle
-				});
-			}
-		}
+		entryByPlanMonth.set(`${row.installmentPlanId}:${row.referenceMonth}`, row);
 	}
 
+	const commitmentMap = new Map<YearMonth, MonthlyInstallmentCommitment>();
 	let totalRemainingAmount = ZERO;
 	let activePlansCount = 0;
 
 	const plans: InstallmentPlanSummary[] = planRows.map((plan) => {
-		const slices = (slicesByPlan.get(plan.id) ?? []).sort(
-			(a, b) => a.installmentNumber - b.installmentNumber
+		const schedule = generateInstallmentSchedule(
+			plan.totalAmount,
+			plan.installmentCount,
+			plan.firstReferenceMonth
 		);
+		const slices: InstallmentPlanSlice[] = [];
 		let closedSlicesCount = 0;
 		let openSlicesCount = 0;
 		let remainingAmount = ZERO;
 
-		for (const slice of slices) {
+		for (const scheduled of schedule) {
+			const entry = entryByPlanMonth.get(`${plan.id}:${scheduled.referenceMonth}`);
+			const cycleStatus = cycleStatusByMonth.get(scheduled.referenceMonth);
+			const hasCycle = cycleStatus !== undefined;
+			const isClosedCycle = cycleStatus === 'CLOSED';
+
+			let slice: InstallmentPlanSlice | null = null;
+			if (entry) {
+				slice = {
+					entryId: entry.id,
+					referenceMonth: scheduled.referenceMonth,
+					installmentNumber: entry.installmentNumber ?? scheduled.installmentNumber,
+					installmentTotal: entry.installmentTotal ?? scheduled.installmentTotal,
+					amount: entry.amount,
+					status: entry.status,
+					isClosedCycle,
+					hasCycle
+				};
+			} else if (plan.active && !hasCycle) {
+				slice = {
+					entryId: null,
+					referenceMonth: scheduled.referenceMonth,
+					installmentNumber: scheduled.installmentNumber,
+					installmentTotal: scheduled.installmentTotal,
+					amount: scheduled.amount,
+					status: null,
+					isClosedCycle: false,
+					hasCycle: false
+				};
+			}
+
+			if (!slice) continue;
+			slices.push(slice);
+
 			if (slice.isClosedCycle) {
 				closedSlicesCount += 1;
 			} else {
 				openSlicesCount += 1;
 				remainingAmount = remainingAmount.plus(slice.amount);
+
+				const existing = commitmentMap.get(slice.referenceMonth);
+				if (existing) {
+					existing.totalAmount = existing.totalAmount.plus(slice.amount);
+					existing.sliceCount += 1;
+				} else {
+					commitmentMap.set(slice.referenceMonth, {
+						referenceMonth: slice.referenceMonth,
+						totalAmount: slice.amount,
+						sliceCount: 1,
+						isClosed: false,
+						hasCycle: slice.hasCycle
+					});
+				}
 			}
 		}
 
@@ -416,7 +585,13 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
  */
 export function cancelFutureInstallments(ctx: UserDb, planId: number): BillMutationResult {
 	const plan = ctx.db
-		.select({ id: billInstallmentPlans.id })
+		.select({
+			id: billInstallmentPlans.id,
+			active: billInstallmentPlans.active,
+			totalAmount: billInstallmentPlans.totalAmount,
+			installmentCount: billInstallmentPlans.installmentCount,
+			firstReferenceMonth: billInstallmentPlans.firstReferenceMonth
+		})
 		.from(billInstallmentPlans)
 		.where(and(eq(billInstallmentPlans.id, planId), eq(billInstallmentPlans.userId, ctx.userId)))
 		.get();
@@ -424,14 +599,15 @@ export function cancelFutureInstallments(ctx: UserDb, planId: number): BillMutat
 		return { ok: false, error: 'Parcelamento não encontrado.' };
 	}
 
+	const cycleRows = ctx.db
+		.select({ referenceMonth: billCycles.referenceMonth, status: billCycles.status })
+		.from(billCycles)
+		.where(eq(billCycles.userId, ctx.userId))
+		.all();
 	const closedMonths = new Set(
-		ctx.db
-			.select({ referenceMonth: billCycles.referenceMonth })
-			.from(billCycles)
-			.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.status, 'CLOSED')))
-			.all()
-			.map((row) => row.referenceMonth)
+		cycleRows.filter((row) => row.status === 'CLOSED').map((row) => row.referenceMonth)
 	);
+	const allCycleMonths = new Set(cycleRows.map((row) => row.referenceMonth));
 
 	const linkedEntries = ctx.db
 		.select({ id: billEntries.id, referenceMonth: billEntries.referenceMonth })
@@ -450,17 +626,34 @@ export function cancelFutureInstallments(ctx: UserDb, planId: number): BillMutat
 		}
 	}
 
-	if (openEntryIds.length === 0) {
+	const hasProjectedFuture =
+		plan.active &&
+		generateInstallmentSchedule(
+			plan.totalAmount,
+			plan.installmentCount,
+			plan.firstReferenceMonth
+		).some((slice) => !allCycleMonths.has(slice.referenceMonth));
+
+	if (openEntryIds.length === 0 && !hasProjectedFuture) {
 		return { ok: false, error: 'Não há parcelas abertas para cancelar neste plano.' };
 	}
 
 	ctx.db.transaction((tx) => {
-		tx.delete(billEntries)
-			.where(and(eq(billEntries.userId, ctx.userId), inArray(billEntries.id, openEntryIds)))
-			.run();
+		if (openEntryIds.length > 0) {
+			tx.delete(billEntries)
+				.where(and(eq(billEntries.userId, ctx.userId), inArray(billEntries.id, openEntryIds)))
+				.run();
+		}
 
 		if (closedCount === 0) {
 			tx.delete(billInstallmentPlans)
+				.where(
+					and(eq(billInstallmentPlans.id, planId), eq(billInstallmentPlans.userId, ctx.userId))
+				)
+				.run();
+		} else {
+			tx.update(billInstallmentPlans)
+				.set({ active: false })
 				.where(
 					and(eq(billInstallmentPlans.id, planId), eq(billInstallmentPlans.userId, ctx.userId))
 				)

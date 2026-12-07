@@ -9,6 +9,7 @@ import {
 	billCycleSnapshots,
 	billEntries,
 	billEntryParticipants,
+	billInstallmentPlanParticipants,
 	billInstallmentPlans,
 	billMembers,
 	billPaymentMethods,
@@ -150,6 +151,11 @@ describe('bills SQLite schema & migration', () => {
 			.returning()
 			.all();
 
+		conn.db
+			.insert(billInstallmentPlanParticipants)
+			.values({ planId: plan.id, memberId: memberA.id, weight: ONE })
+			.run();
+
 		const [entry] = conn.db
 			.insert(billEntries)
 			.values({
@@ -193,6 +199,7 @@ describe('bills SQLite schema & migration', () => {
 		expect(conn.db.select().from(billCycles).all()).toHaveLength(0);
 		expect(conn.db.select().from(billCycleMembers).all()).toHaveLength(0);
 		expect(conn.db.select().from(billInstallmentPlans).all()).toHaveLength(0);
+		expect(conn.db.select().from(billInstallmentPlanParticipants).all()).toHaveLength(0);
 		expect(conn.db.select().from(billEntries).all()).toHaveLength(0);
 		expect(conn.db.select().from(billEntryParticipants).all()).toHaveLength(0);
 		expect(conn.db.select().from(billCycleSnapshots).all()).toHaveLength(0);

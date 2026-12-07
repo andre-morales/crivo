@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import type { UserDb } from '#lib/server/db';
 import { toYearMonth, type YearMonth } from '#lib/bills/year-month';
 import { requireUserDb } from '#lib/server/auth/session';
 import {
@@ -14,7 +15,10 @@ import {
 	updateBillEntry
 } from '#lib/server/bills/entries';
 import { closeBillCycle, getClosedCycleAudit } from '#lib/server/bills/history';
-import { createInstallmentPlan } from '#lib/server/bills/installments';
+import {
+	createInstallmentPlan,
+	instantiateInstallmentsForCycle
+} from '#lib/server/bills/installments';
 import { instantiateRecurringBillsForCycle } from '#lib/server/bills/recurring';
 import { positiveInt, safeParseFormSchema } from '#lib/server/forms';
 import { getTodayIsoDate } from '#lib/utils/date';
@@ -24,7 +28,7 @@ import {
 	confirmEntrySchema,
 	createEntrySchema,
 	saveCycleMembersSchema,
-	syncRecurringSchema,
+	syncCycleMonthSchema,
 	updateEntrySchema
 } from '../../schemas';
 import type { Actions, PageServerLoad } from './$types';
@@ -147,26 +151,23 @@ export const actions: Actions = {
 		return { entrySuccess: 'Conta confirmada no ciclo.' };
 	},
 
-	syncRecurring: async ({ locals, request }) => {
-		const ctx = requireUserDb(locals);
-		const formData = await request.formData();
-		const parsed = safeParseFormSchema(syncRecurringSchema, formData);
-		if (!parsed.ok) {
-			return fail(400, { entryError: parsed.error });
-		}
+	syncRecurring: async ({ locals, request }) =>
+		syncCycleItems(
+			locals,
+			request,
+			instantiateRecurringBillsForCycle,
+			'Todas as contas fixas ativas já estão neste ciclo.',
+			(count) => `${count} conta(s) fixa(s) adicionada(s) ao ciclo.`
+		),
 
-		const res = instantiateRecurringBillsForCycle(ctx, parsed.data.referenceMonth);
-		if (!res.ok) {
-			return fail(400, { entryError: res.error });
-		}
-
-		if (res.createdCount === 0) {
-			return { entrySuccess: 'Todas as contas fixas ativas já estão neste ciclo.' };
-		}
-		return {
-			entrySuccess: `${res.createdCount} conta(s) fixa(s) adicionada(s) ao ciclo.`
-		};
-	},
+	syncInstallments: async ({ locals, request }) =>
+		syncCycleItems(
+			locals,
+			request,
+			instantiateInstallmentsForCycle,
+			'Todas as parcelas ativas já estão neste ciclo.',
+			(count) => `${count} parcela(s) adicionada(s) ao ciclo.`
+		),
 
 	updateEntry: async ({ locals, request }) => {
 		const ctx = requireUserDb(locals);
@@ -234,3 +235,33 @@ export const actions: Actions = {
 		throw redirect(303, '/bills');
 	}
 };
+
+/**
+ * Validate a cycle sync form submission and run a recurring/installment instantiator.
+ */
+async function syncCycleItems(
+	locals: App.Locals,
+	request: Request,
+	instantiate: (
+		ctx: UserDb,
+		referenceMonth: YearMonth
+	) => { ok: true; createdCount: number } | { ok: false; error: string },
+	emptyMessage: string,
+	createdMessage: (count: number) => string
+) {
+	const ctx = requireUserDb(locals);
+	const formData = await request.formData();
+	const parsed = safeParseFormSchema(syncCycleMonthSchema, formData);
+	if (!parsed.ok) {
+		return fail(400, { entryError: parsed.error });
+	}
+
+	const res = instantiate(ctx, parsed.data.referenceMonth);
+	if (!res.ok) {
+		return fail(400, { entryError: res.error });
+	}
+
+	return {
+		entrySuccess: res.createdCount === 0 ? emptyMessage : createdMessage(res.createdCount)
+	};
+}

@@ -91,7 +91,7 @@ export const confirmEntrySchema = z.object({
 	})
 });
 
-export const syncRecurringSchema = z.object({
+export const syncCycleMonthSchema = z.object({
 	referenceMonth: requiredYearMonth('Mês de referência')
 });
 

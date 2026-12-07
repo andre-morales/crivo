@@ -9,6 +9,7 @@ import {
 	billCycleMembers,
 	billEntries,
 	billEntryParticipants,
+	billInstallmentPlanParticipants,
 	billInstallmentPlans,
 	billMembers,
 	billPaymentMethods,
@@ -375,6 +376,11 @@ function isMemberReferenced(ctx: UserDb, memberId: number): boolean {
 			.select({ id: billCycleMembers.memberId })
 			.from(billCycleMembers)
 			.where(eq(billCycleMembers.memberId, memberId))
+			.get(),
+		ctx.db
+			.select({ id: billInstallmentPlanParticipants.memberId })
+			.from(billInstallmentPlanParticipants)
+			.where(eq(billInstallmentPlanParticipants.memberId, memberId))
 			.get(),
 		ctx.db
 			.select({ id: billInstallmentPlans.id })

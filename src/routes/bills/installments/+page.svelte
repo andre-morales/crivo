@@ -5,7 +5,10 @@
 	import Money from '#lib/components/format/Money.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
-	import type { InstallmentPlanSummary } from '#lib/server/bills/installments';
+	import type {
+		InstallmentPlanSlice,
+		InstallmentPlanSummary
+	} from '#lib/server/bills/installments';
 	import { isoToBrDate } from '#lib/utils/date';
 	import type { ActionData, PageData } from './$types';
 
@@ -21,13 +24,22 @@
 	function togglePlan(planId: number): void {
 		expandedPlanIds = { ...expandedPlanIds, [planId]: !expandedPlanIds[planId] };
 	}
+
+	/**
+	 * Format the cycle/materialization status label for a single installment slice.
+	 */
+	function sliceStatusLabel(slice: InstallmentPlanSlice): string {
+		if (slice.isClosedCycle) return 'Ciclo fechado';
+		return slice.hasCycle ? 'Aberto' : 'Prevista';
+	}
 </script>
 
 <section class="page-head">
 	<div>
 		<h1>Parcelas</h1>
 		<p class="muted">
-			Acompanhe despesas parceladas. Novos parcelamentos são lançados diretamente na página no ciclo.
+			Acompanhe despesas parceladas. Novos parcelamentos são lançados diretamente na página no
+			ciclo.
 		</p>
 	</div>
 </section>
@@ -170,7 +182,7 @@
 								<tr class="slices-row">
 									<td colspan="7">
 										<div class="slices-grid">
-											{#each plan.slices as slice (slice.entryId)}
+											{#each plan.slices as slice (slice.referenceMonth)}
 												<div class="slice-pill">
 													<span class="num">
 														<strong>{slice.installmentNumber}/{slice.installmentTotal}</strong>
@@ -184,7 +196,7 @@
 													{/if}
 													<span class="num"><Money value={slice.amount} /></span>
 													<span class="badge" class:badge--positive={slice.isClosedCycle}>
-														{slice.isClosedCycle ? 'Ciclo fechado' : 'Aberto'}
+														{sliceStatusLabel(slice)}
 													</span>
 												</div>
 											{/each}

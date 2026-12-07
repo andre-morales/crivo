@@ -2,7 +2,7 @@
  * Tenant-scoped cycle lifecycle, per-cycle member configuration, and workspace loader.
  */
 import type Decimal from 'decimal.js';
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { evaluateCycleRateio } from '#lib/bills/rateio';
 import type {
 	BillCycleStatus,
@@ -22,10 +22,10 @@ import {
 	billCycles,
 	billEntries,
 	billEntryParticipants,
-	billInstallmentPlans,
 	billMembers
 } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import { instantiateInstallmentsForCycle } from './installments';
 import { instantiateRecurringBillsForCycle } from './recurring';
 import {
 	type BillMemberRow,
@@ -190,6 +190,7 @@ export function openBillCycle(
 	});
 
 	instantiateRecurringBillsForCycle(ctx, input.referenceMonth);
+	instantiateInstallmentsForCycle(ctx, input.referenceMonth);
 
 	return { ok: true, referenceMonth: input.referenceMonth };
 }
@@ -259,8 +260,8 @@ export function saveCycleMembers(
 }
 
 /**
- * Permanently delete a monthly rateio cycle (open or closed), its entries for that month,
- * empty installment plans, and any frozen audit snapshot.
+ * Permanently delete a monthly rateio cycle (open or closed), all entries for that month,
+ * and any frozen audit snapshot.
  */
 export function deleteBillCycle(ctx: UserDb, cycleId: number): BillMutationResult {
 	const cycle = ctx.db
@@ -273,24 +274,6 @@ export function deleteBillCycle(ctx: UserDb, cycleId: number): BillMutationResul
 	}
 
 	ctx.db.transaction((tx) => {
-		const planIds = Array.from(
-			new Set(
-				tx
-					.select({ installmentPlanId: billEntries.installmentPlanId })
-					.from(billEntries)
-					.where(
-						and(
-							eq(billEntries.userId, ctx.userId),
-							eq(billEntries.referenceMonth, cycle.referenceMonth),
-							isNotNull(billEntries.installmentPlanId)
-						)
-					)
-					.all()
-					.map((row) => row.installmentPlanId)
-					.filter((id): id is number => id !== null)
-			)
-		);
-
 		tx.delete(billEntries)
 			.where(
 				and(
@@ -299,21 +282,6 @@ export function deleteBillCycle(ctx: UserDb, cycleId: number): BillMutationResul
 				)
 			)
 			.run();
-
-		for (const planId of planIds) {
-			const remaining = tx
-				.select({ id: billEntries.id })
-				.from(billEntries)
-				.where(and(eq(billEntries.userId, ctx.userId), eq(billEntries.installmentPlanId, planId)))
-				.get();
-			if (!remaining) {
-				tx.delete(billInstallmentPlans)
-					.where(
-						and(eq(billInstallmentPlans.id, planId), eq(billInstallmentPlans.userId, ctx.userId))
-					)
-					.run();
-			}
-		}
 
 		tx.delete(billCycles)
 			.where(and(eq(billCycles.id, cycle.id), eq(billCycles.userId, ctx.userId)))

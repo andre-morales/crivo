@@ -120,10 +120,16 @@
 	<div class="section-head">
 		<h2>Lançamentos do Ciclo ({filteredEntries.length})</h2>
 		{#if !isClosed}
-			<form method="POST" action="?/syncRecurring" use:enhance>
-				<input type="hidden" name="referenceMonth" value={referenceMonth} />
-				<button class="btn btn--outlined btn--sm" type="submit">Sincronizar contas fixas</button>
-			</form>
+			<div class="section-head__actions">
+				<form method="POST" action="?/syncRecurring" use:enhance>
+					<input type="hidden" name="referenceMonth" value={referenceMonth} />
+					<button class="btn btn--filled btn--sm" type="submit">Sincronizar contas fixas</button>
+				</form>
+				<form method="POST" action="?/syncInstallments" use:enhance>
+					<input type="hidden" name="referenceMonth" value={referenceMonth} />
+					<button class="btn btn--filled btn--sm" type="submit">Sincronizar parcelas</button>
+				</form>
+			</div>
 		{/if}
 	</div>
 
@@ -307,6 +313,13 @@
 	.section-head h2 {
 		margin: 0;
 		font-size: 1.1rem;
+	}
+
+	.section-head__actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
 	}
 
 	.confirm-inline {
