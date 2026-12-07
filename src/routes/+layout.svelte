@@ -126,7 +126,7 @@
 
 						<a href="/" class="brand">
 							<span class="brand__mark">Crivo</span>
-							<span class="badge">Alpha 3.0</span>
+							<span class="badge">Alpha 3.1</span>
 						</a>
 					{/if}
 				</div>
