@@ -10,6 +10,7 @@ import {
 	saveProjectionAssumptions
 } from '#lib/server/portfolio/settings';
 import { getMarketSyncStatuses } from '#lib/server/quotes/sync';
+import { toast } from '#lib/server/toast';
 import type { Actions, PageServerLoad } from './$types';
 import { assumptionsFormSchema, brokerFormSchema } from './schemas';
 
@@ -38,7 +39,7 @@ export const actions: Actions = {
 			return fail(400, { brokerError: res.error });
 		}
 
-		return { brokerSuccess: `Corretora "${parsed.data.name}" adicionada.` };
+		return toast('success', `Corretora "${parsed.data.name}" adicionada.`);
 	},
 
 	deleteBroker: async ({ locals, request }) => {
@@ -46,13 +47,13 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = positiveInt.safeParse(formData.get('id'));
 		if (!id.success) {
-			return fail(400, { brokerError: 'ID de corretora inválido.' });
+			return fail(400, toast('error', 'ID de corretora inválido.'));
 		}
 
 		if (!deleteBroker(ctx, id.data)) {
-			return fail(404, { brokerError: 'Corretora não encontrada.' });
+			return fail(404, toast('error', 'Corretora não encontrada.'));
 		}
-		return { brokerSuccess: 'Corretora removida.' };
+		return toast('success', 'Corretora removida.');
 	},
 
 	saveAssumptions: async ({ locals, request }) => {
@@ -64,6 +65,6 @@ export const actions: Actions = {
 		}
 
 		saveProjectionAssumptions(ctx, parsed.data);
-		return { assumptionSuccess: 'Premissas globais atualizadas.' };
+		return toast('success', 'Premissas globais atualizadas.');
 	}
 };

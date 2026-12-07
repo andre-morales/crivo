@@ -15,6 +15,7 @@
 		type YearMonth
 	} from '#lib/bills/year-month';
 	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
@@ -32,6 +33,7 @@
 		action: string;
 		submitLabel: string;
 		initialEntry?: BillEntryRow;
+		error?: string | null;
 		onSaved?: () => void;
 	}
 
@@ -43,6 +45,7 @@
 		action,
 		submitLabel,
 		initialEntry,
+		error = null,
 		onSaved
 	}: Props = $props();
 
@@ -215,6 +218,10 @@
 		weightsMap = buildInitialWeights(undefined, members);
 	}
 </script>
+
+{#if error}
+	<Callout variant="error">{error}</Callout>
+{/if}
 
 <form
 	method="POST"

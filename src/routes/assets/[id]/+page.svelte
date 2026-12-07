@@ -199,10 +199,6 @@
 	</div>
 </section>
 
-{#if form?.editSuccess && !editDrawer.isOpen}
-	<Callout variant="success">{form.editSuccess}</Callout>
-{/if}
-
 {#if editDrawer.isOpen}
 	<div class="edit-card">
 		<CollapsibleCard disclosure={editDrawer} title="Editar ativo">
@@ -216,7 +212,6 @@
 					brokers={data.brokers}
 					initial={rfEditInitial}
 					error={form?.editError ?? null}
-					success={form?.editSuccess ?? null}
 					onSuccess={editDrawer.close}
 				/>
 			{:else if data.kind !== 'RENDA_FIXA' && nonRfEditInitial}
@@ -227,7 +222,6 @@
 					brokers={data.brokers}
 					initial={nonRfEditInitial}
 					error={form?.editError ?? null}
-					success={form?.editSuccess ?? null}
 					onSuccess={editDrawer.close}
 				/>
 			{/if}
@@ -285,7 +279,6 @@
 				defaultDate={data.todayIso}
 				assetClass={assetClassForForm}
 				error={form?.txError ?? null}
-				success={form?.txSuccess ?? null}
 			/>
 		</section>
 
@@ -339,17 +332,8 @@
 				</p>
 			{/if}
 
-			{#if form?.onlineSyncError}
-				<Callout variant="error">{form.onlineSyncError}</Callout>
-			{/if}
-			{#if form?.onlineSyncSuccess}
-				<Callout variant="success">{form.onlineSyncSuccess}</Callout>
-			{/if}
 			{#if form?.valError}
 				<Callout variant="error">{form.valError}</Callout>
-			{/if}
-			{#if form?.valSuccess}
-				<Callout variant="success">{form.valSuccess}</Callout>
 			{/if}
 
 			{#if isOnlineSyncEligible && onlineSyncEnabled}
@@ -436,10 +420,6 @@
 	<!-- Ledger History -->
 	<section class="card">
 		<h2>Histórico de Lançamentos</h2>
-
-		{#if form?.txEditSuccess && !editingTx}
-			<Callout variant="success">{form.txEditSuccess}</Callout>
-		{/if}
 
 		{#if editingTx}
 			<div class="tx-edit-box">

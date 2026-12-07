@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Callout from '#lib/components/ui/Callout.svelte';
+	import { getToastContext } from '#lib/components/ui/toast.svelte';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 
 	export interface SyncCardRow {
@@ -55,29 +55,32 @@
 		fetchSync
 	}: Props = $props();
 
+	const toast = getToastContext();
+
 	let rowsOverride = $state<SyncCardRow[] | null>(null);
 	const rows = $derived(rowsOverride ?? initialRows);
 	let syncing = $state(false);
 	let results = $state<SyncCardResult[] | null>(null);
-	let error = $state<string | null>(null);
 
 	async function triggerSync() {
 		syncing = true;
-		error = null;
 		results = null;
 
 		try {
 			const payload = await fetchSync();
 			rowsOverride = payload.rows;
 			results = payload.results;
-			if (!payload.ok) {
-				error = partialFailureMessage;
+			if (payload.ok) {
+				toast.success(`${title}: sincronização concluída.`);
+			} else {
+				toast.warning(partialFailureMessage);
 			}
 		} catch (err) {
-			error =
+			toast.error(
 				err instanceof Error
 					? `Não foi possível contactar o servidor: ${err.message}`
-					: networkErrorFallback;
+					: networkErrorFallback
+			);
 		} finally {
 			syncing = false;
 		}
@@ -94,10 +97,6 @@
 			{syncing ? 'Sincronizando...' : buttonLabel}
 		</button>
 	</div>
-
-	{#if error}
-		<Callout variant="warning">{error}</Callout>
-	{/if}
 
 	{#if results}
 		<ul class="sync-log">

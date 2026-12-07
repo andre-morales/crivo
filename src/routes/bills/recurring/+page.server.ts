@@ -9,6 +9,7 @@ import {
 } from '#lib/server/bills/recurring';
 import { listBillMembers, listPaymentMethods } from '#lib/server/bills/settings';
 import { safeParseFormSchema } from '#lib/server/forms';
+import { toast } from '#lib/server/toast';
 import type { Actions, PageServerLoad } from './$types';
 import {
 	createTemplateSchema,
@@ -49,7 +50,7 @@ export const actions: Actions = {
 			return fail(400, { formError: res.error, actionKind: 'create' as const });
 		}
 
-		return { success: `Conta fixa "${fields.name}" cadastrada.` };
+		return toast('success', `Conta fixa "${fields.name}" cadastrada.`);
 	},
 
 	updateTemplate: async ({ locals, request }) => {
@@ -66,7 +67,7 @@ export const actions: Actions = {
 			return fail(400, { formError: res.error, actionKind: 'edit' as const });
 		}
 
-		return { success: `Conta fixa "${fields.name}" atualizada.` };
+		return toast('success', `Conta fixa "${fields.name}" atualizada.`);
 	},
 
 	toggleTemplate: async ({ locals, request }) => {
@@ -74,17 +75,15 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(toggleTemplateSchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { error: parsed.error });
+			return fail(400, toast('error', parsed.error));
 		}
 
 		const res = toggleRecurringTemplateActive(ctx, parsed.data.id, parsed.data.active);
 		if (!res.ok) {
-			return fail(400, { error: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
-		return {
-			success: parsed.data.active ? 'Conta fixa ativada.' : 'Conta fixa desativada.'
-		};
+		return toast('success', parsed.data.active ? 'Conta fixa ativada.' : 'Conta fixa desativada.');
 	},
 
 	deleteTemplate: async ({ locals, request }) => {
@@ -92,14 +91,14 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(deleteTemplateSchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { error: parsed.error });
+			return fail(400, toast('error', parsed.error));
 		}
 
 		const res = deleteRecurringTemplate(ctx, parsed.data.id);
 		if (!res.ok) {
-			return fail(400, { error: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
-		return { success: 'Conta fixa removida.' };
+		return toast('success', 'Conta fixa removida.');
 	}
 };

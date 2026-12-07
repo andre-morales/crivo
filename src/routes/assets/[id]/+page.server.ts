@@ -17,6 +17,7 @@ import {
 	setAssetOnlineSyncEnabled,
 	syncAssetOnlineQuotes
 } from '#lib/server/quotes/sync';
+import { setFlashToast, toast } from '#lib/server/toast';
 import { getTodayIsoDate, type IsoDate, isoToBrDate, toIsoDate } from '#lib/utils/date';
 import type { ContextualTopbar } from '#lib/utils/navigation';
 import type { Actions, PageServerLoad } from './$types';
@@ -77,35 +78,30 @@ export const actions: Actions = {
 		const assetId = parseAssetIdParam(params.id);
 		const enabled = (await request.formData()).get('enabled');
 		if (enabled !== null && enabled !== 'true') {
-			return fail(400, { onlineSyncError: 'Opção de sincronização inválida.' });
+			return fail(400, toast('error', 'Opção de sincronização inválida.'));
 		}
 		if (enabled === null) {
 			if (!setAssetOnlineSyncEnabled(ctx, assetId, false)) {
-				return fail(404, {
-					onlineSyncError: 'Ativo não encontrado ou incompatível com cotação online.'
-				});
+				return fail(
+					404,
+					toast('error', 'Ativo não encontrado ou incompatível com cotação online.')
+				);
 			}
 			return {};
 		}
 
 		const hadCachedQuotes = getAssetOnlineSyncStatus(ctx, assetId).count > 0;
 		if (!setAssetOnlineSyncEnabled(ctx, assetId, true)) {
-			return fail(404, {
-				onlineSyncError: 'Ativo não encontrado ou incompatível com cotação online.'
-			});
+			return fail(404, toast('error', 'Ativo não encontrado ou incompatível com cotação online.'));
 		}
 		const result = await syncAssetOnlineQuotes(ctx, assetId);
 		if (!result.ok) {
 			if (!hadCachedQuotes) {
 				setAssetOnlineSyncEnabled(ctx, assetId, false);
 			}
-			return fail(400, {
-				onlineSyncError: result.error ?? 'Falha ao sincronizar cotações online.'
-			});
+			return fail(400, toast('error', result.error ?? 'Falha ao sincronizar cotações online.'));
 		}
-		return {
-			onlineSyncSuccess: `Cotações sincronizadas até ${isoToBrDate(result.toDate)}.`
-		};
+		return toast('success', `Cotações sincronizadas até ${isoToBrDate(result.toDate)}.`);
 	},
 
 	addTransaction: async ({ locals, params, request }) => {
@@ -116,7 +112,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { txError: result.error });
 		}
-		return { txSuccess: 'Lançamento registrado.' };
+		return toast('success', 'Lançamento registrado.');
 	},
 
 	updateTransaction: async ({ locals, params, request }) => {
@@ -131,7 +127,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}
-		return { txEditSuccess: 'Lançamento atualizado.' };
+		return toast('success', 'Lançamento atualizado.');
 	},
 
 	deleteTransaction: async ({ locals, params, request }) => {
@@ -140,12 +136,12 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const txId = positiveInt.safeParse(formData.get('id'));
 		if (!txId.success) {
-			return fail(400, { txError: 'ID de lançamento inválido.' });
+			return fail(400, toast('error', 'ID de lançamento inválido.'));
 		}
 		if (!deleteTransaction(ctx, txId.data, assetId)) {
-			return fail(404, { txError: 'Lançamento não encontrado.' });
+			return fail(404, toast('error', 'Lançamento não encontrado.'));
 		}
-		return { txSuccess: 'Lançamento removido.' };
+		return toast('success', 'Lançamento removido.');
 	},
 
 	addValuation: async ({ locals, params, request }) => {
@@ -156,7 +152,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { valError: result.error });
 		}
-		return { valSuccess: 'Cotação / marcação registrada.' };
+		return toast('success', 'Cotação / marcação registrada.');
 	},
 
 	deleteValuation: async ({ locals, params, request }) => {
@@ -165,12 +161,12 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const valId = positiveInt.safeParse(formData.get('id'));
 		if (!valId.success) {
-			return fail(400, { valError: 'ID de marcação inválido.' });
+			return fail(400, toast('error', 'ID de marcação inválido.'));
 		}
 		if (!deleteMarketValuation(ctx, valId.data, assetId)) {
-			return fail(404, { valError: 'Marcação não encontrada.' });
+			return fail(404, toast('error', 'Marcação não encontrada.'));
 		}
-		return { valSuccess: 'Marcação removida.' };
+		return toast('success', 'Marcação removida.');
 	},
 
 	updateAsset: async ({ locals, params, request }) => {
@@ -181,7 +177,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { editError: result.error });
 		}
-		return { editSuccess: 'Ativo atualizado.' };
+		return toast('success', 'Ativo atualizado.');
 	},
 
 	deleteAsset: async ({ locals, params }) => {
@@ -190,6 +186,7 @@ export const actions: Actions = {
 		if (!deleteAsset(ctx, assetId)) {
 			throw error(404, 'Ativo não encontrado.');
 		}
+		setFlashToast('success', 'Ativo removido.');
 		throw redirect(303, '/assets');
 	}
 };

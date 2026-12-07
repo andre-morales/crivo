@@ -4,17 +4,53 @@
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import NavRail, { type NavRailItem } from '#lib/components/ui/NavRail.svelte';
+	import { createToastController, setToastContext } from '#lib/components/ui/toast.svelte';
+	import ToastHost from '#lib/components/ui/ToastHost.svelte';
 	import { AREA_NAV_ITEMS, isNavItemActive, resolveActiveArea } from '#lib/utils/navigation';
+	import { parseFormToast, type ToastPayload } from '#lib/utils/toast';
 	import { saveUiState } from '#lib/utils/ui-state';
 	import type { LayoutProps } from './$types';
 
 	const { children, data }: LayoutProps = $props();
 
+	const toastController = setToastContext(createToastController());
+
 	let railExpanded = $derived(data.railExpanded);
 	let mobileDrawerOpen = $state(false);
+	let lastHandledFlash: ToastPayload | null = null;
+	let lastHandledForm: unknown = null;
 
 	afterNavigate(() => {
 		mobileDrawerOpen = false;
+	});
+
+	// Runs once on mount and unmount to clear pending timers.
+	$effect(() => () => {
+		toastController.destroy();
+	});
+
+	// Depends on `data.flashToast`: fires after hydration or a `redirect(303)` layout reload.
+	$effect(() => {
+		const flash = data.flashToast;
+		if (!flash || flash === lastHandledFlash) {
+			return;
+		}
+		lastHandledFlash = flash;
+		toastController.show(flash);
+	});
+
+	// Depends on `page.form`: fires whenever any form action resolves or resets between submits.
+	// Parses a namespaced `{ toast }` payload (if any) from the form result.
+	$effect(() => {
+		const currentForm = page.form as unknown;
+		if (currentForm === lastHandledForm) {
+			return;
+		}
+		lastHandledForm = currentForm;
+		const toast = parseFormToast(currentForm);
+		if (toast) {
+			toastController.show(toast);
+		}
 	});
 
 	/**
@@ -80,7 +116,7 @@
 						{#if data.user}
 							<button
 								type="button"
-								class="btn btn--text btn--sm mobile-menu-btn"
+								class="btn btn--icon mobile-menu-btn"
 								title="Abrir menu"
 								onclick={() => (mobileDrawerOpen = true)}
 							>
@@ -131,6 +167,8 @@
 		</main>
 	</div>
 </div>
+
+<ToastHost controller={toastController} />
 
 <style lang="scss">
 	@use 'tokens' as *;
@@ -217,8 +255,6 @@
 
 	.mobile-menu-btn {
 		display: none;
-		padding: 0 0.35rem;
-		color: $text-muted;
 	}
 
 	.brand {

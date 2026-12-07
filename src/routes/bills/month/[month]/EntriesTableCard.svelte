@@ -25,6 +25,7 @@
 		allMembers: BillMemberRow[];
 		paymentMethods: PaymentMethodRow[];
 		isClosed: boolean;
+		editError?: string | null;
 	}
 
 	const {
@@ -34,7 +35,8 @@
 		activeMembers,
 		allMembers,
 		paymentMethods,
-		isClosed
+		isClosed,
+		editError = null
 	}: Props = $props();
 
 	let searchQuery = $state('');
@@ -286,6 +288,7 @@
 										action="?/updateEntry"
 										submitLabel="Salvar alterações"
 										initialEntry={entry}
+										error={editError}
 										onSaved={() => (editingEntryId = null)}
 									/>
 								</td>

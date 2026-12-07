@@ -11,6 +11,7 @@
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
+	import { getToastContext } from '#lib/components/ui/toast.svelte';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import type { ActionData, PageData } from './$types';
@@ -22,11 +23,11 @@
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
+	const toast = getToastContext();
+
 	let membersModal = $state(false);
 	let closeCycleModal = $state(false);
 	let deleteCycleConfirmOpen = $state(false);
-	let copied = $state(false);
-	let copyFailed = $state(false);
 
 	const newEntryDrawer = createDisclosure({
 		autoOpen: () => form?.entryError
@@ -36,8 +37,6 @@
 		membersModal = false;
 		closeCycleModal = false;
 		deleteCycleConfirmOpen = false;
-		copied = false;
-		copyFailed = false;
 	});
 
 	$effect(() => {
@@ -91,15 +90,13 @@
 	 */
 	async function copySummary(): Promise<void> {
 		if (data.mode !== 'CLOSED') return;
-		copyFailed = false;
 		try {
 			await navigator.clipboard.writeText(formatCycleSummaryText(data.snapshot));
-			copied = true;
-			setTimeout(() => {
-				copied = false;
-			}, 2500);
+			toast.success('Resumo copiado para a área de transferência.');
 		} catch {
-			copyFailed = true;
+			toast.error(
+				'Não foi possível copiar automaticamente. Verifique as permissões da área de transferência.'
+			);
 		}
 	}
 </script>
@@ -148,29 +145,11 @@
 			</button>
 		{:else}
 			<button class="btn btn--filled btn--lg" type="button" onclick={copySummary}>
-				{copied ? 'Resumo copiado!' : 'Copiar resumo'}
+				Copiar resumo
 			</button>
 		{/if}
 	</div>
 </section>
-
-{#if form?.deleteCycleError}
-	<Callout variant="error">{form.deleteCycleError}</Callout>
-{/if}
-{#if copyFailed}
-	<Callout variant="error">
-		Não foi possível copiar automaticamente. Verifique as permissões da área de transferência.
-	</Callout>
-{/if}
-{#if form?.membersSuccess}
-	<Callout variant="success">{form.membersSuccess}</Callout>
-{/if}
-{#if form?.entryError}
-	<Callout variant="error">{form.entryError}</Callout>
-{/if}
-{#if form?.entrySuccess}
-	<Callout variant="success">{form.entrySuccess}</Callout>
-{/if}
 
 {#key cycle.id}
 	<div class="stack">
@@ -183,6 +162,7 @@
 					paymentMethods={activePaymentMethods}
 					action="?/createEntry"
 					submitLabel="Registrar lançamento"
+					error={form?.entryError ?? null}
 				/>
 			</CollapsibleCard>
 		{/if}
@@ -219,6 +199,7 @@
 				allMembers={data.workspace.allMembers}
 				paymentMethods={data.workspace.paymentMethods}
 				isClosed={false}
+				editError={form?.editEntryError ?? null}
 			/>
 		{:else}
 			<ClosedCycleDetails snapshot={data.snapshot} />

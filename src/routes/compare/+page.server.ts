@@ -4,6 +4,7 @@ import { requireUserDb } from '#lib/server/auth/session';
 import { safeParseFormSchema } from '#lib/server/forms';
 import { getPortfolioComparison } from '#lib/server/portfolio/compare';
 import { createMarketBenchmark, deleteMarketBenchmark } from '#lib/server/quotes/benchmarks';
+import { toast } from '#lib/server/toast';
 import { getUiState, setUiState } from '#lib/server/ui-state';
 import { parseAssetFilterParams } from '#lib/utils/asset-filter';
 import { marketBenchmarkSymbolSchema } from './schemas';
@@ -38,9 +39,10 @@ export const actions: Actions = {
 			setUiState(ctx, 'compare.benchmarks', [...current, addedId]);
 		}
 
-		return {
-			addSuccess: `Benchmark ${result.symbol} adicionado (${result.syncResult.insertedOrUpdated} pregões sincronizados).`
-		};
+		return toast(
+			'success',
+			`Benchmark ${result.symbol} adicionado (${result.syncResult.insertedOrUpdated} pregões sincronizados).`
+		);
 	},
 
 	deleteBenchmark: async ({ locals, request }) => {
@@ -48,12 +50,12 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(marketBenchmarkSymbolSchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { deleteError: parsed.error });
+			return fail(400, toast('error', parsed.error));
 		}
 
 		const deleted = deleteMarketBenchmark(ctx, parsed.data.symbol);
 		if (!deleted) {
-			return fail(404, { deleteError: 'Benchmark não encontrado.' });
+			return fail(404, toast('error', 'Benchmark não encontrado.'));
 		}
 
 		const current = getUiState(ctx, 'compare.benchmarks');
@@ -62,6 +64,6 @@ export const actions: Actions = {
 			setUiState(ctx, 'compare.benchmarks', next);
 		}
 
-		return { deleteSuccess: `Benchmark ${parsed.data.symbol} removido.` };
+		return toast('success', `Benchmark ${parsed.data.symbol} removido.`);
 	}
 };

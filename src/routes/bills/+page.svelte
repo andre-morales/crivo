@@ -63,13 +63,6 @@
 	{/if}
 </section>
 
-{#if form?.error}
-	<Callout variant="error">{form.error}</Callout>
-{/if}
-{#if form?.success}
-	<Callout variant="success">{form.success}</Callout>
-{/if}
-
 {#if !data.hasActiveMembers}
 	<section class="card empty-card">
 		<h2>Nenhum participante ativo cadastrado</h2>

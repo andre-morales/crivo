@@ -7,6 +7,7 @@ import {
 	deleteTransaction,
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
+import { toast } from '#lib/server/toast';
 import { getTodayIsoDate } from '#lib/utils/date';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -31,7 +32,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { txError: result.error });
 		}
-		return { txSuccess: 'Lançamento registrado.' };
+		return toast('success', 'Lançamento registrado.');
 	},
 
 	updateTransaction: async ({ locals, request }) => {
@@ -46,7 +47,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { txEditError: result.error });
 		}
-		return { txEditSuccess: 'Lançamento atualizado.' };
+		return toast('success', 'Lançamento atualizado.');
 	},
 
 	deleteTransaction: async ({ locals, request }) => {
@@ -54,11 +55,11 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const txId = positiveInt.safeParse(formData.get('id'));
 		if (!txId.success) {
-			return fail(400, { txError: 'ID de lançamento inválido.' });
+			return fail(400, toast('error', 'ID de lançamento inválido.'));
 		}
 		if (!deleteTransaction(ctx, txId.data)) {
-			return fail(404, { txError: 'Lançamento não encontrado.' });
+			return fail(404, toast('error', 'Lançamento não encontrado.'));
 		}
-		return { txSuccess: 'Lançamento removido.' };
+		return toast('success', 'Lançamento removido.');
 	}
 };

@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { UserDb } from '#lib/server/db';
-import { toYearMonth, type YearMonth } from '#lib/bills/year-month';
+import { formatYearMonth, toYearMonth, type YearMonth } from '#lib/bills/year-month';
 import { requireUserDb } from '#lib/server/auth/session';
 import {
 	deleteBillCycleByMonth,
@@ -21,6 +21,7 @@ import {
 } from '#lib/server/bills/installments';
 import { instantiateRecurringBillsForCycle } from '#lib/server/bills/recurring';
 import { positiveInt, safeParseFormSchema } from '#lib/server/forms';
+import { setFlashToast, toast } from '#lib/server/toast';
 import { getTodayIsoDate } from '#lib/utils/date';
 import type { ContextualTopbar } from '#lib/utils/navigation';
 import {
@@ -93,7 +94,7 @@ export const actions: Actions = {
 			return fail(400, { membersError: res.error });
 		}
 
-		return { membersSuccess: 'Rendas e tetos do ciclo atualizados.' };
+		return toast('success', 'Rendas e tetos do ciclo atualizados.');
 	},
 
 	createEntry: async ({ locals, request }) => {
@@ -122,9 +123,10 @@ export const actions: Actions = {
 			if (!planRes.ok) {
 				return fail(400, { entryError: planRes.error });
 			}
-			return {
-				entrySuccess: `Compra parcelada "${fields.description}" (${installmentCount}x) registrada.`
-			};
+			return toast(
+				'success',
+				`Compra parcelada "${fields.description}" (${installmentCount}x) registrada.`
+			);
 		}
 
 		const res = createBillEntry(ctx, { ...fields, participants: participantsJson });
@@ -132,7 +134,7 @@ export const actions: Actions = {
 			return fail(400, { entryError: res.error });
 		}
 
-		return { entrySuccess: `Lançamento "${fields.description}" registrado.` };
+		return toast('success', `Lançamento "${fields.description}" registrado.`);
 	},
 
 	confirmEntry: async ({ locals, request }) => {
@@ -140,15 +142,15 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(confirmEntrySchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { entryError: parsed.error });
+			return fail(400, toast('error', parsed.error));
 		}
 
 		const res = confirmPendingBillEntry(ctx, parsed.data.id, parsed.data.amount);
 		if (!res.ok) {
-			return fail(400, { entryError: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
-		return { entrySuccess: 'Conta confirmada no ciclo.' };
+		return toast('success', 'Conta confirmada no ciclo.');
 	},
 
 	syncRecurring: async ({ locals, request }) =>
@@ -174,16 +176,16 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(updateEntrySchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { entryError: parsed.error });
+			return fail(400, { editEntryError: parsed.error });
 		}
 
 		const { id, participantsJson, ...fields } = parsed.data;
 		const res = updateBillEntry(ctx, id, { ...fields, participants: participantsJson });
 		if (!res.ok) {
-			return fail(400, { entryError: res.error });
+			return fail(400, { editEntryError: res.error });
 		}
 
-		return { entrySuccess: `Lançamento "${fields.description}" atualizado.` };
+		return toast('success', `Lançamento "${fields.description}" atualizado.`);
 	},
 
 	deleteEntry: async ({ locals, request }) => {
@@ -191,15 +193,15 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = positiveInt.safeParse(formData.get('id'));
 		if (!id.success) {
-			return fail(400, { entryError: 'ID de lançamento inválido.' });
+			return fail(400, toast('error', 'ID de lançamento inválido.'));
 		}
 
 		const res = deleteBillEntry(ctx, id.data);
 		if (!res.ok) {
-			return fail(400, { entryError: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
-		return { entrySuccess: 'Lançamento removido.' };
+		return toast('success', 'Lançamento removido.');
 	},
 
 	closeCycle: async ({ locals, request }) => {
@@ -215,6 +217,7 @@ export const actions: Actions = {
 			return fail(400, { closeError: res.error });
 		}
 
+		setFlashToast('success', `Ciclo ${formatYearMonth(res.referenceMonth)} fechado.`);
 		throw redirect(303, `/bills/month/${res.referenceMonth}`);
 	},
 
@@ -224,14 +227,15 @@ export const actions: Actions = {
 		try {
 			month = toYearMonth(params.month);
 		} catch {
-			return fail(400, { deleteCycleError: 'Mês de referência inválido.' });
+			return fail(400, toast('error', 'Mês de referência inválido.'));
 		}
 
 		const res = deleteBillCycleByMonth(ctx, month);
 		if (!res.ok) {
-			return fail(400, { deleteCycleError: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
+		setFlashToast('success', `Ciclo ${formatYearMonth(month)} excluído.`);
 		throw redirect(303, '/bills');
 	}
 };
@@ -253,15 +257,16 @@ async function syncCycleItems(
 	const formData = await request.formData();
 	const parsed = safeParseFormSchema(syncCycleMonthSchema, formData);
 	if (!parsed.ok) {
-		return fail(400, { entryError: parsed.error });
+		return fail(400, toast('error', parsed.error));
 	}
 
 	const res = instantiate(ctx, parsed.data.referenceMonth);
 	if (!res.ok) {
-		return fail(400, { entryError: res.error });
+		return fail(400, toast('error', res.error));
 	}
 
-	return {
-		entrySuccess: res.createdCount === 0 ? emptyMessage : createdMessage(res.createdCount)
-	};
+	return toast(
+		res.createdCount === 0 ? 'info' : 'success',
+		res.createdCount === 0 ? emptyMessage : createdMessage(res.createdCount)
+	);
 }

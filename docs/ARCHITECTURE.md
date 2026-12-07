@@ -12,7 +12,8 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `docs/DESIGN.md` — Design rationale (exact decimals, finance layering, monotonic cursors, valuation tracks, multi-user auth, SQLite UI state).
 - `docs/FUTURE-IDEAS.md` — Deferred ideas and potential extensions.
 - `.agents/rules/code-style.md` — Function ordering, JSDoc, module scope, exports, branded types, language split.
-- `.agents/rules/stack.md` — Svelte 5 / SvelteKit 3 / Zod v4 conventions, schema & component placement, styling, a11y scope.
+- `.agents/rules/stack.md` — Svelte 5 / SvelteKit 3 / Zod v4 conventions, schema & component placement, persistence choices.
+- `.agents/rules/ui.md` — SCSS styling & tokens, CSS primitives vs. `ui/` components, control sizing & placement, selection controls (`SegmentedControl` vs. `.pill` vs. `ToggleSwitch`), feedback (`Callout` vs. Toast), a11y scope.
 - `.agents/rules/finance-domain.md` — Decimal math, layer boundaries, Asset/Portfolio naming, cursors, valuation tracks.
 - `.agents/rules/testing.md` — Test layout and no test-only production parameters.
 - `.agents/rules/workflow.md` — Agent workflow and `pnpm verify`.
@@ -28,7 +29,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/hooks.server.ts` — Server request hook resolving session cookies and guarding authenticated routes.
 - `src/styles/tokens.scss` — Static Sass variables resolved at compile time, imported explicitly with `@use 'tokens' as *;` (resolved via Vite `loadPaths: ['src/styles']`) (control heights `$control-h-lg/md/sm` = 38/32/28px, colors, surfaces, borders, radii, semantic status tones).
 - `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
-- `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
+- `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--icon`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
 - `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
@@ -120,6 +121,7 @@ Across `N` assets, composing `assets/` and root primitives:
 - `portfolio/schemas/transactions.ts` — Zod form schema for ledger transactions (`parseTransactionForm`).
 - `portfolio/schemas/valuations.ts` — Zod form schema for manual market quotes / PU snapshots (`parseMarketValuationForm`).
 - `portfolio/mutations.ts` — Tenant-scoped form-driven CRUD, deletions, and ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `deleteAsset`, `createTransactionFromForm`, `updateTransactionFromForm`, `deleteTransaction`, `createMarketValuationFromForm`, `deleteMarketValuation`).
+- `toast.ts` — Request-scoped form-action (`toast`) and flash-cookie (`setFlashToast`, `consumeFlashToast`, `FLASH_TOAST_COOKIE_NAME`) helpers via `getRequestEvent()`.
 - `ui-state.ts` — Tenant-scoped SQLite persistence driver for transient UI state (`getUiState`, `setUiState`).
 
 ---
@@ -133,6 +135,7 @@ Across `N` assets, composing `assets/` and root primitives:
 - `performance-chart.ts` — Shared timeframe/tax/valuation options, windowing, TWR rebasing, date formatting, and Chart.js line options factory (`resolveWindowStartIndex`, `rebaseToPeriodReturns`, `selectTwrLevels`, `buildPerformanceChartOptions`).
 - `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
 - `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
+- `toast.ts` — Shared Zod toast payload schemas, types, and duration resolver (`ToastPayload`, `ToastVariant`, `parseToastPayload`, `parseFormToast`, `resolveToastDurationMs`).
 - `ui-state.ts` — Shared UI state key registry (`assets.*`, `dashboard.marketBenchmarks`, `compare.benchmarks`), Zod schemas, and `saveUiState` client helper (`UI_STATE_SCHEMAS`, `ASSET_TABLE_COLUMNS`, `isUiStateKey`, `saveUiState`).
 
 ---
@@ -151,7 +154,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
 - `portfolio/TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
 - `portfolio/TransactionTable.svelte` — Shared transaction history table with configurable columns (`showAsset`, `showUnitPrice`, `showFee`, `showContractedRate`) and Edit/Delete row actions.
-- `ui/Callout.svelte` — Reusable status callout box supporting `error`, `warning`, `info`, and `success` variants.
+- `ui/Callout.svelte` — Reusable persistent/contextual status callout box supporting `error`, `warning`, and `info` variants.
 - `ui/ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ui/CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
 - `ui/CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
@@ -162,6 +165,8 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `ui/PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
 - `ui/SegmentedControl.svelte` — Standard exclusive single-select control (owns `.segmented*` styles) for mode/view/enum switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.); sizes `lg`/`md`/`sm`.
 - `ui/SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
+- `ui/ToastHost.svelte` — Top-layer `popover="manual"` toast notification viewport positioned beside `NavRail`.
+- `ui/toast.svelte.ts` — Colocated Svelte 5 toast controller and context (`createToastController`, `getToastContext`, `setToastContext`, `ToastController`, `ActiveToast`).
 - `ui/ToggleSwitch.svelte` — Reusable pill toggle switch input with optional label and form/change handler support.
 
 ---

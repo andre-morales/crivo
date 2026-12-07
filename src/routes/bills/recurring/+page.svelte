@@ -72,13 +72,6 @@
 	{/if}
 </section>
 
-{#if form?.error}
-	<Callout variant="error">{form.error}</Callout>
-{/if}
-{#if form?.success}
-	<Callout variant="success">{form.success}</Callout>
-{/if}
-
 {#if data.activeMembers.length === 0}
 	<section class="card empty-card">
 		<h2>Pré-requisitos pendentes</h2>

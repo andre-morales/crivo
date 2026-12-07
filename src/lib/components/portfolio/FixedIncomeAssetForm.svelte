@@ -36,7 +36,6 @@
 		brokers,
 		initial = null,
 		error = null,
-		success = null,
 		onSuccess
 	}: {
 		action: string;
@@ -44,7 +43,6 @@
 		brokers: ReadonlyArray<{ id: number; name: string }>;
 		initial?: FixedIncomeAssetFormInitial | null;
 		error?: string | null;
-		success?: string | null;
 		onSuccess?: () => void;
 	} = $props();
 
@@ -88,9 +86,6 @@
 
 {#if error}
 	<Callout variant="error">{error}</Callout>
-{/if}
-{#if success}
-	<Callout variant="success">{success}</Callout>
 {/if}
 
 <form

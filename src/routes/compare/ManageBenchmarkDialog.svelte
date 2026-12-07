@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import type { MarketBenchmarkId } from '#lib/finance/interfaces';
-	import { type ActionResult, enhance } from '$app/forms';
-	import Callout from '#lib/components/ui/Callout.svelte';
 
 	interface Props {
 		open: boolean;
@@ -10,39 +10,16 @@
 		marketBenchmarks: MarketBenchmarkId[];
 	}
 
-	interface DialogFeedback {
-		variant: 'success' | 'error';
-		message: string;
-	}
-
 	const { open, marketBenchmarks, onClose }: Props = $props();
 
 	let addingBenchmark = $state(false);
-	let feedback = $state<DialogFeedback | null>(null);
+	let addError = $state<string | null>(null);
 	let deletingSymbol = $state<MarketBenchmarkId | null>(null);
 
+	// Depends on `open`: clears any stale inline add-benchmark error when the dialog closes.
 	$effect(() => {
-		if (!open) feedback = null;
+		if (!open) addError = null;
 	});
-
-	/**
-	 * Map a form action result to dialog feedback using the action's success/error message keys.
-	 */
-	function extractFeedback(
-		result: ActionResult<Record<string, unknown>, Record<string, unknown>>,
-		successKey: string,
-		errorKey: string
-	): DialogFeedback | null {
-		if (result.type === 'success') {
-			const message = result.data?.[successKey];
-			return typeof message === 'string' ? { variant: 'success', message } : null;
-		}
-		if (result.type === 'failure') {
-			const message = result.data?.[errorKey];
-			return typeof message === 'string' ? { variant: 'error', message } : null;
-		}
-		return null;
-	}
 </script>
 
 <ModalDialog title="Benchmarks de mercado" {open} {onClose}>
@@ -52,8 +29,8 @@
 		<a href="/settings" class="inline-link">Configurações</a>.
 	{/snippet}
 
-	{#if feedback}
-		<Callout variant={feedback.variant}>{feedback.message}</Callout>
+	{#if addError}
+		<Callout variant="error">{addError}</Callout>
 	{/if}
 
 	<form
@@ -62,11 +39,13 @@
 		class="benchmark-form"
 		use:enhance={() => {
 			addingBenchmark = true;
-			feedback = null;
+			addError = null;
 			return async ({ result, update }) => {
 				await update();
 				addingBenchmark = false;
-				if (open) feedback = extractFeedback(result, 'addSuccess', 'addError');
+				if (open && result.type === 'failure' && typeof result.data?.addError === 'string') {
+					addError = result.data.addError;
+				}
 			};
 		}}
 	>
@@ -102,13 +81,9 @@
 							action="?/deleteBenchmark"
 							use:enhance={() => {
 								deletingSymbol = symbol;
-								feedback = null;
-								return async ({ result, update }) => {
+								return async ({ update }) => {
 									await update();
 									deletingSymbol = null;
-									if (open) {
-										feedback = extractFeedback(result, 'deleteSuccess', 'deleteError');
-									}
 								};
 							}}
 						>

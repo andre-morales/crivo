@@ -3,7 +3,7 @@
 Project overview and setup: `README.md`. File-by-file module map: `docs/ARCHITECTURE.md`. Design rationale: `docs/DESIGN.md`.
 
 - **Reuse before reimplementing:** Before writing a new helper, type, UI component, or SCSS class, check `docs/ARCHITECTURE.md` (and search `src/`) for something equivalent, then reuse or extend it. Update `docs/ARCHITECTURE.md` whenever files are added, moved, or removed.
-- **Refactor freely for clarity:** This is an active local prototype. Prefer clean, direct changes across backend, schema, and frontend over workarounds or backwards-compatibility shims.
+- **Refactor freely for clarity:** This is an active local prototype. Prefer clean, direct changes across backend, schema, and frontend over workarounds, backwards-compatibility shims, or data-preservation compromises. Don't complicate plans or migrations to preserve/backfill rows currently stored in `data/crivo.db`—when wiping affected tables yields a simpler schema or architecture, clear them in the migration (deleting child rows explicitly, since `runMigrations` runs with `PRAGMA foreign_keys = OFF`).
 - **Defer trade-offs to the planner:** In orchestrator (plan/execute) mode, the executor should hand back to the planner rather than improvise, especially when it is about to duplicate code, logic, or an existing type, or reach for typing workarounds (`Omit<...>`, `Pick<...>`, broad casts).
 - **Explain concrete trade-offs in design questions:** When presenting architectural options (e.g., `/plan`, `/grill-me`), briefly show concrete call sites and key trade-offs for each option before asking the user to choose.
 

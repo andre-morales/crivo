@@ -104,3 +104,38 @@
 	padding: 0 0.55rem;
 	font-size: 0.82rem;
 }
+
+/* Icon (square neutral icon-only trigger) */
+.btn--icon {
+	width: $control-h-md;
+	padding: 0;
+	flex-shrink: 0;
+	background: transparent;
+	border-color: transparent;
+	color: $text-muted;
+}
+
+.btn--icon.btn--lg {
+	width: $control-h-lg;
+	padding: 0;
+}
+
+.btn--icon.btn--md {
+	width: $control-h-md;
+	padding: 0;
+}
+
+.btn--icon.btn--sm {
+	width: $control-h-sm;
+	padding: 0;
+}
+
+.btn--icon:hover:not(:disabled) {
+	background: $surface-muted;
+	color: $text;
+}
+
+.btn--icon:focus-visible {
+	outline: 2px solid $accent-soft;
+	outline-offset: 1px;
+}

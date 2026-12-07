@@ -3,16 +3,15 @@
 	import { DIRECT_PAYMENT_LABEL } from '#lib/bills/labels';
 	import { formatYearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
-	import Callout from '#lib/components/ui/Callout.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import type {
 		InstallmentPlanSlice,
 		InstallmentPlanSummary
 	} from '#lib/server/bills/installments';
 	import { isoToBrDate } from '#lib/utils/date';
-	import type { ActionData, PageData } from './$types';
+	import type { PageData } from './$types';
 
-	const { data, form }: { data: PageData; form: ActionData } = $props();
+	const { data }: { data: PageData } = $props();
 
 	let expandedPlanIds = $state<Record<number, boolean>>({});
 	let pendingCancelPlan = $state<InstallmentPlanSummary | null>(null);
@@ -43,13 +42,6 @@
 		</p>
 	</div>
 </section>
-
-{#if form?.error}
-	<Callout variant="error">{form.error}</Callout>
-{/if}
-{#if form?.success}
-	<Callout variant="success">{form.success}</Callout>
-{/if}
 
 <div class="stack">
 	<section class="kpi-grid">

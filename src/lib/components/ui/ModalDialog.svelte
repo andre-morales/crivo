@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { X } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
 
 	interface Props {
@@ -26,8 +27,7 @@
 
 <dialog
 	bind:this={dialogEl}
-	class="modal-dialog"
-	class:modal-dialog--lg={size === 'lg'}
+	class={['dialog', { lg: size === 'lg' }]}
 	oncancel={(e) => {
 		e.preventDefault();
 		onClose();
@@ -38,17 +38,19 @@
 		}
 	}}
 >
-	<div class="modal-dialog__content">
-		<header class="modal-dialog__header">
-			<div class="modal-dialog__titles">
+	<div class="content">
+		<header class="header">
+			<div class="titles">
 				<h2>{title}</h2>
 				{#if subtitle}
-					<p class="modal-dialog__subtitle">{@render subtitle()}</p>
+					<p class="subtitle">{@render subtitle()}</p>
 				{/if}
 			</div>
-			<button class="modal-dialog__close" type="button" title="Fechar" onclick={onClose}>×</button>
+			<button class="btn btn--icon btn--sm" type="button" title="Fechar" onclick={onClose}>
+				<X size={18} />
+			</button>
 		</header>
-		<div class="modal-dialog__body">
+		<div class="body">
 			{@render children()}
 		</div>
 	</div>
@@ -57,7 +59,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.modal-dialog {
+	.dialog {
 		max-width: calc(100vw - 1rem);
 		width: 30rem;
 		padding: 1.25rem;
@@ -68,61 +70,45 @@
 		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
 	}
 
-	.modal-dialog--lg {
+	.lg {
 		width: 51rem;
 	}
 
-	.modal-dialog::backdrop {
+	.dialog::backdrop {
 		background: rgba(15, 23, 42, 0.45);
 	}
 
-	.modal-dialog__content {
+	.content {
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;
 	}
 
-	.modal-dialog__header {
+	.header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 0.75rem;
 	}
 
-	.modal-dialog__titles {
+	.titles {
 		display: flex;
 		flex-direction: column;
 		gap: 0.2rem;
 	}
 
-	.modal-dialog__titles h2 {
+	.titles h2 {
 		margin: 0;
 		font-size: 1.08rem;
 	}
 
-	.modal-dialog__subtitle {
+	.subtitle {
 		margin: 0;
 		font-size: 0.86rem;
 		color: $text-muted;
 	}
 
-	.modal-dialog__close {
-		border: none;
-		background: transparent;
-		color: $text-muted;
-		font-size: 1.35rem;
-		line-height: 1;
-		padding: 0.1rem 0.35rem;
-		border-radius: $card-radius;
-		cursor: pointer;
-	}
-
-	.modal-dialog__close:hover {
-		background: $surface-muted;
-		color: $text;
-	}
-
-	.modal-dialog__body {
+	.body {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;

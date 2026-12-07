@@ -16,7 +16,6 @@
 		assets = null,
 		initial = null,
 		error = null,
-		success = null,
 		onCancel,
 		onSuccess
 	}: {
@@ -27,7 +26,6 @@
 		assets?: ReadonlyArray<{ id: number; name: string; assetClass: AssetClass }> | null;
 		initial?: TransactionRow | null;
 		error?: string | null;
-		success?: string | null;
 		onCancel?: () => void;
 		onSuccess?: () => void;
 	} = $props();
@@ -74,9 +72,6 @@
 
 {#if error}
 	<Callout variant="error">{error}</Callout>
-{/if}
-{#if success}
-	<Callout variant="success">{success}</Callout>
 {/if}
 
 <form

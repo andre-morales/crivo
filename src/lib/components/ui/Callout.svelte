@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	type CalloutVariant = 'error' | 'warning' | 'info' | 'success';
+	type CalloutVariant = 'error' | 'warning' | 'info';
 
 	interface Props {
 		variant?: CalloutVariant;
@@ -11,13 +11,7 @@
 	const { variant = 'info', children }: Props = $props();
 </script>
 
-<div
-	class="callout"
-	class:callout--error={variant === 'error'}
-	class:callout--warning={variant === 'warning'}
-	class:callout--info={variant === 'info'}
-	class:callout--success={variant === 'success'}
->
+<div class={['callout', variant]}>
 	{@render children()}
 </div>
 
@@ -32,25 +26,19 @@
 		border: 1px solid transparent;
 	}
 
-	.callout--success {
-		background: #f0fdf4;
-		border-color: #bbf7d0;
-		color: $positive;
-	}
-
-	.callout--error {
+	.error {
 		background: $negative-soft;
 		border-color: #fecaca;
 		color: $negative;
 	}
 
-	.callout--warning {
+	.warning {
 		background: #fffbeb;
 		border-color: #fde68a;
 		color: $warning;
 	}
 
-	.callout--info {
+	.info {
 		background: $tonal-soft;
 		border-color: $tonal;
 		color: $text-muted;

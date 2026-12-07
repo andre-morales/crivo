@@ -13,6 +13,7 @@ import {
 	updatePaymentMethod
 } from '#lib/server/bills/settings';
 import { positiveInt, safeParseFormSchema } from '#lib/server/forms';
+import { toast } from '#lib/server/toast';
 import type { Actions, PageServerLoad } from './$types';
 import {
 	memberFormSchema,
@@ -45,7 +46,7 @@ export const actions: Actions = {
 			return fail(400, { memberError: res.error });
 		}
 
-		return { memberSuccess: `Membro "${parsed.data.name}" adicionado.` };
+		return toast('success', `Membro "${parsed.data.name}" adicionado.`);
 	},
 
 	updateMember: async ({ locals, request }) => {
@@ -62,7 +63,7 @@ export const actions: Actions = {
 			return fail(400, { memberError: res.error });
 		}
 
-		return { memberSuccess: `Membro "${fields.name}" atualizado.` };
+		return toast('success', `Membro "${fields.name}" atualizado.`);
 	},
 
 	toggleMember: async ({ locals, request }) => {
@@ -70,16 +71,14 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(toggleActiveFormSchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { memberError: 'Dados inválidos para atualizar membro.' });
+			return fail(400, toast('error', 'Dados inválidos para atualizar membro.'));
 		}
 
 		if (!setBillMemberActive(ctx, parsed.data.id, parsed.data.active)) {
-			return fail(404, { memberError: 'Membro não encontrado.' });
+			return fail(404, toast('error', 'Membro não encontrado.'));
 		}
 
-		return {
-			memberSuccess: parsed.data.active ? 'Membro reativado.' : 'Membro desativado.'
-		};
+		return toast('success', parsed.data.active ? 'Membro reativado.' : 'Membro desativado.');
 	},
 
 	deleteMember: async ({ locals, request }) => {
@@ -87,15 +86,15 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = positiveInt.safeParse(formData.get('id'));
 		if (!id.success) {
-			return fail(400, { memberError: 'ID de membro inválido.' });
+			return fail(400, toast('error', 'ID de membro inválido.'));
 		}
 
 		const res = deleteBillMember(ctx, id.data);
 		if (!res.ok) {
-			return fail(400, { memberError: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
-		return { memberSuccess: 'Membro removido.' };
+		return toast('success', 'Membro removido.');
 	},
 
 	addPaymentMethod: async ({ locals, request }) => {
@@ -111,7 +110,7 @@ export const actions: Actions = {
 			return fail(400, { paymentError: res.error });
 		}
 
-		return { paymentSuccess: `Meio de pagamento "${parsed.data.name}" adicionado.` };
+		return toast('success', `Meio de pagamento "${parsed.data.name}" adicionado.`);
 	},
 
 	updatePaymentMethod: async ({ locals, request }) => {
@@ -128,7 +127,7 @@ export const actions: Actions = {
 			return fail(400, { paymentError: res.error });
 		}
 
-		return { paymentSuccess: `Meio de pagamento "${fields.name}" atualizado.` };
+		return toast('success', `Meio de pagamento "${fields.name}" atualizado.`);
 	},
 
 	togglePaymentMethod: async ({ locals, request }) => {
@@ -136,18 +135,17 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const parsed = safeParseFormSchema(toggleActiveFormSchema, formData);
 		if (!parsed.ok) {
-			return fail(400, { paymentError: 'Dados inválidos para atualizar meio de pagamento.' });
+			return fail(400, toast('error', 'Dados inválidos para atualizar meio de pagamento.'));
 		}
 
 		if (!setPaymentMethodActive(ctx, parsed.data.id, parsed.data.active)) {
-			return fail(404, { paymentError: 'Meio de pagamento não encontrado.' });
+			return fail(404, toast('error', 'Meio de pagamento não encontrado.'));
 		}
 
-		return {
-			paymentSuccess: parsed.data.active
-				? 'Meio de pagamento reativado.'
-				: 'Meio de pagamento desativado.'
-		};
+		return toast(
+			'success',
+			parsed.data.active ? 'Meio de pagamento reativado.' : 'Meio de pagamento desativado.'
+		);
 	},
 
 	deletePaymentMethod: async ({ locals, request }) => {
@@ -155,14 +153,14 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = positiveInt.safeParse(formData.get('id'));
 		if (!id.success) {
-			return fail(400, { paymentError: 'ID de meio de pagamento inválido.' });
+			return fail(400, toast('error', 'ID de meio de pagamento inválido.'));
 		}
 
 		const res = deletePaymentMethod(ctx, id.data);
 		if (!res.ok) {
-			return fail(400, { paymentError: res.error });
+			return fail(400, toast('error', res.error));
 		}
 
-		return { paymentSuccess: 'Meio de pagamento removido.' };
+		return toast('success', 'Meio de pagamento removido.');
 	}
 };

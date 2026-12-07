@@ -32,7 +32,7 @@
 	<div class="rail__head">
 		<button
 			type="button"
-			class="rail__icon-btn rail__toggle-btn"
+			class="btn btn--icon btn--lg rail__toggle-btn"
 			title={expanded ? 'Recolher menu' : 'Expandir menu'}
 			onclick={ontoggle}
 		>
@@ -45,7 +45,7 @@
 
 		<button
 			type="button"
-			class="rail__icon-btn rail__close-btn"
+			class="btn btn--icon btn--lg rail__close-btn"
 			title="Fechar menu"
 			onclick={onclosemobile}
 		>
@@ -103,28 +103,6 @@
 		display: flex;
 		align-items: center;
 		justify-content: flex-start;
-	}
-
-	.rail__icon-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 38px;
-		height: 38px;
-		padding: 0;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: $text-muted;
-		cursor: pointer;
-		transition:
-			background-color 0.12s ease,
-			color 0.12s ease;
-	}
-
-	.rail__icon-btn:hover {
-		background: $surface-muted;
-		color: $text;
 	}
 
 	.rail__close-btn {

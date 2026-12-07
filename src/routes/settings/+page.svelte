@@ -139,9 +139,6 @@
 		{#if form?.assumptionError}
 			<Callout variant="error">{form.assumptionError}</Callout>
 		{/if}
-		{#if form?.assumptionSuccess}
-			<Callout variant="success">{form.assumptionSuccess}</Callout>
-		{/if}
 
 		<form method="POST" action="?/saveAssumptions" use:enhance class="assumptions-form">
 			<div class="assumptions-grid">
@@ -176,9 +173,6 @@
 
 		{#if form?.brokerError}
 			<Callout variant="error">{form.brokerError}</Callout>
-		{/if}
-		{#if form?.brokerSuccess}
-			<Callout variant="success">{form.brokerSuccess}</Callout>
 		{/if}
 
 		<form method="POST" action="?/addBroker" use:enhance class="inline-form">

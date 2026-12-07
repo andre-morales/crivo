@@ -4,6 +4,7 @@ import { positiveInt } from '#lib/server/forms';
 import { listAllAssets } from '#lib/server/portfolio/assets';
 import { createAssetFromForm, deleteAsset } from '#lib/server/portfolio/mutations';
 import { listBrokers } from '#lib/server/portfolio/settings';
+import { setFlashToast, toast } from '#lib/server/toast';
 import { getUiState } from '#lib/server/ui-state';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -25,6 +26,7 @@ export const actions: Actions = {
 		if (!result.ok) {
 			return fail(400, { createError: result.error });
 		}
+		setFlashToast('success', `Ativo "${result.data.name}" cadastrado.`);
 		throw redirect(303, `/assets/${result.data.id}`);
 	},
 
@@ -33,11 +35,11 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const id = positiveInt.safeParse(formData.get('id'));
 		if (!id.success) {
-			return fail(400, { deleteError: 'ID de ativo inválido.' });
+			return fail(400, toast('error', 'ID de ativo inválido.'));
 		}
 		if (!deleteAsset(ctx, id.data)) {
-			return fail(404, { deleteError: 'Ativo não encontrado.' });
+			return fail(404, toast('error', 'Ativo não encontrado.'));
 		}
-		return { deleteSuccess: 'Ativo removido.' };
+		return toast('success', 'Ativo removido.');
 	}
 };

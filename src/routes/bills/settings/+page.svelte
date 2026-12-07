@@ -60,9 +60,6 @@
 		{#if form?.memberError}
 			<Callout variant="error">{form.memberError}</Callout>
 		{/if}
-		{#if form?.memberSuccess}
-			<Callout variant="success">{form.memberSuccess}</Callout>
-		{/if}
 
 		<form method="POST" action="?/addMember" use:enhance class="form-grid">
 			<label class="field">
@@ -264,9 +261,6 @@
 
 		{#if form?.paymentError}
 			<Callout variant="error">{form.paymentError}</Callout>
-		{/if}
-		{#if form?.paymentSuccess}
-			<Callout variant="success">{form.paymentSuccess}</Callout>
 		{/if}
 
 		{#if activeMembers.length === 0}

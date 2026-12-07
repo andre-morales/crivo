@@ -4,7 +4,6 @@
 	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
 	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
 	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
-	import Callout from '#lib/components/ui/Callout.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
@@ -136,13 +135,6 @@
 		openLabel="Fechar formulário"
 	/>
 </section>
-
-{#if form?.deleteError}
-	<Callout variant="error">{form.deleteError}</Callout>
-{/if}
-{#if form?.deleteSuccess}
-	<Callout variant="success">{form.deleteSuccess}</Callout>
-{/if}
 
 <div class="stack">
 	<CollapsibleCard disclosure={createDrawer} title="Novo ativo">
