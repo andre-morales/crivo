@@ -131,7 +131,13 @@
 
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
-			<input class="input" name="notes" type="text" value={initial?.notes ?? ''} placeholder="Ex: Estratégia longo prazo"	/>
+			<input
+				class="input"
+				name="notes"
+				type="text"
+				value={initial?.notes ?? ''}
+				placeholder="Ex: Estratégia longo prazo"
+			/>
 		</label>
 
 		<label class="field field-break">

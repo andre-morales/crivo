@@ -8,6 +8,8 @@
 	} from '#lib/bills/payment-source';
 	import type { RecurringAmountMode } from '#lib/bills/types';
 	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
 	import { ONE } from '#lib/finance/decimal';
 	import type { RecurringTemplateRow } from '#lib/server/bills/recurring';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
@@ -173,7 +175,7 @@
 		<label class="field span-2">
 			<span>Nome da conta</span>
 			<input
-				class="input input--lg"
+				class="input"
 				name="name"
 				type="text"
 				placeholder="Ex: Aluguel, Energia, Internet"
@@ -185,7 +187,7 @@
 		<label class="field">
 			<span>Dia de vencimento</span>
 			<input
-				class="input num input--lg"
+				class="input num"
 				name="dueDay"
 				type="number"
 				min="1"
@@ -197,18 +199,13 @@
 
 		<div class="field">
 			<span>Modo de valor</span>
-			<div class="segmented segmented--sm">
-				{#each RECURRING_AMOUNT_MODE_OPTIONS as option (option.value)}
-					<button
-						type="button"
-						class="segmented__btn"
-						class:segmented__btn--active={amountMode === option.value}
-						onclick={() => (amountMode = option.value)}
-					>
-						{option.label}
-					</button>
-				{/each}
-			</div>
+			<SegmentedControl
+				options={RECURRING_AMOUNT_MODE_OPTIONS}
+				value={amountMode}
+				onChange={(next: RecurringAmountMode) => {
+					amountMode = next;
+				}}
+			/>
 		</div>
 
 		<label class="field">
@@ -216,7 +213,7 @@
 				{amountMode === 'FIXED' ? 'Valor mensal (R$)' : 'Valor estimado (opcional)'}
 			</span>
 			<input
-				class="input num input--lg"
+				class="input num"
 				name="defaultAmount"
 				type="text"
 				inputmode="decimal"
@@ -227,7 +224,6 @@
 		</label>
 
 		<PaymentSourceSelect
-			size="lg"
 			{members}
 			{paymentMethods}
 			value={paymentSource}
@@ -239,7 +235,7 @@
 
 		<label class="field span-2">
 			<span>Observações (opcional)</span>
-			<input class="input input--lg" name="notes" type="text" bind:value={notesText} />
+			<input class="input" name="notes" type="text" bind:value={notesText} />
 		</label>
 	</div>
 
@@ -249,16 +245,19 @@
 				Participantes padrão <span class="muted">({selectedCount} selecionado(s))</span>
 			</span>
 			<div class="participants-presets">
-				<button type="button" class="pill pill--sm" onclick={selectAllMembers}>Todos</button>
-				<button type="button" class="pill pill--sm" onclick={invertSelection}>Inverter</button>
-				<button
-					type="button"
-					class="pill pill--sm"
-					class:pill--active={showCustomWeights}
-					onclick={() => (showCustomWeights = !showCustomWeights)}
-				>
-					Pesos personalizados
+				<button type="button" class="btn btn--outlined btn--sm" onclick={selectAllMembers}>
+					Todos
 				</button>
+				<button type="button" class="btn btn--outlined btn--sm" onclick={invertSelection}>
+					Inverter
+				</button>
+				<ToggleSwitch
+					checked={showCustomWeights}
+					label="Pesos personalizados"
+					onChange={(checked: boolean) => {
+						showCustomWeights = checked;
+					}}
+				/>
 			</div>
 		</div>
 
@@ -338,7 +337,8 @@
 	.participants-presets {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.35rem;
+		align-items: center;
+		gap: 0.35rem 0.5rem;
 	}
 
 	.participants-list {

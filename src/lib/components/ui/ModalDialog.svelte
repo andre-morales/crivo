@@ -58,9 +58,9 @@
 	@use 'tokens' as *;
 
 	.modal-dialog {
-		margin: auto;
-		padding: 0;
-		width: min(480px, calc(100vw - 2rem));
+		max-width: calc(100vw - 1rem);
+		width: 30rem;
+		padding: 1.25rem;
 		border: 1px solid $border;
 		border-radius: $card-radius;
 		background: $surface;
@@ -69,7 +69,7 @@
 	}
 
 	.modal-dialog--lg {
-		width: min(740px, calc(100vw - 2rem));
+		width: 51rem;
 	}
 
 	.modal-dialog::backdrop {
@@ -77,7 +77,6 @@
 	}
 
 	.modal-dialog__content {
-		padding: 1.25rem;
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;

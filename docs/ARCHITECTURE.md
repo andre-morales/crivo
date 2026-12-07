@@ -30,7 +30,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.segmented*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
+- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 
@@ -143,7 +143,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 
 - `auth/AuthCard.svelte` — Centered authentication card shell for login and registration pages.
 - `charts/BenchmarkFootnotes.svelte` — Estimated/partial-coverage benchmark and pre-tax simulation footnotes for chart cards.
-- `charts/TimeframeSelector.svelte` — Reusable timeframe pill bar (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
+- `charts/TimeframeSelector.svelte` — Reusable timeframe `SegmentedControl` (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
 - `format/Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
 - `format/Percent.svelte` — Exact percentage formatter component (configurable decimals, `signed`, `suffix`).
 - `portfolio/AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
@@ -160,7 +160,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `ui/DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `ui/HelpTooltip.svelte` — Hover/focus explanation popover for financial concepts.
 - `ui/PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
-- `ui/SegmentedControl.svelte` — Reusable generic segmented toggle control for mode switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.).
+- `ui/SegmentedControl.svelte` — Standard exclusive single-select control (owns `.segmented*` styles) for mode/view/enum switches (`Bruto | Líquido`, `Na Curva | A Mercado`, etc.); sizes `lg`/`md`/`sm`.
 - `ui/SortableTh.svelte` — Sortable `<th>` header button bound to `createTableSort`.
 - `ui/ToggleSwitch.svelte` — Reusable pill toggle switch input with optional label and form/change handler support.
 
@@ -174,7 +174,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
 - `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
 - `PerformanceChartCard.svelte` — Interactive TWR line chart (`Bruto | Líquido`, timeframe rebasing, benchmark chips, `% do CDI` badge).
-- `compare/+page.server.ts` / `compare/+page.svelte` — Portfolio & filtered-slice comparator (`AssetFilterBar`, `ComparisonChartCard`, benchmark management drawer).
+- `compare/+page.server.ts` / `compare/+page.svelte` — Portfolio & filtered-slice comparator (`AssetFilterBar`, `ComparisonChartCard`, benchmark management dialog).
 - `compare/ComparisonChartCard.svelte` — Interactive R$ Shadow Portfolio ("E se...") & TWR chart with `PopoverMenu` benchmark picker and summary comparison table.
 - `compare/schemas.ts` — Zod validation schema for market benchmark symbol forms (`marketBenchmarkSymbolSchema`).
 - `login/+page.server.ts` / `login/+page.svelte` — Username/password sign-in page.

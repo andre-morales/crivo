@@ -4,10 +4,12 @@
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
 	import { ZERO } from '#lib/finance/decimal';
 	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
+	import { VALUATION_MODE_OPTIONS, type ValuationMode } from '#lib/utils/performance-chart';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { PageData } from './$types';
 	import AllocationCard from './AllocationCard.svelte';
@@ -33,7 +35,7 @@
 	const { data }: { data: PageData } = $props();
 	const d = $derived(data.dashboard);
 
-	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
+	let valuationMode = $state<ValuationMode>('CURVE');
 
 	const valuation = $derived(valuationMode === 'CURVE' ? d.curve : d.market);
 
@@ -105,24 +107,13 @@
 {:else}
 	<!-- Valuation Mode Toolbar & 6-card Consolidated KPI Grid -->
 	<div class="kpi-toolbar">
-		<div class="segmented">
-			<button
-				type="button"
-				class="segmented__btn"
-				class:segmented__btn--active={valuationMode === 'CURVE'}
-				onclick={() => (valuationMode = 'CURVE')}
-			>
-				Na Curva
-			</button>
-			<button
-				type="button"
-				class="segmented__btn"
-				class:segmented__btn--active={valuationMode === 'MARKET'}
-				onclick={() => (valuationMode = 'MARKET')}
-			>
-				A Mercado
-			</button>
-		</div>
+		<SegmentedControl
+			options={VALUATION_MODE_OPTIONS}
+			value={valuationMode}
+			onChange={(next: ValuationMode) => {
+				valuationMode = next;
+			}}
+		/>
 
 		<p class="mode-note muted">
 			{#if valuationMode === 'CURVE'}

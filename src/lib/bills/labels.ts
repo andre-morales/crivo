@@ -1,5 +1,6 @@
 import {
 	BILL_ENTRY_KINDS,
+	BILL_SPLIT_SCOPES,
 	type BillCycleStatus,
 	type BillEntryKind,
 	type BillEntryStatus,
@@ -42,6 +43,14 @@ export const BILL_SPLIT_SCOPE_LABELS: Record<BillSplitScope, string> = {
 	SHARED: 'Compartilhada',
 	PERSONAL: 'Pessoal'
 };
+
+export const BILL_SPLIT_SCOPE_OPTIONS: ReadonlyArray<{
+	value: BillSplitScope;
+	label: string;
+}> = BILL_SPLIT_SCOPES.map((scope) => ({
+	value: scope,
+	label: BILL_SPLIT_SCOPE_LABELS[scope]
+}));
 
 export const BILL_CYCLE_STATUS_LABELS: Record<BillCycleStatus, string> = {
 	OPEN: 'Aberto',

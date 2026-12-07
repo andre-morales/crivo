@@ -69,12 +69,12 @@
 		<form method="POST" action="?/addMember" use:enhance class="form-grid">
 			<label class="field">
 				<span>Nome</span>
-				<input class="input input--lg" name="name" type="text" placeholder="Ex: Maria" required />
+				<input class="input" name="name" type="text" placeholder="Ex: Maria" required />
 			</label>
 			<label class="field">
 				<span>Renda padrão (R$, opcional)</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="defaultIncome"
 					type="text"
 					inputmode="decimal"
@@ -84,7 +84,7 @@
 			<label class="field">
 				<span>Teto de renda (%, opcional)</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="incomeCapPercent"
 					type="text"
 					inputmode="decimal"
@@ -94,7 +94,7 @@
 			<label class="field">
 				<span>Peso padrão</span>
 				<input
-					class="input num input--lg"
+					class="input num"
 					name="defaultWeight"
 					type="text"
 					inputmode="decimal"
@@ -103,7 +103,7 @@
 			</label>
 			<label class="field">
 				<span>Observações (opcional)</span>
-				<input class="input input--lg" name="notes" type="text" placeholder="Ex: Titular" />
+				<input class="input" name="notes" type="text" placeholder="Ex: Titular" />
 			</label>
 			<div class="form-action">
 				<button class="btn btn--filled btn--lg" type="submit">Adicionar membro</button>
@@ -286,7 +286,7 @@
 				<label class="field">
 					<span>Nome</span>
 					<input
-						class="input input--lg"
+						class="input"
 						name="name"
 						type="text"
 						placeholder="Ex: Cartão XP, Conta da Casa, VR Alelo"
@@ -298,7 +298,7 @@
 						Tipo
 						{@render kindHelpTooltip()}
 					</span>
-					<select class="input input--lg" name="kind" required>
+					<select class="input" name="kind" required>
 						{#each PAYMENT_METHOD_KIND_OPTIONS as option (option.value)}
 							<option value={option.value}>{option.label}</option>
 						{/each}
@@ -306,7 +306,7 @@
 				</label>
 				<label class="field">
 					<span>Titular</span>
-					<select class="input input--lg" name="ownerMemberId" required>
+					<select class="input" name="ownerMemberId" required>
 						{#each activeMembers as member (member.id)}
 							<option value={member.id}>{member.name}</option>
 						{/each}
@@ -315,7 +315,7 @@
 				<label class="field">
 					<span>Dia fechamento (opcional)</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="closingDay"
 						type="number"
 						min="1"
@@ -326,18 +326,18 @@
 				<label class="field">
 					<span>Dia vencimento (opcional)</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="dueDay"
 						type="number"
 						min="1"
 						max="31"
-						placeholder="Ex: 17"
+						placeholder="Ex: 15"
 					/>
 				</label>
 				<label class="field">
 					<span>Observações (opcional)</span>
 					<input
-						class="input input--lg"
+						class="input"
 						name="notes"
 						type="text"
 						placeholder="Ex: Fatura compartilhada"

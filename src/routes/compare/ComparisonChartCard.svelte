@@ -56,7 +56,7 @@
 	let enabledIds = $derived<AvailableBenchmarkId[]>([...initialEnabledBenchmarks]);
 
 	const activeTimeframeLabel = $derived(
-		TIMEFRAME_OPTIONS.find((opt) => opt.id === timeframe)?.label ?? 'Tudo'
+		TIMEFRAME_OPTIONS.find((opt) => opt.value === timeframe)?.label ?? 'Tudo'
 	);
 	const isEmpty = $derived(!comparison || comparison.dates.length < 2);
 	const isMissingMarket = $derived(

@@ -129,25 +129,25 @@
 
 	<div class="filter-bar">
 		<input
-			class="input input--lg"
+			class="input"
 			type="search"
 			placeholder="Buscar por descrição ou observação..."
 			bind:value={searchQuery}
 		/>
-		<select class="input input--lg" bind:value={kindFilter}>
+		<select class="input" bind:value={kindFilter}>
 			<option value="">Todos os tipos</option>
 			{#each BILL_ENTRY_KIND_OPTIONS as option (option.value)}
 				<option value={option.value}>{option.label}</option>
 			{/each}
 		</select>
-		<select class="input input--lg" bind:value={methodFilter}>
+		<select class="input" bind:value={methodFilter}>
 			<option value="">Todos os meios</option>
 			<option value="NONE">{DIRECT_PAYMENT_LABEL}</option>
 			{#each paymentMethods as method (method.id)}
 				<option value={String(method.id)}>{method.name}</option>
 			{/each}
 		</select>
-		<select class="input input--lg" bind:value={payerFilter}>
+		<select class="input" bind:value={payerFilter}>
 			<option value="">Todos os pagadores</option>
 			{#each allMembers as member (member.id)}
 				<option value={String(member.id)}>{member.name}</option>

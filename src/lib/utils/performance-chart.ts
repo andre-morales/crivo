@@ -23,13 +23,13 @@ export const VALUATION_MODE_OPTIONS: ReadonlyArray<{ value: ValuationMode; label
 	{ value: 'MARKET', label: 'A Mercado' }
 ];
 
-export const TIMEFRAME_OPTIONS: ReadonlyArray<{ id: Timeframe; label: string }> = [
-	{ id: '1M', label: '1M' },
-	{ id: '3M', label: '3M' },
-	{ id: '6M', label: '6M' },
-	{ id: 'YTD', label: 'YTD' },
-	{ id: '1A', label: '1A' },
-	{ id: 'ALL', label: 'Tudo' }
+export const TIMEFRAME_OPTIONS: ReadonlyArray<{ value: Timeframe; label: string }> = [
+	{ value: '1M', label: '1M' },
+	{ value: '3M', label: '3M' },
+	{ value: '6M', label: '6M' },
+	{ value: 'YTD', label: 'YTD' },
+	{ value: '1A', label: '1A' },
+	{ value: 'ALL', label: 'Tudo' }
 ];
 
 export const BENCHMARK_DASHES: Partial<Record<AvailableBenchmarkId, number[]>> = {

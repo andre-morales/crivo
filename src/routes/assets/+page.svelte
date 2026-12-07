@@ -8,6 +8,7 @@
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
 	import ColumnPicker from '#lib/components/ui/ColumnPicker.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
 	import type { AssetClass } from '#lib/finance/interfaces';
 	import {
@@ -59,6 +60,9 @@
 	}
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
+
+	const CREATE_CLASS_OPTIONS: ReadonlyArray<{ value: AssetClass; label: string }> =
+		ASSET_CLASS_OPTIONS.map((cls) => ({ value: cls, label: ASSET_CLASS_LABELS[cls] }));
 
 	let selectedCreateClass = $state<AssetClass>('RENDA_FIXA');
 	let filter = $state<AssetFilter>(EMPTY_ASSET_FILTER);
@@ -147,17 +151,14 @@
 			para registrar compras, proventos, desdobramentos ou cotações.
 		{/snippet}
 
-		<div class="pill-group class-pills">
-			{#each ASSET_CLASS_OPTIONS as cls (cls)}
-				<button
-					type="button"
-					class="pill"
-					class:pill--active={selectedCreateClass === cls}
-					onclick={() => (selectedCreateClass = cls)}
-				>
-					{ASSET_CLASS_LABELS[cls]}
-				</button>
-			{/each}
+		<div class="class-selector">
+			<SegmentedControl
+				options={CREATE_CLASS_OPTIONS}
+				value={selectedCreateClass}
+				onChange={(next: AssetClass) => {
+					selectedCreateClass = next;
+				}}
+			/>
 		</div>
 
 		{#if selectedCreateClass === 'RENDA_FIXA'}
@@ -411,8 +412,10 @@
 		margin: 0;
 	}
 
-	.class-pills {
+	.class-selector {
 		margin-bottom: 1rem;
+		max-width: 100%;
+		overflow-x: auto;
 	}
 
 	.list-toolbar {

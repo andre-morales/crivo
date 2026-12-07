@@ -3,11 +3,13 @@
 	import Percent from '#lib/components/format/Percent.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import { formatPU, formatQuantity } from '#lib/finance/decimal';
 	import type { FixedIncomePositionSummary } from '#lib/finance/assets/fixed-income/position';
 	import type { Indexer } from '#lib/finance/interfaces';
 	import { formatIndexerRate } from '#lib/finance/labels';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
+	import { VALUATION_MODE_OPTIONS, type ValuationMode } from '#lib/utils/performance-chart';
 
 	const {
 		position,
@@ -19,7 +21,7 @@
 		asOfDate: IsoDate;
 	} = $props();
 
-	let valuationMode = $state<'CURVE' | 'MARKET'>('CURVE');
+	let valuationMode = $state<ValuationMode>('CURVE');
 
 	const activeValuation = $derived(valuationMode === 'CURVE' ? position.curve : position.market);
 	const activeUnitPriceDate = $derived(
@@ -41,24 +43,13 @@
 
 <!-- Valuation Mode Toolbar & 6-card 3x2 KPI Grid -->
 <div class="kpi-toolbar">
-	<div class="segmented">
-		<button
-			type="button"
-			class="segmented__btn"
-			class:segmented__btn--active={valuationMode === 'CURVE'}
-			onclick={() => (valuationMode = 'CURVE')}
-		>
-			Na Curva
-		</button>
-		<button
-			type="button"
-			class="segmented__btn"
-			class:segmented__btn--active={valuationMode === 'MARKET'}
-			onclick={() => (valuationMode = 'MARKET')}
-		>
-			A Mercado
-		</button>
-	</div>
+	<SegmentedControl
+		options={VALUATION_MODE_OPTIONS}
+		value={valuationMode}
+		onChange={(next: ValuationMode) => {
+			valuationMode = next;
+		}}
+	/>
 
 	<p class="mode-note muted">
 		{#if valuationMode === 'CURVE'}

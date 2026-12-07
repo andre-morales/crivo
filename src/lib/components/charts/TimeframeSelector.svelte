@@ -1,4 +1,5 @@
 <script lang="ts">
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import { type Timeframe, TIMEFRAME_OPTIONS } from '#lib/utils/performance-chart';
 
 	interface Props {
@@ -10,19 +11,4 @@
 	const { value, onChange, size = 'md' }: Props = $props();
 </script>
 
-<div class="pill-group chart-card__tf-pills">
-	{#each TIMEFRAME_OPTIONS as opt (opt.id)}
-		<button
-			type="button"
-			class="pill"
-			class:pill--lg={size === 'lg'}
-			class:pill--sm={size === 'sm'}
-			class:pill--active={value === opt.id}
-			onclick={() => {
-				onChange(opt.id);
-			}}
-		>
-			{opt.label}
-		</button>
-	{/each}
-</div>
+<SegmentedControl options={TIMEFRAME_OPTIONS} {value} {size} {onChange} />

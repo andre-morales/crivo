@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { BILL_ENTRY_KIND_OPTIONS } from '#lib/bills/labels';
+	import { BILL_ENTRY_KIND_OPTIONS, BILL_SPLIT_SCOPE_OPTIONS } from '#lib/bills/labels';
 	import {
 		defaultPaymentSource,
 		encodePaymentSource,
@@ -17,6 +17,8 @@
 	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
 	import { d, ONE, roundMoney, ZERO } from '#lib/finance/decimal';
 	import type { BillEntryRow } from '#lib/server/bills/cycles';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
@@ -251,27 +253,18 @@
 					participantes.
 				</HelpTooltip>
 			</span>
-			<div class="segmented">
-				{#each BILL_ENTRY_KIND_OPTIONS as option (option.value)}
-					<button
-						type="button"
-						class="segmented__btn"
-						class:segmented__btn--active={kind === option.value}
-						onclick={() => {
-							handleKindChange(option.value);
-						}}
-					>
-						{option.label}
-					</button>
-				{/each}
-			</div>
+			<SegmentedControl
+				options={BILL_ENTRY_KIND_OPTIONS}
+				value={kind}
+				onChange={handleKindChange}
+			/>
 		</div>
 
 		{#if kind === 'CASH_INFLOW'}
 			<input type="hidden" name="paymentMethodId" value="" />
 			<label class="field">
 				<span>Recebido por (entra em caixa)</span>
-				<select class="input input--lg" name="paidByMemberId" bind:value={inflowMemberId} required>
+				<select class="input" name="paidByMemberId" bind:value={inflowMemberId} required>
 					{#each members as member (member.id)}
 						<option value={member.id}>{member.name}</option>
 					{/each}
@@ -309,24 +302,13 @@
 						selecionado.
 					</HelpTooltip>
 				</span>
-				<div class="segmented">
-					<button
-						type="button"
-						class="segmented__btn"
-						class:segmented__btn--active={splitScope === 'SHARED'}
-						onclick={() => (splitScope = 'SHARED')}
-					>
-						Compartilhada
-					</button>
-					<button
-						type="button"
-						class="segmented__btn"
-						class:segmented__btn--active={splitScope === 'PERSONAL'}
-						onclick={() => (splitScope = 'PERSONAL')}
-					>
-						Pessoal
-					</button>
-				</div>
+				<SegmentedControl
+					options={BILL_SPLIT_SCOPE_OPTIONS}
+					value={splitScope}
+					onChange={(next: BillSplitScope) => {
+						splitScope = next;
+					}}
+				/>
 			</div>
 		{/if}
 
@@ -353,7 +335,7 @@
 				<label class="field">
 					<span>1ª parcela (mês)</span>
 					<input
-						class="input num input--lg"
+						class="input num"
 						name="firstReferenceMonth"
 						type="month"
 						value={effectiveFirstMonth}
@@ -422,16 +404,19 @@
 			</span>
 
 			<div class="participants-presets">
-				<button type="button" class="pill pill--sm" onclick={selectAllMembers}>Todos</button>
-				<button type="button" class="pill pill--sm" onclick={invertSelection}>Inverter</button>
-				<button
-					type="button"
-					class="pill pill--sm"
-					class:pill--active={showCustomWeights}
-					onclick={() => (showCustomWeights = !showCustomWeights)}
-				>
-					Pesos personalizados
+				<button type="button" class="btn btn--outlined btn--sm" onclick={selectAllMembers}>
+					Todos
 				</button>
+				<button type="button" class="btn btn--outlined btn--sm" onclick={invertSelection}>
+					Inverter
+				</button>
+				<ToggleSwitch
+					checked={showCustomWeights}
+					label="Pesos personalizados"
+					onChange={(checked: boolean) => {
+						showCustomWeights = checked;
+					}}
+				/>
 			</div>
 		</div>
 
@@ -508,7 +493,8 @@
 	.participants-presets {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.35rem;
+		align-items: center;
+		gap: 0.35rem 0.5rem;
 	}
 
 	.participants-list {

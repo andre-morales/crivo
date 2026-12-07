@@ -3,11 +3,10 @@
 	import { goto } from '$app/navigation';
 	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
-	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
-	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
+	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
+	import type { MarketBenchmarkId } from '#lib/finance/interfaces';
 	import { type AssetFilter, serializeAssetFilterParams } from '#lib/utils/asset-filter';
-	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import { saveUiState } from '#lib/utils/ui-state';
 	import type { ActionData, PageData } from './$types';
 	import ComparisonChartCard from './ComparisonChartCard.svelte';
@@ -15,9 +14,24 @@
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
 	let addingBenchmark = $state(false);
-	const benchmarksDrawer = createDisclosure({
-		autoOpen: () => form?.addError ?? form?.deleteError
-	});
+	let benchmarksDialogOpen = $state(false);
+	let showDialogFeedback = $state(false);
+	let deletingSymbol = $state<MarketBenchmarkId | null>(null);
+
+	/**
+	 * Open the benchmark management dialog without stale feedback from earlier sessions.
+	 */
+	function openBenchmarksDialog(): void {
+		showDialogFeedback = false;
+		benchmarksDialogOpen = true;
+	}
+
+	/**
+	 * Dismiss the benchmark management dialog with no side effects.
+	 */
+	function closeBenchmarksDialog(): void {
+		benchmarksDialogOpen = false;
+	}
 
 	/**
 	 * Navigate with updated URL search params when the user changes active asset filters.
@@ -44,23 +58,10 @@
 		</p>
 	</div>
 
-	<CollapsibleToggle
-		size="lg"
-		disclosure={benchmarksDrawer}
-		closedLabel="+ Benchmark"
-		openLabel="Fechar benchmarks"
-	/>
+	<button class="btn btn--filled btn--lg" type="button" onclick={openBenchmarksDialog}>
+		+ Benchmark
+	</button>
 </section>
-
-{#if form?.addSuccess}
-	<Callout variant="success">{form.addSuccess}</Callout>
-{/if}
-{#if form?.deleteSuccess}
-	<Callout variant="success">{form.deleteSuccess}</Callout>
-{/if}
-{#if form?.deleteError}
-	<Callout variant="error">{form.deleteError}</Callout>
-{/if}
 
 {#if data.evaluationErrors.length > 0}
 	<Callout variant="warning">
@@ -76,62 +77,6 @@
 {/if}
 
 <div class="stack">
-	<CollapsibleCard disclosure={benchmarksDrawer} title="Benchmarks de mercado">
-		{#snippet subtitle()}
-			Adicione tickers de índices ou ETFs. As cotações são baixadas automaticamente ao cadastrar e
-			podem ser atualizadas em lote em
-			<a href="/settings" class="inline-link">Configurações</a>.
-		{/snippet}
-
-		{#if form?.addError}
-			<Callout variant="error">{form.addError}</Callout>
-		{/if}
-
-		<form
-			method="POST"
-			action="?/addBenchmark"
-			class="benchmark-form"
-			use:enhance={() => {
-				addingBenchmark = true;
-				return async ({ update }) => {
-					await update();
-					addingBenchmark = false;
-				};
-			}}
-		>
-			<label class="field">
-				<span>Ticker</span>
-				<input
-					class="input num"
-					name="symbol"
-					type="text"
-					placeholder="Ex: IMAB11.SA, B5P211.SA, ^GSPC"
-					required
-				/>
-			</label>
-
-			<button class="btn btn--filled" type="submit" disabled={addingBenchmark}>
-				{addingBenchmark ? 'Sincronizando...' : 'Adicionar e sincronizar'}
-			</button>
-		</form>
-
-		{#if data.marketBenchmarks.length === 0}
-			<p class="muted empty-benchmarks">Nenhum benchmark de mercado cadastrado.</p>
-		{:else}
-			<div class="benchmark-list">
-				{#each data.marketBenchmarks as symbol (symbol)}
-					<div class="benchmark-chip">
-						<span class="num"><strong>{symbol}</strong></span>
-						<form method="POST" action="?/deleteBenchmark" use:enhance>
-							<input type="hidden" name="symbol" value={symbol} />
-							<button class="btn btn--text btn--danger btn--sm" type="submit">Remover</button>
-						</form>
-					</div>
-				{/each}
-			</div>
-		{/if}
-	</CollapsibleCard>
-
 	{#if data.totalAssetCount === 0}
 		<section class="card empty-state">
 			<h2>Nenhum ativo cadastrado ainda</h2>
@@ -170,6 +115,102 @@
 	{/if}
 </div>
 
+<ModalDialog
+	open={benchmarksDialogOpen}
+	title="Benchmarks de mercado"
+	onClose={closeBenchmarksDialog}
+>
+	{#snippet subtitle()}
+		Adicione tickers de índices ou ETFs. As cotações são baixadas automaticamente ao cadastrar e
+		podem ser atualizadas em lote em
+		<a href="/settings" class="inline-link">Configurações</a>.
+	{/snippet}
+
+	{#if showDialogFeedback}
+		{#if form?.addSuccess}
+			<Callout variant="success">{form.addSuccess}</Callout>
+		{/if}
+		{#if form?.addError}
+			<Callout variant="error">{form.addError}</Callout>
+		{/if}
+		{#if form?.deleteSuccess}
+			<Callout variant="success">{form.deleteSuccess}</Callout>
+		{/if}
+		{#if form?.deleteError}
+			<Callout variant="error">{form.deleteError}</Callout>
+		{/if}
+	{/if}
+
+	<form
+		method="POST"
+		action="?/addBenchmark"
+		class="benchmark-form"
+		use:enhance={() => {
+			addingBenchmark = true;
+			showDialogFeedback = false;
+			return async ({ update }) => {
+				await update();
+				showDialogFeedback = true;
+				addingBenchmark = false;
+			};
+		}}
+	>
+		<label class="field">
+			<span>Ticker</span>
+			<input
+				class="input num"
+				name="symbol"
+				type="text"
+				placeholder="Ex: IMAB11.SA, B5P211.SA, ^GSPC"
+				required
+			/>
+		</label>
+
+		<button class="btn btn--filled" type="submit" disabled={addingBenchmark}>
+			{addingBenchmark ? 'Sincronizando...' : 'Adicionar e sincronizar'}
+		</button>
+	</form>
+
+	<div class="benchmark-section">
+		<h3 class="benchmark-section__title">
+			Benchmarks cadastrados ({data.marketBenchmarks.length})
+		</h3>
+		{#if data.marketBenchmarks.length === 0}
+			<p class="muted empty-benchmarks">Nenhum benchmark de mercado cadastrado.</p>
+		{:else}
+			<div class="benchmark-list">
+				{#each data.marketBenchmarks as symbol (symbol)}
+					<div class="benchmark-chip">
+						<span class="num"><strong>{symbol}</strong></span>
+						<form
+							method="POST"
+							action="?/deleteBenchmark"
+							use:enhance={() => {
+								deletingSymbol = symbol;
+								showDialogFeedback = false;
+								return async ({ update }) => {
+									await update();
+									showDialogFeedback = true;
+									deletingSymbol = null;
+								};
+							}}
+						>
+							<input type="hidden" name="symbol" value={symbol} />
+							<button
+								class="btn btn--text btn--danger btn--sm"
+								type="submit"
+								disabled={deletingSymbol === symbol}
+							>
+								Remover
+							</button>
+						</form>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+</ModalDialog>
+
 <style lang="scss">
 	@use 'tokens' as *;
 
@@ -186,21 +227,34 @@
 	.benchmark-form {
 		display: flex;
 		align-items: flex-end;
-		gap: 0.75rem;
+		gap: 0.65rem;
 		flex-wrap: wrap;
 	}
 
 	.benchmark-form .field {
-		min-width: min(320px, 100%);
+		flex: 1 1 12rem;
+		min-width: 0;
+	}
+
+	.benchmark-section {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55rem;
+		padding-top: 0.85rem;
+		border-top: 1px dashed $border;
+	}
+
+	.benchmark-section__title {
+		margin: 0;
+		font-size: 0.88rem;
+		font-weight: 600;
+		color: $text-muted;
 	}
 
 	.benchmark-list {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.5rem;
-		margin-top: 1rem;
-		padding-top: 0.85rem;
-		border-top: 1px dashed $border;
 	}
 
 	.benchmark-chip {
@@ -215,7 +269,7 @@
 	}
 
 	.empty-benchmarks {
-		margin: 0.85rem 0 0;
+		margin: 0;
 		font-size: 0.88rem;
 	}
 

@@ -4,6 +4,7 @@
 	import Money from '#lib/components/format/Money.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import { ZERO } from '#lib/finance/decimal';
 
 	interface Props {
@@ -13,7 +14,14 @@
 
 	const { evaluation, memberNameById }: Props = $props();
 
-	let settlementView = $state<'SIMPLIFIED' | 'DETAILED'>('SIMPLIFIED');
+	type SettlementView = 'SIMPLIFIED' | 'DETAILED';
+
+	const SETTLEMENT_VIEW_OPTIONS: ReadonlyArray<{ value: SettlementView; label: string }> = [
+		{ value: 'SIMPLIFIED', label: 'Simplificado' },
+		{ value: 'DETAILED', label: 'Por destino' }
+	];
+
+	let settlementView = $state<SettlementView>('SIMPLIFIED');
 	const displayedPayments = $derived(
 		settlementView === 'SIMPLIFIED' ? evaluation.payments : evaluation.detailedPayments
 	);
@@ -153,24 +161,14 @@
 					exata de cada pessoa por meio de Crédito e eventuais ajustes entre participantes.
 				</HelpTooltip>
 			</h2>
-			<div class="segmented segmented--sm">
-				<button
-					type="button"
-					class="segmented__btn"
-					class:segmented__btn--active={settlementView === 'SIMPLIFIED'}
-					onclick={() => (settlementView = 'SIMPLIFIED')}
-				>
-					Simplificado
-				</button>
-				<button
-					type="button"
-					class="segmented__btn"
-					class:segmented__btn--active={settlementView === 'DETAILED'}
-					onclick={() => (settlementView = 'DETAILED')}
-				>
-					Por destino
-				</button>
-			</div>
+			<SegmentedControl
+				size="sm"
+				options={SETTLEMENT_VIEW_OPTIONS}
+				value={settlementView}
+				onChange={(next: SettlementView) => {
+					settlementView = next;
+				}}
+			/>
 		</div>
 		{#if displayedPayments.length === 0}
 			<p class="muted empty">Tudo quitado — nenhum pagamento necessário.</p>
