@@ -27,9 +27,7 @@
 	<div>
 		<h1>Parcelas</h1>
 		<p class="muted">
-			Acompanhe despesas parceladas. Novos parcelamentos são lançados em
-			<a href="/bills" class="inline-link">Dashboard</a> → ciclo aberto →
-			<strong>+ Novo lançamento</strong>.
+			Acompanhe despesas parceladas. Novos parcelamentos são lançados diretamente na página no ciclo.
 		</p>
 	</div>
 </section>

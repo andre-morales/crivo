@@ -171,7 +171,7 @@
 			/>
 		</div>
 		{#if displayedPayments.length === 0}
-			<p class="muted empty">Tudo quitado — nenhum pagamento necessário.</p>
+			<p class="muted empty">Tudo quitado. Nenhum pagamento necessário.</p>
 		{:else}
 			<ul class="settlement-list">
 				{#each displayedPayments as payment (`${payment.fromMemberId}-${payment.targetKind}-${payment.targetLabel}`)}

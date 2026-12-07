@@ -2,7 +2,7 @@
 
 - **Top-down function ordering (stepdown rule):** Put the main public exported functions and interfaces at the **top** of each file. Internal helpers follow below, from highest-level down to lowest-level utilities at the bottom.
 - **Small, focused functions:** Split distinct responsibilities into small, readable helpers instead of large monolithic functions.
-- **JSDoc everywhere:** Give every function (exported or not) and every exported interface a concise JSDoc comment. Explain non-obvious algorithms inline.
+- **JSDoc everywhere:** Give every exported function and every exported interface a concise JSDoc comment. Explain non-obvious algorithms inline.
 - **Narrow module scope:** Keep each file to one concern (e.g., date/formatting helpers separate from sync or business logic; one class per file). Prefer several small focused modules over one large file kept to save imports.
 - **No barrel `index.ts` files:** Import from the concrete module (e.g., `assets/ledger/lot-fifo`, `schemas/assets`).
 - **Minimal exports:** Only `export` what another production module actually uses. Never export internal helpers just so tests can reach them.

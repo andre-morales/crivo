@@ -391,9 +391,7 @@
 				</div>
 
 				<p class="table-legend">
-					<span class="estimated-value num">~</span> Valores em âmbar usam estimativa de taxas do
-					BCB —
-					<a href="/settings" class="inline-link">Configurações</a>.
+					<span class="estimated-value num">~</span> Valores em âmbar usam estimativa de taxas do BCB.
 				</p>
 			{/if}
 		</section>

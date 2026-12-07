@@ -34,19 +34,19 @@
 
 {#snippet kindHelpTooltip()}
 	<HelpTooltip>
-		<strong>Crédito:</strong> acumula gastos a quitar no Acerto Final — ex: cartão de crédito, conta
-		ou caixinha compartilhada da casa, boletos.
+		<strong>Crédito:</strong> acumula gastos a quitar no Acerto Final. Ex: cartão de crédito, conta
+		ou caixinha compartilhada, boletos.
 		<br />
 		<br />
-		<strong>Débito:</strong> gasto pago na hora que gera abate direto no saldo do titular — ex: conta
-		corrente/débito ativa, VR/VA, benefícios.
+		<strong>Débito:</strong> gasto pago na hora e que gera abate direto no saldo do titular. Ex: conta
+		corrente, Pix, benefícios VR/VA.
 	</HelpTooltip>
 {/snippet}
 
 <section class="page-header">
-	<h1>Cadastros — Contas</h1>
+	<h1>Cadastros</h1>
 	<p class="muted">
-		Configure os participantes do rateio e os meios de pagamento (cartões, VR/VA, contas).
+		Configure os participantes do rateio e os meios de pagamento.
 	</p>
 </section>
 

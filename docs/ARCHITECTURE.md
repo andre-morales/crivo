@@ -1,6 +1,6 @@
 # Crivo — Source Architecture Map
 
-Quick-reference map of every folder and file under `src/`. Consult this before creating new helpers, types, components, or CSS classes so existing utilities are reused or extended rather than duplicated.
+Quick-reference map of every folder and file under `src/`. Consult this before creating new helpers, types, components, or SCSS classes so existing utilities are reused or extended rather than duplicated.
 
 Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS.md`.
 

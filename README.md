@@ -35,7 +35,7 @@ A local-first, SQLite-backed Brazilian portfolio tracker with first-class suppor
 
 | Layer          | Choice                                          | Notes                                                             |
 | -------------- | ----------------------------------------------- | ----------------------------------------------------------------- |
-| **Frontend**   | **Svelte 5** (pure runes) + **SvelteKit 3**     | `adapter-node` configured in `vite.config.ts`, plain CSS tokens   |
+| **Frontend**   | **Svelte 5** + **SvelteKit 3** + SASS           | Uses SCSS tokens                                                  |
 | **Charts**     | **Chart.js**                                    | Tree-shaken Doughnut & Line controllers                           |
 | **Database**   | **SQLite** (`better-sqlite3`) + **Drizzle ORM** | WAL mode + foreign keys enabled; migrations in `drizzle/`         |
 | **Math**       | **`decimal.js`**                                | Exact decimal strings (`TEXT`) in SQLite; lossless transport hook |

@@ -50,7 +50,7 @@
 
 <section class="page-head">
 	<div>
-		<h1>Contas — Dashboard</h1>
+		<h1>Dashboard</h1>
 		<p class="muted">Acompanhe os ciclos de rateio abertos e o histórico de fechamentos.</p>
 	</div>
 
