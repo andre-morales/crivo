@@ -10,7 +10,7 @@
 	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
-	import { ONE } from '#lib/finance/decimal';
+	import { ONE } from '#lib/utils/decimal';
 	import type { RecurringTemplateRow } from '#lib/server/bills/recurring';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
 

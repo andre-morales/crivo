@@ -2,7 +2,7 @@
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
-	import { formatPU, formatQuantity, ZERO } from '#lib/finance/decimal';
+	import { formatPU, formatQuantity, ZERO } from '#lib/utils/decimal';
 	import type { FundPositionSummary } from '#lib/finance/assets/funds/position';
 	import type { VariableIncomePositionSummary } from '#lib/finance/assets/variable-income/position';
 	import { isoToBrDate } from '#lib/utils/date';

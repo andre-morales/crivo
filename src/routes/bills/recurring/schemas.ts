@@ -1,7 +1,7 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { RECURRING_AMOUNT_MODES } from '#lib/bills/types';
-import { d, ZERO } from '#lib/finance/decimal';
+import { d, ZERO } from '#lib/utils/decimal';
 import {
 	optionalDecimal,
 	optionalPositiveInt,

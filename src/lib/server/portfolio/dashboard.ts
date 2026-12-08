@@ -6,7 +6,7 @@
  */
 import type Decimal from 'decimal.js';
 import type { AssetHistoryInput } from '#lib/finance/assets/types';
-import { ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { AssetClass, Indexer, RfType } from '#lib/finance/interfaces';
 import { ASSET_CLASS_LABELS, INDEXER_LABELS, MATURITY_BUCKET_LABELS } from '#lib/finance/labels';
 import {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
-	import { HUNDRED } from '#lib/finance/decimal';
+	import { HUNDRED } from '#lib/utils/decimal';
 	import type { DashboardAllocationSlice } from '#lib/server/portfolio/dashboard';
 
 	interface Props {

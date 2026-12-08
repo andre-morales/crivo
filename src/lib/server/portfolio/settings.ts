@@ -3,7 +3,7 @@
  */
 import type Decimal from 'decimal.js';
 import { and, asc, eq } from 'drizzle-orm';
-import { d, HUNDRED } from '#lib/finance/decimal';
+import { d, HUNDRED } from '#lib/utils/decimal';
 import { INDEX_NAMES, type IndexName } from '#lib/finance/interfaces';
 import type { UserDb } from '#lib/server/db';
 import { brokers, projectionAssumptions } from '#lib/server/db/schema';

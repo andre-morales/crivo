@@ -10,7 +10,7 @@ import {
 } from '#lib/bills/snapshot';
 import type { BillCycleStatus } from '#lib/bills/types';
 import type { YearMonth } from '#lib/bills/year-month';
-import { ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
 import { billCycles, billCycleSnapshots } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';

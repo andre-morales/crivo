@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
-import { d, maxZero, sum, ZERO } from './decimal';
+import { d, maxZero, sum, ZERO } from '#lib/utils/decimal';
 import type { TaxRegime } from './interfaces';
 
 const IR_BRACKETS = [

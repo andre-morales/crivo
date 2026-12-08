@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { d, HUNDRED, roundMoney, sum, ZERO } from '#lib/finance/decimal';
+import { d, HUNDRED, roundMoney, sum, ZERO } from '#lib/utils/decimal';
 import type { WeightedParticipant } from './types';
 
 interface CentRemainderEntry {

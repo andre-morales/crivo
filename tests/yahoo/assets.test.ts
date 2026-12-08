@@ -10,7 +10,7 @@ import {
 	users
 } from '#lib/server/db/schema';
 import { syncAssetOnlineQuotes } from '#lib/server/quotes/sync';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { toIsoDate } from '#lib/utils/date';
 
 describe('Yahoo asset price sync', () => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { brokers, indexRates, users } from '#lib/server/db/schema';
 import { getFixedIncomeAssetDetail } from '#lib/server/portfolio/fixed-income';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { d, ZERO } from '#lib/finance/decimal';
+import { d, ZERO } from '#lib/utils/decimal';
 import { computeSettlementPayments } from './settlement';
 
 describe('computeSettlementPayments', () => {

@@ -2,9 +2,14 @@
  * Pure serialization, deserialization, and plain-text summary formatting for closed rateio snapshots.
  */
 
-import Decimal from 'decimal.js';
+import type Decimal from 'decimal.js';
 import { parse, stringify } from 'devalue';
-import { d, formatBRL, ZERO } from '#lib/finance/decimal';
+import {
+	decimalReducers,
+	decimalRevivers,
+	formatBRL,
+	ZERO
+} from '#lib/utils/decimal';
 import { type IsoDate, isoToBrDate } from '#lib/utils/date';
 import type {
 	BillEntryKind,
@@ -17,8 +22,19 @@ import type {
 import { formatYearMonth, type YearMonth } from './year-month';
 
 /**
- * Frozen cycle member income/cap configuration stored in a closed snapshot.
+ * Immutable audit snapshot persisted when a monthly rateio cycle is closed.
  */
+export interface ClosedCycleSnapshot {
+	version: 1;
+	referenceMonth: YearMonth;
+	closedDate: IsoDate;
+	closedAt: string;
+	notes: string | null;
+	cycleMembers: SnapshotCycleMember[];
+	entries: SnapshotEntry[];
+	evaluation: RateioEvaluationResult;
+}
+
 export interface SnapshotCycleMember {
 	memberId: number;
 	memberName: string;
@@ -28,18 +44,6 @@ export interface SnapshotCycleMember {
 	participates: boolean;
 }
 
-/**
- * Frozen entry participant weight stored in a closed snapshot.
- */
-export interface SnapshotEntryParticipant {
-	memberId: number;
-	memberName: string;
-	weight: Decimal;
-}
-
-/**
- * Frozen ledger entry stored in a closed snapshot.
- */
 export interface SnapshotEntry {
 	id: number;
 	referenceMonth: YearMonth;
@@ -60,40 +64,18 @@ export interface SnapshotEntry {
 	participants: SnapshotEntryParticipant[];
 }
 
-/**
- * Immutable audit snapshot persisted when a monthly rateio cycle is manually closed.
- */
-export interface ClosedCycleSnapshot {
-	version: 1;
-	referenceMonth: YearMonth;
-	closedDate: IsoDate;
-	closedAt: string;
-	notes: string | null;
-	cycleMembers: SnapshotCycleMember[];
-	entries: SnapshotEntry[];
-	evaluation: RateioEvaluationResult;
+export interface SnapshotEntryParticipant {
+	memberId: number;
+	memberName: string;
+	weight: Decimal;
 }
 
-const snapshotReducers = {
-	Decimal: (value: unknown): false | string => value instanceof Decimal && value.toFixed()
-};
-
-const snapshotRevivers = {
-	Decimal: (value: string): Decimal => d(value)
-};
-
-/**
- * Serialize a `ClosedCycleSnapshot` with `devalue`, preserving exact `Decimal` instances.
- */
 export function serializeCycleSnapshot(snapshot: ClosedCycleSnapshot): string {
-	return stringify(snapshot, snapshotReducers);
+	return stringify(snapshot, decimalReducers);
 }
 
-/**
- * Deserialize a stored `devalue` snapshot string back into typed `Decimal` domain objects.
- */
 export function deserializeCycleSnapshot(raw: string): ClosedCycleSnapshot {
-	const parsed: unknown = parse(raw, snapshotRevivers);
+	const parsed: unknown = parse(raw, decimalRevivers);
 	if (
 		typeof parsed !== 'object' ||
 		parsed === null ||
@@ -111,7 +93,7 @@ export function deserializeCycleSnapshot(raw: string): ClosedCycleSnapshot {
 }
 
 /**
- * Generate a pt-BR plain-text summary of a closed rateio cycle for sharing with family members.
+ * Generate a pt-BR plain-text summary of a closed rateio cycle.
  */
 export function formatCycleSummaryText(snapshot: ClosedCycleSnapshot): string {
 	const { evaluation } = snapshot;
@@ -125,10 +107,10 @@ export function formatCycleSummaryText(snapshot: ClosedCycleSnapshot): string {
 			snapshot.notes && `Observações: ${snapshot.notes}`
 		],
 		[
-			`Total compartilhado: ${formatPlainBrl(evaluation.totalSharedGross)}`,
-			`Total pessoal: ${formatPlainBrl(evaluation.totalPersonal)}`,
+			`Total compartilhado: ${formatBRL(evaluation.totalSharedGross)}`,
+			`Total pessoal: ${formatBRL(evaluation.totalPersonal)}`,
 			evaluation.totalInflows.gt(ZERO) &&
-				`Reembolsos / créditos: ${formatPlainBrl(evaluation.totalInflows)}`
+				`Reembolsos / créditos: ${formatBRL(evaluation.totalInflows)}`
 		],
 		['Resumo por membro:', ...evaluation.members.map(formatMemberSummaryLine)],
 		[
@@ -137,13 +119,13 @@ export function formatCycleSummaryText(snapshot: ClosedCycleSnapshot): string {
 				? ['- Nenhum acerto pendente.']
 				: evaluation.payments.map((payment) => {
 						const fromName = memberNameById.get(payment.fromMemberId) ?? `#${payment.fromMemberId}`;
-						return `- ${fromName} → ${payment.targetLabel}: ${formatPlainBrl(payment.amount)}`;
+						return `- ${fromName} → ${payment.targetLabel}: ${formatBRL(payment.amount)}`;
 					}))
 		],
 		evaluation.paymentMethods.length > 0 && [
 			'Resumo por Meio de Pagamento:',
 			...evaluation.paymentMethods.map(
-				(method) => `- ${method.paymentMethodName}: ${formatPlainBrl(method.totalAmount)}`
+				(method) => `- ${method.paymentMethodName}: ${formatBRL(method.totalAmount)}`
 			)
 		]
 	];
@@ -158,16 +140,9 @@ function formatMemberSummaryLine(member: RateioMemberResult): string {
 	const capTag = member.wasCapped ? ' [Teto aplicado]' : '';
 	let netLabel = 'Quitado';
 	if (member.netBalance.gt(ZERO)) {
-		netLabel = `Saldo a pagar: ${formatPlainBrl(member.netBalance)}`;
+		netLabel = `Saldo a pagar: ${formatBRL(member.netBalance)}`;
 	} else if (member.netBalance.isNegative()) {
-		netLabel = `Saldo a receber: ${formatPlainBrl(member.netBalance.abs())}`;
+		netLabel = `Saldo a receber: ${formatBRL(member.netBalance.abs())}`;
 	}
-	return `- ${member.memberName}${capTag}: responsabilidade ${formatPlainBrl(member.totalResponsibility)} | ${netLabel}`;
-}
-
-/**
- * Format a `Decimal` as Brazilian Real (`R$ 1.234,56`) with regular spaces for plain-text sharing.
- */
-function formatPlainBrl(value: Decimal): string {
-	return formatBRL(value).replace(/\u00A0/g, ' ');
+	return `- ${member.memberName}${capTag}: responsabilidade ${formatBRL(member.totalResponsibility)} | ${netLabel}`;
 }

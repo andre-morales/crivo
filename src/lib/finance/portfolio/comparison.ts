@@ -3,7 +3,7 @@
  * Shadow Portfolio ("E se...") comparison engine.
  */
 import type Decimal from 'decimal.js';
-import { maxZero, ZERO } from '../decimal';
+import { maxZero, ZERO } from '#lib/utils/decimal';
 import { computeDailyPortfolioState } from './daily-state';
 import { downsampleComparisonSeries } from './downsample';
 import type {

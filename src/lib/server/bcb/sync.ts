@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { asc, desc, eq, sql } from 'drizzle-orm';
-import { d, HUNDRED } from '#lib/finance/decimal';
+import { d, HUNDRED } from '#lib/utils/decimal';
 import { INDEX_NAMES, type IndexName } from '#lib/finance/interfaces';
 import type { CrivoDb } from '#lib/server/db';
 import { type IndexPeriodType, indexRates, transactions } from '#lib/server/db/schema';

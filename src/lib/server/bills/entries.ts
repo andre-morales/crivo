@@ -5,7 +5,7 @@ import type Decimal from 'decimal.js';
 import { and, eq } from 'drizzle-orm';
 import type { BillEntryKind, BillSplitScope, WeightedParticipant } from '#lib/bills/types';
 import type { YearMonth } from '#lib/bills/year-month';
-import { ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
 import {
 	billCycles,

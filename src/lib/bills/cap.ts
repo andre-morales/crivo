@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { roundMoney, ZERO } from '#lib/finance/decimal';
+import { roundMoney, ZERO } from '#lib/utils/decimal';
 import { allocateByWeights } from './split';
 import type {
 	CapEvaluationResult,

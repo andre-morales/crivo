@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { transport } from './hooks';
 
 describe('SvelteKit Decimal transport hook', () => {

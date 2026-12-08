@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { type BenchmarkDefinition, toMarketBenchmarkId } from '../benchmarks';
-import { d, ZERO } from '../decimal';
+import { d, ZERO } from '#lib/utils/decimal';
 import { MarketData } from '../market-data';
 import { calculatePortfolioComparison } from './comparison';
 

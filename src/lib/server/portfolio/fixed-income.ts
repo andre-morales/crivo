@@ -11,7 +11,7 @@ import {
 	type FixedIncomeProjectionResult,
 	projectFixedIncomePosition
 } from '#lib/finance/assets/fixed-income/projection';
-import { ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { Indexer, RfType, TaxRegime, TransactionType } from '#lib/finance/interfaces';
 import { resolveAnniversaryConfig, type ResolvedAnniversaryConfig } from '#lib/finance/labels';
 import type { UserDb } from '#lib/server/db';

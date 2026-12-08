@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Money from '#lib/components/format/Money.svelte';
-	import { formatPU, formatQuantity } from '#lib/finance/decimal';
+	import { formatPU, formatQuantity } from '#lib/utils/decimal';
 	import { formatIndexerRate, TRANSACTION_TYPE_LABELS } from '#lib/finance/labels';
 	import type { TransactionRow } from '#lib/server/portfolio/loader';
 	import { isoToBrDate } from '#lib/utils/date';

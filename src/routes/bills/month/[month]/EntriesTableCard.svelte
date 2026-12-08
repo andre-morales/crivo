@@ -10,7 +10,7 @@
 	import type { YearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
-	import { ZERO } from '#lib/finance/decimal';
+	import { ZERO } from '#lib/utils/decimal';
 	import type { BillEntryRow } from '#lib/server/bills/cycles';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';

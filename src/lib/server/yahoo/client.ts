@@ -4,7 +4,7 @@
  */
 import type Decimal from 'decimal.js';
 import YahooFinance from 'yahoo-finance2';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { addCalendarDays, type IsoDate } from '#lib/utils/date';
 
 const yahooClient = new YahooFinance({

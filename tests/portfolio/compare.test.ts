@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { cachedOnlineValuations, indexRates, marketBenchmarks, users } from '#lib/server/db/schema';
 import { seedNewUser } from '#lib/server/db/seed';

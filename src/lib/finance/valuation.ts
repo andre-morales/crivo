@@ -3,7 +3,7 @@
  */
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
-import { ONE } from './decimal';
+import { ONE } from '#lib/utils/decimal';
 import type { LedgerTransaction } from './transactions';
 
 export interface MarketValuationSnapshot {

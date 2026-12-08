@@ -6,7 +6,7 @@
 	import Percent from '#lib/components/format/Percent.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
-	import { HUNDRED } from '#lib/finance/decimal';
+	import { HUNDRED } from '#lib/utils/decimal';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();

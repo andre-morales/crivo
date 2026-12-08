@@ -5,7 +5,7 @@
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-	import { ZERO } from '#lib/finance/decimal';
+	import { ZERO } from '#lib/utils/decimal';
 
 	interface Props {
 		evaluation: RateioEvaluationResult;

@@ -8,7 +8,7 @@ Why the codebase is shaped the way it is. The rules themselves live in `.agents/
 
 Brazilian fixed-income accrual compounds daily factors over hundreds of ANBIMA business days, so binary floating-point error builds up into visible centavo differences against broker statements. For that reason:
 
-- All money, quantities, PUs, and rates are `decimal.js` values (`src/lib/finance/decimal.ts`).
+- All money, quantities, PUs, and rates are `decimal.js` values (`src/lib/utils/decimal.ts`).
 - SQLite stores them as exact decimal strings (`TEXT`, via the `decimalText` Drizzle column), never `REAL`.
 - `src/hooks.ts` serializes `Decimal` losslessly across the SvelteKit server/client boundary.
 - Rates are always decimal fractions (`7.5% a.a.` → `"0.075"`, `110% CDI` → `"1.10"`, daily CDI `0.043739%` → `"0.00043739"`). This gives one convention for every engine, so `× 100` / `÷ 100` only ever happens at the UI and BCB boundaries.

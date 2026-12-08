@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type IsoDate, toIsoDate } from '#lib/utils/date';
-import { d, ZERO } from '../decimal';
+import { d, ZERO } from '#lib/utils/decimal';
 import { aggregatePortfolio, type AssetSnapshot } from './aggregate';
 
 describe('aggregatePortfolio', () => {

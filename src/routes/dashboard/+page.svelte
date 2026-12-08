@@ -6,7 +6,7 @@
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
-	import { ZERO } from '#lib/finance/decimal';
+	import { ZERO } from '#lib/utils/decimal';
 	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { VALUATION_MODE_OPTIONS, type ValuationMode } from '#lib/utils/performance-chart';

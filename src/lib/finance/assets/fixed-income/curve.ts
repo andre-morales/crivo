@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { addMonths, formatIsoDate, type IsoDate, parseIsoDate } from '#lib/utils/date';
 import { businessDaysInMonth, countBusinessDays, listBusinessDays } from '../../calendar';
-import { maxZero, ONE, ZERO } from '../../decimal';
+import { maxZero, ONE, ZERO } from '#lib/utils/decimal';
 import type { Indexer } from '../../interfaces';
 import { MarketData } from '../../market-data';
 import {

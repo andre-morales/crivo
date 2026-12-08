@@ -17,6 +17,13 @@ const brlFormatter = new Intl.NumberFormat('pt-BR', {
 	maximumFractionDigits: 2
 });
 
+export const decimalTransport = {
+	encode: (value: unknown): string | false => value instanceof Decimal && value.toFixed(),
+	decode: d
+};
+export const decimalReducers = { Decimal: decimalTransport.encode };
+export const decimalRevivers = { Decimal: decimalTransport.decode };
+
 /**
  * Parse a decimal value safely from string, number, or Decimal.
  * Rejects empty/invalid values with a clear error.

@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { ONE, ZERO } from '#lib/finance/decimal';
+import { ONE, ZERO } from '#lib/utils/decimal';
 import { allocateByWeights } from './split';
 import type { InstallmentSlice, WeightedParticipant } from './types';
 import { addMonths, type YearMonth } from './year-month';

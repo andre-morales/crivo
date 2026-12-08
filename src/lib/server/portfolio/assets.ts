@@ -9,7 +9,7 @@ import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
 } from '#lib/finance/assets/variable-income/position';
-import { ZERO } from '#lib/finance/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { AssetClass, Indexer, RfType, TaxRegime } from '#lib/finance/interfaces';
 import type { PriceSource } from '#lib/finance/valuation';
 import type { UserDb } from '#lib/server/db';

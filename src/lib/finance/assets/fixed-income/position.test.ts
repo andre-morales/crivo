@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { listBusinessDays } from '../../calendar';
-import { d, roundMoney } from '../../decimal';
+import { d, roundMoney } from '#lib/utils/decimal';
 import type { LedgerTransaction } from '../../transactions';
 import { evaluateFixedIncomePosition } from './position';
 

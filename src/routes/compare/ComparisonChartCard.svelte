@@ -10,7 +10,7 @@
 	import PopoverMenu from '#lib/components/ui/PopoverMenu.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
-	import { formatPercent, HUNDRED } from '#lib/finance/decimal';
+	import { formatPercent, HUNDRED } from '#lib/utils/decimal';
 	import type { PortfolioComparisonSeries } from '#lib/finance/portfolio/types';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
 	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';

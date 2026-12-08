@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toYearMonth } from '#lib/bills/year-month';
-import { d, ONE } from '#lib/finance/decimal';
+import { d, ONE } from '#lib/utils/decimal';
 import {
 	deleteBillCycle,
 	deleteBillCycleByMonth,

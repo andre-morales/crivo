@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type Decimal from 'decimal.js';
-	import { decimalSign, formatPercent } from '#lib/finance/decimal';
+	import { decimalSign, formatPercent } from '#lib/utils/decimal';
 
 	const {
 		value,

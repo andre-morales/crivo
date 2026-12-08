@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
-import { ZERO } from '../../decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { TaxRegime } from '../../interfaces';
 import type { MarketData } from '../../market-data';
 import { computePositionReturns } from '../../returns';

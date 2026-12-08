@@ -3,7 +3,7 @@
  */
 import type Decimal from 'decimal.js';
 import { computeBenchmarkSeries } from '../benchmarks';
-import { ONE, ZERO } from '../decimal';
+import { ONE, ZERO } from '#lib/utils/decimal';
 import { buildPerformanceTimeline, DailyPortfolioAccumulator } from './timeline';
 import type { DailyPortfolioState, PortfolioPerformanceParams } from './types';
 

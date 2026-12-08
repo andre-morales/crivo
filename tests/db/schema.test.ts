@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { d, ZERO } from '#lib/finance/decimal';
+import { d, ZERO } from '#lib/utils/decimal';
 import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
 import { verifyPassword } from '#lib/server/auth/password';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';

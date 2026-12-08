@@ -18,7 +18,7 @@ import {
 	RECURRING_AMOUNT_MODES
 } from '#lib/bills/types';
 import type { YearMonth } from '#lib/bills/year-month';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import {
 	ASSET_CLASSES,
 	INDEX_NAMES,

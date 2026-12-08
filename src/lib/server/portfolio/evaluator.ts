@@ -15,7 +15,7 @@ import {
 	evaluateVariableIncomePosition,
 	type VariableIncomePositionSummary
 } from '#lib/finance/assets/variable-income/position';
-import { sum, ZERO } from '#lib/finance/decimal';
+import { sum, ZERO } from '#lib/utils/decimal';
 import type { PriceSource } from '#lib/finance/valuation';
 import type { UserDb } from '#lib/server/db';
 import {

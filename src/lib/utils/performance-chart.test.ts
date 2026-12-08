@@ -1,7 +1,7 @@
 import type { TooltipItem } from 'chart.js';
 import type Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import type { ValuationTracks } from '#lib/finance/valuation';
 import { toIsoDate } from '#lib/utils/date';
 import {

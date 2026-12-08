@@ -2,7 +2,7 @@
  * Shared position return calculation helpers.
  */
 import type Decimal from 'decimal.js';
-import { ZERO } from './decimal';
+import { ZERO } from '#lib/utils/decimal';
 
 interface PositionReturnLedger {
 	totalInvested: Decimal;

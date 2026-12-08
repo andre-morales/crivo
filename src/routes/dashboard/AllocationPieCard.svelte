@@ -3,7 +3,7 @@
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
 	import ChartCanvas from '#lib/components/ui/ChartCanvas.svelte';
-	import { formatBRL, formatPercent, HUNDRED } from '#lib/finance/decimal';
+	import { formatBRL, formatPercent, HUNDRED } from '#lib/utils/decimal';
 	import type { DashboardAllocationSlice } from '#lib/server/portfolio/dashboard';
 	import { getAllocationSliceColor } from '#lib/utils/chart';
 

@@ -5,7 +5,7 @@
 import type { ChartOptions, TooltipItem } from 'chart.js';
 import type Decimal from 'decimal.js';
 import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
-import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/finance/decimal';
+import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/utils/decimal';
 import type { GrossNet, ValuationTracks } from '#lib/finance/valuation';
 import { addMonths, formatIsoDate, type IsoDate, isoToBrDate, parseIsoDate } from '#lib/utils/date';
 

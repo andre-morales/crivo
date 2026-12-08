@@ -6,7 +6,7 @@
 	} from '#lib/bills/labels';
 	import type { ClosedCycleSnapshot, SnapshotEntry } from '#lib/bills/snapshot';
 	import Money from '#lib/components/format/Money.svelte';
-	import { HUNDRED } from '#lib/finance/decimal';
+	import { HUNDRED } from '#lib/utils/decimal';
 	import { isoToBrDate } from '#lib/utils/date';
 
 	interface Props {

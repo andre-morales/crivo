@@ -1,6 +1,10 @@
+import Decimal from 'decimal.js';
+import { parse, stringify } from 'devalue';
 import { describe, expect, it } from 'vitest';
 import {
 	d,
+	decimalReducers,
+	decimalRevivers,
 	decimalSign,
 	formatBRL,
 	formatPercent,
@@ -61,5 +65,16 @@ describe('decimal helpers', () => {
 		const arr = zeroArray(3);
 		expect(arr).toHaveLength(3);
 		expect(arr.every((v) => v.eq(ZERO))).toBe(true);
+	});
+
+	it('encodes, decodes, and round-trips Decimal values via devalue', () => {
+		const serialized = stringify({ total: d('99.95'), empty: null }, decimalReducers);
+		const restored = parse(serialized, decimalRevivers) as {
+			total: Decimal;
+			empty: null;
+		};
+		expect(restored.total).toBeInstanceOf(Decimal);
+		expect(restored.total.toFixed(2)).toBe('99.95');
+		expect(restored.empty).toBeNull();
 	});
 });

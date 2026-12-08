@@ -2,7 +2,7 @@ import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { BILL_ENTRY_KINDS, BILL_SPLIT_SCOPES } from '#lib/bills/types';
 import { toYearMonth, type YearMonth } from '#lib/bills/year-month';
-import { d, HUNDRED, ZERO } from '#lib/finance/decimal';
+import { d, HUNDRED, ZERO } from '#lib/utils/decimal';
 import {
 	optionalPositiveInt,
 	optionalString,

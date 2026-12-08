@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type Decimal from 'decimal.js';
-	import { decimalSign, formatBRL } from '#lib/finance/decimal';
+	import { decimalSign, formatBRL } from '#lib/utils/decimal';
 
 	const {
 		value,

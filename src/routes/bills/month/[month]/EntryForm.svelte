@@ -20,7 +20,7 @@
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
-	import { d, ONE, roundMoney, ZERO } from '#lib/finance/decimal';
+	import { d, ONE, roundMoney, ZERO } from '#lib/utils/decimal';
 	import type { BillEntryRow } from '#lib/server/bills/cycles';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
 	import { type IsoDate, toIsoDate } from '#lib/utils/date';

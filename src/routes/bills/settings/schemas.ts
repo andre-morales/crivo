@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PAYMENT_METHOD_KINDS } from '#lib/bills/types';
-import { HUNDRED, ONE, ZERO } from '#lib/finance/decimal';
+import { HUNDRED, ONE, ZERO } from '#lib/utils/decimal';
 import {
 	optionalDecimal,
 	optionalString,

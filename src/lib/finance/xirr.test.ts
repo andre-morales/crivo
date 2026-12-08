@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
-import { d } from './decimal';
+import { d } from '#lib/utils/decimal';
 import type { LedgerTransaction } from './transactions';
 import { buildLedgerCashFlows, calculateXirr } from './xirr';
 

@@ -6,7 +6,7 @@ import type { IsoDate } from '#lib/utils/date';
 import { createAssetDailyCursor } from '../assets/daily-cursor';
 import type { AssetDailyCursor, AssetHistoryInput } from '../assets/types';
 import { listBusinessDays } from '../calendar';
-import { ZERO, zeroArray } from '../decimal';
+import { ZERO, zeroArray } from '#lib/utils/decimal';
 import type { MarketData } from '../market-data';
 import type { LedgerTransaction } from '../transactions';
 import type { GrossNet, ValuationTracks } from '../valuation';

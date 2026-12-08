@@ -15,7 +15,7 @@ import type {
 	RateioMemberInput
 } from '#lib/bills/types';
 import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
-import { ONE } from '#lib/finance/decimal';
+import { ONE } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
 import {
 	billCycleMembers,

@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { d, HUNDRED } from '#lib/finance/decimal';
+import { d, HUNDRED } from '#lib/utils/decimal';
 import type { IndexName } from '#lib/finance/interfaces';
 import { optionalString, requiredDecimal, requiredString } from '#lib/server/forms';
 

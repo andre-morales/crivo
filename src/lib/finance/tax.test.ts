@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
-import { d, ZERO } from './decimal';
+import { d, ZERO } from '#lib/utils/decimal';
 import { estimateOpenLotsTax, estimatePositionTax, resolveRegressiveIrRate } from './tax';
 
 describe('resolveRegressiveIrRate', () => {

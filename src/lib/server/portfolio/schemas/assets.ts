@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { HUNDRED } from '#lib/finance/decimal';
+import { HUNDRED } from '#lib/utils/decimal';
 import {
 	ASSET_CLASSES,
 	type AssetClass,

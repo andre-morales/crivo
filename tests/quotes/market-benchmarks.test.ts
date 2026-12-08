@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import YahooFinance from 'yahoo-finance2';
 import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { assets, cachedOnlineValuations, transactions, users } from '#lib/server/db/schema';
 import { seedNewUser } from '#lib/server/db/seed';

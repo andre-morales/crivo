@@ -12,7 +12,7 @@ import type {
 	WeightedParticipant
 } from '#lib/bills/types';
 import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
-import { ONE, ZERO } from '#lib/finance/decimal';
+import { ONE, ZERO } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
 import {
 	billCycles,

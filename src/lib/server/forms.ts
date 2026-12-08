@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { type IsoDate, toIsoDate } from '#lib/utils/date';
 
 export type FormParseResult<T> = { ok: true; data: T } | { ok: false; error: string };

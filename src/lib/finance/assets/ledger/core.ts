@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
-import { ZERO } from '../../decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { TransactionType } from '../../interfaces';
 import type { LedgerTransaction } from '../../transactions';
 

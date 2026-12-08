@@ -6,7 +6,7 @@ import {
 	computeBenchmarkSeries,
 	toMarketBenchmarkId
 } from './benchmarks';
-import { d, ONE } from './decimal';
+import { d, ONE } from '#lib/utils/decimal';
 import { MarketData } from './market-data';
 
 describe('benchmarks engine', () => {

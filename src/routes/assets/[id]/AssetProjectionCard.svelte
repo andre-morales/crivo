@@ -3,7 +3,7 @@
 	import Percent from '#lib/components/format/Percent.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
-	import { formatPU } from '#lib/finance/decimal';
+	import { formatPU } from '#lib/utils/decimal';
 	import type { FixedIncomeProjectionResult } from '#lib/finance/assets/fixed-income/projection';
 	import type { Indexer } from '#lib/finance/interfaces';
 	import { formatIndexerRate } from '#lib/finance/labels';

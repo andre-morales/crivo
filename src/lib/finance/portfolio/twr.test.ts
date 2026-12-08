@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { calculateFixedIncomeCurve, CurveCursor } from '../assets/fixed-income/curve';
-import { d, ONE, ZERO } from '../decimal';
+import { d, ONE, ZERO } from '#lib/utils/decimal';
 import { MarketData } from '../market-data';
 import { calculatePortfolioPerformance } from './twr';
 

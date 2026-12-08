@@ -7,7 +7,7 @@
  */
 import type Decimal from 'decimal.js';
 import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
-import { sum, ZERO } from '../decimal';
+import { sum, ZERO } from '#lib/utils/decimal';
 import type { AssetClass, Indexer, RfType } from '../interfaces';
 import { isProtectedAsset, MATURITY_BUCKETS, type MaturityBucket } from '../labels';
 import type { LedgerTransaction } from '../transactions';

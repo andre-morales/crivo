@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
 import { listBusinessDays } from '../../calendar';
-import { d } from '../../decimal';
+import { d } from '#lib/utils/decimal';
 import { MarketData } from '../../market-data';
 import { projectFixedIncomePosition } from './projection';
 

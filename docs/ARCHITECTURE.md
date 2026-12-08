@@ -42,7 +42,6 @@ Pure TypeScript in three layers: **root primitives** → **single-asset engines 
 ### Core Primitives (Scope-Agnostic)
 
 - `calendar.ts` — ANBIMA Brazilian business-day calendar (`isBusinessDay`, `countBusinessDays`, `listBusinessDays`, `businessDaysInMonth`).
-- `decimal.ts` — `decimal.js` wrapper (`d`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters).
 - `interfaces.ts` — Zero-dependency leaf exporting domain enum tuples/types (`ASSET_CLASSES`/`AssetClass`, `RF_TYPES`/`RfType`, `TAX_REGIMES`/`TaxRegime`, `INDEXERS`/`Indexer`, `TRANSACTION_TYPES`/`TransactionType`, `INDEX_NAMES`/`IndexName`) and the `unique symbol`-branded `MarketBenchmarkId`.
 - `rates.ts` — Shared ANBIMA 252-day rate conversions (`ANBIMA_BUSINESS_DAYS_PER_YEAR`, `annualToDailyRate`, `annualToMonthlyRate`) and binary-search `RateSeries` class.
 - `market-data.ts` — Immutable `MarketData` snapshot container holding pre-indexed BCB `RateSeries`, external benchmark series, and normalized `Decimal` macro assumptions.
@@ -129,6 +128,7 @@ Across `N` assets, composing `assets/` and root primitives:
 ## Shared Utilities (`src/lib/utils/`)
 
 - `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
+- `decimal.ts` — `decimal.js` wrapper (`d`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters, plus shared `devalue` / SvelteKit transport codecs `encodeDecimal`, `decodeDecimal`, `decimalTransport`, `decimalReducers`, `decimalRevivers`).
 - `disclosure.svelte.ts` — Svelte 5 runes disclosure controller (`createDisclosure`, `Disclosure`) for collapsible drawers and inline panels with locked-open and dismissible auto-open signals.
 - `asset-filter.ts` — Composable multi-select asset filtering (`AssetFilter`, `matchesAssetFilter`, `deriveAssetFilterFacets`, URL query parsing/serialization).
 - `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), pinned + deterministic hashed palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).

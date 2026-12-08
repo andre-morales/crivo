@@ -3,7 +3,7 @@
  */
 import Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
-import { ONE } from './decimal';
+import { ONE } from '#lib/utils/decimal';
 
 export const ANBIMA_BUSINESS_DAYS_PER_YEAR = new Decimal(252);
 const MONTHS_PER_YEAR = new Decimal(12);

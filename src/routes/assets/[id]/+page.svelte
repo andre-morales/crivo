@@ -12,7 +12,7 @@
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
 	import { countBusinessDays } from '#lib/finance/calendar';
-	import { formatPU, formatQuantity, HUNDRED } from '#lib/finance/decimal';
+	import { formatPU, formatQuantity, HUNDRED } from '#lib/utils/decimal';
 	import {
 		ASSET_CLASS_LABELS,
 		formatIndexerRate,

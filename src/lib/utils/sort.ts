@@ -3,7 +3,7 @@
  * ISO dates, and exact Decimal numbers (missing values always sort last).
  */
 import type Decimal from 'decimal.js';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 
 export type SortDirection = 'asc' | 'desc';
 export type SortKind = 'text' | 'decimal' | 'date';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { d, ONE, sum, ZERO } from '#lib/finance/decimal';
+import { d, ONE, sum, ZERO } from '#lib/utils/decimal';
 import { evaluateCycleRateio } from './rateio';
 import type { RateioMemberInput, RateioPaymentMethodInput } from './types';
 

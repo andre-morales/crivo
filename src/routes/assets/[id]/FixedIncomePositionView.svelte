@@ -4,7 +4,7 @@
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-	import { formatPU, formatQuantity } from '#lib/finance/decimal';
+	import { formatPU, formatQuantity } from '#lib/utils/decimal';
 	import type { FixedIncomePositionSummary } from '#lib/finance/assets/fixed-income/position';
 	import type { Indexer } from '#lib/finance/interfaces';
 	import { formatIndexerRate } from '#lib/finance/labels';

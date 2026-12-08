@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { parseIsoDate } from '#lib/utils/date';
-import { formatPercent } from './decimal';
+import { formatPercent } from '#lib/utils/decimal';
 import type { AssetClass, Indexer, RfType, TaxRegime, TransactionType } from './interfaces';
 
 export const SUPPORTED_CURVE_INDEXERS = [

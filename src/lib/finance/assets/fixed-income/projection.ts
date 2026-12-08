@@ -1,7 +1,7 @@
 import Decimal from 'decimal.js';
 import { calendarDaysBetween, type IsoDate } from '#lib/utils/date';
 import { countBusinessDays } from '../../calendar';
-import { ONE, sum, ZERO } from '../../decimal';
+import { ONE, sum, ZERO } from '#lib/utils/decimal';
 import type { Indexer, IndexName, TaxRegime } from '../../interfaces';
 import { MarketData } from '../../market-data';
 import { ANBIMA_BUSINESS_DAYS_PER_YEAR } from '../../rates';

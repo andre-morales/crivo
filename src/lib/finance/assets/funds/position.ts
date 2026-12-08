@@ -4,7 +4,7 @@
  */
 import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date.ts';
-import { ZERO } from '../../decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { TaxRegime } from '../../interfaces';
 import { computePositionReturns } from '../../returns';
 import { estimateOpenLotsTax } from '../../tax';

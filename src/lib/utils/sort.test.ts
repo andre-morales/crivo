@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { d } from '#lib/finance/decimal';
+import { d } from '#lib/utils/decimal';
 import { type SortColumn, sortRows, toggleSort } from '#lib/utils/sort';
 
 interface SampleRow {

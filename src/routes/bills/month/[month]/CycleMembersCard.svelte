@@ -2,7 +2,7 @@
 	import type Decimal from 'decimal.js';
 	import { enhance } from '$app/forms';
 	import Money from '#lib/components/format/Money.svelte';
-	import { d, HUNDRED, roundMoney, ZERO } from '#lib/finance/decimal';
+	import { d, HUNDRED, roundMoney, ZERO } from '#lib/utils/decimal';
 	import type { CycleMemberRow } from '#lib/server/bills/cycles';
 
 	interface Props {

@@ -1,5 +1,5 @@
 import type Decimal from 'decimal.js';
-import { roundMoney, sum, ZERO } from '#lib/finance/decimal';
+import { roundMoney, sum, ZERO } from '#lib/utils/decimal';
 import { applyIncomeCaps } from './cap';
 import { DIRECT_PAYMENT_LABEL } from './labels';
 import { computeSettlementPayments } from './settlement';

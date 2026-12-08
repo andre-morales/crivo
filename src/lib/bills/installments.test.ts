@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { d, sum, ZERO } from '#lib/finance/decimal';
+import { d, sum, ZERO } from '#lib/utils/decimal';
 import { generateInstallmentSchedule } from './installments';
 import { toYearMonth } from './year-month';
 
