@@ -66,6 +66,7 @@ export default defineConfig(
 			'max-lines-per-function': ['error', { max: 300 }],
 			'max-lines': ['error', { max: 1750 }],
 			'sort-imports': ['error', { ignoreDeclarationSort: true, ignoreCase: true }],
+			'max-classes-per-file': ['error', { max: 4 }],
 			// Conflicts with @typescript-eslint/switch-exhaustiveness-check where default: marks unions exhaustive
 			'default-case': 'off',
 			'capitalized-comments': 'off',
@@ -78,6 +79,7 @@ export default defineConfig(
 			'require-unicode-regexp': 'off',
 			'prefer-named-capture-group': 'off',
 			'no-inline-comments': 'off',
+			'no-warning-comments': 'off',
 			'no-negated-condition': 'off',
 			'no-undefined': 'off',
 			'no-await-in-loop': 'off',

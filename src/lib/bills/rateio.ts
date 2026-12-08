@@ -6,6 +6,7 @@ import { computeSettlementPayments } from './settlement';
 import { allocateByWeights } from './split';
 import type {
 	CapMemberInput,
+	CapMemberResult,
 	RateioEntryInput,
 	RateioEvaluationResult,
 	RateioMemberInput,
@@ -17,24 +18,6 @@ import type {
 	SettlementMemberBalance,
 	SettlementPayment
 } from './types';
-
-interface MemberAccumulator {
-	member: RateioMemberInput;
-	sharedGross: Decimal;
-	inflowCredit: Decimal;
-	personalTotal: Decimal;
-	totalAbates: Decimal;
-	cashInflowsReceived: Decimal;
-	abatesByMethod: Map<number | null, Decimal>;
-	sharedByMethod: Map<number | null, Decimal>;
-	externalOwedByMethod: Map<number | null, Decimal>;
-}
-
-interface MethodAccumulator {
-	method: RateioPaymentMethodInput;
-	totalAmount: Decimal;
-	memberShares: Map<number, Decimal>;
-}
 
 /**
  * Evaluate a monthly rateio cycle under the external-bill pool model:
@@ -48,183 +31,313 @@ export function evaluateCycleRateio(input: {
 	paymentMethods: readonly RateioPaymentMethodInput[];
 	entries: readonly RateioEntryInput[];
 }): RateioEvaluationResult {
-	const memberMap = new Map<number, MemberAccumulator>();
-	for (const member of input.members) {
-		memberMap.set(member.id, createMemberAccumulator(member));
-	}
-
-	const methodInputMap = new Map(input.paymentMethods.map((method) => [method.id, method]));
-	const methodBreakdownMap = new Map<number, MethodAccumulator>();
-	for (const method of input.paymentMethods) {
-		methodBreakdownMap.set(method.id, {
-			method,
-			totalAmount: ZERO,
-			memberShares: new Map()
-		});
-	}
-
-	const ownedExternalBillsByMember = new Map<number, Decimal>();
-
-	let totalSharedGross = ZERO;
-	let totalInflows = ZERO;
-	let totalPersonal = ZERO;
-	let totalExternalBills = ZERO;
-	let totalAbates = ZERO;
-	let pendingEntryCount = 0;
-
+	const accumulator = new CycleRateioAccumulator(input.members, input.paymentMethods);
 	for (const entry of input.entries) {
+		accumulator.addEntry(entry);
+	}
+	return accumulator.evaluate();
+}
+
+/**
+ * Stateful accumulator folding cycle ledger entries into per-member and per-method totals
+ * before applying income caps and settlement matching.
+ */
+class CycleRateioAccumulator {
+	private readonly members: readonly RateioMemberInput[];
+	private readonly paymentMethods: readonly RateioPaymentMethodInput[];
+	private readonly memberMap = new Map<number, MemberAccumulator>();
+	private readonly methodInputMap = new Map<number, RateioPaymentMethodInput>();
+	private readonly methodBreakdownMap = new Map<number, MethodAccumulator>();
+	private readonly ownedExternalBillsByMember = new Map<number, Decimal>();
+
+	private totalSharedGross = ZERO;
+	private totalInflows = ZERO;
+	private totalPersonal = ZERO;
+	private totalExternalBills = ZERO;
+	private totalAbates = ZERO;
+	private pendingEntryCount = 0;
+
+	public constructor(
+		members: readonly RateioMemberInput[],
+		paymentMethods: readonly RateioPaymentMethodInput[]
+	) {
+		this.members = members;
+		this.paymentMethods = paymentMethods;
+
+		for (const member of members) {
+			this.memberMap.set(member.id, new MemberAccumulator(member));
+		}
+		for (const method of paymentMethods) {
+			this.methodInputMap.set(method.id, method);
+			this.methodBreakdownMap.set(method.id, new MethodAccumulator(method));
+		}
+	}
+
+	/**
+	 * Fold a single ledger entry into cycle, member, and payment-method accumulators.
+	 */
+	public addEntry(entry: RateioEntryInput): void {
 		if (entry.status === 'PENDING') {
-			pendingEntryCount += 1;
-			continue;
+			this.pendingEntryCount += 1;
+			return;
 		}
 
-		const payer = getMemberAccumulator(memberMap, entry.paidByMemberId);
+		const payer = this.getMember(entry.paidByMemberId);
 		const roundedAmount = roundMoney(entry.amount);
 		const allocations = allocateByWeights(roundedAmount, entry.participants);
 
 		if (entry.kind === 'CASH_INFLOW') {
-			totalInflows = totalInflows.plus(roundedAmount);
-			payer.cashInflowsReceived = payer.cashInflowsReceived.plus(roundedAmount);
-			for (const [memberId, share] of allocations) {
-				const participant = getMemberAccumulator(memberMap, memberId);
-				participant.inflowCredit = participant.inflowCredit.plus(share);
+			this.recordCashInflow(payer, roundedAmount, allocations);
+		} else {
+			this.recordExpense(entry, payer, roundedAmount, allocations);
+		}
+	}
+
+	/**
+	 * Finalize accumulated totals, apply protective income caps, and compute settlements.
+	 */
+	public evaluate(): RateioEvaluationResult {
+		const participatingInputs: CapMemberInput[] = [];
+		for (const acc of this.memberMap.values()) {
+			if (acc.member.participates) {
+				participatingInputs.push(acc.toCapInput());
 			}
-			continue;
 		}
 
+		const capEvaluation = applyIncomeCaps(participatingInputs);
+		const capByMemberId = new Map(capEvaluation.members.map((result) => [result.memberId, result]));
+		const memberResults = this.members.map((member) =>
+			this.memberMap.get(member.id)!.toResult(capByMemberId.get(member.id), this.methodInputMap)
+		);
+
+		return {
+			totalSharedGross: roundMoney(this.totalSharedGross),
+			totalInflows: roundMoney(this.totalInflows),
+			totalPersonal: roundMoney(this.totalPersonal),
+			totalExternalBills: roundMoney(this.totalExternalBills),
+			totalAbates: roundMoney(this.totalAbates),
+			pendingEntryCount: this.pendingEntryCount,
+			unabsorbedExcess: capEvaluation.unabsorbedExcess,
+			allMembersCapped: capEvaluation.allMembersCapped,
+			members: memberResults,
+			paymentMethods: this.buildMethodBreakdowns(),
+			payments: this.buildSimplifiedPayments(memberResults),
+			detailedPayments: this.buildDetailedPayments(memberResults)
+		};
+	}
+
+	private recordCashInflow(
+		payer: MemberAccumulator,
+		roundedAmount: Decimal,
+		allocations: ReadonlyMap<number, Decimal>
+	): void {
+		this.totalInflows = this.totalInflows.plus(roundedAmount);
+		payer.recordCashInflowReceived(roundedAmount);
+		for (const [memberId, share] of allocations) {
+			this.getMember(memberId).recordInflowCredit(share);
+		}
+	}
+
+	private recordExpense(
+		entry: RateioEntryInput,
+		payer: MemberAccumulator,
+		roundedAmount: Decimal,
+		allocations: ReadonlyMap<number, Decimal>
+	): void {
 		const method =
-			entry.paymentMethodId === null ? undefined : methodInputMap.get(entry.paymentMethodId);
+			entry.paymentMethodId === null ? undefined : this.methodInputMap.get(entry.paymentMethodId);
 		const isDirectAbate = method === undefined || method.kind === 'DEBIT';
 
 		if (isDirectAbate) {
-			totalAbates = totalAbates.plus(roundedAmount);
-			payer.totalAbates = payer.totalAbates.plus(roundedAmount);
-			addToDecimalMap(payer.abatesByMethod, entry.paymentMethodId, roundedAmount);
+			this.totalAbates = this.totalAbates.plus(roundedAmount);
+			payer.recordAbate(entry.paymentMethodId, roundedAmount);
 		} else {
-			totalExternalBills = totalExternalBills.plus(roundedAmount);
-			if (memberMap.has(method.ownerMemberId)) {
-				addToDecimalMap(ownedExternalBillsByMember, method.ownerMemberId, roundedAmount);
+			this.totalExternalBills = this.totalExternalBills.plus(roundedAmount);
+			if (this.memberMap.has(method.ownerMemberId)) {
+				addToDecimalMap(this.ownedExternalBillsByMember, method.ownerMemberId, roundedAmount);
 			}
 		}
 
 		const methodAcc =
-			entry.paymentMethodId === null ? undefined : methodBreakdownMap.get(entry.paymentMethodId);
-		if (methodAcc) {
-			methodAcc.totalAmount = methodAcc.totalAmount.plus(roundedAmount);
-		}
+			entry.paymentMethodId === null
+				? undefined
+				: this.methodBreakdownMap.get(entry.paymentMethodId);
+		methodAcc?.recordSpend(roundedAmount);
 
 		for (const [memberId, share] of allocations) {
-			const participant = getMemberAccumulator(memberMap, memberId);
+			const participant = this.getMember(memberId);
 			if (!isDirectAbate) {
-				addToDecimalMap(participant.externalOwedByMethod, entry.paymentMethodId, share);
+				participant.recordExternalOwed(entry.paymentMethodId, share);
 			}
-			if (methodAcc) {
-				addToDecimalMap(methodAcc.memberShares, memberId, share);
-			}
+			methodAcc?.recordMemberShare(memberId, share);
 
 			if (entry.splitScope === 'PERSONAL') {
-				totalPersonal = totalPersonal.plus(share);
-				participant.personalTotal = participant.personalTotal.plus(share);
+				this.totalPersonal = this.totalPersonal.plus(share);
+				participant.recordPersonalShare(share);
 			} else {
-				totalSharedGross = totalSharedGross.plus(share);
-				participant.sharedGross = participant.sharedGross.plus(share);
-				addToDecimalMap(participant.sharedByMethod, entry.paymentMethodId, share);
+				this.totalSharedGross = this.totalSharedGross.plus(share);
+				participant.recordSharedShare(entry.paymentMethodId, share);
 			}
 		}
 	}
 
-	const participatingInputs: CapMemberInput[] = [];
-	for (const acc of memberMap.values()) {
-		if (acc.member.participates) {
-			participatingInputs.push({
-				memberId: acc.member.id,
-				sharedBeforeCap: roundMoney(acc.sharedGross.minus(acc.inflowCredit)),
-				income: acc.member.income,
-				incomeCapPercent: acc.member.incomeCapPercent,
-				redistributionWeight: acc.member.defaultWeight
-			});
+	private getMember(memberId: number): MemberAccumulator {
+		const found = this.memberMap.get(memberId);
+		if (!found) {
+			throw new Error(`Unknown memberId ${memberId} in rateio evaluation`);
 		}
+		return found;
 	}
 
-	const capEvaluation = applyIncomeCaps(participatingInputs);
-	const capByMemberId = new Map(capEvaluation.members.map((result) => [result.memberId, result]));
+	/**
+	 * Build uncollapsed per-bucket external payments paired with net cross-bucket peer adjustments.
+	 */
+	private buildDetailedPayments(memberResults: readonly RateioMemberResult[]): SettlementPayment[] {
+		const externalPayments: SettlementPayment[] = [];
+		const peerBalances: SettlementMemberBalance[] = [];
+		const peerDestinations: SettlementDestination[] = [];
 
-	const memberResults: RateioMemberResult[] = input.members.map((member) => {
-		const acc = memberMap.get(member.id)!;
-		const sharedBeforeCap = roundMoney(acc.sharedGross.minus(acc.inflowCredit));
-		const cap = capByMemberId.get(member.id);
+		for (const member of memberResults) {
+			const acc = this.memberMap.get(member.memberId);
+			if (!acc) {
+				continue;
+			}
 
-		const capLimit = cap?.capLimit ?? null;
-		const capRelief = cap?.capRelief ?? ZERO;
-		const capSurcharge = cap?.capSurcharge ?? ZERO;
-		const sharedAfterCap = cap?.sharedAfterCap ?? sharedBeforeCap;
-		const wasCapped = cap?.wasCapped ?? false;
+			externalPayments.push(...acc.buildExternalPayments(this.methodInputMap));
 
-		const totalResponsibility = roundMoney(sharedAfterCap.plus(acc.personalTotal));
-		const netBalance = roundMoney(
-			totalResponsibility.minus(acc.totalAbates).plus(acc.cashInflowsReceived)
-		);
+			const peerAdjustment = roundMoney(member.netBalance.minus(acc.getExternalOwedTotal()));
+			if (peerAdjustment.gt(ZERO)) {
+				peerBalances.push({ memberId: member.memberId, netBalance: peerAdjustment });
+			} else if (peerAdjustment.isNegative()) {
+				peerDestinations.push({
+					kind: 'MEMBER_REIMBURSEMENT',
+					label: member.memberName,
+					paymentMethodId: null,
+					targetMemberId: member.memberId,
+					ownerMemberId: null,
+					amount: peerAdjustment.abs()
+				});
+			}
+		}
 
-		return {
-			memberId: member.id,
-			memberName: member.name,
-			sharedGross: roundMoney(acc.sharedGross),
-			inflowCredit: roundMoney(acc.inflowCredit),
-			sharedBeforeCap,
-			capLimit,
-			capRelief,
-			capSurcharge,
-			sharedAfterCap,
-			wasCapped,
-			personalTotal: roundMoney(acc.personalTotal),
-			totalResponsibility,
-			totalAbates: roundMoney(acc.totalAbates),
-			cashInflowsReceived: roundMoney(acc.cashInflowsReceived),
-			netBalance,
-			abatesByMethod: toPaymentSummaryList(acc.abatesByMethod, methodInputMap),
-			sharedByMethod: toPaymentSummaryList(acc.sharedByMethod, methodInputMap)
-		};
-	});
+		const peerPayments = computeSettlementPayments(peerBalances, peerDestinations);
 
-	const payments = buildSimplifiedPayments(memberResults, ownedExternalBillsByMember);
-	const detailedPayments = buildDetailedPayments(memberResults, memberMap, methodInputMap);
-	const paymentMethods = buildMethodBreakdowns(input.paymentMethods, methodBreakdownMap, memberMap);
+		return [...externalPayments, ...peerPayments].sort((a, b) => {
+			const memberDiff = a.fromMemberId - b.fromMemberId;
+			if (memberDiff !== 0) {
+				return memberDiff;
+			}
+			const aIsPeer = a.targetKind === 'MEMBER_REIMBURSEMENT' ? 1 : 0;
+			const bIsPeer = b.targetKind === 'MEMBER_REIMBURSEMENT' ? 1 : 0;
+			if (aIsPeer !== bIsPeer) {
+				return aIsPeer - bIsPeer;
+			}
+			return a.targetLabel.localeCompare(b.targetLabel, 'pt-BR');
+		});
+	}
 
-	return {
-		totalSharedGross: roundMoney(totalSharedGross),
-		totalInflows: roundMoney(totalInflows),
-		totalPersonal: roundMoney(totalPersonal),
-		totalExternalBills: roundMoney(totalExternalBills),
-		totalAbates: roundMoney(totalAbates),
-		pendingEntryCount,
-		unabsorbedExcess: capEvaluation.unabsorbedExcess,
-		allMembersCapped: capEvaluation.allMembersCapped,
-		members: memberResults,
-		paymentMethods,
-		payments,
-		detailedPayments
-	};
+	/**
+	 * Build minimum person-to-person Pix transfers by netting each member's economic balance
+	 * against the external bills/cards they own so no owner transfers to themselves.
+	 */
+	private buildSimplifiedPayments(
+		memberResults: readonly RateioMemberResult[]
+	): SettlementPayment[] {
+		const balances: SettlementMemberBalance[] = [];
+		const destinations: SettlementDestination[] = [];
+
+		for (const member of memberResults) {
+			const ownedBills = roundMoney(this.ownedExternalBillsByMember.get(member.memberId) ?? ZERO);
+			const cashFlowNet = roundMoney(member.netBalance.minus(ownedBills));
+
+			if (cashFlowNet.gt(ZERO)) {
+				balances.push({ memberId: member.memberId, netBalance: cashFlowNet });
+			} else if (cashFlowNet.isNegative()) {
+				destinations.push({
+					kind: 'MEMBER_REIMBURSEMENT',
+					label: member.memberName,
+					paymentMethodId: null,
+					targetMemberId: member.memberId,
+					ownerMemberId: null,
+					amount: cashFlowNet.abs()
+				});
+			}
+		}
+
+		return computeSettlementPayments(balances, destinations);
+	}
+
+	/**
+	 * Build per-payment-method total and member-share breakdowns for methods with positive spend.
+	 */
+	private buildMethodBreakdowns(): RateioPaymentMethodBreakdown[] {
+		const breakdowns: RateioPaymentMethodBreakdown[] = [];
+
+		for (const method of this.paymentMethods) {
+			const breakdown = this.methodBreakdownMap.get(method.id)?.toBreakdown(this.memberMap);
+			if (breakdown) {
+				breakdowns.push(breakdown);
+			}
+		}
+
+		return breakdowns;
+	}
 }
 
 /**
- * Build uncollapsed per-bucket external payments paired with net cross-bucket peer adjustments.
+ * Per-member stateful accumulator keeping paired totals and per-method maps in sync.
  */
-function buildDetailedPayments(
-	memberResults: readonly RateioMemberResult[],
-	memberMap: Map<number, MemberAccumulator>,
-	methodMap: Map<number, RateioPaymentMethodInput>
-): SettlementPayment[] {
-	const externalPayments: SettlementPayment[] = [];
-	const peerBalances: SettlementMemberBalance[] = [];
-	const peerDestinations: SettlementDestination[] = [];
+class MemberAccumulator {
+	public readonly member: RateioMemberInput;
 
-	for (const member of memberResults) {
-		const acc = memberMap.get(member.memberId);
-		if (!acc) {
-			continue;
-		}
+	private sharedGross = ZERO;
+	private inflowCredit = ZERO;
+	private personalTotal = ZERO;
+	private totalAbates = ZERO;
+	private cashInflowsReceived = ZERO;
+	private readonly abatesByMethod = new Map<number | null, Decimal>();
+	private readonly sharedByMethod = new Map<number | null, Decimal>();
+	private readonly externalOwedByMethod = new Map<number | null, Decimal>();
 
-		for (const [paymentMethodId, amount] of acc.externalOwedByMethod.entries()) {
+	public constructor(member: RateioMemberInput) {
+		this.member = member;
+	}
+
+	public recordCashInflowReceived(amount: Decimal): void {
+		this.cashInflowsReceived = this.cashInflowsReceived.plus(amount);
+	}
+
+	public recordInflowCredit(share: Decimal): void {
+		this.inflowCredit = this.inflowCredit.plus(share);
+	}
+
+	public recordAbate(paymentMethodId: number | null, amount: Decimal): void {
+		this.totalAbates = this.totalAbates.plus(amount);
+		addToDecimalMap(this.abatesByMethod, paymentMethodId, amount);
+	}
+
+	public recordExternalOwed(paymentMethodId: number | null, share: Decimal): void {
+		addToDecimalMap(this.externalOwedByMethod, paymentMethodId, share);
+	}
+
+	public recordPersonalShare(share: Decimal): void {
+		this.personalTotal = this.personalTotal.plus(share);
+	}
+
+	public recordSharedShare(paymentMethodId: number | null, share: Decimal): void {
+		this.sharedGross = this.sharedGross.plus(share);
+		addToDecimalMap(this.sharedByMethod, paymentMethodId, share);
+	}
+
+	public getExternalOwedTotal(): Decimal {
+		return roundMoney(sum(this.externalOwedByMethod.values()));
+	}
+
+	public buildExternalPayments(
+		methodMap: ReadonlyMap<number, RateioPaymentMethodInput>
+	): SettlementPayment[] {
+		const payments: SettlementPayment[] = [];
+		for (const [paymentMethodId, amount] of this.externalOwedByMethod.entries()) {
 			if (paymentMethodId === null) {
 				continue;
 			}
@@ -232,8 +345,8 @@ function buildDetailedPayments(
 			if (!rounded.gt(ZERO)) {
 				continue;
 			}
-			externalPayments.push({
-				fromMemberId: member.memberId,
+			payments.push({
+				fromMemberId: this.member.id,
 				targetKind: 'PAYMENT_METHOD',
 				targetLabel: methodMap.get(paymentMethodId)?.name ?? `Meio #${paymentMethodId}`,
 				targetPaymentMethodId: paymentMethodId,
@@ -241,117 +354,112 @@ function buildDetailedPayments(
 				amount: rounded
 			});
 		}
-
-		const externalTotal = roundMoney(sum(acc.externalOwedByMethod.values()));
-		const peerAdjustment = roundMoney(member.netBalance.minus(externalTotal));
-
-		if (peerAdjustment.gt(ZERO)) {
-			peerBalances.push({ memberId: member.memberId, netBalance: peerAdjustment });
-		} else if (peerAdjustment.isNegative()) {
-			peerDestinations.push({
-				kind: 'MEMBER_REIMBURSEMENT',
-				label: member.memberName,
-				paymentMethodId: null,
-				targetMemberId: member.memberId,
-				ownerMemberId: null,
-				amount: peerAdjustment.abs()
-			});
-		}
+		return payments;
 	}
 
-	const peerPayments = computeSettlementPayments(peerBalances, peerDestinations);
-
-	return [...externalPayments, ...peerPayments].sort((a, b) => {
-		const memberDiff = a.fromMemberId - b.fromMemberId;
-		if (memberDiff !== 0) {
-			return memberDiff;
-		}
-		const aIsPeer = a.targetKind === 'MEMBER_REIMBURSEMENT' ? 1 : 0;
-		const bIsPeer = b.targetKind === 'MEMBER_REIMBURSEMENT' ? 1 : 0;
-		if (aIsPeer !== bIsPeer) {
-			return aIsPeer - bIsPeer;
-		}
-		return a.targetLabel.localeCompare(b.targetLabel, 'pt-BR');
-	});
-}
-
-/**
- * Build minimum person-to-person Pix transfers by netting each member's economic balance
- * against the external bills/cards they own so no owner transfers to themselves.
- */
-function buildSimplifiedPayments(
-	memberResults: readonly RateioMemberResult[],
-	ownedExternalBillsByMember: Map<number, Decimal>
-): SettlementPayment[] {
-	const balances: SettlementMemberBalance[] = [];
-	const destinations: SettlementDestination[] = [];
-
-	for (const member of memberResults) {
-		const ownedBills = roundMoney(ownedExternalBillsByMember.get(member.memberId) ?? ZERO);
-		const cashFlowNet = roundMoney(member.netBalance.minus(ownedBills));
-
-		if (cashFlowNet.gt(ZERO)) {
-			balances.push({ memberId: member.memberId, netBalance: cashFlowNet });
-		} else if (cashFlowNet.isNegative()) {
-			destinations.push({
-				kind: 'MEMBER_REIMBURSEMENT',
-				label: member.memberName,
-				paymentMethodId: null,
-				targetMemberId: member.memberId,
-				ownerMemberId: null,
-				amount: cashFlowNet.abs()
-			});
-		}
+	public toCapInput(): CapMemberInput {
+		return {
+			memberId: this.member.id,
+			sharedBeforeCap: this.getSharedBeforeCap(),
+			income: this.member.income,
+			incomeCapPercent: this.member.incomeCapPercent,
+			redistributionWeight: this.member.defaultWeight
+		};
 	}
 
-	return computeSettlementPayments(balances, destinations);
-}
+	public toResult(
+		cap: CapMemberResult | undefined,
+		methodMap: ReadonlyMap<number, RateioPaymentMethodInput>
+	): RateioMemberResult {
+		const sharedBeforeCap = this.getSharedBeforeCap();
+		const sharedAfterCap = cap?.sharedAfterCap ?? sharedBeforeCap;
+		const totalResponsibility = roundMoney(sharedAfterCap.plus(this.personalTotal));
+		const netBalance = roundMoney(
+			totalResponsibility.minus(this.totalAbates).plus(this.cashInflowsReceived)
+		);
 
-/**
- * Initialize zeroed accumulators for a cycle member.
- */
-function createMemberAccumulator(member: RateioMemberInput): MemberAccumulator {
-	return {
-		member,
-		sharedGross: ZERO,
-		inflowCredit: ZERO,
-		personalTotal: ZERO,
-		totalAbates: ZERO,
-		cashInflowsReceived: ZERO,
-		abatesByMethod: new Map(),
-		sharedByMethod: new Map(),
-		externalOwedByMethod: new Map()
-	};
-}
-
-/**
- * Look up a member accumulator or throw a clear error if an entry references an unknown member.
- */
-function getMemberAccumulator(
-	memberMap: Map<number, MemberAccumulator>,
-	memberId: number
-): MemberAccumulator {
-	const found = memberMap.get(memberId);
-	if (!found) {
-		throw new Error(`Unknown memberId ${memberId} in rateio evaluation`);
+		return {
+			memberId: this.member.id,
+			memberName: this.member.name,
+			sharedGross: roundMoney(this.sharedGross),
+			inflowCredit: roundMoney(this.inflowCredit),
+			sharedBeforeCap,
+			capLimit: cap?.capLimit ?? null,
+			capRelief: cap?.capRelief ?? ZERO,
+			capSurcharge: cap?.capSurcharge ?? ZERO,
+			sharedAfterCap,
+			wasCapped: cap?.wasCapped ?? false,
+			personalTotal: roundMoney(this.personalTotal),
+			totalResponsibility,
+			totalAbates: roundMoney(this.totalAbates),
+			cashInflowsReceived: roundMoney(this.cashInflowsReceived),
+			netBalance,
+			abatesByMethod: toPaymentSummaryList(this.abatesByMethod, methodMap),
+			sharedByMethod: toPaymentSummaryList(this.sharedByMethod, methodMap)
+		};
 	}
-	return found;
+
+	private getSharedBeforeCap(): Decimal {
+		return roundMoney(this.sharedGross.minus(this.inflowCredit));
+	}
 }
 
 /**
- * Accumulate a Decimal delta into a keyed map.
+ * Per-payment-method accumulator tracking total spend and per-member share allocations.
  */
-function addToDecimalMap<K>(map: Map<K, Decimal>, key: K, delta: Decimal): void {
-	const current = map.get(key) ?? ZERO;
-	map.set(key, current.plus(delta));
+class MethodAccumulator {
+	private readonly method: RateioPaymentMethodInput;
+	private totalAmount = ZERO;
+	private readonly memberShares = new Map<number, Decimal>();
+
+	public constructor(method: RateioPaymentMethodInput) {
+		this.method = method;
+	}
+
+	public recordSpend(amount: Decimal): void {
+		this.totalAmount = this.totalAmount.plus(amount);
+	}
+
+	public recordMemberShare(memberId: number, share: Decimal): void {
+		addToDecimalMap(this.memberShares, memberId, share);
+	}
+
+	public toBreakdown(
+		memberMap: ReadonlyMap<number, MemberAccumulator>
+	): RateioPaymentMethodBreakdown | null {
+		if (!this.totalAmount.gt(ZERO)) {
+			return null;
+		}
+
+		const memberShares: Array<{ memberId: number; memberName: string; amount: Decimal }> = [];
+		for (const [memberId, share] of this.memberShares.entries()) {
+			const rounded = roundMoney(share);
+			if (rounded.gt(ZERO)) {
+				memberShares.push({
+					memberId,
+					memberName: memberMap.get(memberId)?.member.name ?? `#${memberId}`,
+					amount: rounded
+				});
+			}
+		}
+
+		return {
+			paymentMethodId: this.method.id,
+			paymentMethodName: this.method.name,
+			kind: this.method.kind,
+			ownerMemberId: this.method.ownerMemberId,
+			totalAmount: roundMoney(this.totalAmount),
+			memberShares
+		};
+	}
 }
 
 /**
  * Materialize sorted payment-method summaries from an accumulation map.
  */
 function toPaymentSummaryList(
-	source: Map<number | null, Decimal>,
-	methodMap: Map<number, RateioPaymentMethodInput>
+	source: ReadonlyMap<number | null, Decimal>,
+	methodMap: ReadonlyMap<number, RateioPaymentMethodInput>
 ): RateioMemberPaymentSummary[] {
 	const rows: RateioMemberPaymentSummary[] = [];
 	for (const [paymentMethodId, amount] of source.entries()) {
@@ -373,42 +481,9 @@ function toPaymentSummaryList(
 }
 
 /**
- * Build per-payment-method total and member-share breakdowns for methods with positive spend.
+ * Accumulate a Decimal delta into a keyed map.
  */
-function buildMethodBreakdowns(
-	methods: readonly RateioPaymentMethodInput[],
-	breakdownMap: Map<number, MethodAccumulator>,
-	memberMap: Map<number, MemberAccumulator>
-): RateioPaymentMethodBreakdown[] {
-	const breakdowns: RateioPaymentMethodBreakdown[] = [];
-
-	for (const method of methods) {
-		const acc = breakdownMap.get(method.id);
-		if (!acc?.totalAmount.gt(ZERO)) {
-			continue;
-		}
-
-		const memberShares: Array<{ memberId: number; memberName: string; amount: Decimal }> = [];
-		for (const [memberId, share] of acc.memberShares.entries()) {
-			const rounded = roundMoney(share);
-			if (rounded.gt(ZERO)) {
-				memberShares.push({
-					memberId,
-					memberName: memberMap.get(memberId)?.member.name ?? `#${memberId}`,
-					amount: rounded
-				});
-			}
-		}
-
-		breakdowns.push({
-			paymentMethodId: method.id,
-			paymentMethodName: method.name,
-			kind: method.kind,
-			ownerMemberId: method.ownerMemberId,
-			totalAmount: roundMoney(acc.totalAmount),
-			memberShares
-		});
-	}
-
-	return breakdowns;
+function addToDecimalMap<K>(map: Map<K, Decimal>, key: K, delta: Decimal): void {
+	const current = map.get(key) ?? ZERO;
+	map.set(key, current.plus(delta));
 }

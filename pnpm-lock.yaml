@@ -24,6 +24,9 @@ importers:
       decimal.js:
         specifier: ^10.6.0
         version: 10.6.0
+      devalue:
+        specifier: ^6.0.4
+        version: 6.0.4
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)
