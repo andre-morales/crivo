@@ -29,7 +29,7 @@
 
 {#if evaluation.pendingEntryCount > 0}
 	<Callout variant="warning">
-		Há <strong>{evaluation.pendingEntryCount}</strong> lançamento(s) pendente(s) que ainda não entram
+		Há <strong>{evaluation.pendingEntryCount}</strong> lançamentos pendentes que ainda não entram
 		no cálculo.
 	</Callout>
 {/if}

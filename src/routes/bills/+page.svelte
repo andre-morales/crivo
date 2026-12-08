@@ -152,9 +152,6 @@
 								</td>
 								<td>
 									<div class="row-actions">
-										<a href="/bills/month/{item.referenceMonth}" class="inline-link">
-											{item.status === 'OPEN' ? 'Abrir →' : 'Ver auditoria →'}
-										</a>
 										<button
 											type="button"
 											class="btn btn--text btn--danger btn--sm"

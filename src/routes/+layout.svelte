@@ -248,7 +248,7 @@
 
 	.topbar__right {
 		display: flex;
-		align-items: center;
+		align-items: baseline;
 		gap: 1rem;
 		flex-wrap: wrap;
 	}
@@ -259,7 +259,7 @@
 
 	.brand {
 		display: inline-flex;
-		align-items: center;
+		align-items: baseline;
 		gap: 0.6rem;
 	}
 
