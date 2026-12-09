@@ -1,20 +1,23 @@
 /**
- * Tenant-scoped manual cycle closing, immutable snapshot persistence, and history queries.
+ * Tenant-scoped manual cycle closing, immutable HTML report persistence, regeneration, and history queries.
  */
 import type Decimal from 'decimal.js';
 import { and, desc, eq } from 'drizzle-orm';
-import {
-	type ClosedCycleSnapshot,
-	deserializeCycleSnapshot,
-	serializeCycleSnapshot
-} from '#lib/bills/snapshot';
 import type { BillCycleStatus } from '#lib/bills/types';
-import type { YearMonth } from '#lib/bills/year-month';
-import { ZERO } from '#lib/utils/decimal';
+import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
 import type { UserDb } from '#lib/server/db';
-import { billCycles, billCycleSnapshots } from '#lib/server/db/schema';
+import { billCycleReports, billCycles } from '#lib/server/db/schema';
+import { renderPrintableHtmlBuffer } from '#lib/server/print';
 import type { IsoDate } from '#lib/utils/date';
-import { getCycleWorkspace } from './cycles';
+import { ZERO } from '#lib/utils/decimal';
+import BillCycleReport from '../../../routes/(print)/print/bills/month/[month]/BillCycleReport.svelte';
+import { type CycleWorkspaceData, getCycleWorkspace } from './cycles';
+
+/**
+ * Monotonic version of the generated closed-cycle HTML report format.
+ * Increment whenever the archived report layout or contents change meaningfully.
+ */
+export const CURRENT_REPORT_VERSION = 1;
 
 /**
  * Input payload for manually closing an open monthly rateio cycle.
@@ -32,6 +35,29 @@ export type CloseCycleResult =
 	{ ok: true; referenceMonth: YearMonth } | { ok: false; error: string };
 
 /**
+ * Result of regenerating a closed cycle's archived HTML report.
+ */
+export type RegenerateReportResult =
+	{ ok: true; reportVersion: number } | { ok: false; error: string };
+
+/**
+ * Lightweight metadata for an archived closed-cycle HTML report.
+ */
+export interface ClosedCycleReportMeta {
+	reportVersion: number;
+	createdAt: string;
+	isOutdated: boolean;
+}
+
+/**
+ * Archived HTML report payload returned to the `/print/bills/month/[month]` endpoint.
+ */
+export interface ClosedCycleReportHtml {
+	reportVersion: number;
+	reportHtml: Buffer;
+}
+
+/**
  * Summary item listed on `/bills` for each open or closed monthly cycle.
  */
 export interface BillCycleOverviewItem {
@@ -47,8 +73,72 @@ export interface BillCycleOverviewItem {
 	cappedMemberNames: string[];
 }
 
+interface RenderedCycleReportArtifact {
+	reportVersion: number;
+	reportHtml: Buffer;
+	entryCount: number;
+	totalSharedGross: Decimal;
+	totalPersonal: Decimal;
+	cappedMemberNamesJson: string;
+}
+
+function renderCycleReportArtifact(
+	workspace: CycleWorkspaceData,
+	meta: {
+		referenceMonth: YearMonth;
+		closedDate: IsoDate | null;
+		generatedAt: string;
+		notes: string | null;
+	}
+): RenderedCycleReportArtifact | null {
+	const { evaluation } = workspace;
+	if (!evaluation) {
+		return null;
+	}
+
+	const reportHtml = renderPrintableHtmlBuffer(
+		BillCycleReport,
+		{
+			reportVersion: CURRENT_REPORT_VERSION,
+			referenceMonth: meta.referenceMonth,
+			closedDate: meta.closedDate,
+			generatedAt: meta.generatedAt,
+			notes: meta.notes,
+			cycleMembers: workspace.cycleMembers,
+			entries: workspace.entries,
+			evaluation
+		},
+		{ title: `Rateio — ${formatYearMonth(meta.referenceMonth)}` }
+	);
+
+	const cappedMemberNames = evaluation.members
+		.filter((member) => member.wasCapped)
+		.map((member) => member.memberName);
+
+	return {
+		reportVersion: CURRENT_REPORT_VERSION,
+		reportHtml,
+		entryCount: workspace.entries.length,
+		totalSharedGross: evaluation.totalSharedGross,
+		totalPersonal: evaluation.totalPersonal,
+		cappedMemberNamesJson: JSON.stringify(cappedMemberNames)
+	};
+}
+
+function parseCappedMemberNames(raw: string): string[] {
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (Array.isArray(parsed)) {
+			return parsed.filter((item): item is string => typeof item === 'string');
+		}
+	} catch {
+		// Fall back to empty list if stored metadata is malformed
+	}
+	return [];
+}
+
 /**
- * Validate and close an open monthly cycle, writing an immutable JSON audit snapshot.
+ * Validate and close an open monthly cycle, persisting an immutable self-contained HTML report BLOB.
  */
 export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleResult {
 	const cycle = ctx.db
@@ -80,47 +170,15 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 	}
 
 	const closedAt = new Date().toISOString();
-	const snapshot: ClosedCycleSnapshot = {
-		version: 1,
+	const artifact = renderCycleReportArtifact(workspace, {
 		referenceMonth: cycle.referenceMonth,
 		closedDate: input.closedDate,
-		closedAt,
-		notes: input.notes,
-		cycleMembers: workspace.cycleMembers.map((member) => ({
-			memberId: member.memberId,
-			memberName: member.memberName,
-			defaultWeight: member.defaultWeight,
-			income: member.income,
-			incomeCapPercent: member.incomeCapPercent,
-			participates: member.participates
-		})),
-		entries: workspace.entries.map((entry) => ({
-			id: entry.id,
-			referenceMonth: entry.referenceMonth,
-			kind: entry.kind,
-			splitScope: entry.splitScope,
-			status: entry.status,
-			description: entry.description,
-			date: entry.date,
-			amount: entry.amount,
-			paymentMethodId: entry.paymentMethodId,
-			paymentMethodName: entry.paymentMethodName,
-			paymentMethodKind: entry.paymentMethodKind,
-			paidByMemberId: entry.paidByMemberId,
-			paidByMemberName: entry.paidByMemberName,
-			installmentNumber: entry.installmentNumber,
-			installmentTotal: entry.installmentTotal,
-			notes: entry.notes,
-			participants: entry.participants.map((p) => ({
-				memberId: p.memberId,
-				memberName: p.memberName,
-				weight: p.weight
-			}))
-		})),
-		evaluation: workspace.evaluation
-	};
-
-	const snapshotJson = serializeCycleSnapshot(snapshot);
+		generatedAt: closedAt,
+		notes: input.notes
+	});
+	if (!artifact) {
+		return { ok: false, error: 'Não foi possível gerar o relatório deste ciclo.' };
+	}
 
 	ctx.db.transaction((tx) => {
 		tx.update(billCycles)
@@ -133,10 +191,16 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 			.where(and(eq(billCycles.id, cycle.id), eq(billCycles.userId, ctx.userId)))
 			.run();
 
-		tx.insert(billCycleSnapshots)
+		tx.insert(billCycleReports)
 			.values({
 				cycleId: cycle.id,
-				snapshotJson
+				reportVersion: artifact.reportVersion,
+				reportHtml: artifact.reportHtml,
+				entryCount: artifact.entryCount,
+				totalSharedGross: artifact.totalSharedGross,
+				totalPersonal: artifact.totalPersonal,
+				cappedMemberNamesJson: artifact.cappedMemberNamesJson,
+				createdAt: closedAt
 			})
 			.run();
 	});
@@ -145,7 +209,74 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 }
 
 /**
+ * Opt-in regeneration of a closed cycle's archived HTML report into the current report format version.
+ */
+export function regenerateClosedCycleReport(
+	ctx: UserDb,
+	referenceMonth: YearMonth
+): RegenerateReportResult {
+	const cycle = ctx.db
+		.select({
+			id: billCycles.id,
+			referenceMonth: billCycles.referenceMonth,
+			status: billCycles.status,
+			closedDate: billCycles.closedDate,
+			notes: billCycles.notes
+		})
+		.from(billCycles)
+		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
+		.get();
+	if (!cycle) {
+		return { ok: false, error: 'Ciclo não encontrado.' };
+	}
+	if (cycle.status !== 'CLOSED') {
+		return { ok: false, error: 'Apenas ciclos fechados possuem relatório arquivado.' };
+	}
+
+	const workspace = getCycleWorkspace(ctx, cycle.referenceMonth);
+	const generatedAt = new Date().toISOString();
+	const artifact = renderCycleReportArtifact(workspace, {
+		referenceMonth: cycle.referenceMonth,
+		closedDate: cycle.closedDate,
+		generatedAt,
+		notes: cycle.notes
+	});
+	if (!artifact) {
+		return { ok: false, error: 'Não foi possível gerar o relatório deste ciclo.' };
+	}
+
+	ctx.db
+		.insert(billCycleReports)
+		.values({
+			cycleId: cycle.id,
+			reportVersion: artifact.reportVersion,
+			reportHtml: artifact.reportHtml,
+			entryCount: artifact.entryCount,
+			totalSharedGross: artifact.totalSharedGross,
+			totalPersonal: artifact.totalPersonal,
+			cappedMemberNamesJson: artifact.cappedMemberNamesJson,
+			createdAt: generatedAt
+		})
+		.onConflictDoUpdate({
+			target: billCycleReports.cycleId,
+			set: {
+				reportVersion: artifact.reportVersion,
+				reportHtml: artifact.reportHtml,
+				entryCount: artifact.entryCount,
+				totalSharedGross: artifact.totalSharedGross,
+				totalPersonal: artifact.totalPersonal,
+				cappedMemberNamesJson: artifact.cappedMemberNamesJson,
+				createdAt: generatedAt
+			}
+		})
+		.run();
+
+	return { ok: true, reportVersion: artifact.reportVersion };
+}
+
+/**
  * List all rateio cycles (open and closed) for the current user ordered from newest to oldest month.
+ * Closed cycles read their frozen scalar overview columns directly without loading the HTML BLOB.
  */
 export function listBillCycleOverviews(ctx: UserDb): BillCycleOverviewItem[] {
 	const rows = ctx.db
@@ -155,30 +286,36 @@ export function listBillCycleOverviews(ctx: UserDb): BillCycleOverviewItem[] {
 			status: billCycles.status,
 			closedDate: billCycles.closedDate,
 			notes: billCycles.notes,
-			snapshotJson: billCycleSnapshots.snapshotJson
+			reportEntryCount: billCycleReports.entryCount,
+			reportTotalSharedGross: billCycleReports.totalSharedGross,
+			reportTotalPersonal: billCycleReports.totalPersonal,
+			reportCappedMemberNamesJson: billCycleReports.cappedMemberNamesJson
 		})
 		.from(billCycles)
-		.leftJoin(billCycleSnapshots, eq(billCycleSnapshots.cycleId, billCycles.id))
+		.leftJoin(billCycleReports, eq(billCycleReports.cycleId, billCycles.id))
 		.where(eq(billCycles.userId, ctx.userId))
 		.orderBy(desc(billCycles.referenceMonth))
 		.all();
 
 	return rows.map((row) => {
-		if (row.status === 'CLOSED' && row.snapshotJson) {
-			const snapshot = deserializeCycleSnapshot(row.snapshotJson);
+		if (
+			row.status === 'CLOSED' &&
+			row.reportEntryCount !== null &&
+			row.reportTotalSharedGross !== null &&
+			row.reportTotalPersonal !== null &&
+			row.reportCappedMemberNamesJson !== null
+		) {
 			return {
 				cycleId: row.cycleId,
 				referenceMonth: row.referenceMonth,
 				status: row.status,
 				closedDate: row.closedDate,
 				notes: row.notes,
-				entryCount: snapshot.entries.length,
+				entryCount: row.reportEntryCount,
 				pendingEntryCount: 0,
-				totalSharedGross: snapshot.evaluation.totalSharedGross,
-				totalPersonal: snapshot.evaluation.totalPersonal,
-				cappedMemberNames: snapshot.evaluation.members
-					.filter((member) => member.wasCapped)
-					.map((member) => member.memberName)
+				totalSharedGross: row.reportTotalSharedGross,
+				totalPersonal: row.reportTotalPersonal,
+				cappedMemberNames: parseCappedMemberNames(row.reportCappedMemberNamesJson)
 			};
 		}
 
@@ -202,18 +339,19 @@ export function listBillCycleOverviews(ctx: UserDb): BillCycleOverviewItem[] {
 }
 
 /**
- * Load the immutable audit snapshot for a single closed monthly cycle.
+ * Load lightweight metadata for a closed cycle's archived report (without reading the HTML BLOB).
  */
-export function getClosedCycleAudit(
+export function getClosedCycleReportMeta(
 	ctx: UserDb,
 	referenceMonth: YearMonth
-): ClosedCycleSnapshot | null {
+): ClosedCycleReportMeta | null {
 	const row = ctx.db
 		.select({
-			snapshotJson: billCycleSnapshots.snapshotJson
+			reportVersion: billCycleReports.reportVersion,
+			createdAt: billCycleReports.createdAt
 		})
 		.from(billCycles)
-		.innerJoin(billCycleSnapshots, eq(billCycleSnapshots.cycleId, billCycles.id))
+		.innerJoin(billCycleReports, eq(billCycleReports.cycleId, billCycles.id))
 		.where(
 			and(
 				eq(billCycles.userId, ctx.userId),
@@ -227,5 +365,60 @@ export function getClosedCycleAudit(
 		return null;
 	}
 
-	return deserializeCycleSnapshot(row.snapshotJson);
+	return {
+		reportVersion: row.reportVersion,
+		createdAt: row.createdAt,
+		isOutdated: row.reportVersion !== CURRENT_REPORT_VERSION
+	};
+}
+
+/**
+ * Load the archived HTML BLOB for a closed cycle, or render a live printable preview for an open cycle.
+ */
+export function loadCyclePrintableReport(
+	ctx: UserDb,
+	referenceMonth: YearMonth
+): ClosedCycleReportHtml | null {
+	const cycle = ctx.db
+		.select({
+			id: billCycles.id,
+			status: billCycles.status,
+			notes: billCycles.notes,
+			reportVersion: billCycleReports.reportVersion,
+			reportHtml: billCycleReports.reportHtml
+		})
+		.from(billCycles)
+		.leftJoin(billCycleReports, eq(billCycleReports.cycleId, billCycles.id))
+		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
+		.get();
+
+	if (!cycle) {
+		return null;
+	}
+
+	if (cycle.status === 'CLOSED') {
+		if (cycle.reportVersion === null || cycle.reportHtml === null) {
+			return null;
+		}
+		return {
+			reportVersion: cycle.reportVersion,
+			reportHtml: cycle.reportHtml
+		};
+	}
+
+	const workspace = getCycleWorkspace(ctx, referenceMonth);
+	const artifact = renderCycleReportArtifact(workspace, {
+		referenceMonth,
+		closedDate: null,
+		generatedAt: new Date().toISOString(),
+		notes: cycle.notes
+	});
+	if (!artifact) {
+		return null;
+	}
+
+	return {
+		reportVersion: artifact.reportVersion,
+		reportHtml: artifact.reportHtml
+	};
 }

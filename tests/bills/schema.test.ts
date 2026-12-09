@@ -5,8 +5,8 @@ import { d, ONE } from '#lib/utils/decimal';
 import { createDb, type DbConnection, runMigrations } from '#lib/server/db';
 import {
 	billCycleMembers,
+	billCycleReports,
 	billCycles,
-	billCycleSnapshots,
 	billEntries,
 	billEntryParticipants,
 	billInstallmentPlanParticipants,
@@ -182,8 +182,16 @@ describe('bills SQLite schema & migration', () => {
 			.run();
 
 		conn.db
-			.insert(billCycleSnapshots)
-			.values({ cycleId: cycle.id, snapshotJson: '{"ok":true}' })
+			.insert(billCycleReports)
+			.values({
+				cycleId: cycle.id,
+				reportVersion: 1,
+				reportHtml: Buffer.from('<!doctype html><html><body>ok</body></html>', 'utf8'),
+				entryCount: 1,
+				totalSharedGross: d('1000.00'),
+				totalPersonal: d('0.00'),
+				cappedMemberNamesJson: '[]'
+			})
 			.run();
 
 		expect(conn.sqlite.pragma('foreign_key_check')).toEqual([]);
@@ -202,6 +210,6 @@ describe('bills SQLite schema & migration', () => {
 		expect(conn.db.select().from(billInstallmentPlanParticipants).all()).toHaveLength(0);
 		expect(conn.db.select().from(billEntries).all()).toHaveLength(0);
 		expect(conn.db.select().from(billEntryParticipants).all()).toHaveLength(0);
-		expect(conn.db.select().from(billCycleSnapshots).all()).toHaveLength(0);
+		expect(conn.db.select().from(billCycleReports).all()).toHaveLength(0);
 	});
 });

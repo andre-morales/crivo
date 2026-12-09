@@ -52,10 +52,16 @@
 >
 	{#if cycle}
 		Excluir permanentemente o {isClosed ? 'fechamento' : 'ciclo'} de
-		<strong>{formatYearMonth(cycle.referenceMonth)}</strong> e os
-		<strong>{cycle.entryCount}</strong> lançamentos desse mês?
+		<strong>{formatYearMonth(cycle.referenceMonth)}</strong>, os
+		<strong>{cycle.entryCount}</strong> lançamentos desse mês{#if isClosed}
+			<strong> e o relatório de fechamento salvo</strong>{/if}?
 		<br />
 		<br />
+		{#if isClosed}
+			Caso queira manter um comprovante, abra e salve o relatório em PDF antes de excluir.
+			<br />
+			<br />
+		{/if}
 		Contas fixas e parcelas ativas serão recriadas automaticamente caso este ciclo seja reaberto.
 		<br />
 		<br />

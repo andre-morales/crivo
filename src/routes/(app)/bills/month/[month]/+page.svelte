@@ -2,20 +2,18 @@
 	import { enhance } from '$app/forms';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { BILL_CYCLE_STATUS_LABELS } from '#lib/bills/labels';
-	import { formatCycleSummaryText } from '#lib/bills/snapshot';
 	import { formatYearMonth } from '#lib/bills/year-month';
 	import DeleteCycleConfirmDialog from '#lib/components/bills/DeleteCycleConfirmDialog.svelte';
 	import Money from '#lib/components/format/Money.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
 	import CollapsibleToggle from '#lib/components/ui/CollapsibleToggle.svelte';
+	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
-	import { getToastContext } from '#lib/components/ui/toast.svelte';
 	import { isoToBrDate } from '#lib/utils/date';
 	import { createDisclosure } from '#lib/utils/disclosure.svelte';
 	import type { ActionData, PageData } from './$types';
-	import ClosedCycleDetails from './ClosedCycleDetails.svelte';
 	import CycleMembersCard from './CycleMembersCard.svelte';
 	import EntriesTableCard from './EntriesTableCard.svelte';
 	import EntryForm from './EntryForm.svelte';
@@ -23,11 +21,11 @@
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
-	const toast = getToastContext();
-
 	let membersModal = $state(false);
 	let closeCycleModal = $state(false);
+	let updateReportConfirmOpen = $state(false);
 	let deleteCycleConfirmOpen = $state(false);
+	let updateReportFormEl = $state<HTMLFormElement | null>(null);
 
 	const newEntryDrawer = createDisclosure({
 		autoOpen: () => form?.entryError
@@ -36,6 +34,7 @@
 	afterNavigate(() => {
 		membersModal = false;
 		closeCycleModal = false;
+		updateReportConfirmOpen = false;
 		deleteCycleConfirmOpen = false;
 	});
 
@@ -49,33 +48,23 @@
 	});
 
 	const cycle = $derived(data.cycle);
-	const isClosed = $derived(data.mode === 'CLOSED');
-	const evaluation = $derived(
-		data.mode === 'CLOSED' ? data.snapshot.evaluation : data.workspace.evaluation
-	);
-	const entryCount = $derived(
-		data.mode === 'CLOSED' ? data.snapshot.entries.length : data.workspace.entries.length
-	);
+	const isClosed = $derived(cycle.status === 'CLOSED');
+	const evaluation = $derived(data.workspace.evaluation);
+	const entryCount = $derived(data.workspace.entries.length);
 	const activePaymentMethods = $derived(
-		data.mode === 'OPEN' ? data.workspace.paymentMethods.filter((method) => method.active) : []
+		data.workspace.paymentMethods.filter((method) => method.active)
 	);
 	const missingIncomeMembers = $derived(
-		data.mode === 'OPEN'
-			? data.workspace.cycleMembers.filter(
+		isClosed
+			? []
+			: data.workspace.cycleMembers.filter(
 					(member) =>
 						member.participates && member.incomeCapPercent !== null && member.income === null
 				)
-			: []
 	);
-	const memberNameById = $derived.by(() => {
-		if (data.mode === 'CLOSED') {
-			return new Map([
-				...data.snapshot.cycleMembers.map((m): [number, string] => [m.memberId, m.memberName]),
-				...data.snapshot.evaluation.members.map((m): [number, string] => [m.memberId, m.memberName])
-			]);
-		}
-		return new Map(data.workspace.allMembers.map((member) => [member.id, member.name]));
-	});
+	const memberNameById = $derived(
+		new Map(data.workspace.allMembers.map((member) => [member.id, member.name]))
+	);
 
 	/**
 	 * Navigate to another monthly rateio cycle when changing the cycle selector.
@@ -83,21 +72,6 @@
 	async function handleCycleChange(event: Event): Promise<void> {
 		const month = (event.currentTarget as HTMLSelectElement).value;
 		await goto(`/bills/month/${encodeURIComponent(month)}`);
-	}
-
-	/**
-	 * Copy the plain-text rateio summary of a closed audit to the system clipboard.
-	 */
-	async function copySummary(): Promise<void> {
-		if (data.mode !== 'CLOSED') return;
-		try {
-			await navigator.clipboard.writeText(formatCycleSummaryText(data.snapshot));
-			toast.success('Resumo copiado para a área de transferência.');
-		} catch {
-			toast.error(
-				'Não foi possível copiar automaticamente. Verifique as permissões da área de transferência.'
-			);
-		}
 	}
 </script>
 
@@ -108,12 +82,15 @@
 			<span class="badge" class:badge--positive={!isClosed}>
 				{BILL_CYCLE_STATUS_LABELS[cycle.status]}
 			</span>
+			{#if isClosed && data.report}
+				<span class="badge">Relatório v{data.report.reportVersion}</span>
+			{/if}
 		</div>
-		{#if data.mode === 'CLOSED'}
+		{#if isClosed && cycle.closedDate}
 			<p class="muted">
-				Fechado em {isoToBrDate(data.snapshot.closedDate)}
-				{#if data.snapshot.notes}
-					— {data.snapshot.notes}
+				Fechado em {isoToBrDate(cycle.closedDate)}
+				{#if cycle.notes}
+					— {cycle.notes}
 				{/if}
 			</p>
 		{:else if cycle.notes}
@@ -133,27 +110,43 @@
 			</select>
 		</label>
 
-		{#if data.mode === 'OPEN'}
+		{#if !isClosed}
 			<CollapsibleToggle
 				size="lg"
 				disclosure={newEntryDrawer}
 				closedLabel="+ Novo lançamento"
 				openLabel="Fechar lançamento"
 			/>
-			<button class="btn btn--outlined btn--lg" type="button" onclick={() => (membersModal = true)}>
-				Rendas e tetos
-			</button>
-		{:else}
-			<button class="btn btn--filled btn--lg" type="button" onclick={copySummary}>
-				Copiar resumo
+		{/if}
+
+		<a
+			href="/print/bills/month/{cycle.referenceMonth}"
+			target="_blank"
+			rel="noopener noreferrer"
+			class={['btn', 'btn--lg', isClosed ? 'btn--filled' : 'btn--outlined']}
+		>
+			Ver relatório
+		</a>
+
+		{#if isClosed && data.report?.isOutdated}
+			<button
+				class="btn btn--outlined btn--lg"
+				type="button"
+				onclick={() => (updateReportConfirmOpen = true)}
+			>
+				Atualizar relatório
 			</button>
 		{/if}
+
+		<button class="btn btn--outlined btn--lg" type="button" onclick={() => (membersModal = true)}>
+			Rendas e tetos
+		</button>
 	</div>
 </section>
 
 {#key cycle.id}
 	<div class="stack">
-		{#if data.mode === 'OPEN'}
+		{#if !isClosed}
 			<CollapsibleCard disclosure={newEntryDrawer} title="Novo Lançamento">
 				<EntryForm
 					referenceMonth={cycle.referenceMonth}
@@ -190,20 +183,16 @@
 			<RateioSummarySection {evaluation} {memberNameById} />
 		{/if}
 
-		{#if data.mode === 'OPEN'}
-			<EntriesTableCard
-				entries={data.workspace.entries}
-				referenceMonth={cycle.referenceMonth}
-				todayIso={data.todayIso}
-				activeMembers={data.workspace.activeMembers}
-				allMembers={data.workspace.allMembers}
-				paymentMethods={data.workspace.paymentMethods}
-				isClosed={false}
-				editError={form?.editEntryError ?? null}
-			/>
-		{:else}
-			<ClosedCycleDetails snapshot={data.snapshot} />
-		{/if}
+		<EntriesTableCard
+			entries={data.workspace.entries}
+			referenceMonth={cycle.referenceMonth}
+			todayIso={data.todayIso}
+			activeMembers={data.workspace.activeMembers}
+			allMembers={data.workspace.allMembers}
+			paymentMethods={data.workspace.paymentMethods}
+			{isClosed}
+			editError={form?.editEntryError ?? null}
+		/>
 
 		<section class="control-row">
 			<button
@@ -215,7 +204,7 @@
 			>
 				{isClosed ? 'Excluir fechamento permanentemente' : 'Excluir ciclo permanentemente'}
 			</button>
-			{#if data.mode === 'OPEN'}
+			{#if !isClosed}
 				<button
 					class="btn btn--text btn--lg"
 					type="button"
@@ -227,37 +216,38 @@
 		</section>
 	</div>
 
-	{#if data.mode === 'OPEN'}
-		<ModalDialog
-			open={membersModal}
-			title="Rendas e Tetos do Ciclo"
-			size="lg"
-			onClose={() => (membersModal = false)}
-		>
-			{#snippet subtitle()}
-				Valores usados exclusivamente para o limite protetivo em {formatYearMonth(
-					cycle.referenceMonth
-				)}.
-			{/snippet}
-			{#if form?.membersError}
-				<Callout variant="error">{form.membersError}</Callout>
-			{/if}
-			<CycleMembersCard
-				cycleId={cycle.id}
-				cycleMembers={data.workspace.cycleMembers}
-				isClosed={false}
-				onSaved={() => (membersModal = false)}
-				onCancel={() => (membersModal = false)}
-			/>
-		</ModalDialog>
+	<ModalDialog
+		open={membersModal}
+		title="Rendas e Tetos do Ciclo"
+		size="lg"
+		onClose={() => (membersModal = false)}
+	>
+		{#snippet subtitle()}
+			Valores usados exclusivamente para o limite protetivo em {formatYearMonth(
+				cycle.referenceMonth
+			)}.
+		{/snippet}
+		{#if form?.membersError}
+			<Callout variant="error">{form.membersError}</Callout>
+		{/if}
+		<CycleMembersCard
+			cycleId={cycle.id}
+			cycleMembers={data.workspace.cycleMembers}
+			{isClosed}
+			onSaved={() => (membersModal = false)}
+			onCancel={() => (membersModal = false)}
+		/>
+	</ModalDialog>
 
+	{#if !isClosed}
 		<ModalDialog
 			open={closeCycleModal}
 			title="Fechar rateio mensal"
 			onClose={() => (closeCycleModal = false)}
 		>
 			{#snippet subtitle()}
-				Ao fechar, o cálculo e os lançamentos de {formatYearMonth(cycle.referenceMonth)} ficarão congelados.
+				Ao fechar, os lançamentos de {formatYearMonth(cycle.referenceMonth)} ficarão bloqueados e um relatório
+				de fechamento será gerado.
 			{/snippet}
 			{#if form?.closeError}
 				<Callout variant="error">{form.closeError}</Callout>
@@ -314,6 +304,36 @@
 				</div>
 			</form>
 		</ModalDialog>
+	{:else if data.report?.isOutdated}
+		<form
+			bind:this={updateReportFormEl}
+			method="POST"
+			action="?/updateReport"
+			use:enhance={() =>
+				async ({ update }) => {
+					updateReportConfirmOpen = false;
+					await update();
+				}}
+			class="hidden-form"
+		></form>
+
+		<ConfirmDialog
+			open={updateReportConfirmOpen}
+			title="Atualizar relatório"
+			confirmLabel="Atualizar para v{data.currentReportVersion}"
+			onCancel={() => (updateReportConfirmOpen = false)}
+			onConfirm={() => {
+				updateReportFormEl?.requestSubmit();
+			}}
+		>
+			Regerar o relatório de <strong>{formatYearMonth(cycle.referenceMonth)}</strong> do formato
+			<strong>v{data.report.reportVersion}</strong> para
+			<strong>v{data.currentReportVersion}</strong>?
+			<br />
+			<br />
+			O relatório será gerado novamente usando os dados e as regras de cálculo atuais, substituindo o
+			relatório salvo anteriormente.
+		</ConfirmDialog>
 	{/if}
 
 	<DeleteCycleConfirmDialog
@@ -374,5 +394,9 @@
 	.control-row {
 		display: flex;
 		justify-content: flex-end;
+	}
+
+	.hidden-form {
+		display: none;
 	}
 </style>

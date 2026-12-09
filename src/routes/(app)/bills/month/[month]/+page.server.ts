@@ -14,7 +14,12 @@ import {
 	deleteBillEntry,
 	updateBillEntry
 } from '#lib/server/bills/entries';
-import { closeBillCycle, getClosedCycleAudit } from '#lib/server/bills/history';
+import {
+	closeBillCycle,
+	CURRENT_REPORT_VERSION,
+	getClosedCycleReportMeta,
+	regenerateClosedCycleReport
+} from '#lib/server/bills/history';
 import {
 	createInstallmentPlan,
 	instantiateInstallmentsForCycle
@@ -49,33 +54,19 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		throw error(404, 'Ciclo não encontrado.');
 	}
 
-	if (cycle.status === 'CLOSED') {
-		const snapshot = getClosedCycleAudit(ctx, month);
-		if (!snapshot) {
-			throw error(404, 'Auditoria do fechamento não encontrada.');
-		}
-		return {
-			mode: 'CLOSED' as const,
-			topbar: {
-				title: 'Detalhes do fechamento',
-				backHref: '/bills'
-			} satisfies ContextualTopbar,
-			cycles,
-			cycle,
-			snapshot
-		};
-	}
-
 	const workspace = getCycleWorkspace(ctx, month);
+	const report = cycle.status === 'CLOSED' ? getClosedCycleReportMeta(ctx, month) : null;
+
 	return {
-		mode: 'OPEN' as const,
 		topbar: {
-			title: 'Detalhes do rateio',
+			title: cycle.status === 'CLOSED' ? 'Detalhes do fechamento' : 'Detalhes do rateio',
 			backHref: '/bills'
 		} satisfies ContextualTopbar,
 		cycles,
 		cycle,
 		workspace,
+		report,
+		currentReportVersion: CURRENT_REPORT_VERSION,
 		todayIso: getTodayIsoDate()
 	};
 };
@@ -219,6 +210,23 @@ export const actions: Actions = {
 
 		setFlashToast('success', `Ciclo ${formatYearMonth(res.referenceMonth)} fechado.`);
 		throw redirect(303, `/bills/month/${res.referenceMonth}`);
+	},
+
+	updateReport: async ({ locals, params }) => {
+		const ctx = requireUserDb(locals);
+		let month: YearMonth;
+		try {
+			month = toYearMonth(params.month);
+		} catch {
+			return fail(400, toast('error', 'Mês de referência inválido.'));
+		}
+
+		const res = regenerateClosedCycleReport(ctx, month);
+		if (!res.ok) {
+			return fail(400, toast('error', res.error));
+		}
+
+		return toast('success', `Relatório atualizado para a versão v${res.reportVersion}.`);
 	},
 
 	deleteCycle: async ({ locals, params }) => {

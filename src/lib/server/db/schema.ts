@@ -1,6 +1,7 @@
 import type Decimal from 'decimal.js';
 import { sql } from 'drizzle-orm';
 import {
+	blob,
 	customType,
 	index,
 	integer,
@@ -464,11 +465,16 @@ export const billEntryParticipants = sqliteTable(
 	(table) => [primaryKey({ columns: [table.entryId, table.memberId] })]
 );
 
-export const billCycleSnapshots = sqliteTable('bill_cycle_snapshots', {
+export const billCycleReports = sqliteTable('bill_cycle_reports', {
 	cycleId: integer('cycle_id')
 		.primaryKey()
 		.references(() => billCycles.id, { onDelete: 'cascade' }),
-	snapshotJson: text('snapshot_json').notNull(),
+	reportVersion: integer('report_version').notNull(),
+	reportHtml: blob('report_html', { mode: 'buffer' }).notNull(),
+	entryCount: integer('entry_count').notNull(),
+	totalSharedGross: decimalText('total_shared_gross').notNull(),
+	totalPersonal: decimalText('total_personal').notNull(),
+	cappedMemberNamesJson: text('capped_member_names_json').notNull(),
 	createdAt: text('created_at')
 		.notNull()
 		.default(sql`CURRENT_TIMESTAMP`)

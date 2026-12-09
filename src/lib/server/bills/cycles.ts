@@ -261,7 +261,7 @@ export function saveCycleMembers(
 
 /**
  * Permanently delete a monthly rateio cycle (open or closed), all entries for that month,
- * and any frozen audit snapshot.
+ * and any archived closing report.
  */
 export function deleteBillCycle(ctx: UserDb, cycleId: number): BillMutationResult {
 	const cycle = ctx.db

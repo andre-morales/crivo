@@ -1,11 +1,9 @@
 import Decimal from 'decimal.js';
-import { parse, stringify } from 'devalue';
 import { describe, expect, it } from 'vitest';
 import {
 	d,
-	decimalReducers,
-	decimalRevivers,
 	decimalSign,
+	decimalTransport,
 	formatBRL,
 	formatPercent,
 	formatPU,
@@ -67,14 +65,14 @@ describe('decimal helpers', () => {
 		expect(arr.every((v) => v.eq(ZERO))).toBe(true);
 	});
 
-	it('encodes, decodes, and round-trips Decimal values via devalue', () => {
-		const serialized = stringify({ total: d('99.95'), empty: null }, decimalReducers);
-		const restored = parse(serialized, decimalRevivers) as {
-			total: Decimal;
-			empty: null;
-		};
-		expect(restored.total).toBeInstanceOf(Decimal);
-		expect(restored.total.toFixed(2)).toBe('99.95');
-		expect(restored.empty).toBeNull();
+	it('encodes and decodes Decimal values via decimalTransport', () => {
+		const encoded = decimalTransport.encode(d('99.95'));
+		expect(encoded).toBe('99.95');
+		expect(decimalTransport.encode(null)).toBe(false);
+		expect(decimalTransport.encode('99.95')).toBe(false);
+
+		const restored = decimalTransport.decode(encoded as string);
+		expect(restored).toBeInstanceOf(Decimal);
+		expect(restored.toFixed(2)).toBe('99.95');
 	});
 });

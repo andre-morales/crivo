@@ -1,3 +1,4 @@
 # Bills Domain
 
 - **Non-blocking overrides on generated entries:** Never block editing or deleting individual template-generated entries (recurring bills or installment slices) inside an open monthly cycle. Keep parent templates/plans as the source of truth and rely on cycle-open instantiation plus on-demand sync actions to restore missing entries.
+- **Closed-cycle archiving:** Persist closed monthly rateio cycles as self-contained, print-optimized HTML `BLOB`s (`bill_cycle_reports`) with `report_version` and frozen dashboard overview scalars—never `devalue`/JSON domain snapshots coupled to internal types. Serve reports in a standalone tab (`/print/bills/month/[month]`) without `<iframe>` embedding or separate report-management views; deleting a cycle cascades to its archived report after warning the user.

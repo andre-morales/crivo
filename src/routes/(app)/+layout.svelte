@@ -1,5 +1,5 @@
 <script lang="ts">
-	import '../app.scss';
+	import '../../app.scss';
 	import { ArrowLeft, House, Menu, Receipt, TrendingUp } from '@lucide/svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';

@@ -73,12 +73,14 @@ const config: IConfiguration = {
 		{
 			name: 'server-no-routes',
 			severity: 'error',
-			comment: 'src/lib/server/ must never depend on src/routes/.',
+			comment:
+				'src/lib/server/ must never depend on src/routes/, except printable Svelte templates under src/routes/(print)/.',
 			from: {
 				path: '^src/lib/server/'
 			},
 			to: {
-				path: '^src/routes/'
+				path: '^src/routes/',
+				pathNot: '^src/routes/\\(print\\)/'
 			}
 		},
 		{

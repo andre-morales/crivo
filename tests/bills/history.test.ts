@@ -15,8 +15,11 @@ import {
 } from '#lib/server/bills/entries';
 import {
 	closeBillCycle,
-	getClosedCycleAudit,
-	listBillCycleOverviews
+	CURRENT_REPORT_VERSION,
+	getClosedCycleReportMeta,
+	listBillCycleOverviews,
+	loadCyclePrintableReport,
+	regenerateClosedCycleReport
 } from '#lib/server/bills/history';
 import { createInstallmentPlan, listInstallmentPlans } from '#lib/server/bills/installments';
 import { createRecurringTemplate } from '#lib/server/bills/recurring';
@@ -27,7 +30,13 @@ import {
 	listPaymentMethods
 } from '#lib/server/bills/settings';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { billEntries, billMembers, billPaymentMethods, users } from '#lib/server/db/schema';
+import {
+	billCycleReports,
+	billEntries,
+	billMembers,
+	billPaymentMethods,
+	users
+} from '#lib/server/db/schema';
 import { toIsoDate } from '#lib/utils/date';
 
 /**
@@ -50,7 +59,7 @@ describe('bills manual cycle closing & immutable history', () => {
 		conn = null;
 	});
 
-	it('blocks closing when pending entries exist, then writes an immutable snapshot on close', () => {
+	it('blocks closing when pending entries exist, then writes an immutable HTML report BLOB on close', () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn, 'alice');
@@ -134,6 +143,13 @@ describe('bills manual cycle closing & immutable history', () => {
 		expect(openOverview[0].entryCount).toBe(2);
 		expect(openOverview[0].totalSharedGross.toFixed(2)).toBe('1000.00');
 
+		const openPreview = loadCyclePrintableReport(ctx, month);
+		expect(openPreview).not.toBeNull();
+		const openHtml = openPreview!.reportHtml.toString('utf8');
+		expect(openHtml).toContain('<!doctype html>');
+		expect(openHtml).toContain('Prévia em aberto');
+		expect(openHtml).toContain('<style');
+
 		const blocked = closeBillCycle(ctx, {
 			cycleId: cycle.id,
 			closedDate: toIsoDate('2027-01-03'),
@@ -146,7 +162,7 @@ describe('bills manual cycle closing & immutable history', () => {
 		const closed = closeBillCycle(ctx, {
 			cycleId: cycle.id,
 			closedDate: toIsoDate('2027-01-03'),
-			notes: 'Fechado no dia 3'
+			notes: 'Fechado no dia 3 <script>alert(1)</script>'
 		});
 		expect(closed).toEqual({ ok: true, referenceMonth: month });
 
@@ -177,25 +193,60 @@ describe('bills manual cycle closing & immutable history', () => {
 		expect(history[0].referenceMonth).toBe('2026-12');
 		expect(history[0].closedDate).toBe('2027-01-03');
 		expect(history[0].pendingEntryCount).toBe(0);
+		expect(history[0].entryCount).toBe(2);
 		expect(history[0].cappedMemberNames).toEqual(['Diego']);
 		expect(history[0].totalSharedGross.toFixed(2)).toBe('1200.00');
 
-		// Audit snapshot remains completely immutable
-		const audit = getClosedCycleAudit(ctx, month)!;
-		expect(audit).not.toBeNull();
-		expect(audit.cycleMembers.map((m) => m.memberName)).toEqual(['Alice', 'Diego']);
-		expect(audit.entries.find((e) => e.description === 'Mercado')?.paymentMethodName).toBe(
-			'Cartão XP'
+		// Archived HTML report remains completely immutable despite subsequent live renames
+		const meta = getClosedCycleReportMeta(ctx, month);
+		expect(meta).not.toBeNull();
+		expect(meta!.reportVersion).toBe(CURRENT_REPORT_VERSION);
+		expect(meta!.isOutdated).toBe(false);
+
+		const report = loadCyclePrintableReport(ctx, month);
+		expect(report).not.toBeNull();
+		const html = report!.reportHtml.toString('utf8');
+		expect(html).toContain('Rateio — 12/2026');
+		expect(html).toContain('Fechado em 03/01/2027');
+		expect(html).toContain(`Relatório v${CURRENT_REPORT_VERSION}`);
+		expect(html).toContain('Simplificado');
+		expect(html).toContain('Por Destino');
+		expect(html).toContain('Cartão XP');
+		expect(html).toContain('Conta Casa');
+		expect(html).toContain('Teto aplicado');
+		expect(html).not.toContain('Alice Renomeada');
+		expect(html).not.toContain('Cartão Renomeado');
+		expect(html).not.toContain('<script>alert(1)</script>');
+		expect(html).toContain('&lt;script>alert(1)&lt;/script>');
+		expect(html).not.toContain('<!--[');
+
+		// Simulate an older archived report version and verify opt-in regeneration
+		conn.db
+			.update(billCycleReports)
+			.set({
+				reportVersion: 0,
+				reportHtml: Buffer.from('<html>old v0</html>', 'utf8')
+			})
+			.where(eq(billCycleReports.cycleId, cycle.id))
+			.run();
+
+		const outdatedMeta = getClosedCycleReportMeta(ctx, month);
+		expect(outdatedMeta?.reportVersion).toBe(0);
+		expect(outdatedMeta?.isOutdated).toBe(true);
+		expect(loadCyclePrintableReport(ctx, month)?.reportHtml.toString('utf8')).toBe(
+			'<html>old v0</html>'
 		);
-		expect(audit.entries.find((e) => e.description === 'Mercado')?.paymentMethodKind).toBe(
-			'CREDIT'
+
+		expect(regenerateClosedCycleReport(ctx, month)).toEqual({
+			ok: true,
+			reportVersion: CURRENT_REPORT_VERSION
+		});
+		const refreshedMeta = getClosedCycleReportMeta(ctx, month);
+		expect(refreshedMeta?.reportVersion).toBe(CURRENT_REPORT_VERSION);
+		expect(refreshedMeta?.isOutdated).toBe(false);
+		expect(loadCyclePrintableReport(ctx, month)?.reportHtml.toString('utf8')).toContain(
+			'Alice Renomeada'
 		);
-		expect(audit.evaluation.members[0].sharedByMethod.map((s) => s.paymentMethodName)).toEqual([
-			'Cartão XP',
-			'Conta Casa'
-		]);
-		expect(audit.evaluation.members[1].wasCapped).toBe(true);
-		expect(audit.evaluation.members[1].capLimit?.toFixed(2)).toBe('300.00');
 	});
 
 	it('enforces tenant isolation for closing, listing, and reading closed cycle audits', () => {
@@ -232,7 +283,9 @@ describe('bills manual cycle closing & immutable history', () => {
 		).toEqual({ ok: true, referenceMonth: month });
 
 		expect(listBillCycleOverviews(bobCtx)).toHaveLength(0);
-		expect(getClosedCycleAudit(bobCtx, month)).toBeNull();
+		expect(getClosedCycleReportMeta(bobCtx, month)).toBeNull();
+		expect(loadCyclePrintableReport(bobCtx, month)).toBeNull();
+		expect(regenerateClosedCycleReport(bobCtx, month).ok).toBe(false);
 	});
 
 	it('deletes cycles along with all month entries while re-instantiating active installments on reopen and keeping tenant isolation', () => {
@@ -336,7 +389,9 @@ describe('bills manual cycle closing & immutable history', () => {
 		expect(listBillCycleOverviews(aliceCtx).map((c) => [c.referenceMonth, c.status])).toEqual([
 			[nov, 'OPEN']
 		]);
-		expect(getClosedCycleAudit(aliceCtx, dec)).toBeNull();
+		expect(getClosedCycleReportMeta(aliceCtx, dec)).toBeNull();
+		expect(loadCyclePrintableReport(aliceCtx, dec)).toBeNull();
+		expect(conn.db.select().from(billCycleReports).all()).toHaveLength(0);
 
 		const finalPlans = listInstallmentPlans(aliceCtx).plans;
 		expect(finalPlans).toHaveLength(1);
