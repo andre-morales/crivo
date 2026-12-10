@@ -308,7 +308,7 @@
 		</div>
 	</section>
 
-	<section >
+	<section>
 		<h2>Lançamentos ({entries.length})</h2>
 		{#if entries.length === 0}
 			<p class="muted empty">Nenhum lançamento registrado neste ciclo.</p>
@@ -564,7 +564,8 @@
 			justify-content: space-between;
 			gap: 8px;
 
-			dt, dd {
+			dt,
+			dd {
 				margin: 0;
 			}
 
@@ -572,7 +573,8 @@
 				padding-left: 10px;
 			}
 
-			&.total, &.final {
+			&.total,
+			&.final {
 				padding-top: 5px;
 				margin-top: 3px;
 				border-top: 1px solid #e5e7eb;
@@ -620,7 +622,8 @@
 			display: table-header-group;
 		}
 
-		th, td {
+		th,
+		td {
 			text-align: left;
 			padding: 6px 8px;
 			border-bottom: 1px solid #e5e7eb;
@@ -748,7 +751,8 @@
 			padding: 16px;
 		}
 
-		.kpi-grid, .two-column-grid {
+		.kpi-grid,
+		.two-column-grid {
 			grid-template-columns: 1fr;
 		}
 	}

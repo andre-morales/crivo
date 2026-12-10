@@ -27,7 +27,7 @@ export const actions: Actions = {
 			return fail(400, { createError: result.error });
 		}
 		setFlashToast('success', `Ativo "${result.data.name}" cadastrado.`);
-		throw redirect(303, `/assets/${result.data.id}`);
+		throw redirect(303, `/investments/assets/${result.data.id}`);
 	},
 
 	deleteAsset: async ({ locals, request }) => {

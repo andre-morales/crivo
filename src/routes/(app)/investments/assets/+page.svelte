@@ -259,7 +259,7 @@
 							{#each assetsSort.rows as item (item.id)}
 								<tr>
 									<td>
-										<a href="/assets/{item.id}" class="asset-link">
+										<a href="/investments/assets/{item.id}" class="asset-link">
 											<strong>{item.name}</strong>
 										</a>
 										{#if item.ticker ?? item.issuer}

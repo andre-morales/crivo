@@ -77,7 +77,7 @@
 		},
 		{
 			id: 'investments',
-			href: '/dashboard',
+			href: '/investments/dashboard',
 			label: 'Investimentos',
 			icon: TrendingUp,
 			active: activeArea === 'investments'

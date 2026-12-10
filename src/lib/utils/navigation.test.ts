@@ -10,31 +10,33 @@ describe('resolveActiveArea', () => {
 		expect(resolveActiveArea('/bills')).toBe('bills');
 		expect(resolveActiveArea('/bills/month/2026-12')).toBe('bills');
 		expect(resolveActiveArea('/bills/2026-12')).toBe('bills');
-		expect(resolveActiveArea('/bills-other')).toBe('investments');
+		expect(resolveActiveArea('/bills-other')).toBe('home');
 	});
 
-	it('maps portfolio routes to investments', () => {
-		expect(resolveActiveArea('/dashboard')).toBe('investments');
-		expect(resolveActiveArea('/compare')).toBe('investments');
-		expect(resolveActiveArea('/assets')).toBe('investments');
-		expect(resolveActiveArea('/assets/42')).toBe('investments');
-		expect(resolveActiveArea('/ledger')).toBe('investments');
-		expect(resolveActiveArea('/settings')).toBe('investments');
+	it('maps /investments and nested /investments/* paths to investments without matching sibling prefixes', () => {
+		expect(resolveActiveArea('/investments')).toBe('investments');
+		expect(resolveActiveArea('/investments/dashboard')).toBe('investments');
+		expect(resolveActiveArea('/investments/compare')).toBe('investments');
+		expect(resolveActiveArea('/investments/assets')).toBe('investments');
+		expect(resolveActiveArea('/investments/assets/42')).toBe('investments');
+		expect(resolveActiveArea('/investments/ledger')).toBe('investments');
+		expect(resolveActiveArea('/investments/settings')).toBe('investments');
+		expect(resolveActiveArea('/investments-other')).toBe('home');
 	});
 });
 
 describe('isNavItemActive', () => {
 	it('matches root exactly', () => {
 		expect(isNavItemActive('/', '/')).toBe(true);
-		expect(isNavItemActive('/dashboard', '/')).toBe(false);
+		expect(isNavItemActive('/investments/dashboard', '/')).toBe(false);
 	});
 
 	it('matches exact route or nested sub-paths without matching unrelated prefixes', () => {
-		expect(isNavItemActive('/assets', '/assets')).toBe(true);
-		expect(isNavItemActive('/assets/42', '/assets')).toBe(true);
-		expect(isNavItemActive('/assets-old', '/assets')).toBe(false);
-		expect(isNavItemActive('/dashboard', '/dashboard')).toBe(true);
-		expect(isNavItemActive('/bills', '/dashboard')).toBe(false);
+		expect(isNavItemActive('/investments/assets', '/investments/assets')).toBe(true);
+		expect(isNavItemActive('/investments/assets/42', '/investments/assets')).toBe(true);
+		expect(isNavItemActive('/investments/assets-old', '/investments/assets')).toBe(false);
+		expect(isNavItemActive('/investments/dashboard', '/investments/dashboard')).toBe(true);
+		expect(isNavItemActive('/bills', '/investments/dashboard')).toBe(false);
 	});
 
 	it('respects exact flag so /bills/settings does not highlight /bills', () => {

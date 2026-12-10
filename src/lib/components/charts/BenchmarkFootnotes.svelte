@@ -19,7 +19,7 @@
 		{ipcaBench.dataAvailableUntil
 			? `IPCA oficial até ${formatMonthYear(ipcaBench.dataAvailableUntil)}; período seguinte extrapolado pela premissa em `
 			: 'IPCA extrapolado pela premissa em '}
-		<a href="/settings" class="inline-link">Configurações</a>.
+		<a href="/investments/settings" class="inline-link">Configurações</a>.
 	</p>
 {/if}
 
@@ -28,7 +28,7 @@
 		<span class="estimated-mark">~</span>
 		{otherEstimated.map((b) => b.label).join(', ')}: cobertura parcial no período (dias anteriores
 		ao início da série ou após a última atualização em
-		<a href="/settings" class="inline-link">Configurações</a> mantidos constantes).
+		<a href="/investments/settings" class="inline-link">Configurações</a> mantidos constantes).
 	</p>
 {/if}
 

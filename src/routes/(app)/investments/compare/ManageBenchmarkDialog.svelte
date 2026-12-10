@@ -26,7 +26,7 @@
 	{#snippet subtitle()}
 		Adicione tickers de índices ou ETFs. As cotações são baixadas automaticamente ao cadastrar e
 		podem ser atualizadas em lote em
-		<a href="/settings" class="inline-link">Configurações</a>.
+		<a href="/investments/settings" class="inline-link">Configurações</a>.
 	{/snippet}
 
 	{#if addError}

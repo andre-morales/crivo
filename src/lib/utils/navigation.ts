@@ -15,11 +15,11 @@ export interface ContextualTopbar {
 }
 
 const INVESTMENT_NAV_ITEMS: readonly TopbarNavItem[] = [
-	{ href: '/dashboard', label: 'Dashboard' },
-	{ href: '/compare', label: 'Comparador' },
-	{ href: '/assets', label: 'Ativos' },
-	{ href: '/ledger', label: 'Lançamentos' },
-	{ href: '/settings', label: 'Configurações' }
+	{ href: '/investments/dashboard', label: 'Dashboard' },
+	{ href: '/investments/compare', label: 'Comparador' },
+	{ href: '/investments/assets', label: 'Ativos' },
+	{ href: '/investments/ledger', label: 'Lançamentos' },
+	{ href: '/investments/settings', label: 'Configurações' }
 ];
 
 const BILLS_NAV_ITEMS: readonly TopbarNavItem[] = [
@@ -39,13 +39,13 @@ export const AREA_NAV_ITEMS: Readonly<Record<AppArea, readonly TopbarNavItem[]>>
  * Resolve which top-level product area owns the given URL pathname.
  */
 export function resolveActiveArea(pathname: string): AppArea {
-	if (pathname === '/') {
-		return 'home';
+	if (pathname === '/investments' || pathname.startsWith('/investments/')) {
+		return 'investments';
 	}
 	if (pathname === '/bills' || pathname.startsWith('/bills/')) {
 		return 'bills';
 	}
-	return 'investments';
+	return 'home';
 }
 
 /**

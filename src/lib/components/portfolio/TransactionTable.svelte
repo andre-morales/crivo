@@ -65,7 +65,7 @@
 						<td class="num">{isoToBrDate(tx.date)}</td>
 						{#if showAsset}
 							<td>
-								<a href="/assets/{tx.assetId}" class="asset-link">
+								<a href="/investments/assets/{tx.assetId}" class="asset-link">
 									<strong>{tx.assetName}</strong>
 								</a>
 							</td>

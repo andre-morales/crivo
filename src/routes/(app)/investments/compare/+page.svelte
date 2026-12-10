@@ -26,7 +26,7 @@
 	 */
 	async function handleFilterChange(nextFilter: AssetFilter): Promise<void> {
 		const query = serializeAssetFilterParams(nextFilter).toString();
-		await goto(query ? `/compare?${query}` : '/compare', { reset: false });
+		await goto(query ? `/investments/compare?${query}` : '/investments/compare', { reset: false });
 	}
 
 	async function handleEnabledBenchmarksChange(ids: AvailableBenchmarkId[]): Promise<void> {
@@ -54,7 +54,7 @@
 		<ul class="error-list">
 			{#each data.evaluationErrors as item (item.assetId)}
 				<li>
-					<a href="/assets/{item.assetId}" class="inline-link">{item.assetName}</a>: {item.error}
+					<a href="/investments/assets/{item.assetId}" class="inline-link">{item.assetName}</a>: {item.error}
 				</li>
 			{/each}
 		</ul>
@@ -69,7 +69,7 @@
 				Cadastre seus investimentos e lançamentos para comparar o desempenho com benchmarks de
 				mercado.
 			</p>
-			<a class="btn btn--filled btn--lg" href="/assets">Ir para Ativos</a>
+			<a class="btn btn--filled btn--lg" href="/investments/assets">Ir para Ativos</a>
 		</section>
 	{:else}
 		<section class="card">

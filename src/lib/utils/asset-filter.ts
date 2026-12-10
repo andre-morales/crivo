@@ -1,6 +1,6 @@
 /**
  * Composable multi-select asset filtering, facet derivation, and URL query
- * serialization helpers shared across `/assets` and `/compare`.
+ * serialization helpers shared across `/investments/assets` and `/investments/compare`.
  */
 import type { AssetClass, Indexer, RfType } from '#lib/finance/interfaces';
 import { ASSET_CLASS_OPTIONS, INDEXER_OPTIONS, RF_TYPE_OPTIONS } from '#lib/finance/labels';

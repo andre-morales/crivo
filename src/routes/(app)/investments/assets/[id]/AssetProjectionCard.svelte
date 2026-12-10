@@ -55,7 +55,7 @@
 							{projection.assumedIndex.indexName}
 							<Percent value={projection.assumedIndex.annualRate} /> a.a.
 						</strong>
-						<a href="/settings" class="inline-link">Editar premissas →</a>
+						<a href="/investments/settings" class="inline-link">Editar premissas →</a>
 					{:else}
 						Taxa prefixada contratada (independe de premissas macro).
 					{/if}

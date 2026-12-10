@@ -37,7 +37,7 @@
 				? isoToBrDate(position.curve.dataAvailableUntil)
 				: 'sem histórico'}
 		</span>. Os dias faltantes usaram a última taxa conhecida ou premissas globais.
-		<a href="/settings" class="inline-link">Sincronizar índices BCB →</a>
+		<a href="/investments/settings" class="inline-link">Sincronizar índices BCB →</a>
 	</Callout>
 {/if}
 

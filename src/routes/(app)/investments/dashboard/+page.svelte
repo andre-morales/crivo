@@ -80,7 +80,7 @@
 				</div>
 			</label>
 		</form>
-		<a href="/assets" class="btn btn--filled btn--lg">+ Novo ativo</a>
+		<a href="/investments/assets" class="btn btn--filled btn--lg">+ Novo ativo</a>
 	</div>
 </section>
 
@@ -100,8 +100,10 @@
 			evolução na curva, marcação a mercado, IR estimado e projeções até o vencimento.
 		</p>
 		<div class="empty-actions">
-			<a href="/assets" class="btn btn--filled btn--lg">Cadastrar primeiro ativo</a>
-			<a href="/settings" class="btn btn--outlined btn--lg">Configurar corretoras e índices BCB</a>
+			<a href="/investments/assets" class="btn btn--filled btn--lg">Cadastrar primeiro ativo</a>
+			<a href="/investments/settings" class="btn btn--outlined btn--lg">
+				Configurar corretoras e índices BCB
+			</a>
 		</div>
 	</section>
 {:else}
@@ -291,7 +293,7 @@
 		<section class="card">
 			<div class="section-head">
 				<h2>Posições em Aberto</h2>
-				<a href="/assets" class="inline-link">Gerenciar todos os ativos →</a>
+				<a href="/investments/assets" class="inline-link">Gerenciar todos os ativos →</a>
 			</div>
 			<div class="table-wrap">
 				<table class="table">
@@ -318,7 +320,7 @@
 						{#each openPositionsSort.rows as item (item.id)}
 							<tr>
 								<td>
-									<a href="/assets/{item.id}" class="asset-link">
+									<a href="/investments/assets/{item.id}" class="asset-link">
 										<strong>{item.name}</strong>
 									</a>
 									{#if item.ticker ?? item.brokerName}

@@ -13,7 +13,7 @@
 </section>
 
 <section class="hub-grid">
-	<a href="/dashboard" class="card hub-card">
+	<a href="/investments/dashboard" class="card hub-card">
 		<div class="hub-card__icon">
 			<TrendingUp size={22} />
 		</div>

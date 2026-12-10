@@ -1,5 +1,5 @@
 /**
- * Server-side portfolio comparison service feeding `/compare`.
+ * Server-side portfolio comparison service feeding `/investments/compare`.
  *
  * Derives filter facets across all user assets, narrows assets by the active
  * `AssetFilter`, and computes daily TWR and counterfactual Shadow Portfolio

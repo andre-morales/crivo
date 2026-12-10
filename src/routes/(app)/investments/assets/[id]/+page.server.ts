@@ -62,7 +62,7 @@ export const load: PageServerLoad = async ({ locals, params, url }) => {
 		...detail,
 		topbar: {
 			title: 'Detalhes do ativo',
-			backHref: '/assets'
+			backHref: '/investments/assets'
 		} satisfies ContextualTopbar,
 		asOfDate,
 		hasCustomAsOf: asOfParam !== null,
@@ -187,6 +187,6 @@ export const actions: Actions = {
 			throw error(404, 'Ativo não encontrado.');
 		}
 		setFlashToast('success', 'Ativo removido.');
-		throw redirect(303, '/assets');
+		throw redirect(303, '/investments/assets');
 	}
 };

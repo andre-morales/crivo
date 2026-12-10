@@ -25,8 +25,8 @@
 		<h2>Novo Lançamento Rápido</h2>
 		{#if data.assets.length === 0}
 			<p class="muted">
-				Cadastre um ativo primeiro em <a href="/assets" class="inline-link">Ativos</a> para registrar
-				lançamentos.
+				Cadastre um ativo primeiro em <a href="/investments/assets" class="inline-link">Ativos</a> para
+				registrar lançamentos.
 			</p>
 		{:else}
 			<TransactionForm
