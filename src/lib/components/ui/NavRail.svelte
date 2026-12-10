@@ -7,6 +7,7 @@
 		label: string;
 		icon: Component<{ size?: number }>;
 		active: boolean;
+		pinned?: 'bottom';
 	}
 </script>
 
@@ -22,6 +23,9 @@
 	}
 
 	const { items, expanded, mobileOpen, ontoggle, onclosemobile }: Props = $props();
+
+	const topItems = $derived(items.filter((item) => item.pinned !== 'bottom'));
+	const bottomItems = $derived(items.filter((item) => item.pinned === 'bottom'));
 </script>
 
 {#if mobileOpen}
@@ -53,21 +57,33 @@
 		</button>
 	</div>
 
+	{#snippet navLink(item: NavRailItem)}
+		<a
+			href={item.href}
+			class={['link', { active: item.active }]}
+			title={expanded ? undefined : item.label}
+			onclick={onclosemobile}
+		>
+			<span class="icon">
+				<item.icon size={20} />
+			</span>
+			<span class="label">{item.label}</span>
+		</a>
+	{/snippet}
+
 	<nav class="nav">
-		{#each items as item (item.id)}
-			<a
-				href={item.href}
-				class={['link', { active: item.active }]}
-				title={expanded ? undefined : item.label}
-				onclick={onclosemobile}
-			>
-				<span class="icon">
-					<item.icon size={20} />
-				</span>
-				<span class="label">{item.label}</span>
-			</a>
+		{#each topItems as item (item.id)}
+			{@render navLink(item)}
 		{/each}
 	</nav>
+
+	{#if bottomItems.length > 0}
+		<nav class="nav bottom">
+			{#each bottomItems as item (item.id)}
+				{@render navLink(item)}
+			{/each}
+		</nav>
+	{/if}
 </aside>
 
 <style lang="scss">
@@ -117,6 +133,11 @@
 		flex-direction: column;
 		gap: 0.25rem;
 		padding: 0.65rem 8px;
+
+		&.bottom {
+			margin-top: auto;
+			border-top: 1px solid $border;
+		}
 	}
 
 	.link {

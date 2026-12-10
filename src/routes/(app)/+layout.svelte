@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../../app.scss';
-	import { ArrowLeft, House, Menu, Receipt, TrendingUp } from '@lucide/svelte';
+	import { ArrowLeft, House, Menu, Receipt, Settings, TrendingUp } from '@lucide/svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import NavRail, { type NavRailItem } from '#lib/components/ui/NavRail.svelte';
@@ -88,6 +88,14 @@
 			label: 'Contas',
 			icon: Receipt,
 			active: activeArea === 'bills'
+		},
+		{
+			id: 'settings',
+			href: '/settings',
+			label: 'Configurações',
+			icon: Settings,
+			active: activeArea === 'settings',
+			pinned: 'bottom'
 		}
 	]);
 </script>

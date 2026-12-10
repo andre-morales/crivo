@@ -241,6 +241,17 @@ export const uiState = sqliteTable(
 	(table) => [primaryKey({ columns: [table.userId, table.key] })]
 );
 
+export const preferences = sqliteTable('preferences', {
+	userId: integer('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	geminiApiKey: text('gemini_api_key'),
+	geminiModel: text('gemini_model'),
+	updatedAt: text('updated_at')
+		.notNull()
+		.default(sql`CURRENT_TIMESTAMP`)
+});
+
 export const billMembers = sqliteTable(
 	'bill_members',
 	{

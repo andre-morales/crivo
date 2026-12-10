@@ -13,6 +13,12 @@ describe('resolveActiveArea', () => {
 		expect(resolveActiveArea('/bills-other')).toBe('home');
 	});
 
+	it('maps /settings and nested /settings/* paths to settings without matching sibling prefixes', () => {
+		expect(resolveActiveArea('/settings')).toBe('settings');
+		expect(resolveActiveArea('/settings/advanced')).toBe('settings');
+		expect(resolveActiveArea('/settings-other')).toBe('home');
+	});
+
 	it('maps /investments and nested /investments/* paths to investments without matching sibling prefixes', () => {
 		expect(resolveActiveArea('/investments')).toBe('investments');
 		expect(resolveActiveArea('/investments/dashboard')).toBe('investments');
