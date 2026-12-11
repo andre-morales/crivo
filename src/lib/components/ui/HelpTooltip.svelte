@@ -1,12 +1,18 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	const { children }: { children: Snippet } = $props();
+	const {
+		placement = 'top',
+		children
+	}: {
+		placement?: 'top' | 'bottom';
+		children: Snippet;
+	} = $props();
 </script>
 
 <span class="tip">
 	<button type="button" class="trigger">?</button>
-	<span class="bubble">{@render children()}</span>
+	<span class={['bubble', { bottom: placement === 'bottom' }]}>{@render children()}</span>
 </span>
 
 <style lang="scss">
@@ -75,5 +81,11 @@
 		pointer-events: none;
 		transition: opacity 0.12s ease;
 		z-index: 30;
+
+		/* Opens downward so tooltips inside sticky modal headers or top rows are not clipped by the top edge. */
+		&.bottom {
+			bottom: auto;
+			top: calc(100% + 0.45rem);
+		}
 	}
 </style>

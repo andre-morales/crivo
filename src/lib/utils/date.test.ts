@@ -6,6 +6,7 @@ import {
 	calendarDaysBetween,
 	formatIsoDate,
 	getTodayIsoDate,
+	isIsoDate,
 	isoToBrDate,
 	isoToUtcDate,
 	parseIsoDate,
@@ -23,6 +24,9 @@ describe('ISO & Brazilian date utilities', () => {
 		expect(formatIsoDate(2025, 2, 5)).toBe('2025-02-05');
 		expect(() => parseIsoDate('2025-02-30')).toThrow(/Invalid calendar date/);
 		expect(() => parseIsoDate('28/02/2025')).toThrow(/Invalid ISO date/);
+		expect(isIsoDate('2025-02-28')).toBe(true);
+		expect(isIsoDate('2025-02-30')).toBe(false);
+		expect(isIsoDate('28/02/2025')).toBe(false);
 	});
 
 	it('converts between ISO YYYY-MM-DD and Brazilian DD/MM/YYYY with validation', () => {

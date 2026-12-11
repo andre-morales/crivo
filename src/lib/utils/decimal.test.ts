@@ -5,6 +5,7 @@ import {
 	decimalSign,
 	decimalTransport,
 	formatBRL,
+	formatNumberBR,
 	formatPercent,
 	formatPU,
 	formatQuantity,
@@ -41,6 +42,9 @@ describe('decimal helpers', () => {
 		// Intl pt-BR uses non-breaking space between R$ and digits
 		expect(formatBRL(d('1234.567')).replace(/\u00a0/g, ' ')).toBe('R$ 1.234,57');
 		expect(formatBRL(d('-50.1')).replace(/\u00a0/g, ' ')).toBe('-R$ 50,10');
+		expect(formatNumberBR(d('1234.567'))).toBe('1.234,57');
+		expect(formatNumberBR(1180.12)).toBe('1.180,12');
+		expect(formatNumberBR(12.3456, 3)).toBe('12,346');
 		expect(formatPercent(d('0.075'))).toBe('7,50%');
 		expect(formatPercent(d('1.10'), 0)).toBe('110%');
 		expect(formatPU(d('1042.183942'))).toBe('1.042,183942');

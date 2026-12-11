@@ -6,14 +6,18 @@
 		name,
 		value = '',
 		required = false,
+		disabled = false,
 		placeholder = 'DD/MM/AAAA',
-		size = 'md'
+		size = 'md',
+		onChange
 	}: {
-		name: string;
+		name?: string;
 		value?: string;
 		required?: boolean;
+		disabled?: boolean;
 		placeholder?: string;
 		size?: 'lg' | 'md' | 'sm';
+		onChange?: (iso: string) => void;
 	} = $props();
 
 	/**
@@ -93,7 +97,9 @@
 	 */
 	function handleTextInput(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		displayValue = formatTypedDate(input.value);
+		const nextDisplay = formatTypedDate(input.value);
+		displayValue = nextDisplay;
+		onChange?.(parseDisplayToIso(nextDisplay));
 	}
 
 	/**
@@ -114,12 +120,16 @@
 	 */
 	function handlePickerChange(event: Event) {
 		const input = event.currentTarget as HTMLInputElement;
-		displayValue = safeIsoToBr(input.value);
+		const nextDisplay = safeIsoToBr(input.value);
+		displayValue = nextDisplay;
+		onChange?.(parseDisplayToIso(nextDisplay));
 	}
 </script>
 
 <span class="wrap">
-	<input type="hidden" {name} value={isoValue} />
+	{#if name}
+		<input type="hidden" {name} value={isoValue} />
+	{/if}
 	<input
 		bind:this={textEl}
 		class={['input num text', { 'input--lg': size === 'lg', 'input--sm': size === 'sm' }]}
@@ -129,6 +139,7 @@
 		autocomplete="off"
 		{placeholder}
 		{required}
+		{disabled}
 		value={displayValue}
 		oninput={handleTextInput}
 	/>
@@ -136,6 +147,7 @@
 		type="button"
 		class="trigger"
 		title="Selecionar no calendário"
+		{disabled}
 		onclick={openCalendarPicker}
 	>
 		<svg viewBox="0 0 16 16" width="15" height="15">

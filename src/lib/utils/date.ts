@@ -15,6 +15,18 @@ export function toIsoDate(iso: string): IsoDate {
 }
 
 /**
+ * Type guard checking whether a string is a valid calendar ISO date (YYYY-MM-DD).
+ */
+export function isIsoDate(iso: string): iso is IsoDate {
+	try {
+		parseIsoDate(iso);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Return today's local calendar date formatted as YYYY-MM-DD.
  */
 export function getTodayIsoDate(): IsoDate {

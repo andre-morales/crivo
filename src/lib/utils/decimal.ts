@@ -17,6 +17,11 @@ const brlFormatter = new Intl.NumberFormat('pt-BR', {
 	maximumFractionDigits: 2
 });
 
+const brDecimal2Formatter = new Intl.NumberFormat('pt-BR', {
+	minimumFractionDigits: 2,
+	maximumFractionDigits: 2
+});
+
 export const decimalTransport = {
 	encode: (value: unknown): string | false => value instanceof Decimal && value.toFixed(),
 	decode: d
@@ -87,6 +92,22 @@ export function formatQuantity(value: Decimal, maxDecimals = 6): string {
 export function formatBRL(value: Decimal): string {
 	const rounded = roundMoney(value);
 	return brlFormatter.format(rounded.toNumber());
+}
+
+/**
+ * Format a Decimal or number in pt-BR decimal notation without currency symbol
+ * (e.g., 1234.567 -> "1.234,57").
+ */
+export function formatNumberBR(value: Decimal | number, decimals = 2): string {
+	const dec = value instanceof Decimal ? value : d(value);
+	const rounded = dec.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toNumber();
+	if (decimals === 2) {
+		return brDecimal2Formatter.format(rounded);
+	}
+	return new Intl.NumberFormat('pt-BR', {
+		minimumFractionDigits: decimals,
+		maximumFractionDigits: decimals
+	}).format(rounded);
 }
 
 /**

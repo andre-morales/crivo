@@ -17,6 +17,7 @@
 		placeholder?: string;
 		disabled?: boolean;
 		emptyMessage?: string;
+		displayLabel?: boolean;
 		onChange?: (value: string) => void;
 	}
 
@@ -28,10 +29,13 @@
 		placeholder = 'Selecione ou digite...',
 		disabled = false,
 		emptyMessage = 'Nenhuma opção encontrada.',
+		displayLabel = false,
 		onChange
 	}: Props = $props();
 
 	let currentValue = $derived(value);
+	const selectedOption = $derived(options.find((opt) => opt.value === currentValue) ?? null);
+	let inputText = $derived(displayLabel ? (selectedOption?.label ?? currentValue) : currentValue);
 	let open = $state(false);
 	let showAll = $state(false);
 	let highlightedIndex = $state(-1);
@@ -41,12 +45,15 @@
 		if (showAll) {
 			return options;
 		}
-		const query = currentValue.trim().toLowerCase();
+		const query = inputText.trim().toLowerCase();
 		if (!query) {
 			return options;
 		}
 		return options.filter(
-			(opt) => opt.value.toLowerCase().includes(query) || opt.label.toLowerCase().includes(query)
+			(opt) =>
+				opt.value.toLowerCase().includes(query) ||
+				opt.label.toLowerCase().includes(query) ||
+				(opt.description?.toLowerCase().includes(query) ?? false)
 		);
 	});
 
@@ -61,16 +68,25 @@
 		open = false;
 		showAll = false;
 		highlightedIndex = -1;
+		if (displayLabel) {
+			inputText = selectedOption?.label ?? '';
+		}
 	}
 
 	function selectOption(opt: ComboboxOption) {
 		currentValue = opt.value;
+		inputText = displayLabel ? opt.label : opt.value;
 		onChange?.(opt.value);
-		closeMenu();
+		open = false;
+		showAll = false;
+		highlightedIndex = -1;
 	}
 
 	function handleInput() {
-		onChange?.(currentValue);
+		if (!displayLabel) {
+			currentValue = inputText;
+			onChange?.(currentValue);
+		}
 		showAll = false;
 		if (!open) {
 			open = true;
@@ -94,7 +110,7 @@
 			event.preventDefault();
 			selectOption(filteredOptions[highlightedIndex]);
 		}
-		
+
 		if (key === 'ArrowDown') {
 			event.preventDefault();
 			if (!open) {
@@ -114,7 +130,7 @@
 				highlightedIndex =
 					highlightedIndex <= 0 ? filteredOptions.length - 1 : highlightedIndex - 1;
 			}
-		} 
+		}
 	}
 
 	function handleWindowPointerDown(event: PointerEvent) {
@@ -128,18 +144,24 @@
 <svelte:window onpointerdown={handleWindowPointerDown} />
 
 <div class="combobox" bind:this={rootEl}>
+	{#if displayLabel && name}
+		<input type="hidden" {name} value={currentValue} />
+	{/if}
 	<div class="control">
 		<input
 			{id}
-			{name}
+			name={displayLabel ? undefined : name}
 			type="text"
 			class="input"
 			autocomplete="off"
 			{placeholder}
 			{disabled}
-			bind:value={currentValue}
-			onfocus={() => {
+			bind:value={inputText}
+			onfocus={(e) => {
 				openMenu(true);
+				if (displayLabel) {
+					e.currentTarget.select();
+				}
 			}}
 			oninput={handleInput}
 			onkeydown={handleKeydown}
@@ -158,9 +180,9 @@
 			}}
 		>
 			{#if open}
-				<ChevronUp size={16} />	
+				<ChevronUp size={16} />
 			{:else}
-				<ChevronDown size={16} />	
+				<ChevronDown size={16} />
 			{/if}
 		</button>
 	</div>
@@ -184,7 +206,11 @@
 						}}
 					>
 						<span>{option.label}</span>
-						<span class="value">{option.value}</span>
+						{#if displayLabel ? option.description : true}
+							<span class={['value', { desc: displayLabel }]}>
+								{displayLabel ? option.description : option.value}
+							</span>
+						{/if}
 					</button>
 				{/each}
 			{/if}
@@ -242,7 +268,7 @@
 			left: 0;
 			right: 0;
 			top: calc(100% + 4px);
-			z-index: 1;
+			z-index: 20;
 			max-height: 280px;
 			overflow-y: auto;
 			background: $surface;
@@ -281,6 +307,11 @@
 				font-size: 0.9em;
 				color: $text-muted;
 				font-family: $font-mono;
+
+				&.desc {
+					font-family: $font-sans;
+					font-size: 0.8em;
+				}
 			}
 		}
 

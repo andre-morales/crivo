@@ -5,16 +5,30 @@
 	interface Props {
 		open: boolean;
 		title: string;
-		size?: 'md' | 'lg';
+		size?: 'md' | 'lg' | 'xl';
 		onClose: () => void;
 		subtitle?: Snippet;
+		headerExtra?: Snippet;
+		subheader?: Snippet;
+		footer?: Snippet;
 		children: Snippet;
 	}
 
-	const { open, title, size = 'md', onClose, subtitle, children }: Props = $props();
+	const {
+		open,
+		title,
+		size = 'md',
+		onClose,
+		subtitle,
+		headerExtra,
+		subheader,
+		footer,
+		children
+	}: Props = $props();
 
 	let dialogEl = $state<HTMLDialogElement | null>(null);
 
+	// Depends on `open` and `dialogEl`: keeps the native `<dialog>` top-layer state synced with the prop.
 	$effect(() => {
 		if (!dialogEl) return;
 		if (open && !dialogEl.open) {
@@ -27,7 +41,7 @@
 
 <dialog
 	bind:this={dialogEl}
-	class={['dialog', { lg: size === 'lg' }]}
+	class={['dialog', { lg: size === 'lg', xl: size === 'xl' }]}
 	oncancel={(e) => {
 		e.preventDefault();
 		onClose();
@@ -41,18 +55,33 @@
 	<div class="content">
 		<header class="header">
 			<div class="titles">
-				<h2>{title}</h2>
+				<div class="title-row">
+					<h2>{title}</h2>
+					{#if headerExtra}
+						{@render headerExtra()}
+					{/if}
+				</div>
 				{#if subtitle}
-					<p class="subtitle">{@render subtitle()}</p>
+					<div class="subtitle">{@render subtitle()}</div>
 				{/if}
 			</div>
 			<button class="btn btn--icon btn--sm" type="button" title="Fechar" onclick={onClose}>
 				<X size={18} />
 			</button>
 		</header>
+		{#if subheader}
+			<div class="subheader">
+				{@render subheader()}
+			</div>
+		{/if}
 		<div class="body">
 			{@render children()}
 		</div>
+		{#if footer}
+			<footer class="footer">
+				{@render footer()}
+			</footer>
+		{/if}
 	</div>
 </dialog>
 
@@ -72,6 +101,56 @@
 
 	.lg {
 		width: 51rem;
+	}
+
+	/* Safety check: keep flex layout on .content (never unconditionally on <dialog>) so the
+	   user-agent dialog:not([open]) display:none rule stays intact while closed. */
+	.xl {
+		width: min(1040px, calc(100vw - 2rem));
+		max-height: 90vh;
+		padding: 0;
+		overflow: hidden;
+
+		.content {
+			max-height: 90vh;
+			gap: 0;
+			overflow: hidden;
+		}
+
+		.header {
+			position: relative;
+			z-index: 2;
+			flex-shrink: 0;
+			padding: 1rem 1.25rem 0.85rem;
+			border-bottom: 1px solid $border;
+			background: $surface;
+		}
+
+		.subheader {
+			position: relative;
+			z-index: 1;
+			flex-shrink: 0;
+			padding: 0.65rem 1.25rem;
+			border-bottom: 1px solid $border;
+			background: $surface;
+		}
+
+		.body {
+			position: relative;
+			z-index: 0;
+			flex: 1;
+			min-height: 0;
+			overflow-y: auto;
+			padding: 1rem 1.25rem;
+			background: $bg;
+		}
+
+		.footer {
+			flex-shrink: 0;
+			padding: 0.85rem 1.25rem;
+			border-top: 1px solid $border;
+			background: $surface;
+		}
 	}
 
 	.dialog::backdrop {
@@ -94,7 +173,16 @@
 	.titles {
 		display: flex;
 		flex-direction: column;
-		gap: 0.2rem;
+		gap: 0.35rem;
+		min-width: 0;
+		flex: 1;
+	}
+
+	.title-row {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		flex-wrap: wrap;
 	}
 
 	.titles h2 {
