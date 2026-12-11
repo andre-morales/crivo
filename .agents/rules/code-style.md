@@ -1,6 +1,8 @@
 # Code Style
 
-- **Top-down function ordering (stepdown rule):** Put the main public exported functions and interfaces at the **top** of each file. Internal helpers follow below, from highest-level down to lowest-level utilities at the bottom.
+- **Top-down ordering (stepdown rule):** Put the main public exported interfaces and functions at the **top** of each file, ordered from highest-level down to lowest-level:
+  - **Interfaces & types:** Order from the most encompassing/primary aggregate down to its smaller constituent types, with internal/raw row projections at the bottom (e.g., `AiConversation` → `AiConversationSummary` → `AiChatMessage` → `RawMessageRow`). Name the primary aggregate cleanly (`AiConversation`, not `AiConversationDetail`) when a smaller `Summary` variant exists.
+  - **Functions:** Public exported entry points first, followed by internal helpers down to low-level utilities at the bottom.
 - **Small, focused functions:** Split distinct responsibilities into small, readable helpers instead of large monolithic functions.
 - **JSDoc & effect comments:** Give every exported function and every exported interface a concise JSDoc comment. Explain non-obvious algorithms inline, and add a brief comment above non-trivial `$effect` blocks stating what reactive state they depend on and why they run.
 - **Narrow module scope:** Keep each file to one concern (e.g., date/formatting helpers separate from sync or business logic; one class per file). Prefer several small focused modules over one large file kept to save imports.

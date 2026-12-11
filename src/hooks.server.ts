@@ -46,6 +46,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 		if (pathname.startsWith('/api/')) {
 			return Response.json({ ok: false, error: 'Não autenticado.' }, { status: 401 });
 		}
+		if (event.isRemoteRequest) {
+			return Response.json(
+				{ type: 'error', error: { message: 'Não autenticado.' } },
+				{ status: 401 }
+			);
+		}
 		if (!isPublicAuthRoute) {
 			throw redirect(303, '/login');
 		}
