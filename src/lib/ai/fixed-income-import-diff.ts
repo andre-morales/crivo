@@ -134,6 +134,7 @@ export interface ComputedRowDiff {
 	classification: RfRowClassification;
 	activeUpdateCount: number;
 	detectedDiffCount: number;
+	totalUpdateCount: number;
 	willFillBroker: boolean;
 	dbValuation: ResolvedDbValuation;
 }
@@ -371,6 +372,7 @@ export function computeRowDiff(
 			classification: 'new',
 			activeUpdateCount: 0,
 			detectedDiffCount: 0,
+			totalUpdateCount: 0,
 			willFillBroker: false,
 			dbValuation: { marketValue: null, date: null, isSameDate: false }
 		};
@@ -388,8 +390,12 @@ export function computeRowDiff(
 	// appear under "Com atualizações" rather than "Sem atualizações".
 	const willFillBroker = asset.brokerId === null && selectedBrokerId.trim().length > 0;
 	const activeFieldUpdates = IMPORT_FIELD_KEYS.filter((key) => fields[key].isUpdating).length;
+	const totalFieldUpdates = IMPORT_FIELD_KEYS.filter(
+		(key) => fields[key].hasDiff || fields[key].isUpdating
+	).length;
 	const activeUpdateCount = activeFieldUpdates + (willFillBroker ? 1 : 0);
 	const detectedDiffCount = changedKeys.length + (willFillBroker ? 1 : 0);
+	const totalUpdateCount = totalFieldUpdates + (willFillBroker ? 1 : 0);
 	const classification: RfRowClassification =
 		activeUpdateCount > 0 || detectedDiffCount > 0 ? 'updates' : 'unchanged';
 
@@ -400,6 +406,7 @@ export function computeRowDiff(
 		classification,
 		activeUpdateCount,
 		detectedDiffCount,
+		totalUpdateCount,
 		willFillBroker,
 		dbValuation
 	};

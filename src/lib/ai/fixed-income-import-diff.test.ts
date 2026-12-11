@@ -111,6 +111,7 @@ describe('fixed-income-import-diff', () => {
 		expect(diff.classification).toBe('updates');
 		expect(diff.activeUpdateCount).toBe(3);
 		expect(diff.detectedDiffCount).toBe(5);
+		expect(diff.totalUpdateCount).toBe(5);
 	});
 
 	it('shields missing/0 extracted rates, omitted optional issuers, and spread 0% DB rates', () => {
@@ -361,5 +362,35 @@ describe('fixed-income-import-diff', () => {
 		if (!badInvested.ok) {
 			expect(badInvested.focusRowIndex).toBe(0);
 		}
+	});
+
+	it('includes manual edits to unchanged fields in totalUpdateCount so applied never exceeds total', () => {
+		const asset = makeAsset({ id: 10 });
+		const assetMap = new Map([[asset.id, asset]]);
+		const draft = createInitialImportDraft(
+			makeProposal([
+				makeMatchedRow({
+					suggestedAssetId: asset.id,
+					name: asset.name,
+					issuer: asset.issuer,
+					investedAmount: 1000,
+					marketValue: 1162.4
+				})
+			]),
+			assetMap
+		);
+
+		const initialDiff = computeRowDiff(draft.rows[0], asset, draft.statementDate, '1');
+		expect(initialDiff.activeUpdateCount).toBe(0);
+		expect(initialDiff.detectedDiffCount).toBe(0);
+		expect(initialDiff.totalUpdateCount).toBe(0);
+
+		// Manually editing an unchanged field (name) yields 1/1 rather than 1/0
+		draft.rows[0].values.name = 'CRI MRV Renomeado';
+		const editedDiff = computeRowDiff(draft.rows[0], asset, draft.statementDate, '1');
+		expect(editedDiff.detectedDiffCount).toBe(0);
+		expect(editedDiff.activeUpdateCount).toBe(1);
+		expect(editedDiff.totalUpdateCount).toBe(1);
+		expect(editedDiff.classification).toBe('updates');
 	});
 });

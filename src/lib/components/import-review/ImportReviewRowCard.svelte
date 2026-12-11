@@ -51,16 +51,15 @@
 
 		<button type="button" class="summary-trigger" onclick={onToggleExpand}>
 			<span class="main">
-				<span class="title-line">
-					<span class="title">{title}</span>
-					{#if badges}
-						<span class="badges">{@render badges()}</span>
-					{/if}
-				</span>
+				<span class="title">{title}</span>
 				{#if subtitle}
 					<span class="subtitle muted">{subtitle}</span>
 				{/if}
 			</span>
+
+			{#if badges}
+				<span class="status">{@render badges()}</span>
+			{/if}
 
 			{#if metric}
 				<span class="metric">{@render metric()}</span>
@@ -150,7 +149,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 0.75rem;
+		gap: 0.9rem;
 		padding: 0;
 		border: none;
 		background: transparent;
@@ -168,24 +167,20 @@
 		flex: 1;
 	}
 
-	.title-line {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		flex-wrap: wrap;
-	}
-
 	.title {
 		font-size: 0.9rem;
 		font-weight: 700;
 		color: $text;
 	}
 
-	.badges {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.35rem;
-		flex-wrap: wrap;
+	.status {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		justify-content: center;
+		gap: 0.2rem;
+		flex-shrink: 0;
+		text-align: right;
 	}
 
 	.subtitle {
@@ -199,7 +194,12 @@
 		align-items: flex-end;
 		gap: 0.1rem;
 		flex-shrink: 0;
+		min-width: 14rem;
 		text-align: right;
+
+		@media (max-width: 760px) {
+			min-width: 0;
+		}
 	}
 
 	.header-meta {

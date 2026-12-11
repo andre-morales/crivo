@@ -385,19 +385,34 @@
 		return [RF_TYPE_LABELS[rfType], ticker].filter(Boolean).join(' · ');
 	}
 
-	function resolveMatchBadge(item: EvaluatedRow): {
-		label: string;
-		tone: 'positive' | 'warning' | 'accent';
-	} {
+	function resolveMatchBadge(item: EvaluatedRow): string | null {
 		if (!item.targetAsset) {
-			return { label: 'Novo ativo', tone: 'accent' };
+			return 'Novo ativo';
 		}
-		if (item.row.suggestedAssetId === item.targetAsset.id) {
-			return item.row.confidence === 'HIGH'
-				? { label: 'Correspondência alta', tone: 'positive' }
-				: { label: 'Verificar sugestão', tone: 'warning' };
+		if (item.row.suggestedAssetId === item.targetAsset.id && item.row.confidence !== 'HIGH') {
+			return 'Verificar sugestão';
 		}
-		return { label: 'Manual', tone: 'accent' };
+		return null;
+	}
+
+	function resolveUpdatesStatus(item: EvaluatedRow): {
+		label: string;
+		warning: boolean;
+	} | null {
+		if (item.targetAsset === null) {
+			return item.row.values.ratePercent.trim() === ''
+				? { label: 'Informar taxa', warning: true }
+				: null;
+		}
+		const { activeUpdateCount, totalUpdateCount } = item.diff;
+		if (totalUpdateCount === 0) {
+			return { label: 'Sem atualizações', warning: false };
+		}
+		const noun = totalUpdateCount === 1 ? 'atualização aplicada' : 'atualizações aplicadas';
+		return {
+			label: `${activeUpdateCount}/${totalUpdateCount} ${noun}`,
+			warning: activeUpdateCount > 0
+		};
 	}
 
 	function formatUnchangedPreview(item: EvaluatedRow): string {
@@ -495,6 +510,7 @@
 
 		{#each visibleRows as item (item.row.index)}
 			{const matchBadge = $derived(resolveMatchBadge(item))}
+			{const updatesStatus = $derived(resolveUpdatesStatus(item))}
 			{const marketParsed = $derived(parseEditableNumber(item.row.values.marketValue))}
 			{const prevMarket = $derived(item.diff.dbValuation.marketValue)}
 			{const hasStatementPreview = $derived(
@@ -546,35 +562,14 @@
 				}}
 			>
 				{#snippet badges()}
-					<span
-						class={[
-							'badge',
-							{
-								'badge--positive': matchBadge.tone === 'positive',
-								'badge--warning': matchBadge.tone === 'warning',
-								'badge--accent': matchBadge.tone === 'accent'
-							}
-						]}
-					>
-						{matchBadge.label}
-					</span>
+					{#if matchBadge}
+						<span class="badge badge--warning">{matchBadge}</span>
+					{/if}
 
-					{#if item.targetAsset === null && item.row.values.ratePercent.trim() === ''}
-						<span class="badge badge--warning">Informar taxa</span>
-					{:else if item.targetAsset !== null}
-						{#if item.diff.activeUpdateCount > 0}
-							<span class="badge badge--warning">
-								{item.diff.activeUpdateCount}
-								{item.diff.activeUpdateCount === 1 ? 'atualização' : 'atualizações'}
-							</span>
-						{:else if item.diff.detectedDiffCount > 0}
-							<span class="badge">
-								{item.diff.detectedDiffCount}
-								{item.diff.detectedDiffCount === 1 ? 'dif. mantida' : 'difs. mantidas'}
-							</span>
-						{:else}
-							<span class="badge">Sem atualizações</span>
-						{/if}
+					{#if updatesStatus}
+						<span class={['updates-status', 'num', { warning: updatesStatus.warning }]}>
+							{updatesStatus.label}
+						</span>
 					{/if}
 				{/snippet}
 
@@ -677,6 +672,18 @@
 
 	.ctrl-sep {
 		color: $tonal;
+	}
+
+	.updates-status {
+		font-size: 0.78rem;
+		font-weight: 500;
+		line-height: 1.2;
+		color: $text-muted;
+		white-space: nowrap;
+
+		&.warning {
+			color: $warning;
+		}
 	}
 
 	.metric-label {
