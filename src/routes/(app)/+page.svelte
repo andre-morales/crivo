@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ArrowRight, Receipt, TrendingUp } from '@lucide/svelte';
+	import { ArrowRight, Bot, Receipt, TrendingUp } from '@lucide/svelte';
 	import type { PageProps } from './$types';
 
 	const { data }: PageProps = $props();
@@ -40,6 +40,22 @@
 		</div>
 		<span class="hub-card__cta">
 			Abrir contas
+			<ArrowRight size={16} />
+		</span>
+	</a>
+
+	<a href="/assistant" class="card hub-card">
+		<div class="hub-card__icon">
+			<Bot size={22} />
+		</div>
+		<div class="hub-card__body">
+			<h2>Assistente</h2>
+			<p class="muted">
+				Converse com o assistente de IA e envie documentos para importar ativos, marcações e mais.
+			</p>
+		</div>
+		<span class="hub-card__cta">
+			Abrir assistente
 			<ArrowRight size={16} />
 		</span>
 	</a>

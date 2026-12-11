@@ -1,7 +1,7 @@
 /**
  * Area routing and contextual topbar navigation definitions.
  */
-export type AppArea = 'home' | 'investments' | 'bills' | 'settings';
+export type AppArea = 'home' | 'investments' | 'bills' | 'assistant' | 'settings';
 
 export interface TopbarNavItem {
 	href: string;
@@ -33,6 +33,7 @@ export const AREA_NAV_ITEMS: Readonly<Record<AppArea, readonly TopbarNavItem[]>>
 	home: [],
 	investments: INVESTMENT_NAV_ITEMS,
 	bills: BILLS_NAV_ITEMS,
+	assistant: [],
 	settings: []
 };
 
@@ -45,6 +46,9 @@ export function resolveActiveArea(pathname: string): AppArea {
 	}
 	if (pathname === '/bills' || pathname.startsWith('/bills/')) {
 		return 'bills';
+	}
+	if (pathname === '/assistant' || pathname.startsWith('/assistant/')) {
+		return 'assistant';
 	}
 	if (pathname === '/settings' || pathname.startsWith('/settings/')) {
 		return 'settings';

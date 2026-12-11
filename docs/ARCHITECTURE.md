@@ -15,6 +15,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `.agents/rules/stack.md` — Svelte 5 / SvelteKit 3 / Zod v4 conventions, schema & component placement, persistence choices.
 - `.agents/rules/ui.md` — SCSS styling & tokens, CSS primitives vs. `ui/` components, control sizing & placement, selection controls (`SegmentedControl` vs. `.pill` vs. `ToggleSwitch`), feedback (`Callout` vs. Toast), a11y scope.
 - `.agents/rules/finance-domain.md` — Decimal math, layer boundaries, Asset/Portfolio naming, cursors, valuation tracks.
+- `.agents/rules/ai-domain.md` — Pure `src/lib/ai/` vs `src/lib/server/ai/` layering, provider-agnostic engine + Gemini driver, shared schema across Function Calling & Structured Output façades, document-capable model catalog, confirmation-first idempotent imports.
 - `.agents/rules/testing.md` — Test layout and no test-only production parameters.
 - `.agents/rules/workflow.md` — Agent workflow and `pnpm verify`.
 
@@ -87,7 +88,32 @@ Across `N` assets, composing `assets/` and root primitives:
 
 ---
 
+## Pure AI Domain Layer (`src/lib/ai/`)
+
+Pure client-safe TypeScript defining document attachment limits/MIME resolution, generic chat proposal contracts, the canonical fixed-income extraction contract, and deterministic idempotent matching heuristics shared across both AI calling façades and UI confirmation flows:
+
+- `attachments.ts` — Shared document attachment size limit (`MAX_DOCUMENT_BYTES`), accepted extensions (`SUPPORTED_DOCUMENT_ACCEPT`), and MIME resolver (`resolveDocumentMimeType`) supporting PDF, DOCX/Office, spreadsheets, text, and images.
+- `messages.ts` — Generic chat message attachment metadata, proposal status enum, and discriminated proposal/result envelopes (`AiMessageProposal`, `AiMessageProposalResult`).
+
+- `fixed-income-import-schema.ts` — Single Zod v4 extraction schema (`fixedIncomeStatementExtractionSchema`, nullable `ratePercent`), canonical JSON Schema (`FIXED_INCOME_IMPORT_JSON_SCHEMA` via `z.toJSONSchema()`), proposal contracts (`FixedIncomeImportProposal`, `MatchedFixedIncomeRow`, `MatchConfidence`, `ExistingManualValuationSnapshot`), and confirmation schema (`confirmFixedIncomeImportSchema`).
+- `fixed-income-matcher.ts` — Deterministic weighted heuristic matcher (`matchExtractedFixedIncomePositions`) pairing extracted broker statement rows with existing Renda Fixa assets (1-to-1 greedy assignment, fuzzy broker matching, IR tax-regime cross-check, null/0 rate shielding).
+- `fixed-income-import-diff.ts` — Pure Renda Fixa per-asset diff engine (`createInitialImportDraft`, `computeRowDiff`, `resolveDbValuation`, `syncRowsForStatementDateChange`, `isDraftDirty`, `validateAndBuildConfirmPayload`) handling safe defaults, rate & omitted-field shielding, lot-history locks, and triage classification.
+
+---
+
 ## Server Layer (`src/lib/server/`)
+
+- `ai/errors.ts` — Typed `AiEngineError` carrying user-facing pt-BR messages and HTTP status codes.
+- `ai/driver.ts` — Provider-agnostic `AiDriver` interface and normalized chat/structured/document/tool contracts.
+- `ai/documents.ts` — Server-side document validation and MIME normalization (`validateDocument`, including `%PDF-` signature checks for PDFs).
+- `ai/drivers/gemini.ts` — Gemini provider driver wrapping `@google/genai` (`createGeminiDriver`, `getGeminiStatus`) with pt-BR error translation.
+- `ai/client.ts` — Provider-agnostic AI engine entry point (`getAiStatus`, `runAiChat`, `runAiStructured`) delegating to the active driver.
+- `ai/prompts.ts` — Shared Brazilian Renda Fixa document extraction rules (`FIXED_INCOME_EXTRACTION_RULES`, `FIXED_INCOME_STRUCTURED_SYSTEM_PROMPT`, `ASSISTANT_CHAT_SYSTEM_PROMPT`).
+- `ai/conversations.ts` — Tenant-scoped SQLite persistence for `ai_conversations` and `ai_messages` (`listConversations`, `getConversation`, `deleteConversation`, `persistChatExchange`, `assertPendingProposalMessage`, `updateMessageProposalStatus`).
+- `ai/facades/chat.ts` — Function Calling conversational façade (`sendChatMessage`) declaring `propose_fixed_income_positions` with `FIXED_INCOME_IMPORT_JSON_SCHEMA` and staging heuristic-matched proposals.
+- `ai/facades/extract-fixed-income.ts` — Structured Output document extraction façade (`extractFixedIncomeFromDocument`) sharing the exact same JSON Schema and heuristic matcher.
+- `gemini/models.ts` — Realtime Gemini model catalog client and capability filter (`fetchGeminiModels`, `filterGeminiModels`).
+- `preferences.ts` — Tenant-scoped SQLite persistence for user AI preferences (`getGeminiPreferences`, `saveGeminiPreferences`).
 
 - `auth/password.ts` — Node `crypto` `scrypt` password hashing and timing-safe verification (`hashPassword`, `verifyPassword`).
 - `auth/schemas.ts` — Zod validation schemas for login and registration forms (`parseLoginForm`, `parseRegisterForm`).
@@ -102,6 +128,8 @@ Across `N` assets, composing `assets/` and root primitives:
 - `drizzle/0010_add_custom_benchmarks.sql` — Adds the tenant-scoped `custom_benchmarks` table for user-defined comparison benchmarks.
 - `drizzle/0011_unify_market_benchmarks.sql` — Renames `custom_benchmarks` to `market_benchmarks`, seeds `IBOV`/`IFIX`/`IVVB11`, and seeds `dashboard.marketBenchmarks` in `ui_state`.
 - `drizzle/0012_drop_market_benchmark_label.sql` — Drops the `label` column from `market_benchmarks` so symbols serve directly as labels.
+- `drizzle/0018_add_preferences.sql` — Adds the tenant-scoped `preferences` table (`gemini_api_key`, `gemini_model`).
+- `drizzle/0019_add_ai_chat.sql` — Adds the tenant-scoped `ai_conversations` and `ai_messages` tables for persisted assistant threads and staged import proposals.
 - `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
@@ -120,6 +148,7 @@ Across `N` assets, composing `assets/` and root primitives:
 - `portfolio/schemas/transactions.ts` — Zod form schema for ledger transactions (`parseTransactionForm`).
 - `portfolio/schemas/valuations.ts` — Zod form schema for manual market quotes / PU snapshots (`parseMarketValuationForm`).
 - `portfolio/mutations.ts` — Tenant-scoped form-driven CRUD, deletions, and ledger dry-run validation (`createAssetFromForm`, `updateAssetFromForm`, `deleteAsset`, `createTransactionFromForm`, `updateTransactionFromForm`, `deleteTransaction`, `createMarketValuationFromForm`, `deleteMarketValuation`).
+- `portfolio/import-fixed-income.ts` — Renda Fixa match-context loader (`loadFixedIncomeMatchContext`) and atomic idempotent statement import executor (`applyFixedIncomeImport`).
 - `toast.ts` — Request-scoped form-action (`toast`) and flash-cookie (`setFlashToast`, `consumeFlashToast`, `FLASH_TOAST_COOKIE_NAME`) helpers via `getRequestEvent()`.
 - `ui-state.ts` — Tenant-scoped SQLite persistence driver for transient UI state (`getUiState`, `setUiState`).
 
@@ -149,8 +178,17 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `charts/TimeframeSelector.svelte` — Reusable timeframe `SegmentedControl` (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
 - `format/Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
 - `format/Percent.svelte` — Exact percentage formatter component (configurable decimals, `signed`, `suffix`).
+- `import-review/types.ts` — Shared domain-agnostic UI types (`ImportReviewStatus`, `ImportFieldState`, `ImportPillTone`, `ImportSummaryPill`, `ImportTriageTabOption`).
+- `import-review/session.svelte.ts` — `SvelteSet`-backed reactive modal session controller (`createImportReviewSession`) managing triage tabs, visible-tab-scoped selection/expansion, and unchanged-field disclosures.
+- `import-review/ImportReviewSummaryCard.svelte` — Compact chat-inline card rendering `PENDING` summary pills (`Revisar importação` / `Descartar`), `CONFIRMED` outcomes, and `DISMISSED` banners.
+- `import-review/ImportReviewModal.svelte` — Wide `<ModalDialog size="xl">` review shell with sticky triage bar (`Selecionar todos`, `SegmentedControl`, `Expandir todos`) and sibling `<ConfirmDialog>` dirty-cancel guard.
+- `import-review/ImportReviewRowCard.svelte` — Collapsible selectable item card with summary badges, metric delta slot, unchanged-fields disclosure, and optional statement footer.
+- `import-review/ImportDiffField.svelte` — Per-field diff wrapper with `Atual | Extrato` switch, semantic state tints (`keep` / `ai` / `custom` / `locked`), and untruncated clickable comparison hints.
 - `portfolio/AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
 - `portfolio/FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
+- `portfolio/FixedIncomeImportReview.remote.ts` — Self-contained SvelteKit remote query (`getFixedIncomeImportContext`) and commands (`confirmFixedIncomeImport`, `dismissFixedIncomeImport`).
+- `portfolio/FixedIncomeImportReview.svelte` — Renda Fixa orchestrator wiring proposal snapshots, `fixed-income-import-diff.ts`, `createImportReviewSession`, `<ImportReviewSummaryCard>`, and `<ImportReviewModal>`.
+- `portfolio/FixedIncomeImportRowFields.svelte` — Renda Fixa expanded field grid (`Vínculo` combobox, new/changed/unchanged field modes, locked lot-history & populated-field tooltips).
 - `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
 - `portfolio/TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
 - `portfolio/TransactionTable.svelte` — Shared transaction history table with configurable columns (`showAsset`, `showUnitPrice`, `showFee`, `showContractedRate`) and Edit/Delete row actions.
@@ -159,6 +197,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `ui/CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
 - `ui/CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
 - `ui/ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
+- `ui/Combobox.svelte` — Searchable input + dropdown select supporting free-text value mode and `displayLabel` selection mode.
 - `ui/ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
 - `ui/DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `ui/HelpTooltip.svelte` — Hover/focus explanation popover for financial concepts.
@@ -197,3 +236,8 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
 - `api/sync/market/+server.ts` — `POST` endpoint syncing market benchmarks and the current user's online-enabled assets.
 - `api/ui-state/+server.ts` — `PUT` endpoint validating and persisting transient UI state entries.
+- `(app)/assistant/+page.server.ts` / `+page.svelte` / `ChatSidebar.svelte` — SQLite-persisted multi-thread AI assistant route with document upload and inline `FixedIncomeImportReview` confirmation.
+- `api/ai/chat/+server.ts` — `POST` endpoint accepting JSON or `multipart/form-data` (optional `document`) for conversational AI turns and staged tool proposals.
+- `api/ai/conversations/[id]/+server.ts` — `DELETE` endpoint removing a tenant-owned assistant conversation.
+- `api/ai/extract-fixed-income/+server.ts` — `POST` endpoint executing the Structured Output document extraction façade.
+- `api/portfolio/import-fixed-income/+server.ts` — `POST` endpoint atomically confirming or dismissing a staged fixed-income import proposal.
