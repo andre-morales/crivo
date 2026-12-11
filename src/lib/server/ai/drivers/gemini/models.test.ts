@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchGeminiModels, filterGeminiModels, type RawGeminiModel } from './models';
 
 describe('filterGeminiModels', () => {
@@ -72,15 +72,19 @@ describe('filterGeminiModels', () => {
 });
 
 describe('fetchGeminiModels', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
 	it('returns an error when API key is blank', async () => {
+		const fetchSpy = vi.spyOn(globalThis, 'fetch');
 		const res = await fetchGeminiModels('   ');
 		expect(res.ok).toBe(false);
+		expect(fetchSpy).not.toHaveBeenCalled();
 	});
 
 	it('paginates and filters models from the Gemini API', async () => {
-		let calls = 0;
-		const mockFetch: typeof fetch = async (input, init) => {
-			calls += 1;
+		const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
 			expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
 			let url: string;
 			if (input instanceof URL) {
@@ -116,10 +120,10 @@ describe('fetchGeminiModels', () => {
 					}
 				]
 			});
-		};
+		});
 
-		const res = await fetchGeminiModels('test-key', mockFetch);
-		expect(calls).toBe(2);
+		const res = await fetchGeminiModels('test-key');
+		expect(fetchSpy).toHaveBeenCalledTimes(2);
 		expect(res).toEqual({
 			ok: true,
 			models: [
@@ -142,8 +146,10 @@ describe('fetchGeminiModels', () => {
 	});
 
 	it('reports invalid key on 401/403 responses', async () => {
-		const mockFetch: typeof fetch = async () => new Response('Unauthorized', { status: 401 });
-		const res = await fetchGeminiModels('bad-key', mockFetch);
+		vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+			new Response('Unauthorized', { status: 401 })
+		);
+		const res = await fetchGeminiModels('bad-key');
 		expect(res.ok).toBe(false);
 	});
 });

@@ -79,10 +79,7 @@ export function filterGeminiModels(rawModels: readonly RawGeminiModel[]): Gemini
 /**
  * Fetch available Gemini models in real time using the provided API key.
  */
-export async function fetchGeminiModels(
-	apiKey: string,
-	fetchImpl: typeof fetch = fetch
-): Promise<FetchGeminiModelsResult> {
+export async function fetchGeminiModels(apiKey: string): Promise<FetchGeminiModelsResult> {
 	const trimmedKey = apiKey.trim();
 	if (!trimmedKey) {
 		return { ok: false, error: 'Informe uma chave de API do Gemini para buscar modelos.' };
@@ -99,7 +96,7 @@ export async function fetchGeminiModels(
 				url.searchParams.set('pageToken', pageToken);
 			}
 
-			const response = await fetchImpl(url, {
+			const response = await fetch(url, {
 				method: 'GET',
 				headers: {
 					'x-goog-api-key': trimmedKey
