@@ -1,0 +1,370 @@
+import { describe, expect, it } from 'vitest';
+import type {
+	FixedIncomeImportProposal,
+	MatchedFixedIncomeRow
+} from '#lib/ai/fixed-income-import-schema';
+import { toIsoDate } from '#lib/utils/date';
+import {
+	buildInitialRowValues,
+	computeRowDiff,
+	createInitialImportDraft,
+	type FixedIncomeImportAssetOption,
+	isDraftDirty,
+	NEW_TARGET_VALUE,
+	resolveDbValuation,
+	syncRowsForStatementDateChange,
+	validateAndBuildConfirmPayload
+} from './fixed-income-import-diff';
+
+function makeAsset(
+	overrides: Partial<FixedIncomeImportAssetOption> = {}
+): FixedIncomeImportAssetOption {
+	return {
+		id: 10,
+		name: 'CRI MRV E4 S442',
+		ticker: '22B0006022',
+		rfType: 'CRI',
+		issuer: 'MRV',
+		brokerId: 1,
+		indexer: 'IPCA_PLUS',
+		ratePercent: 7.5,
+		maturityDate: toIsoDate('2030-05-15'),
+		buyLotCount: 1,
+		hasNonBuyTransactions: false,
+		singleBuyDate: toIsoDate('2025-02-01'),
+		singleBuyAmount: 1000,
+		valuations: [{ date: toIsoDate('2026-11-02'), marketValue: 1162.4 }],
+		...overrides
+	};
+}
+
+function makeMatchedRow(overrides: Partial<MatchedFixedIncomeRow> = {}): MatchedFixedIncomeRow {
+	return {
+		name: 'CRI MRV E4 S442 RIZA SEC',
+		rfType: 'CRI',
+		ticker: '22B0006022',
+		issuer: 'MRV Engenharia',
+		indexer: 'IPCA_PLUS',
+		ratePercent: 7.5,
+		buyDate: toIsoDate('2025-02-01'),
+		maturityDate: toIsoDate('2030-05-15'),
+		investedAmount: 1175.01,
+		grossValue: 1185.0,
+		irAmount: 0,
+		netValue: 1185.0,
+		marketValue: 1180.12,
+		quantity: null,
+		inferredTaxRegime: 'EXEMPT',
+		taxWarning: null,
+		suggestedAssetId: 10,
+		confidence: 'HIGH',
+		matchScore: 115,
+		matchReasons: ['Código idêntico'],
+		...overrides
+	};
+}
+
+function makeProposal(rows: MatchedFixedIncomeRow[]): FixedIncomeImportProposal {
+	return {
+		statementDate: toIsoDate('2026-12-09'),
+		statementDateEstimated: false,
+		detectedBrokerName: 'Inter',
+		suggestedBrokerId: 1,
+		skippedNonRfCount: 1,
+		rows
+	};
+}
+
+describe('fixed-income-import-diff', () => {
+	it('applies safe defaults: Mercado and blank fields take Extrato while populated updatables keep Atual', () => {
+		const asset = makeAsset({ issuer: null, ticker: null });
+		const assetMap = new Map([[asset.id, asset]]);
+		const draft = createInitialImportDraft(makeProposal([makeMatchedRow()]), assetMap);
+
+		const [row] = draft.rows;
+		const diff = computeRowDiff(row, asset, draft.statementDate, draft.selectedBrokerId);
+
+		// Name and single-lot investedAmount default safely to Atual (detected diff, not yet updating)
+		expect(row.values.name).toBe('CRI MRV E4 S442');
+		expect(diff.fields.name.hasDiff).toBe(true);
+		expect(diff.fields.name.activeSource).toBe('keep');
+		expect(diff.fields.name.isUpdating).toBe(false);
+
+		expect(row.values.investedAmount).toBe('1.000,00');
+		expect(diff.fields.investedAmount.hasDiff).toBe(true);
+		expect(diff.fields.investedAmount.activeSource).toBe('keep');
+		expect(diff.fields.investedAmount.isUpdating).toBe(false);
+
+		// Blank DB fields (issuer, ticker) and changed Mercado default to Extrato (actively updating)
+		expect(row.values.issuer).toBe('MRV Engenharia');
+		expect(diff.fields.issuer.activeSource).toBe('ai');
+		expect(diff.fields.issuer.isUpdating).toBe(true);
+
+		expect(row.values.ticker).toBe('22B0006022');
+		expect(diff.fields.ticker.activeSource).toBe('ai');
+		expect(diff.fields.ticker.isUpdating).toBe(true);
+
+		expect(row.values.marketValue).toBe('1.180,12');
+		expect(diff.fields.marketValue.activeSource).toBe('ai');
+		expect(diff.fields.marketValue.isUpdating).toBe(true);
+		expect(diff.fields.marketValue.dbMetaNote).toBe('em 02/11/2026');
+
+		expect(diff.classification).toBe('updates');
+		expect(diff.activeUpdateCount).toBe(3);
+		expect(diff.detectedDiffCount).toBe(5);
+	});
+
+	it('shields missing/0 extracted rates, omitted optional issuers, and spread 0% DB rates', () => {
+		const positiveDbAsset = makeAsset({ ratePercent: 7.5, issuer: 'Emissor DB' });
+		const spreadZeroAsset = makeAsset({ id: 11, indexer: 'SELIC_PLUS', ratePercent: 0 });
+		const preZeroAsset = makeAsset({ id: 12, indexer: 'PRE', ratePercent: 0 });
+		const assetMap = new Map([
+			[positiveDbAsset.id, positiveDbAsset],
+			[spreadZeroAsset.id, spreadZeroAsset],
+			[preZeroAsset.id, preZeroAsset]
+		]);
+
+		const draft = createInitialImportDraft(
+			makeProposal([
+				makeMatchedRow({
+					suggestedAssetId: positiveDbAsset.id,
+					name: positiveDbAsset.name,
+					issuer: null, // omitted in PDF -> must NOT suggest wiping DB issuer
+					ratePercent: 0, // fabricated 0 -> must NOT appear as diff
+					investedAmount: 1000,
+					marketValue: 1162.4 // same as latest DB valuation -> Sem atualizações
+				}),
+				makeMatchedRow({
+					suggestedAssetId: spreadZeroAsset.id,
+					name: spreadZeroAsset.name,
+					indexer: 'SELIC_PLUS',
+					ratePercent: 0.15, // must NOT overwrite valid SELIC_PLUS 0%
+					investedAmount: 1000,
+					marketValue: 1162.4
+				}),
+				makeMatchedRow({
+					suggestedAssetId: preZeroAsset.id,
+					name: preZeroAsset.name,
+					indexer: 'PRE',
+					ratePercent: 13.5, // PRE 0% with matching indexer IS blank-fillable
+					investedAmount: 1000,
+					marketValue: 1162.4
+				})
+			]),
+			assetMap
+		);
+
+		const diff0 = computeRowDiff(draft.rows[0], positiveDbAsset, draft.statementDate, '1');
+		expect(diff0.fields.ratePercent.hasDiff).toBe(false);
+		expect(diff0.fields.ratePercent.policy).toBe('locked-populated');
+		expect(diff0.fields.issuer.hasDiff).toBe(false);
+		expect(draft.rows[0].values.issuer).toBe('Emissor DB');
+		expect(diff0.classification).toBe('unchanged');
+
+		const diff1 = computeRowDiff(draft.rows[1], spreadZeroAsset, draft.statementDate, '1');
+		expect(diff1.fields.ratePercent.policy).toBe('locked-populated');
+		expect(diff1.fields.ratePercent.hasDiff).toBe(false);
+
+		const diff2 = computeRowDiff(draft.rows[2], preZeroAsset, draft.statementDate, '1');
+		expect(diff2.fields.ratePercent.policy).toBe('blank-fill');
+		expect(diff2.fields.ratePercent.hasDiff).toBe(true);
+		expect(diff2.fields.ratePercent.isUpdating).toBe(true);
+		expect(draft.rows[2].values.ratePercent).toBe('13,5');
+	});
+
+	it('resolves historical valuations without leaking future snapshots and syncs on statementDate change', () => {
+		const asset = makeAsset({
+			valuations: [
+				{ date: toIsoDate('2026-09-30'), marketValue: 1100.0 },
+				{ date: toIsoDate('2026-11-30'), marketValue: 1180.12 }
+			]
+		});
+
+		// Strictly before first valuation -> curva (must NOT fall back to future Nov snapshot)
+		expect(resolveDbValuation(asset, '2026-08-31')).toEqual({
+			marketValue: null,
+			date: null,
+			isSameDate: false
+		});
+
+		// Same date match
+		expect(resolveDbValuation(asset, '2026-09-30')).toEqual({
+			marketValue: 1100.0,
+			date: '2026-09-30',
+			isSameDate: true
+		});
+
+		// Later statementDate with equal value to Nov snapshot -> Sem atualizações
+		const assetMap = new Map([[asset.id, asset]]);
+		const draft = createInitialImportDraft(
+			makeProposal([
+				makeMatchedRow({
+					name: asset.name,
+					issuer: asset.issuer,
+					investedAmount: 1000,
+					marketValue: 1180.12
+				})
+			]),
+			assetMap
+		);
+		const diffDec = computeRowDiff(draft.rows[0], asset, '2026-12-09', '1');
+		expect(diffDec.classification).toBe('unchanged');
+
+		// Changing statementDate back to 2026-10-15 compares against Sept (1100) -> auto-updates
+		syncRowsForStatementDateChange(draft.rows, assetMap, '2026-12-09', '2026-10-15');
+		const diffOct = computeRowDiff(draft.rows[0], asset, '2026-10-15', '1');
+		expect(diffOct.fields.marketValue.hasDiff).toBe(true);
+		expect(diffOct.fields.marketValue.activeSource).toBe('ai');
+		expect(diffOct.fields.marketValue.dbMetaNote).toBe('em 30/09/2026');
+	});
+
+	it('locks BUY lot fields for multi-lot or partially-sold assets and counts broker blank-fill in triage', () => {
+		const multiLot = makeAsset({
+			id: 20,
+			buyLotCount: 2,
+			brokerId: null,
+			valuations: [{ date: toIsoDate('2026-12-09'), marketValue: 1180.12 }]
+		});
+		const partialSold = makeAsset({
+			id: 21,
+			buyLotCount: 1,
+			hasNonBuyTransactions: true
+		});
+		const assetMap = new Map([
+			[multiLot.id, multiLot],
+			[partialSold.id, partialSold]
+		]);
+
+		const draft = createInitialImportDraft(
+			makeProposal([
+				makeMatchedRow({
+					suggestedAssetId: multiLot.id,
+					name: multiLot.name,
+					issuer: multiLot.issuer,
+					investedAmount: 5000,
+					marketValue: 1180.12
+				}),
+				makeMatchedRow({
+					suggestedAssetId: partialSold.id,
+					name: partialSold.name,
+					issuer: partialSold.issuer
+				})
+			]),
+			assetMap
+		);
+
+		const multiDiff = computeRowDiff(draft.rows[0], multiLot, draft.statementDate, '1');
+		expect(multiDiff.fields.buyDate.policy).toBe('locked-lot-history');
+		expect(multiDiff.fields.investedAmount.policy).toBe('locked-lot-history');
+		expect(multiDiff.fields.investedAmount.hasDiff).toBe(false);
+		// Blank brokerId with selected header broker counts as 1 active update
+		expect(multiDiff.willFillBroker).toBe(true);
+		expect(multiDiff.activeUpdateCount).toBe(1);
+		expect(multiDiff.classification).toBe('updates');
+
+		// Clearing header broker returns row to unchanged
+		const noBrokerDiff = computeRowDiff(draft.rows[0], multiLot, draft.statementDate, '');
+		expect(noBrokerDiff.willFillBroker).toBe(false);
+		expect(noBrokerDiff.classification).toBe('unchanged');
+
+		const partialDiff = computeRowDiff(draft.rows[1], partialSold, draft.statementDate, '1');
+		expect(partialDiff.fields.buyDate.policy).toBe('locked-lot-history');
+		expect(partialDiff.fields.investedAmount.policy).toBe('locked-lot-history');
+	});
+
+	it('recomputes diffs on target reassignment, tracks dirty state cleanly, and builds honest payloads', () => {
+		const assetA = makeAsset({ id: 10, singleBuyAmount: 1000.004 });
+		const assetB = makeAsset({ id: 20, name: 'Outro Ativo', valuations: [] });
+		const assetMap = new Map([
+			[assetA.id, assetA],
+			[assetB.id, assetB]
+		]);
+
+		const proposal = makeProposal([
+			makeMatchedRow({ suggestedAssetId: assetA.id, ratePercent: null }),
+			makeMatchedRow({ suggestedAssetId: null, name: 'CDB Novo', ratePercent: null })
+		]);
+
+		const initial = createInitialImportDraft(proposal, assetMap);
+		const draft = createInitialImportDraft(proposal, assetMap);
+		expect(isDraftDirty(draft, initial, 0)).toBe(false);
+		expect(isDraftDirty(draft, initial, 1)).toBe(true);
+
+		// Keep Mercado at Atual on row 0 -> must emit marketValue: null and exact unrounded singleBuyAmount
+		draft.rows[0].values.marketValue = '1.162,40';
+		// Type garbage on row 1 while leaving it unchecked -> must NOT block confirmation of row 0
+		draft.rows[1].values.investedAmount = 'abc';
+		expect(isDraftDirty(draft, initial, 0)).toBe(true);
+
+		const res = validateAndBuildConfirmPayload(draft, new Set([0]), assetMap);
+		expect(res.ok).toBe(true);
+		if (res.ok) {
+			expect(res.payload.rows[0].included).toBe(true);
+			expect(res.payload.rows[0].marketValue).toBeNull();
+			expect(res.payload.rows[0].investedAmount).toBe(1000.004);
+			expect(res.payload.rows[1].included).toBe(false);
+			expect(res.payload.rows[1].investedAmount).toBe(1175.01);
+		}
+
+		// Selecting row 1 (NEW) with missing ratePercent must fail and point focusRowIndex to 1
+		draft.rows[1].values.investedAmount = '1.175,01';
+		const missingRate = validateAndBuildConfirmPayload(draft, new Set([1]), assetMap);
+		expect(missingRate.ok).toBe(false);
+		if (!missingRate.ok) {
+			expect(missingRate.focusRowIndex).toBe(1);
+			expect(missingRate.error).toContain('taxa');
+		}
+
+		// Reassigning row 1 to assetA while row 0 also targets assetA -> duplicate target blocked
+		draft.rows[1].targetValue = String(assetA.id);
+		draft.rows[1].values = buildInitialRowValues(draft.rows[1].source, assetA, draft.statementDate);
+		const dupTarget = validateAndBuildConfirmPayload(draft, new Set([0, 1]), assetMap);
+		expect(dupTarget.ok).toBe(false);
+		if (!dupTarget.ok) {
+			expect(dupTarget.focusRowIndex).toBe(1);
+			expect(dupTarget.error).toContain('já foi selecionado');
+		}
+
+		// Reassigning row 0 to NEW restores extracted source values
+		draft.rows[0].targetValue = NEW_TARGET_VALUE;
+		draft.rows[0].values = buildInitialRowValues(draft.rows[0].source, null, draft.statementDate);
+		expect(draft.rows[0].values.name).toBe('CRI MRV E4 S442 RIZA SEC');
+		expect(draft.rows[0].values.ratePercent).toBe('');
+	});
+
+	it('validates calendar dates and unparseable numeric inputs via Zod with row focus', () => {
+		const asset = makeAsset({ id: 10, singleBuyAmount: 1000 });
+		const assetMap = new Map([[asset.id, asset]]);
+		const draft = createInitialImportDraft(
+			makeProposal([makeMatchedRow({ suggestedAssetId: asset.id })]),
+			assetMap
+		);
+
+		// Invalid calendar date (Feb 31) rejected even though it matches YYYY-MM-DD shape
+		draft.statementDate = '2026-02-31';
+		const badStmtDate = validateAndBuildConfirmPayload(draft, new Set([0]), assetMap);
+		expect(badStmtDate.ok).toBe(false);
+		if (!badStmtDate.ok) {
+			expect(badStmtDate.focusRowIndex).toBeNull();
+		}
+		draft.statementDate = '2026-12-09';
+
+		// Unparseable text in optional numeric field fails instead of silently becoming null
+		draft.rows[0].values.marketValue = 'abc';
+		const badMarket = validateAndBuildConfirmPayload(draft, new Set([0]), assetMap);
+		expect(badMarket.ok).toBe(false);
+		if (!badMarket.ok) {
+			expect(badMarket.focusRowIndex).toBe(0);
+			expect(badMarket.error).toContain('Posição #1:');
+		}
+		draft.rows[0].values.marketValue = '1.162,40';
+
+		// Unparseable text in investedAmount fails instead of keeping DB amount
+		draft.rows[0].values.investedAmount = 'xyz';
+		const badInvested = validateAndBuildConfirmPayload(draft, new Set([0]), assetMap);
+		expect(badInvested.ok).toBe(false);
+		if (!badInvested.ok) {
+			expect(badInvested.focusRowIndex).toBe(0);
+		}
+	});
+});
