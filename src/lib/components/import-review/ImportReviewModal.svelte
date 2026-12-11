@@ -1,7 +1,6 @@
 <script lang="ts" generics="TTab extends string">
 	import type { Snippet } from 'svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
-	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { ImportReviewSession } from './session.svelte';
@@ -12,14 +11,13 @@
 		title: string;
 		session: ImportReviewSession<TTab>;
 		tabs: ReadonlyArray<ImportTriageTabOption<TTab>>;
-		isDirty: boolean;
 		submitting?: boolean;
 		confirmLabel?: string;
 		confirmDisabled?: boolean;
 		emptyMessage?: string;
 		errorMessage?: string | null;
 		onConfirm: () => void;
-		onCancelConfirmed: () => void;
+		onClose: () => void;
 		headerBadge?: Snippet;
 		headerControls?: Snippet;
 		footerSummary?: Snippet;
@@ -31,14 +29,13 @@
 		title,
 		session,
 		tabs,
-		isDirty,
 		submitting = false,
 		confirmLabel = 'Confirmar',
 		confirmDisabled = false,
 		emptyMessage = 'Nenhuma posição nesta visualização.',
 		errorMessage = null,
 		onConfirm,
-		onCancelConfirmed,
+		onClose,
 		headerBadge,
 		headerControls,
 		footerSummary,
@@ -46,7 +43,6 @@
 	}: Props = $props();
 
 	let selectAllEl = $state<HTMLInputElement | null>(null);
-	let discardConfirmOpen = $state(false);
 
 	// Depends on `selectAllEl` and `session.someVisibleSelected`: keeps the native indeterminate
 	// indicator synced with partial selection on the currently visible triage tab.
@@ -56,29 +52,9 @@
 		}
 	});
 
-	// Depends on `open`: ensures the dirty-cancel dialog closes whenever the modal closes externally.
-	$effect(() => {
-		if (!open && discardConfirmOpen) {
-			discardConfirmOpen = false;
-		}
-	});
-
 	function handleRequestClose(): void {
 		if (submitting) return;
-		if (!isDirty) {
-			onCancelConfirmed();
-			return;
-		}
-		discardConfirmOpen = true;
-	}
-
-	function handleDiscardConfirmed(): void {
-		discardConfirmOpen = false;
-		onCancelConfirmed();
-	}
-
-	function handleDiscardCancelled(): void {
-		discardConfirmOpen = false;
+		onClose();
 	}
 </script>
 
@@ -150,14 +126,6 @@
 			<div class="footer-actions">
 				<button
 					type="button"
-					class="btn btn--outlined btn--md"
-					disabled={submitting}
-					onclick={handleRequestClose}
-				>
-					Cancelar
-				</button>
-				<button
-					type="button"
 					class="btn btn--filled btn--md"
 					disabled={submitting || confirmDisabled}
 					onclick={onConfirm}
@@ -168,21 +136,6 @@
 		</div>
 	{/snippet}
 </ModalDialog>
-
-<!-- Safety check: mounted as a sibling of ModalDialog so both native <dialog> elements layer
-     cleanly in the browser Top Layer without focus-trap or event-bubbling interference. -->
-<ConfirmDialog
-	open={discardConfirmOpen}
-	title="Descartar alterações?"
-	confirmLabel="Descartar"
-	cancelLabel="Continuar revisando"
-	danger
-	onCancel={handleDiscardCancelled}
-	onConfirm={handleDiscardConfirmed}
->
-	Você tem alterações propostas/selecionadas nesta revisão. Se fechar agora, essas escolhas serão
-	descartadas e a proposta voltará ao estado inicial.
-</ConfirmDialog>
 
 <style lang="scss">
 	@use 'tokens' as *;

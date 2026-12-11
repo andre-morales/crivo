@@ -9,7 +9,6 @@ import {
 	computeRowDiff,
 	createInitialImportDraft,
 	type FixedIncomeImportAssetOption,
-	isDraftDirty,
 	NEW_TARGET_VALUE,
 	resolveDbValuation,
 	syncRowsForStatementDateChange,
@@ -272,7 +271,7 @@ describe('fixed-income-import-diff', () => {
 		expect(partialDiff.fields.investedAmount.policy).toBe('locked-lot-history');
 	});
 
-	it('recomputes diffs on target reassignment, tracks dirty state cleanly, and builds honest payloads', () => {
+	it('recomputes diffs on target reassignment and builds honest payloads', () => {
 		const assetA = makeAsset({ id: 10, singleBuyAmount: 1000.004 });
 		const assetB = makeAsset({ id: 20, name: 'Outro Ativo', valuations: [] });
 		const assetMap = new Map([
@@ -285,16 +284,12 @@ describe('fixed-income-import-diff', () => {
 			makeMatchedRow({ suggestedAssetId: null, name: 'CDB Novo', ratePercent: null })
 		]);
 
-		const initial = createInitialImportDraft(proposal, assetMap);
 		const draft = createInitialImportDraft(proposal, assetMap);
-		expect(isDraftDirty(draft, initial, 0)).toBe(false);
-		expect(isDraftDirty(draft, initial, 1)).toBe(true);
 
 		// Keep Mercado at Atual on row 0 -> must emit marketValue: null and exact unrounded singleBuyAmount
 		draft.rows[0].values.marketValue = '1.162,40';
 		// Type garbage on row 1 while leaving it unchecked -> must NOT block confirmation of row 0
 		draft.rows[1].values.investedAmount = 'abc';
-		expect(isDraftDirty(draft, initial, 0)).toBe(true);
 
 		const res = validateAndBuildConfirmPayload(draft, new Set([0]), assetMap);
 		expect(res.ok).toBe(true);

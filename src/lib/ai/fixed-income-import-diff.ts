@@ -1,5 +1,5 @@
 /**
- * Pure Renda Fixa import diff, triage classification, dirty detection, and confirm payload builder.
+ * Pure Renda Fixa import diff, triage classification, and confirm payload builder.
  * Kept free of Svelte/DB imports so it can be unit-tested directly and shared cleanly by the UI.
  */
 import {
@@ -403,32 +403,6 @@ export function computeRowDiff(
 		willFillBroker,
 		dbValuation
 	};
-}
-
-/**
- * Determine whether the user has made any meaningful edits or selections compared to the
- * initial snapshot (ignoring purely visual UI state like expanded rows or active tab).
- */
-export function isDraftDirty(
-	draft: ImportDraftState,
-	initialSnapshot: ImportDraftState,
-	selectedCount: number
-): boolean {
-	if (selectedCount > 0) return true;
-	if (draft.statementDate !== initialSnapshot.statementDate) return true;
-	if (draft.selectedBrokerId !== initialSnapshot.selectedBrokerId) return true;
-	if (draft.rows.length !== initialSnapshot.rows.length) return true;
-
-	for (let i = 0; i < draft.rows.length; i += 1) {
-		const curr = draft.rows[i];
-		const init = initialSnapshot.rows[i];
-		if (curr.targetValue !== init.targetValue) return true;
-		for (const key of IMPORT_FIELD_KEYS) {
-			if (curr.values[key] !== init.values[key]) return true;
-		}
-	}
-
-	return false;
 }
 
 /**

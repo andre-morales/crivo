@@ -10,7 +10,6 @@
 		type ImportDraftState,
 		type ImportFieldKey,
 		type ImportRowDraft,
-		isDraftDirty,
 		NEW_TARGET_VALUE,
 		parseEditableNumber,
 		resolveTargetAsset,
@@ -84,11 +83,6 @@
 		selectedBrokerId: '',
 		rows: []
 	});
-	let initialSnapshot = $state<ImportDraftState>({
-		statementDate: '',
-		selectedBrokerId: '',
-		rows: []
-	});
 
 	interface EvaluatedRow {
 		row: ImportRowDraft;
@@ -157,8 +151,6 @@
 			resetDraftToInitial();
 		}
 	});
-
-	const dirty = $derived(isDraftDirty(draft, initialSnapshot, session.selectedCount));
 
 	const selectedBrokerName = $derived.by(() => {
 		if (!draft.selectedBrokerId) return null;
@@ -251,7 +243,6 @@
 
 	function resetDraftToInitial(): void {
 		draft = createInitialImportDraft(proposal, assetById);
-		initialSnapshot = createInitialImportDraft(proposal, assetById);
 		validationError = null;
 		submitError = null;
 		session.reset();
@@ -303,9 +294,8 @@
 		modalOpen = true;
 	}
 
-	function handleCancelConfirmed(): void {
+	function handleCloseReview(): void {
 		modalOpen = false;
-		resetDraftToInitial();
 	}
 
 	function handleStatementDateChange(nextIso: string): void {
@@ -443,14 +433,13 @@
 		title="Revisar importação · Renda Fixa"
 		{session}
 		tabs={triageTabs}
-		isDirty={dirty}
 		{submitting}
 		confirmLabel="Confirmar"
 		confirmDisabled={session.selectedCount === 0}
 		emptyMessage="Nenhuma posição corresponde ao filtro selecionado."
 		errorMessage={validationError ?? submitError}
 		onConfirm={handleConfirmClick}
-		onCancelConfirmed={handleCancelConfirmed}
+		onClose={handleCloseReview}
 	>
 		{#snippet headerBadge()}
 			{#if proposal.skippedNonRfCount > 0}
