@@ -55,16 +55,14 @@
 		return '—';
 	}
 
-	function resolveFieldState(field: ComputedFieldDiff): ImportFieldState {
-		if (field.policy === 'new') return 'new';
-		if (field.policy === 'locked-populated' || field.policy === 'locked-lot-history') {
-			return 'locked';
-		}
-		return field.activeSource;
+	function isPolicyLocked(field: ComputedFieldDiff): boolean {
+		return field.policy === 'locked-populated' || field.policy === 'locked-lot-history';
 	}
 
-	function isFieldDisabled(field: ComputedFieldDiff): boolean {
-		return disabled || field.policy === 'locked-populated' || field.policy === 'locked-lot-history';
+	function resolveFieldState(field: ComputedFieldDiff): ImportFieldState {
+		if (field.policy === 'new') return 'new';
+		if (isPolicyLocked(field)) return 'locked';
+		return field.activeSource;
 	}
 </script>
 
@@ -114,139 +112,112 @@
 		{#each fieldKeys as key (key)}
 			{const field = $derived(diff.fields[key])}
 			{const state = $derived(resolveFieldState(field))}
-			{const locked = $derived(isFieldDisabled(field))}
+			{const policyLocked = $derived(isPolicyLocked(field))}
+			{const locked = $derived(disabled || policyLocked)}
 			{const isMultiLotDisplay = $derived(
 				field.policy === 'locked-lot-history' &&
 					targetAsset !== null &&
 					targetAsset.buyLotCount >= 2
 			)}
 
-			{#if field.policy === 'locked-populated' || field.policy === 'locked-lot-history'}
-				<ImportDiffField label={field.label} {state} span2={key === 'name'} disabled={locked}>
-					{#snippet tooltip()}
-						{#if field.policy === 'locked-populated'}
-							Campo já preenchido no ativo existente — mantido sem alteração para evitar sobrescrita
-							acidental.
-						{:else if targetAsset && targetAsset.buyLotCount >= 2}
-							Este ativo possui {targetAsset.buyLotCount} lotes de compra. Edite os lançamentos manualmente
-							na página do ativo para preservar o histórico FIFO.
-						{:else}
-							Este ativo possui resgates, vencimentos ou amortizações registrados. Edite a compra
-							manualmente na página do ativo para preservar o cálculo de ganhos.
-						{/if}
-					{/snippet}
+			{#snippet lockedTooltip()}
+				{#if field.policy === 'locked-populated'}
+					Campo já preenchido no ativo existente — mantido sem alteração para evitar sobrescrita
+					acidental.
+				{:else if targetAsset && targetAsset.buyLotCount >= 2}
+					Este ativo possui {targetAsset.buyLotCount} lotes de compra. Edite os lançamentos manualmente
+					na página do ativo para preservar o histórico FIFO.
+				{:else}
+					Este ativo possui resgates, vencimentos ou amortizações registrados. Edite a compra
+					manualmente na página do ativo para preservar o cálculo de ganhos.
+				{/if}
+			{/snippet}
 
-					{#if isMultiLotDisplay && targetAsset}
-						<input
-							class="input input--sm"
-							type="text"
-							disabled
-							value="{targetAsset.buyLotCount} lotes"
-						/>
-					{:else if key === 'rfType'}
-						<select class="input input--sm" disabled value={row.values.rfType}>
-							{#each RF_TYPES as typeOpt (typeOpt)}
-								<option value={typeOpt}>{RF_TYPE_LABELS[typeOpt]}</option>
-							{/each}
-						</select>
-					{:else if key === 'indexer'}
-						<select class="input input--sm" disabled value={row.values.indexer}>
-							{#each SUPPORTED_CURVE_INDEXERS as idxOpt (idxOpt)}
-								<option value={idxOpt}>{INDEXER_LABELS[idxOpt]}</option>
-							{/each}
-						</select>
-					{:else if key === 'buyDate' || key === 'maturityDate'}
-						<DateInput size="sm" value={row.values[key]} disabled />
-					{:else}
-						<input
-							class={[
-								'input input--sm',
-								{
-									mono: key === 'ticker',
-									num: key === 'ratePercent' || key === 'investedAmount' || key === 'marketValue'
-								}
-							]}
-							type="text"
-							disabled
-							value={row.values[key]}
-						/>
-					{/if}
-				</ImportDiffField>
-			{:else}
-				<ImportDiffField
-					label={field.label}
-					{state}
-					hasDiff={field.hasDiff}
-					dbDisplay={field.dbDisplay}
-					dbMetaNote={field.dbMetaNote}
-					aiDisplay={field.aiDisplay}
-					span2={key === 'name'}
-					disabled={locked}
-					onSelectKeep={() => {
-						onFieldChange(key, field.dbInputValue);
-					}}
-					onSelectAi={() => {
-						onFieldChange(key, field.aiInputValue);
-					}}
-				>
-					{#if key === 'rfType'}
-						<select
-							class="input input--sm"
-							disabled={locked}
-							value={row.values.rfType}
-							onchange={(e) => {
-								onFieldChange('rfType', e.currentTarget.value);
-							}}
-						>
-							{#each RF_TYPES as typeOpt (typeOpt)}
-								<option value={typeOpt}>{RF_TYPE_LABELS[typeOpt]}</option>
-							{/each}
-						</select>
-					{:else if key === 'indexer'}
-						<select
-							class="input input--sm"
-							disabled={locked}
-							value={row.values.indexer}
-							onchange={(e) => {
-								onFieldChange('indexer', e.currentTarget.value);
-							}}
-						>
-							{#each SUPPORTED_CURVE_INDEXERS as idxOpt (idxOpt)}
-								<option value={idxOpt}>{INDEXER_LABELS[idxOpt]}</option>
-							{/each}
-						</select>
-					{:else if key === 'buyDate' || key === 'maturityDate'}
-						<DateInput
-							size="sm"
-							value={row.values[key]}
-							disabled={locked}
-							onChange={(nextIso: string) => {
-								onFieldChange(key, nextIso);
-							}}
-						/>
-					{:else}
-						<input
-							class={[
-								'input input--sm',
-								{
-									mono: key === 'ticker',
-									num: key === 'ratePercent' || key === 'investedAmount' || key === 'marketValue'
-								}
-							]}
-							type="text"
-							inputmode={key === 'ratePercent' || key === 'investedAmount' || key === 'marketValue'
-								? 'decimal'
-								: undefined}
-							placeholder={resolveInputPlaceholder(key)}
-							disabled={locked}
-							value={row.values[key]}
-							oninput={(e) => {
-								onFieldChange(key, e.currentTarget.value);
-							}}
-						/>
-					{/if}
-				</ImportDiffField>
-			{/if}
+			<ImportDiffField
+				label={field.label}
+				{state}
+				hasDiff={!policyLocked && field.hasDiff}
+				dbDisplay={policyLocked ? undefined : field.dbDisplay}
+				dbMetaNote={policyLocked ? undefined : field.dbMetaNote}
+				aiDisplay={policyLocked ? undefined : field.aiDisplay}
+				span2={key === 'name'}
+				disabled={locked}
+				tooltip={policyLocked ? lockedTooltip : undefined}
+				onSelectKeep={policyLocked
+					? undefined
+					: () => {
+							onFieldChange(key, field.dbInputValue);
+						}}
+				onSelectAi={policyLocked
+					? undefined
+					: () => {
+							onFieldChange(key, field.aiInputValue);
+						}}
+			>
+				{#if isMultiLotDisplay && targetAsset}
+					<input
+						class="input input--sm"
+						type="text"
+						disabled
+						value="{targetAsset.buyLotCount} lotes"
+					/>
+				{:else if key === 'rfType'}
+					<select
+						class="input input--sm"
+						disabled={locked}
+						value={row.values.rfType}
+						onchange={(e) => {
+							onFieldChange('rfType', e.currentTarget.value);
+						}}
+					>
+						{#each RF_TYPES as typeOpt (typeOpt)}
+							<option value={typeOpt}>{RF_TYPE_LABELS[typeOpt]}</option>
+						{/each}
+					</select>
+				{:else if key === 'indexer'}
+					<select
+						class="input input--sm"
+						disabled={locked}
+						value={row.values.indexer}
+						onchange={(e) => {
+							onFieldChange('indexer', e.currentTarget.value);
+						}}
+					>
+						{#each SUPPORTED_CURVE_INDEXERS as idxOpt (idxOpt)}
+							<option value={idxOpt}>{INDEXER_LABELS[idxOpt]}</option>
+						{/each}
+					</select>
+				{:else if key === 'buyDate' || key === 'maturityDate'}
+					<DateInput
+						size="sm"
+						value={row.values[key]}
+						disabled={locked}
+						onChange={(nextIso: string) => {
+							onFieldChange(key, nextIso);
+						}}
+					/>
+				{:else}
+					<input
+						class={[
+							'input input--sm',
+							{
+								mono: key === 'ticker',
+								num: key === 'ratePercent' || key === 'investedAmount' || key === 'marketValue'
+							}
+						]}
+						type="text"
+						inputmode={key === 'ratePercent' || key === 'investedAmount' || key === 'marketValue'
+							? 'decimal'
+							: undefined}
+						placeholder={policyLocked ? undefined : resolveInputPlaceholder(key)}
+						disabled={locked}
+						value={row.values[key]}
+						oninput={(e) => {
+							onFieldChange(key, e.currentTarget.value);
+						}}
+					/>
+				{/if}
+			</ImportDiffField>
 		{/each}
 	</div>
 {/if}

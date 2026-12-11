@@ -1,4 +1,5 @@
-import { AiEngineError } from '#lib/server/ai/errors';
+import { fileToRawDocument } from '#lib/server/ai/documents';
+import { aiErrorResponse } from '#lib/server/ai/errors';
 import { extractFixedIncomeFromDocument } from '#lib/server/ai/facades/extract-fixed-income';
 import { requireUserDb } from '#lib/server/auth/session';
 import type { RequestHandler } from './$types';
@@ -19,20 +20,9 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	}
 
 	try {
-		const bytes = new Uint8Array(await file.arrayBuffer());
-		const proposal = await extractFixedIncomeFromDocument(ctx, {
-			filename: file.name || 'documento',
-			mimeType: file.type || null,
-			bytes
-		});
+		const proposal = await extractFixedIncomeFromDocument(ctx, await fileToRawDocument(file));
 		return Response.json({ ok: true, proposal });
 	} catch (err) {
-		if (err instanceof AiEngineError) {
-			return Response.json({ ok: false, error: err.message }, { status: err.status });
-		}
-		return Response.json(
-			{ ok: false, error: 'Erro inesperado ao extrair posições do documento.' },
-			{ status: 500 }
-		);
+		return aiErrorResponse(err, 'Erro inesperado ao extrair posições do documento.');
 	}
 };

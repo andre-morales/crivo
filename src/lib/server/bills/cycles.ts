@@ -24,7 +24,7 @@ import {
 	billEntryParticipants
 } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
-import { loadOwnedMemberIds } from './helpers';
+import { findOwnedBillCycleById, findOwnedBillCycleByMonth, loadOwnedMemberIds } from './helpers';
 import { instantiateInstallmentsForCycle } from './installments';
 import { instantiateRecurringBillsForCycle } from './recurring';
 import {
@@ -203,11 +203,7 @@ export function saveCycleMembers(
 	cycleId: number,
 	updates: readonly CycleMemberUpdateInput[]
 ): BillMutationResult {
-	const cycle = ctx.db
-		.select({ id: billCycles.id, status: billCycles.status })
-		.from(billCycles)
-		.where(and(eq(billCycles.id, cycleId), eq(billCycles.userId, ctx.userId)))
-		.get();
+	const cycle = findOwnedBillCycleById(ctx, cycleId);
 	if (!cycle) {
 		return { ok: false, error: 'Ciclo não encontrado.' };
 	}
@@ -257,11 +253,7 @@ export function saveCycleMembers(
  * and any archived closing report.
  */
 export function deleteBillCycle(ctx: UserDb, cycleId: number): BillMutationResult {
-	const cycle = ctx.db
-		.select({ id: billCycles.id, referenceMonth: billCycles.referenceMonth })
-		.from(billCycles)
-		.where(and(eq(billCycles.id, cycleId), eq(billCycles.userId, ctx.userId)))
-		.get();
+	const cycle = findOwnedBillCycleById(ctx, cycleId);
 	if (!cycle) {
 		return { ok: false, error: 'Ciclo não encontrado.' };
 	}
@@ -288,11 +280,7 @@ export function deleteBillCycle(ctx: UserDb, cycleId: number): BillMutationResul
  * Permanently delete a monthly rateio cycle by its `YYYY-MM` reference month.
  */
 export function deleteBillCycleByMonth(ctx: UserDb, referenceMonth: YearMonth): BillMutationResult {
-	const cycle = ctx.db
-		.select({ id: billCycles.id })
-		.from(billCycles)
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
-		.get();
+	const cycle = findOwnedBillCycleByMonth(ctx, referenceMonth);
 	if (!cycle) {
 		return { ok: false, error: 'Ciclo não encontrado.' };
 	}

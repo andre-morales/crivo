@@ -236,32 +236,3 @@
 		anteriores serão preservados.
 	{/if}
 </ConfirmDialog>
-
-<style lang="scss">
-	.page-head {
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-		}
-	}
-
-	.section-title {
-		margin: 0 0 0.85rem;
-		font-size: 1.1rem;
-	}
-
-	.row-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		white-space: nowrap;
-	}
-
-	.hidden-form {
-		display: none;
-	}
-</style>

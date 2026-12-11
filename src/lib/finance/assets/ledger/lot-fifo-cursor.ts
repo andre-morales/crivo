@@ -1,13 +1,13 @@
 import type { IsoDate } from '#lib/utils/date';
 import type { LedgerTransaction } from '../../transactions';
-import { LedgerCursor, type OpenLot } from './core';
+import { LedgerCursor } from './core';
 import { LotFifoAccount } from './lot-fifo';
 
 /**
  * Monotonic forward cursor that steps a LOT_FIFO account across chronological
  * transactions and returns cloned open-lot snapshots at each sampled date.
  */
-export class LotFifoCursor extends LedgerCursor<OpenLot[]> {
+export class LotFifoCursor extends LedgerCursor<LotFifoAccount> {
 	/**
 	 * Initialize a LOT_FIFO cursor over transactions on or before `maxDate`.
 	 */

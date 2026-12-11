@@ -2,6 +2,7 @@
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
 	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
+	import AssetTypeBadges from '#lib/components/portfolio/AssetTypeBadges.svelte';
 	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
 	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
 	import CollapsibleCard from '#lib/components/ui/CollapsibleCard.svelte';
@@ -13,8 +14,7 @@
 	import {
 		ASSET_CLASS_LABELS,
 		ASSET_CLASS_OPTIONS,
-		formatIndexerRate,
-		RF_TYPE_SHORT_LABELS
+		formatAssetTypeLabel
 	} from '#lib/finance/labels';
 	import {
 		type AssetFilter,
@@ -27,8 +27,6 @@
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import { type AssetTableColumn, saveUiState } from '#lib/utils/ui-state';
 	import type { ActionData, PageData } from './$types';
-
-	type AssetListRow = PageData['assets'][number];
 
 	const TOGGLEABLE_COLUMNS: ReadonlyArray<{ key: AssetTableColumn; label: string }> = [
 		{ key: 'type', label: 'Classe / Taxa' },
@@ -43,20 +41,6 @@
 		{ key: 'portfolioShare', label: '% Carteira' },
 		{ key: 'brokerName', label: 'Corretora' }
 	];
-
-	/**
-	 * Format an asset's class/type and rate into a single sortable label.
-	 */
-	function formatAssetTypeSortValue(item: AssetListRow): string {
-		if (item.assetClass === 'RENDA_FIXA') {
-			const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
-			if (item.indexer && item.rate) {
-				return `${typeLabel} ${formatIndexerRate(item.indexer, item.rate)}`;
-			}
-			return typeLabel;
-		}
-		return ASSET_CLASS_LABELS[item.assetClass];
-	}
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -101,7 +85,7 @@
 		() => filteredAssets,
 		{
 			name: { kind: 'text', value: (r) => r.name },
-			type: { kind: 'text', value: formatAssetTypeSortValue },
+			type: { kind: 'text', value: formatAssetTypeLabel },
 			holdingDays: {
 				kind: 'decimal',
 				value: (r) => (r.holdingDays === null ? null : String(r.holdingDays))
@@ -270,20 +254,7 @@
 									</td>
 									{#if !hiddenColumns.includes('type')}
 										<td>
-											<div class="badges badges--nowrap">
-												{#if item.assetClass === 'RENDA_FIXA'}
-													{#if item.rfType}
-														<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
-													{/if}
-													{#if item.indexer && item.rate}
-														<span class="badge badge--accent">
-															{formatIndexerRate(item.indexer, item.rate)}
-														</span>
-													{/if}
-												{:else}
-													<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
-												{/if}
-											</div>
+											<AssetTypeBadges asset={item} />
 										</td>
 									{/if}
 									{#if !hiddenColumns.includes('holdingDays')}
@@ -392,15 +363,6 @@
 
 <style lang="scss">
 	@use 'tokens' as *;
-
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
-
-	.page-head p {
-		margin: 0;
-	}
 
 	.class-selector {
 		margin-bottom: 1rem;

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
+	import TotalReturnKpiCard from '#lib/components/portfolio/TotalReturnKpiCard.svelte';
+	import XirrKpiCard from '#lib/components/portfolio/XirrKpiCard.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
@@ -104,58 +106,14 @@
 		{/if}
 	</article>
 
-	<article class="card kpi">
-		<span class="kpi__label">Lucro Total (Bruto)</span>
-		{#if activeValuation}
-			<div class="kpi__value-row">
-				<strong class="kpi__value">
-					<Money value={activeValuation.totalReturnGross} signed />
-				</strong>
-				{#if activeValuation.totalReturnPercentGross}
-					<span class="kpi__value-pct">
-						(<Percent value={activeValuation.totalReturnPercentGross} signed />)
-					</span>
-				{/if}
-			</div>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<strong><Money value={activeValuation.totalReturnNet} signed /></strong>
-				{#if activeValuation.totalReturnPercentNet}
-					(<Percent value={activeValuation.totalReturnPercentNet} signed />)
-				{/if}
-			</span>
-		{:else}
-			<strong class="kpi__value muted">—</strong>
-			<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
-		{/if}
-	</article>
+	<TotalReturnKpiCard metrics={activeValuation} />
 
-	<article class="card kpi">
-		<span class="kpi__label">
-			TIR (XIRR) (Bruto)
-			<HelpTooltip>
-				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
-				exatos de cada compra, cupom, amortização, venda e saldo atual.
-			</HelpTooltip>
-		</span>
-		{#if activeValuation?.xirrGross}
-			<strong class="kpi__value">
-				<Percent value={activeValuation.xirrGross} signed suffix=" a.a." />
-			</strong>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<strong><Percent value={activeValuation.xirrNet} signed suffix=" a.a." /></strong>
-			</span>
-		{:else if !activeValuation}
-			<strong class="kpi__value muted">—</strong>
-			<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
-		{:else}
-			<strong class="kpi__value muted">—</strong>
-			<span class="kpi__sub muted">
-				Necessário ao menos 1 dia corrido entre os fluxos de caixa.
-			</span>
-		{/if}
-	</article>
+	<XirrKpiCard metrics={activeValuation}>
+		{#snippet tooltip()}
+			Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
+			exatos de cada compra, cupom, amortização, venda e saldo atual.
+		{/snippet}
+	</XirrKpiCard>
 
 	<!-- Row 2: Position & conceptual -->
 	<article class="card kpi">

@@ -2,7 +2,7 @@ import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
 import { maxZero, ZERO } from '#lib/utils/decimal';
 import type { LedgerTransaction } from '../../transactions';
-import { BaseAccount, type LedgerTotals, replayAccount } from './core';
+import { LedgerAccount, type LedgerTotals, replayAccount } from './core';
 
 /**
  * Finalized Preço Médio Ponderado ledger replay result for Ações, FIIs, and ETFs.
@@ -36,7 +36,7 @@ export function replayWeightedAverageLedger(
 /**
  * Stateful Preço Médio Ponderado (weighted average cost) account for Ações, FIIs, and ETFs.
  */
-export class WeightedAverageAccount extends BaseAccount<WeightedAverageSnapshot> {
+export class WeightedAverageAccount extends LedgerAccount {
 	private openQuantity = ZERO;
 	private remainingCostBasis = ZERO;
 	private averageCost = ZERO;

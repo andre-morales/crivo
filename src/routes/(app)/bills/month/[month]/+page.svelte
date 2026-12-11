@@ -351,15 +351,6 @@
 {/key}
 
 <style>
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
-
-	.page-head p {
-		margin: 0;
-	}
-
 	.title-row {
 		display: flex;
 		align-items: center;
@@ -368,10 +359,7 @@
 	}
 
 	.head-controls {
-		display: flex;
-		align-items: flex-end;
 		gap: 0.55rem;
-		flex-wrap: wrap;
 	}
 
 	.cycle-picker {
@@ -381,9 +369,5 @@
 	.control-row {
 		display: flex;
 		justify-content: flex-end;
-	}
-
-	.hidden-form {
-		display: none;
 	}
 </style>

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { RawDocumentInput } from '#lib/server/ai/documents';
-import { AiEngineError } from '#lib/server/ai/errors';
+import { fileToRawDocument, type RawDocumentInput } from '#lib/server/ai/documents';
+import { AiEngineError, aiErrorResponse } from '#lib/server/ai/errors';
 import { sendChatMessage } from '#lib/server/ai/facades/chat';
 import { requireUserDb } from '#lib/server/auth/session';
 import type { RequestHandler } from './$types';
@@ -23,23 +23,14 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 	try {
 		parsed = await parseChatRequest(request);
 	} catch (err) {
-		if (err instanceof AiEngineError) {
-			return Response.json({ ok: false, error: err.message }, { status: err.status });
-		}
-		return Response.json({ ok: false, error: 'Parâmetros inválidos.' }, { status: 400 });
+		return aiErrorResponse(err, 'Parâmetros inválidos.', 400);
 	}
 
 	try {
 		const result = await sendChatMessage(ctx, parsed);
 		return Response.json({ ok: true, ...result });
 	} catch (err) {
-		if (err instanceof AiEngineError) {
-			return Response.json({ ok: false, error: err.message }, { status: err.status });
-		}
-		return Response.json(
-			{ ok: false, error: 'Erro inesperado ao processar sua mensagem.' },
-			{ status: 500 }
-		);
+		return aiErrorResponse(err, 'Erro inesperado ao processar sua mensagem.');
 	}
 };
 
@@ -80,14 +71,10 @@ async function parseMultipartChatRequest(request: Request): Promise<ParsedChatRe
 	const message = typeof rawMessage === 'string' ? rawMessage : '';
 
 	const rawFile = formData.get('document');
-	let document: RawDocumentInput | null = null;
-	if (rawFile instanceof File && (rawFile.size > 0 || rawFile.name.trim().length > 0)) {
-		document = {
-			filename: rawFile.name || 'documento',
-			mimeType: rawFile.type || null,
-			bytes: new Uint8Array(await rawFile.arrayBuffer())
-		};
-	}
+	const document =
+		rawFile instanceof File && (rawFile.size > 0 || rawFile.name.trim().length > 0)
+			? await fileToRawDocument(rawFile)
+			: null;
 
 	return { conversationId, message, document };
 }

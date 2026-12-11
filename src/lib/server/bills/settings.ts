@@ -120,12 +120,7 @@ export function updateBillMember(
 	memberId: number,
 	data: BillMemberInput
 ): BillMutationResult {
-	const existing = ctx.db
-		.select({ id: billMembers.id })
-		.from(billMembers)
-		.where(and(eq(billMembers.id, memberId), eq(billMembers.userId, ctx.userId)))
-		.get();
-	if (!existing) {
+	if (!ownsBillMember(ctx, memberId)) {
 		return { ok: false, error: 'Membro não encontrado.' };
 	}
 
@@ -163,12 +158,7 @@ export function setBillMemberActive(ctx: UserDb, memberId: number, active: boole
  * Delete a family member only if it has no historical or payment-method references.
  */
 export function deleteBillMember(ctx: UserDb, memberId: number): BillMutationResult {
-	const existing = ctx.db
-		.select({ id: billMembers.id })
-		.from(billMembers)
-		.where(and(eq(billMembers.id, memberId), eq(billMembers.userId, ctx.userId)))
-		.get();
-	if (!existing) {
+	if (!ownsBillMember(ctx, memberId)) {
 		return { ok: false, error: 'Membro não encontrado.' };
 	}
 
@@ -244,14 +234,7 @@ export function updatePaymentMethod(
 	paymentMethodId: number,
 	data: PaymentMethodInput
 ): BillMutationResult {
-	const existing = ctx.db
-		.select({ id: billPaymentMethods.id })
-		.from(billPaymentMethods)
-		.where(
-			and(eq(billPaymentMethods.id, paymentMethodId), eq(billPaymentMethods.userId, ctx.userId))
-		)
-		.get();
-	if (!existing) {
+	if (!ownsPaymentMethod(ctx, paymentMethodId)) {
 		return { ok: false, error: 'Meio de pagamento não encontrado.' };
 	}
 
@@ -302,14 +285,7 @@ export function setPaymentMethodActive(
  * Delete a payment method only if it has no recurring templates, installment plans, or entries.
  */
 export function deletePaymentMethod(ctx: UserDb, paymentMethodId: number): BillMutationResult {
-	const existing = ctx.db
-		.select({ id: billPaymentMethods.id })
-		.from(billPaymentMethods)
-		.where(
-			and(eq(billPaymentMethods.id, paymentMethodId), eq(billPaymentMethods.userId, ctx.userId))
-		)
-		.get();
-	if (!existing) {
+	if (!ownsPaymentMethod(ctx, paymentMethodId)) {
 		return { ok: false, error: 'Meio de pagamento não encontrado.' };
 	}
 
@@ -338,6 +314,20 @@ function ownsBillMember(ctx: UserDb, memberId: number): boolean {
 		.select({ id: billMembers.id })
 		.from(billMembers)
 		.where(and(eq(billMembers.id, memberId), eq(billMembers.userId, ctx.userId)))
+		.get();
+	return Boolean(row);
+}
+
+/**
+ * Check whether a payment method ID belongs to the current user.
+ */
+function ownsPaymentMethod(ctx: UserDb, paymentMethodId: number): boolean {
+	const row = ctx.db
+		.select({ id: billPaymentMethods.id })
+		.from(billPaymentMethods)
+		.where(
+			and(eq(billPaymentMethods.id, paymentMethodId), eq(billPaymentMethods.userId, ctx.userId))
+		)
 		.get();
 	return Boolean(row);
 }

@@ -170,23 +170,19 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	h2 {
-		margin: 0 0 0.25rem;
-		font-size: 1.1rem;
-	}
-
 	.section-head {
-		display: flex;
 		align-items: flex-start;
-		justify-content: space-between;
 		gap: 1rem;
-		flex-wrap: wrap;
 		margin-bottom: 1rem;
-	}
 
-	.section-head p {
-		margin: 0;
-		font-size: 0.92rem;
+		h2 {
+			margin: 0 0 0.25rem;
+		}
+
+		p {
+			margin: 0;
+			font-size: 0.92rem;
+		}
 	}
 
 	.sync-log {

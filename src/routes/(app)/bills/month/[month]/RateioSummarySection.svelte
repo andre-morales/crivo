@@ -27,6 +27,15 @@
 	);
 </script>
 
+{#snippet methodBreakdown(items: RateioEvaluationResult['members'][number]['sharedByMethod'])}
+	{#each items as methodSummary (methodSummary.paymentMethodName)}
+		<div class="row sub muted">
+			<dt>{methodSummary.paymentMethodName}</dt>
+			<dd class="num"><Money value={methodSummary.amount} /></dd>
+		</div>
+	{/each}
+{/snippet}
+
 {#if evaluation.pendingEntryCount > 0}
 	<Callout variant="warning">
 		Há <strong>{evaluation.pendingEntryCount}</strong> lançamentos pendentes que ainda não entram no cálculo.
@@ -68,12 +77,7 @@
 							<dt>Despesas compartilhadas</dt>
 							<dd class="num"><Money value={member.sharedGross} /></dd>
 						</div>
-						{#each member.sharedByMethod as methodSummary (methodSummary.paymentMethodName)}
-							<div class="row sub muted">
-								<dt>{methodSummary.paymentMethodName}</dt>
-								<dd class="num"><Money value={methodSummary.amount} /></dd>
-							</div>
-						{/each}
+						{@render methodBreakdown(member.sharedByMethod)}
 					{/if}
 					{#if member.inflowCredit.gt(ZERO)}
 						<div class="row">
@@ -110,12 +114,7 @@
 							<dt>Abates</dt>
 							<dd class="num positive">-<Money value={member.totalAbates} /></dd>
 						</div>
-						{#each member.abatesByMethod as methodSummary (methodSummary.paymentMethodName)}
-							<div class="row sub muted">
-								<dt>{methodSummary.paymentMethodName}</dt>
-								<dd class="num"><Money value={methodSummary.amount} /></dd>
-							</div>
-						{/each}
+						{@render methodBreakdown(member.abatesByMethod)}
 					{/if}
 
 					{#if member.cashInflowsReceived.gt(ZERO)}

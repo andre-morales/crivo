@@ -12,6 +12,7 @@ import type { IsoDate } from '#lib/utils/date';
 import { ZERO } from '#lib/utils/decimal';
 import BillCycleReport from '../../../routes/(print)/print/bills/month/[month]/BillCycleReport.svelte';
 import { type CycleWorkspaceData, getCycleWorkspace } from './cycles';
+import { findOwnedBillCycleById, findOwnedBillCycleByMonth } from './helpers';
 
 /**
  * Monotonic version of the generated closed-cycle HTML report format.
@@ -141,15 +142,7 @@ function parseCappedMemberNames(raw: string): string[] {
  * Validate and close an open monthly cycle, persisting an immutable self-contained HTML report BLOB.
  */
 export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleResult {
-	const cycle = ctx.db
-		.select({
-			id: billCycles.id,
-			referenceMonth: billCycles.referenceMonth,
-			status: billCycles.status
-		})
-		.from(billCycles)
-		.where(and(eq(billCycles.id, input.cycleId), eq(billCycles.userId, ctx.userId)))
-		.get();
+	const cycle = findOwnedBillCycleById(ctx, input.cycleId);
 	if (!cycle) {
 		return { ok: false, error: 'Ciclo não encontrado.' };
 	}
@@ -180,7 +173,7 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 		return { ok: false, error: 'Não foi possível gerar o relatório deste ciclo.' };
 	}
 
-	const reportPayload = {...artifact, closedAt};
+	const reportPayload = { ...artifact, closedAt };
 
 	ctx.db.transaction((tx) => {
 		tx.update(billCycles)
@@ -208,17 +201,7 @@ export function regenerateClosedCycleReport(
 	ctx: UserDb,
 	referenceMonth: YearMonth
 ): RegenerateReportResult {
-	const cycle = ctx.db
-		.select({
-			id: billCycles.id,
-			referenceMonth: billCycles.referenceMonth,
-			status: billCycles.status,
-			closedDate: billCycles.closedDate,
-			notes: billCycles.notes
-		})
-		.from(billCycles)
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
-		.get();
+	const cycle = findOwnedBillCycleByMonth(ctx, referenceMonth);
 	if (!cycle) {
 		return { ok: false, error: 'Ciclo não encontrado.' };
 	}
@@ -238,7 +221,7 @@ export function regenerateClosedCycleReport(
 		return { ok: false, error: 'Não foi possível gerar o relatório deste ciclo.' };
 	}
 
-	const reportPayload = {...artifact, generatedAt};
+	const reportPayload = { ...artifact, generatedAt };
 	ctx.db
 		.insert(billCycleReports)
 		.values({ cycleId: cycle.id, ...reportPayload })

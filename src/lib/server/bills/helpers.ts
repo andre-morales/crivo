@@ -3,7 +3,7 @@
  * recurring templates, and cycles.
  */
 import { and, eq } from 'drizzle-orm';
-import type { PaymentMethodKind, WeightedParticipant } from '#lib/bills/types';
+import type { BillCycleStatus, PaymentMethodKind, WeightedParticipant } from '#lib/bills/types';
 import type { YearMonth } from '#lib/bills/year-month';
 import type { UserDb } from '#lib/server/db';
 import {
@@ -12,6 +12,7 @@ import {
 	billMembers,
 	billPaymentMethods
 } from '#lib/server/db/schema';
+import type { IsoDate } from '#lib/utils/date';
 import { ONE, ZERO } from '#lib/utils/decimal';
 
 /**
@@ -34,16 +35,52 @@ export interface BillsLookupMaps {
 	methodById: Map<number, { id: number; name: string; kind: PaymentMethodKind }>;
 }
 
+interface OwnedBillCycle {
+	id: number;
+	referenceMonth: YearMonth;
+	status: BillCycleStatus;
+	closedDate: IsoDate | null;
+	notes: string | null;
+}
+
+const OWNED_CYCLE_COLUMNS = {
+	id: billCycles.id,
+	referenceMonth: billCycles.referenceMonth,
+	status: billCycles.status,
+	closedDate: billCycles.closedDate,
+	notes: billCycles.notes
+};
+
+/**
+ * Find a tenant-owned cycle by primary key.
+ */
+export function findOwnedBillCycleById(ctx: UserDb, cycleId: number): OwnedBillCycle | undefined {
+	return ctx.db
+		.select(OWNED_CYCLE_COLUMNS)
+		.from(billCycles)
+		.where(and(eq(billCycles.id, cycleId), eq(billCycles.userId, ctx.userId)))
+		.get();
+}
+
+/**
+ * Find a tenant-owned cycle by its `YYYY-MM` reference month.
+ */
+export function findOwnedBillCycleByMonth(
+	ctx: UserDb,
+	referenceMonth: YearMonth
+): OwnedBillCycle | undefined {
+	return ctx.db
+		.select(OWNED_CYCLE_COLUMNS)
+		.from(billCycles)
+		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
+		.get();
+}
+
 /**
  * Check whether a cycle exists for `referenceMonth` and is already closed.
  */
 export function isCycleClosed(ctx: UserDb, referenceMonth: YearMonth): boolean {
-	const cycle = ctx.db
-		.select({ status: billCycles.status })
-		.from(billCycles)
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
-		.get();
-	return cycle?.status === 'CLOSED';
+	return findOwnedBillCycleByMonth(ctx, referenceMonth)?.status === 'CLOSED';
 }
 
 /**

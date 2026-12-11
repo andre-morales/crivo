@@ -41,18 +41,11 @@ export interface OpenLot {
 }
 
 /**
- * Stateful ledger account contract stepped chronologically by `LedgerCursor`.
- */
-export interface ReplayableAccount<TSnapshot> {
-	apply: (tx: LedgerTransaction) => void;
-	snapshot: () => TSnapshot;
-}
-
-/**
  * Abstract base ledger account holding shared cash-flow, tax, fee, and realized-gain
- * accumulators reused by `LotFifoAccount` and `WeightedAverageAccount`.
+ * accumulators reused by `LotFifoAccount` and `WeightedAverageAccount`, and stepped
+ * chronologically by `replayAccount` and `LedgerCursor`.
  */
-export abstract class BaseAccount<TSnapshot> implements ReplayableAccount<TSnapshot> {
+export abstract class LedgerAccount {
 	protected totalInvested = ZERO;
 	protected totalSalesGross = ZERO;
 	protected totalSalesNet = ZERO;
@@ -164,13 +157,13 @@ export abstract class BaseAccount<TSnapshot> implements ReplayableAccount<TSnaps
 	/**
 	 * Capture the current position state as a point-in-time snapshot.
 	 */
-	public abstract snapshot(): TSnapshot;
+	public abstract snapshot(): unknown;
 }
 
 /**
  * Sort transactions chronologically up to `asOfDate` and replay them into `account`.
  */
-export function replayAccount<TAccount extends ReplayableAccount<unknown>>(
+export function replayAccount<TAccount extends LedgerAccount>(
 	account: TAccount,
 	transactions: readonly LedgerTransaction[],
 	asOfDate?: IsoDate
@@ -237,12 +230,12 @@ export function resolveDisposalQuantity(
 }
 
 /**
- * Monotonic forward cursor stepping a `ReplayableAccount` across chronological
+ * Monotonic forward cursor stepping a `LedgerAccount` across chronological
  * ledger transactions and capturing point-in-time snapshots on demand.
  */
-export abstract class LedgerCursor<TSnapshot> {
+export abstract class LedgerCursor<TAccount extends LedgerAccount> {
 	private readonly sorted: readonly LedgerTransaction[];
-	private readonly account: ReplayableAccount<TSnapshot>;
+	private readonly account: TAccount;
 	private txIdx = 0;
 
 	/**
@@ -250,7 +243,7 @@ export abstract class LedgerCursor<TSnapshot> {
 	 */
 	public constructor(
 		transactions: readonly LedgerTransaction[],
-		account: ReplayableAccount<TSnapshot>,
+		account: TAccount,
 		maxDate?: IsoDate
 	) {
 		this.sorted = sortTransactionsChronologically(transactions, maxDate);
@@ -261,11 +254,11 @@ export abstract class LedgerCursor<TSnapshot> {
 	 * Advance the underlying account through all transactions on or before `targetDate`
 	 * and return a point-in-time snapshot of the account state.
 	 */
-	public sampleAt(targetDate: IsoDate): TSnapshot {
+	public sampleAt(targetDate: IsoDate): ReturnType<TAccount['snapshot']> {
 		while (this.txIdx < this.sorted.length && this.sorted[this.txIdx].date <= targetDate) {
 			this.account.apply(this.sorted[this.txIdx]);
 			this.txIdx += 1;
 		}
-		return this.account.snapshot();
+		return this.account.snapshot() as ReturnType<TAccount['snapshot']>;
 	}
 }

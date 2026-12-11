@@ -234,36 +234,9 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-head {
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-		}
-	}
-
 	.head-controls {
-		display: flex;
 		align-items: center;
 		gap: 0.55rem;
-		flex-wrap: wrap;
-	}
-
-	.section-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		flex-wrap: wrap;
-		margin-bottom: 0.85rem;
-
-		h2 {
-			margin: 0;
-			font-size: 1.1rem;
-		}
 	}
 
 	.cycle-link {
@@ -275,12 +248,9 @@
 	}
 
 	.row-actions {
-		display: inline-flex;
 		width: 100%;
-		align-items: center;
 		justify-content: space-between;
 		gap: 0.5rem;
-		white-space: nowrap;
 	}
 
 	.modal-form .actions {

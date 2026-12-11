@@ -131,11 +131,3 @@
 		</table>
 	</div>
 {/if}
-
-<style lang="scss">
-	.row-actions {
-		display: flex;
-		align-items: center;
-		gap: 0.25rem;
-	}
-</style>

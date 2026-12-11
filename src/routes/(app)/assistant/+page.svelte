@@ -230,19 +230,11 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-head {
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-			display: flex;
-			align-items: center;
-			gap: 0.5rem;
-			flex-wrap: wrap;
-		}
+	.page-head p {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		flex-wrap: wrap;
 	}
 
 	.model-badge {

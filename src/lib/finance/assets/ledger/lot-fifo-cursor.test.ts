@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { toIsoDate } from '#lib/utils/date';
-import { d, ZERO } from '#lib/utils/decimal';
+import { d } from '#lib/utils/decimal';
+import { buildComeCotasSampleLedger } from '../../../../../tests/helpers/ledger-fixtures';
 import type { LedgerTransaction } from '../../transactions';
 import { LotFifoCursor } from './lot-fifo-cursor';
 
@@ -30,30 +31,7 @@ describe('LotFifoCursor', () => {
 	});
 
 	it('samples open FIFO lots across dates without mutating earlier snapshots', () => {
-		const txs: LedgerTransaction[] = [
-			{
-				id: 1,
-				type: 'BUY',
-				date: toIsoDate('2025-01-02'),
-				quantity: d('100'),
-				grossAmount: d('10000')
-			},
-			{
-				id: 2,
-				type: 'COME_COTAS',
-				date: toIsoDate('2025-05-30'),
-				quantity: d('2'),
-				grossAmount: ZERO,
-				taxAmount: d('220')
-			},
-			{
-				id: 3,
-				type: 'SELL',
-				date: toIsoDate('2025-08-01'),
-				quantity: d('49'),
-				grossAmount: d('5500')
-			}
-		];
+		const txs = buildComeCotasSampleLedger();
 
 		const cursor = new LotFifoCursor(txs, toIsoDate('2025-08-01'));
 		const febLots = cursor.sampleAt(toIsoDate('2025-02-01'));

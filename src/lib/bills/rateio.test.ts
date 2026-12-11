@@ -1,7 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { d, ONE, sum, ZERO } from '#lib/utils/decimal';
 import { evaluateCycleRateio } from './rateio';
-import type { RateioMemberInput, RateioPaymentMethodInput } from './types';
+import type { RateioEntryInput, RateioMemberInput, RateioPaymentMethodInput } from './types';
+
+function makeMember(id: number, name: string): RateioMemberInput {
+	return {
+		id,
+		name,
+		income: null,
+		incomeCapPercent: null,
+		defaultWeight: ONE,
+		participates: true
+	};
+}
+
+const TRIO_MEMBERS: RateioMemberInput[] = [
+	makeMember(1, 'Eu'),
+	makeMember(2, 'Fernando'),
+	makeMember(3, 'Pai')
+];
+
+const TRIO_PARTICIPANTS = [1, 2, 3].map((memberId) => ({ memberId, weight: ONE }));
+
+function makeSharedExpense(
+	id: number,
+	amount: string,
+	paymentMethodId: number | null,
+	paidByMemberId: number,
+	participants = TRIO_PARTICIPANTS
+): RateioEntryInput {
+	return {
+		id,
+		kind: 'EXPENSE',
+		splitScope: 'SHARED',
+		status: 'CONFIRMED',
+		amount: d(amount),
+		paymentMethodId,
+		paidByMemberId,
+		participants
+	};
+}
 
 describe('evaluateCycleRateio', () => {
 	const members: RateioMemberInput[] = [
@@ -46,52 +84,10 @@ describe('evaluateCycleRateio', () => {
 	];
 
 	it('splits a shared card purchase so every participant including the card owner owes their share', () => {
-		const trio: RateioMemberInput[] = [
-			{
-				id: 1,
-				name: 'Eu',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 2,
-				name: 'Fernando',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 3,
-				name: 'Pai',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			}
-		];
-
 		const result = evaluateCycleRateio({
-			members: trio,
+			members: TRIO_MEMBERS,
 			paymentMethods: [{ id: 10, name: 'Cartão XP', kind: 'CREDIT', ownerMemberId: 2 }],
-			entries: [
-				{
-					id: 1,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('200.00'),
-					paymentMethodId: 10,
-					paidByMemberId: 2,
-					participants: [
-						{ memberId: 1, weight: ONE },
-						{ memberId: 2, weight: ONE },
-						{ memberId: 3, weight: ONE }
-					]
-				}
-			]
+			entries: [makeSharedExpense(1, '200.00', 10, 2)]
 		});
 
 		expect(result.totalExternalBills.toFixed(2)).toBe('200.00');
@@ -126,62 +122,13 @@ describe('evaluateCycleRateio', () => {
 	});
 
 	it('turns excess VR/VA direct abates into a member reimbursement alongside card payments', () => {
-		const trio: RateioMemberInput[] = [
-			{
-				id: 1,
-				name: 'Eu',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 2,
-				name: 'Fernando',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 3,
-				name: 'Pai',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			}
-		];
-		const allThree = [1, 2, 3].map((memberId) => ({ memberId, weight: ONE }));
-
 		const result = evaluateCycleRateio({
-			members: trio,
+			members: TRIO_MEMBERS,
 			paymentMethods: [
 				{ id: 10, name: 'Cartão XP', kind: 'CREDIT', ownerMemberId: 2 },
 				{ id: 20, name: 'VR Eu', kind: 'DEBIT', ownerMemberId: 1 }
 			],
-			entries: [
-				{
-					id: 1,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('200.00'),
-					paymentMethodId: 10,
-					paidByMemberId: 2,
-					participants: allThree
-				},
-				{
-					id: 2,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('150.00'),
-					paymentMethodId: 20,
-					paidByMemberId: 1,
-					participants: allThree
-				}
-			]
+			entries: [makeSharedExpense(1, '200.00', 10, 2), makeSharedExpense(2, '150.00', 20, 1)]
 		});
 
 		expect(result.members.map((m) => [m.memberName, m.netBalance.toFixed(2)])).toEqual([
@@ -375,72 +322,17 @@ describe('evaluateCycleRateio', () => {
 
 describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 	it('produces both collapsed and detailed per-bucket settlement views with cross-bucket adjustments', () => {
-		const trio: RateioMemberInput[] = [
-			{
-				id: 1,
-				name: 'Eu',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 2,
-				name: 'Fernando',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 3,
-				name: 'Pai',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			}
-		];
-		const allThree = [1, 2, 3].map((memberId) => ({ memberId, weight: ONE }));
-
 		const result = evaluateCycleRateio({
-			members: trio,
+			members: TRIO_MEMBERS,
 			paymentMethods: [
 				{ id: 10, name: 'Cartao XP', kind: 'CREDIT', ownerMemberId: 2 },
 				{ id: 20, name: 'Casa', kind: 'CREDIT', ownerMemberId: 3 },
 				{ id: 30, name: 'Meu VR', kind: 'DEBIT', ownerMemberId: 1 }
 			],
 			entries: [
-				{
-					id: 1,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('200.00'),
-					paymentMethodId: 10,
-					paidByMemberId: 2,
-					participants: allThree
-				},
-				{
-					id: 2,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('150.00'),
-					paymentMethodId: 20,
-					paidByMemberId: 3,
-					participants: allThree
-				},
-				{
-					id: 3,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('30.00'),
-					paymentMethodId: 30,
-					paidByMemberId: 1,
-					participants: allThree
-				},
+				makeSharedExpense(1, '200.00', 10, 2),
+				makeSharedExpense(2, '150.00', 20, 3),
+				makeSharedExpense(3, '30.00', 30, 1),
 				{
 					id: 4,
 					kind: 'CASH_INFLOW',
@@ -449,7 +341,7 @@ describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 					amount: d('50.00'),
 					paymentMethodId: null,
 					paidByMemberId: 1,
-					participants: allThree
+					participants: TRIO_PARTICIPANTS
 				}
 			]
 		});
@@ -485,42 +377,16 @@ describe('evaluateCycleRateio — detailed per-bucket settlement', () => {
 	});
 
 	it('treats raw member expenses (paymentMethodId = null) as direct abates with Pix reimbursement', () => {
-		const duo: RateioMemberInput[] = [
-			{
-				id: 1,
-				name: 'Alice',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			},
-			{
-				id: 2,
-				name: 'Bruno',
-				income: null,
-				incomeCapPercent: null,
-				defaultWeight: ONE,
-				participates: true
-			}
-		];
+		const duo = [makeMember(1, 'Alice'), makeMember(2, 'Bruno')];
 
 		const result = evaluateCycleRateio({
 			members: duo,
 			paymentMethods: [],
 			entries: [
-				{
-					id: 1,
-					kind: 'EXPENSE',
-					splitScope: 'SHARED',
-					status: 'CONFIRMED',
-					amount: d('120.00'),
-					paymentMethodId: null,
-					paidByMemberId: 1,
-					participants: [
-						{ memberId: 1, weight: ONE },
-						{ memberId: 2, weight: ONE }
-					]
-				}
+				makeSharedExpense(1, '120.00', null, 1, [
+					{ memberId: 1, weight: ONE },
+					{ memberId: 2, weight: ONE }
+				])
 			]
 		});
 

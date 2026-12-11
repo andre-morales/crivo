@@ -1,7 +1,8 @@
 <script lang="ts">
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
-	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import TotalReturnKpiCard from '#lib/components/portfolio/TotalReturnKpiCard.svelte';
+	import XirrKpiCard from '#lib/components/portfolio/XirrKpiCard.svelte';
 	import { formatPU, formatQuantity, ZERO } from '#lib/utils/decimal';
 	import type { FundPositionSummary } from '#lib/finance/assets/funds/position';
 	import type { VariableIncomePositionSummary } from '#lib/finance/assets/variable-income/position';
@@ -47,56 +48,19 @@
 		{/if}
 	</article>
 
-	<article class="card kpi">
-		<span class="kpi__label">
-			Lucro Total (Bruto)
-			<HelpTooltip>
-				Soma valor atual, proventos, amortizações e vendas líquidas menos o total investido
-				(incluindo taxas de corretagem).
-			</HelpTooltip>
-		</span>
-		<div class="kpi__value-row">
-			<strong class="kpi__value">
-				<Money value={position.totalReturnGross} signed />
-			</strong>
-			{#if position.totalReturnPercentGross}
-				<span class="kpi__value-pct">
-					(<Percent value={position.totalReturnPercentGross} signed />)
-				</span>
-			{/if}
-		</div>
-		<span class="kpi__sub">
-			<span class="muted">Líquido:</span>
-			<strong><Money value={position.totalReturnNet} signed /></strong>
-			{#if position.totalReturnPercentNet}
-				(<Percent value={position.totalReturnPercentNet} signed />)
-			{/if}
-		</span>
-	</article>
+	<TotalReturnKpiCard metrics={position}>
+		{#snippet tooltip()}
+			Soma valor atual, proventos, amortizações e vendas líquidas menos o total investido (incluindo
+			taxas de corretagem).
+		{/snippet}
+	</TotalReturnKpiCard>
 
-	<article class="card kpi">
-		<span class="kpi__label">
-			TIR (XIRR) (Bruto)
-			<HelpTooltip>
-				Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
-				exatos de cada aplicação, provento, amortização, venda e saldo atual.
-			</HelpTooltip>
-		</span>
-		{#if position.xirrGross}
-			<strong class="kpi__value">
-				<Percent value={position.xirrGross} signed suffix=" a.a." />
-			</strong>
-			<span class="kpi__sub">
-				<span class="muted">Líquido:</span>
-				<strong><Percent value={position.xirrNet} signed suffix=" a.a." /></strong>
-			</span>
-		{:else}
-			<strong class="kpi__value muted">—</strong>
-			<span class="kpi__sub muted">
-				Necessário ao menos 1 dia corrido entre os fluxos de caixa.
-			</span>
-		{/if}
-	</article>
+	<XirrKpiCard metrics={position}>
+		{#snippet tooltip()}
+			Taxa Interna de Retorno anualizada (base 365 dias corridos) considerando as datas e valores
+			exatos de cada aplicação, provento, amortização, venda e saldo atual.
+		{/snippet}
+	</XirrKpiCard>
 
 	<!-- Row 2: Position & conceptual -->
 	<article class="card kpi">

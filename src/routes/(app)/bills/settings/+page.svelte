@@ -1,13 +1,12 @@
 <script lang="ts">
-	import type Decimal from 'decimal.js';
 	import { enhance } from '$app/forms';
-	import { PAYMENT_METHOD_KIND_LABELS, PAYMENT_METHOD_KIND_OPTIONS } from '#lib/bills/labels';
+	import { PAYMENT_METHOD_KIND_LABELS } from '#lib/bills/labels';
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
-	import { formatDecimalInput, HUNDRED } from '#lib/utils/decimal';
 	import type { ActionData, PageData } from './$types';
+	import SettingsForm from './SettingsForm.svelte';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -15,30 +14,13 @@
 	let editingMethodId = $state<number | null>(null);
 
 	const activeMembers = $derived(data.members.filter((member) => member.active));
-
-	/**
-	 * Format a stored fractional cap (e.g. 0.30) as a percentage input string (e.g. "30").
-	 */
-	function formatCapInput(value: Decimal | null): string {
-		if (!value) return '';
-		return formatDecimalInput(value.times(HUNDRED).toDecimalPlaces(2));
-	}
 </script>
 
-{#snippet kindHelpTooltip()}
-	<HelpTooltip>
-		<strong>Crédito:</strong> acumula gastos a quitar no Acerto Final. Ex: cartão de crédito, conta
-		ou caixinha compartilhada, boletos.
-		<br />
-		<br />
-		<strong>Débito:</strong> gasto pago na hora e que gera abate direto no saldo do titular. Ex: conta
-		corrente, Pix, benefícios VR/VA.
-	</HelpTooltip>
-{/snippet}
-
-<section class="page-header">
-	<h1>Cadastros</h1>
-	<p class="muted">Configure os participantes do rateio e os meios de pagamento.</p>
+<section class="page-head">
+	<div>
+		<h1>Cadastros</h1>
+		<p class="muted">Configure os participantes do rateio e os meios de pagamento.</p>
+	</div>
 </section>
 
 <div class="stack">
@@ -54,43 +36,7 @@
 			<Callout variant="error">{form.memberError}</Callout>
 		{/if}
 
-		<form method="POST" action="?/addMember" use:enhance class="form-grid">
-			<label class="field">
-				<span>Nome</span>
-				<input class="input" name="name" type="text" placeholder="Ex: Maria" required />
-			</label>
-			<label class="field">
-				<span>Renda padrão (R$, opcional)</span>
-				<input
-					class="input num"
-					name="defaultIncome"
-					type="text"
-					inputmode="decimal"
-					placeholder="Ex: 5000,00"
-				/>
-			</label>
-			<label class="field">
-				<span>Teto de renda (%, opcional)</span>
-				<input
-					class="input num"
-					name="incomeCapPercent"
-					type="text"
-					inputmode="decimal"
-					placeholder="Ex: 30"
-				/>
-			</label>
-			<label class="field">
-				<span>Peso padrão</span>
-				<input class="input num" name="defaultWeight" type="text" inputmode="decimal" value="1" />
-			</label>
-			<label class="field">
-				<span>Observações (opcional)</span>
-				<input class="input" name="notes" type="text" placeholder="Ex: Titular" />
-			</label>
-			<div class="form-action">
-				<button class="btn btn--filled btn--lg" type="submit">Adicionar membro</button>
-			</div>
-		</form>
+		<SettingsForm entity="member" action="?/addMember" submitLabel="Adicionar membro" />
 
 		{#if data.members.length === 0}
 			<p class="muted empty empty--spaced">Nenhum participante cadastrado ainda.</p>
@@ -161,72 +107,15 @@
 							{#if editingMemberId === member.id}
 								<tr class="edit-row">
 									<td colspan="6">
-										<form
-											method="POST"
+										<SettingsForm
+											entity="member"
 											action="?/updateMember"
-											use:enhance={() =>
-												async ({ result, update }) => {
-													await update();
-													if (result.type === 'success') {
-														editingMemberId = null;
-													}
-												}}
-											class="form-grid edit-grid"
-										>
-											<input type="hidden" name="id" value={member.id} />
-											<label class="field">
-												<span>Nome</span>
-												<input
-													class="input input--lg"
-													name="name"
-													type="text"
-													value={member.name}
-													required
-												/>
-											</label>
-											<label class="field">
-												<span>Renda padrão (R$)</span>
-												<input
-													class="input num input--lg"
-													name="defaultIncome"
-													type="text"
-													inputmode="decimal"
-													value={formatDecimalInput(member.defaultIncome, 2)}
-												/>
-											</label>
-											<label class="field">
-												<span>Teto (%)</span>
-												<input
-													class="input num input--lg"
-													name="incomeCapPercent"
-													type="text"
-													inputmode="decimal"
-													value={formatCapInput(member.incomeCapPercent)}
-												/>
-											</label>
-											<label class="field">
-												<span>Peso</span>
-												<input
-													class="input num input--lg"
-													name="defaultWeight"
-													type="text"
-													inputmode="decimal"
-													value={formatDecimalInput(member.defaultWeight)}
-												/>
-											</label>
-											<label class="field">
-												<span>Observações</span>
-												<input
-													class="input input--lg"
-													name="notes"
-													type="text"
-													value={member.notes ?? ''}
-												/>
-											</label>
-											<div class="form-action">
-												<button class="btn btn--filled btn--sm" type="submit">Salvar</button>
-											</div>
-										</form>
+											submitLabel="Salvar"
+											initial={member}
+											onSuccess={() => {
+												editingMemberId = null;
+											}}
+										/>
 									</td>
 								</tr>
 							{/if}
@@ -261,66 +150,12 @@
 				Cadastre ao menos um participante ativo acima para criar meios de pagamento.
 			</p>
 		{:else}
-			<form method="POST" action="?/addPaymentMethod" use:enhance class="form-grid">
-				<label class="field">
-					<span>Nome</span>
-					<input
-						class="input"
-						name="name"
-						type="text"
-						placeholder="Ex: Cartão XP, Conta da Casa, VR Alelo"
-						required
-					/>
-				</label>
-				<label class="field">
-					<span>
-						Tipo
-						{@render kindHelpTooltip()}
-					</span>
-					<select class="input" name="kind" required>
-						{#each PAYMENT_METHOD_KIND_OPTIONS as option (option.value)}
-							<option value={option.value}>{option.label}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="field">
-					<span>Titular</span>
-					<select class="input" name="ownerMemberId" required>
-						{#each activeMembers as member (member.id)}
-							<option value={member.id}>{member.name}</option>
-						{/each}
-					</select>
-				</label>
-				<label class="field">
-					<span>Dia fechamento (opcional)</span>
-					<input
-						class="input num"
-						name="closingDay"
-						type="number"
-						min="1"
-						max="31"
-						placeholder="Ex: 10"
-					/>
-				</label>
-				<label class="field">
-					<span>Dia vencimento (opcional)</span>
-					<input
-						class="input num"
-						name="dueDay"
-						type="number"
-						min="1"
-						max="31"
-						placeholder="Ex: 15"
-					/>
-				</label>
-				<label class="field">
-					<span>Observações (opcional)</span>
-					<input class="input" name="notes" type="text" placeholder="Ex: Fatura compartilhada" />
-				</label>
-				<div class="form-action">
-					<button class="btn btn--filled btn--lg" type="submit">Adicionar meio</button>
-				</div>
-			</form>
+			<SettingsForm
+				entity="paymentMethod"
+				action="?/addPaymentMethod"
+				submitLabel="Adicionar meio"
+				members={activeMembers}
+			/>
 		{/if}
 
 		{#if data.paymentMethods.length === 0}
@@ -388,88 +223,16 @@
 							{#if editingMethodId === method.id}
 								<tr class="edit-row">
 									<td colspan="7">
-										<form
-											method="POST"
+										<SettingsForm
+											entity="paymentMethod"
 											action="?/updatePaymentMethod"
-											use:enhance={() =>
-												async ({ result, update }) => {
-													await update();
-													if (result.type === 'success') {
-														editingMethodId = null;
-													}
-												}}
-											class="form-grid edit-grid"
-										>
-											<input type="hidden" name="id" value={method.id} />
-											<label class="field">
-												<span>Nome</span>
-												<input
-													class="input input--lg"
-													name="name"
-													type="text"
-													value={method.name}
-													required
-												/>
-											</label>
-											<label class="field">
-												<span>
-													Tipo
-													{@render kindHelpTooltip()}
-												</span>
-												<select class="input input--lg" name="kind" value={method.kind} required>
-													{#each PAYMENT_METHOD_KIND_OPTIONS as option (option.value)}
-														<option value={option.value}>{option.label}</option>
-													{/each}
-												</select>
-											</label>
-											<label class="field">
-												<span>Titular</span>
-												<select
-													class="input input--lg"
-													name="ownerMemberId"
-													value={method.ownerMemberId}
-													required
-												>
-													{#each data.members as member (member.id)}
-														<option value={member.id}>{member.name}</option>
-													{/each}
-												</select>
-											</label>
-											<label class="field">
-												<span>Dia fechamento</span>
-												<input
-													class="input num input--lg"
-													name="closingDay"
-													type="number"
-													min="1"
-													max="31"
-													value={method.closingDay ?? ''}
-												/>
-											</label>
-											<label class="field">
-												<span>Dia vencimento</span>
-												<input
-													class="input num input--lg"
-													name="dueDay"
-													type="number"
-													min="1"
-													max="31"
-													value={method.dueDay ?? ''}
-												/>
-											</label>
-											<label class="field">
-												<span>Observações</span>
-												<input
-													class="input input--lg"
-													name="notes"
-													type="text"
-													value={method.notes ?? ''}
-												/>
-											</label>
-											<div class="form-action">
-												<button class="btn btn--filled btn--sm" type="submit">Salvar</button>
-											</div>
-										</form>
+											submitLabel="Salvar"
+											members={data.members}
+											initial={method}
+											onSuccess={() => {
+												editingMethodId = null;
+											}}
+										/>
 									</td>
 								</tr>
 							{/if}
@@ -484,19 +247,6 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-header {
-		margin-bottom: 1.25rem;
-	}
-
-	.page-header h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
-
-	.page-header p {
-		margin: 0;
-	}
-
 	h2 {
 		margin: 0 0 0.25rem;
 		font-size: 1.1rem;
@@ -507,23 +257,7 @@
 		font-size: 0.92rem;
 	}
 
-	.form-action {
-		display: flex;
-		align-items: flex-end;
-	}
-
-	.row-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		white-space: nowrap;
-	}
-
 	.edit-row {
 		background: $surface-muted;
-	}
-
-	.edit-grid {
-		margin-bottom: 0;
 	}
 </style>

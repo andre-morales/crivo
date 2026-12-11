@@ -236,27 +236,6 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
-
-	.page-head p {
-		margin: 0;
-	}
-
-	.section-title {
-		margin: 0 0 0.85rem;
-		font-size: 1.1rem;
-	}
-
-	.row-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		white-space: nowrap;
-	}
-
 	.slices-row {
 		background: $surface-muted;
 	}
@@ -277,10 +256,6 @@
 		border-radius: $card-radius;
 		background: $surface;
 		font-size: 0.84rem;
-	}
-
-	.hidden-form {
-		display: none;
 	}
 
 	table td {

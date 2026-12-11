@@ -3,7 +3,7 @@ import type { IsoDate } from '#lib/utils/date';
 import { maxZero, ZERO } from '#lib/utils/decimal';
 import type { LedgerTransaction } from '../../transactions';
 import {
-	BaseAccount,
+	LedgerAccount,
 	type LedgerTotals,
 	type OpenLot,
 	replayAccount,
@@ -33,7 +33,7 @@ export function replayLotFifoLedger(
 /**
  * Stateful LOT_FIFO ledger account for Renda Fixa and Fundos.
  */
-export class LotFifoAccount extends BaseAccount<OpenLot[]> {
+export class LotFifoAccount extends LedgerAccount {
 	private readonly openLots: OpenLot[] = [];
 	private totalCouponsGross = ZERO;
 	private totalCouponsNet = ZERO;

@@ -64,15 +64,6 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
-
-	.page-head p {
-		margin: 0;
-	}
-
 	.hub-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

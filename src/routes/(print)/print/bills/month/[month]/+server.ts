@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { toYearMonth, type YearMonth } from '#lib/bills/year-month';
 import { requireUserDb } from '#lib/server/auth/session';
-import { loadCyclePrintableReport, type ClosedCycleReportHtml } from '#lib/server/bills/history';
+import { type ClosedCycleReportHtml, loadCyclePrintableReport } from '#lib/server/bills/history';
 import { buildPrintableHtmlHeaders } from '#lib/server/print';
 import type { RequestHandler } from './$types';
 

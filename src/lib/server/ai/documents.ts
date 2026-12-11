@@ -15,6 +15,17 @@ export interface RawDocumentInput {
 }
 
 /**
+ * Read a multipart `File` upload into a `RawDocumentInput` ready for validation.
+ */
+export async function fileToRawDocument(file: File): Promise<RawDocumentInput> {
+	return {
+		filename: file.name || 'documento',
+		mimeType: file.type || null,
+		bytes: new Uint8Array(await file.arrayBuffer())
+	};
+}
+
+/**
  * Validate an uploaded document (non-empty, within size cap, supported format, and
  * valid `%PDF-` signature when the document is a PDF) and normalize its metadata.
  */

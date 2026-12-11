@@ -32,7 +32,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--icon`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.badges*`, `.table*`, `.sub`, `.asset-link`, `.estimated-value`, `.empty*`, `.empty-card`, `.modal-form*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
+- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.badges*`, `.table*`, `.sub`, `.asset-link`, `.estimated-value`, `.empty*`, `.empty-card`, `.modal-form*`, `.row-actions`, `.hidden-form`, `.tx-edit-box`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.head-controls`, `.asof-row`, `.asof-input`, `.section-head`, `.section-title`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 
@@ -52,7 +52,7 @@ Pure TypeScript in three layers: **root primitives** → **single-asset engines 
 - `tax.ts` — Regressive Brazilian IR & come-cotas credit estimators (`estimatePositionTax`, `estimateOpenLotsTax`, `resolveRegressiveIrRate`, `PositionTaxSummary`, `OpenLotsTaxSummary`).
 - `xirr.ts` — 365-day calendar XIRR solver (`calculateXirr`, `buildLedgerCashFlows`, `calculateGrossAndNetXirr`).
 - `benchmarks.ts` — `BENCHMARK_REGISTRY` (`CDI`, `IPCA`, `SELIC`), `AvailableBenchmarkId`, validating constructors (`toMarketBenchmarkId`, `toAvailableBenchmarkId`), and cumulative wealth-index builder (`computeBenchmarkSeries`).
-- `labels.ts` — Portuguese UI labels, indexer/asset-class options, default tax-regime rules, and IPCA anniversary resolution (`resolveAnniversaryConfig`).
+- `labels.ts` — Portuguese UI labels, indexer/asset-class options, default tax-regime rules, IPCA anniversary resolution (`resolveAnniversaryConfig`), and compact asset type/rate formatting (`formatIndexerRate`, `formatAssetTypeLabel`, `AssetTypeSummary`).
 
 ### Single-Asset Engines (`src/lib/finance/assets/`)
 
@@ -60,7 +60,7 @@ One financial instrument at a time:
 
 - `types.ts` — Shared single-asset historical input and cursor contracts (`AssetHistoryInput`, `DailyAssetValuation`, `AssetDailyCursor`).
 - `daily-cursor.ts` — Asset-class daily valuation cursor dispatcher (`createAssetDailyCursor`).
-- `ledger/core.ts` — Shared `OpenLot`, `LedgerTotals`, `ReplayableAccount`, `abstract class BaseAccount`, `replayAccount`, chronological sorting, disposal quantity resolution, and `abstract class LedgerCursor`.
+- `ledger/core.ts` — Shared `OpenLot`, `LedgerTotals`, `abstract class LedgerAccount`, `replayAccount`, chronological sorting, disposal quantity resolution, and `abstract class LedgerCursor`.
 - `ledger/lot-fifo.ts` — `LotFifoAccount` engine (`replayLotFifoLedger`) with FIFO lot consumption, amortizations, and come-cotas.
 - `ledger/lot-fifo-cursor.ts` — Monotonic forward `LotFifoCursor` stepping open FIFO lots across sampled dates.
 - `ledger/weighted-average.ts` — `WeightedAverageAccount` engine (`replayWeightedAverageLedger`) for Preço Médio Ponderado and splits.
@@ -103,9 +103,9 @@ Pure client-safe TypeScript defining document attachment limits/MIME resolution,
 
 ## Server Layer (`src/lib/server/`)
 
-- `ai/errors.ts` — Typed `AiEngineError` carrying user-facing pt-BR messages and HTTP status codes.
+- `ai/errors.ts` — Typed `AiEngineError` carrying user-facing pt-BR messages and HTTP status codes, plus `aiErrorResponse` JSON error mapper.
 - `ai/driver.ts` — Provider-agnostic `AiDriver` interface and normalized chat/structured/document/tool contracts.
-- `ai/documents.ts` — Server-side document validation and MIME normalization (`validateDocument`, including `%PDF-` signature checks for PDFs).
+- `ai/documents.ts` — Server-side document validation, `File` reader (`fileToRawDocument`), and MIME normalization (`validateDocument`).
 - `ai/drivers/gemini.ts` — Gemini provider driver wrapping `@google/genai` (`createGeminiDriver`, `getGeminiStatus`) with pt-BR error translation.
 - `ai/client.ts` — Provider-agnostic AI engine entry point (`getAiStatus`, `runAiChat`, `runAiStructured`) delegating to the active driver.
 - `ai/prompts.ts` — Shared Brazilian Renda Fixa document extraction rules (`FIXED_INCOME_EXTRACTION_RULES`, `FIXED_INCOME_STRUCTURED_SYSTEM_PROMPT`, `ASSISTANT_CHAT_SYSTEM_PROMPT`).
@@ -131,7 +131,7 @@ Pure client-safe TypeScript defining document attachment limits/MIME resolution,
 - `drizzle/0018_add_preferences.sql` — Adds the tenant-scoped `preferences` table (`gemini_api_key`, `gemini_model`).
 - `drizzle/0019_add_ai_chat.sql` — Adds the tenant-scoped `ai_conversations` and `ai_messages` tables for persisted assistant threads and staged import proposals.
 - `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `parseJsonField`, `jsonRequiredDecimal`, `jsonOptionalDecimal`, `isOneOf`).
-- `bills/helpers.ts` — Shared tenant-scoped bills persistence helpers (`isCycleClosed`, `loadOwnedMemberIds`, `loadMemberAndMethodLookups`, `validateParticipantsAndPaymentSource`, `loadFallbackActiveParticipants`, `insertEntryParticipants`).
+- `bills/helpers.ts` — Shared tenant-scoped bills persistence helpers (`findOwnedBillCycleById`, `findOwnedBillCycleByMonth`, `isCycleClosed`, `loadOwnedMemberIds`, `loadMemberAndMethodLookups`, `validateParticipantsAndPaymentSource`, `loadFallbackActiveParticipants`, `insertEntryParticipants`).
 - `bills/schemas.ts` — Shared bills Zod form schemas (`participantsJsonSchema`, `incomeCapPercentSchema`, `toggleActiveSchema`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
@@ -189,13 +189,16 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `import-review/ImportReviewRowCard.svelte` — Collapsible selectable item card with summary badges, metric delta slot, unchanged-fields disclosure, and optional statement footer.
 - `import-review/ImportDiffField.svelte` — Per-field diff wrapper with `Atual | Extrato` switch, semantic state tints (`keep` / `ai` / `custom` / `locked`), and untruncated clickable comparison hints.
 - `portfolio/AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
+- `portfolio/AssetTypeBadges.svelte` — Compact inline asset class, Renda Fixa subtype, and indexer/rate badge cluster shared by `/investments/dashboard` and `/investments/assets`.
 - `portfolio/FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
 - `portfolio/FixedIncomeImportReview.remote.ts` — Self-contained SvelteKit remote query (`getFixedIncomeImportContext`) and commands (`confirmFixedIncomeImport`, `dismissFixedIncomeImport`).
 - `portfolio/FixedIncomeImportReview.svelte` — Renda Fixa orchestrator wiring proposal snapshots, `fixed-income-import-diff.ts`, `createImportReviewSession`, `<ImportReviewSummaryCard>`, and `<ImportReviewModal>`.
 - `portfolio/FixedIncomeImportRowFields.svelte` — Renda Fixa expanded field grid (`Vínculo` combobox, new/changed/unchanged field modes, locked lot-history & populated-field tooltips).
 - `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
+- `portfolio/TotalReturnKpiCard.svelte` — Shared "Lucro Total (Bruto / Líquido)" KPI card used across `/investments/dashboard`, `FixedIncomePositionView`, and `NonRfPositionView`.
 - `portfolio/TransactionForm.svelte` — Adaptive transaction entry/edit form across all asset classes and event types.
 - `portfolio/TransactionTable.svelte` — Shared transaction history table with configurable columns (`showAsset`, `showUnitPrice`, `showFee`, `showContractedRate`) and Edit/Delete row actions.
+- `portfolio/XirrKpiCard.svelte` — Shared "TIR (XIRR) (Bruto / Líquido)" KPI card used across `/investments/dashboard`, `FixedIncomePositionView`, and `NonRfPositionView`.
 - `ui/Callout.svelte` — Reusable persistent/contextual status callout box supporting `error`, `warning`, and `info` variants.
 - `ui/ChartCanvas.svelte` — Reusable reactive Chart.js `<canvas>` wrapper with split lifecycle (`type`) and in-place `.update()` props (`data`, `options?`).
 - `ui/CollapsibleCard.svelte` — Plain `.card` drawer shell with standardized header, optional subtitle snippet, and in-card `Fechar` button bound to `Disclosure`.
@@ -240,6 +243,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `api/sync/bcb/+server.ts` — `POST` endpoint triggering BCB index synchronization.
 - `api/sync/market/+server.ts` — `POST` endpoint syncing market benchmarks and the current user's online-enabled assets.
 - `api/ui-state/+server.ts` — `PUT` endpoint validating and persisting transient UI state entries.
+- `bills/settings/SettingsForm.svelte` — Route-local create/edit form for family members and payment methods on `/bills/settings`.
 - `(app)/assistant/+page.server.ts` / `+page.svelte` / `ChatSidebar.svelte` — SQLite-persisted multi-thread AI assistant route with document upload and inline `FixedIncomeImportReview` confirmation.
 - `api/ai/chat/+server.ts` — `POST` endpoint accepting JSON or `multipart/form-data` (optional `document`) for conversational AI turns and staged tool proposals.
 - `api/ai/conversations/[id]/+server.ts` — `DELETE` endpoint removing a tenant-owned assistant conversation.

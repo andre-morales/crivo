@@ -305,17 +305,7 @@
 	@use 'tokens' as *;
 
 	.section-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		flex-wrap: wrap;
 		margin-bottom: 0.75rem;
-	}
-
-	.section-head h2 {
-		margin: 0;
-		font-size: 1.1rem;
 	}
 
 	.section-head__actions {
@@ -342,13 +332,6 @@
 		grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(150px, 1fr));
 		gap: 0.65rem;
 		margin-bottom: 1rem;
-	}
-
-	.row-actions {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.25rem;
-		white-space: nowrap;
 	}
 
 	.edit-row {

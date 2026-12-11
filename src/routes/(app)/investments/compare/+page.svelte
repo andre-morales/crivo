@@ -107,16 +107,8 @@
 />
 
 <style lang="scss">
-	.page-head {
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-			max-width: 72ch;
-		}
+	.page-head p {
+		max-width: 72ch;
 	}
 
 	.empty-state {

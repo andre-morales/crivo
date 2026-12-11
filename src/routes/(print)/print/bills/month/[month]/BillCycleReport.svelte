@@ -61,6 +61,43 @@
 	}
 </script>
 
+{#snippet settlementList(
+	payments: RateioEvaluationResult['payments'],
+	keyPrefix: string,
+	showAdjustmentBadge: boolean
+)}
+	{#if payments.length === 0}
+		<p class="muted empty">Tudo quitado. Nenhum pagamento necessário.</p>
+	{:else}
+		<ul class="settlement-list">
+			{#each payments as payment (`${keyPrefix}-${payment.fromMemberId}-${payment.targetKind}-${payment.targetLabel}`)}
+				<li>
+					<span class="route">
+						<strong>
+							{memberNameById.get(payment.fromMemberId) ?? `#${payment.fromMemberId}`}
+						</strong>
+						<span class="muted">→</span>
+						<strong>{payment.targetLabel}</strong>
+						{#if showAdjustmentBadge && payment.targetKind === 'MEMBER_REIMBURSEMENT'}
+							<span class="badge badge--pos">Ajuste</span>
+						{/if}
+					</span>
+					<strong class="num">{formatBRL(payment.amount)}</strong>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+{#snippet methodBreakdown(items: RateioEvaluationResult['members'][number]['sharedByMethod'])}
+	{#each items as methodSummary (methodSummary.paymentMethodName)}
+		<div class="row sub">
+			<dt>{methodSummary.paymentMethodName}</dt>
+			<dd class="num">{formatBRL(methodSummary.amount)}</dd>
+		</div>
+	{/each}
+{/snippet}
+
 <main class="report">
 	<header>
 		<div>
@@ -119,24 +156,7 @@
 				<p class="card-note">
 					Transferências mínimas entre participantes já descontando os meios de Crédito.
 				</p>
-				{#if evaluation.payments.length === 0}
-					<p class="muted empty">Tudo quitado. Nenhum pagamento necessário.</p>
-				{:else}
-					<ul class="settlement-list">
-						{#each evaluation.payments as payment (`s-${payment.fromMemberId}-${payment.targetKind}-${payment.targetLabel}`)}
-							<li>
-								<span class="route">
-									<strong>
-										{memberNameById.get(payment.fromMemberId) ?? `#${payment.fromMemberId}`}
-									</strong>
-									<span class="muted">→</span>
-									<strong>{payment.targetLabel}</strong>
-								</span>
-								<strong class="num">{formatBRL(payment.amount)}</strong>
-							</li>
-						{/each}
-					</ul>
-				{/if}
+				{@render settlementList(evaluation.payments, 's', false)}
 			</article>
 
 			<article class="card avoid-break">
@@ -144,27 +164,7 @@
 				<p class="card-note">
 					Fatia exata de cada participante por meio de Crédito e ajustes entre membros.
 				</p>
-				{#if evaluation.detailedPayments.length === 0}
-					<p class="muted empty">Tudo quitado. Nenhum pagamento necessário.</p>
-				{:else}
-					<ul class="settlement-list">
-						{#each evaluation.detailedPayments as payment (`d-${payment.fromMemberId}-${payment.targetKind}-${payment.targetLabel}`)}
-							<li>
-								<span class="route">
-									<strong>
-										{memberNameById.get(payment.fromMemberId) ?? `#${payment.fromMemberId}`}
-									</strong>
-									<span class="muted">→</span>
-									<strong>{payment.targetLabel}</strong>
-									{#if payment.targetKind === 'MEMBER_REIMBURSEMENT'}
-										<span class="badge badge--pos">Ajuste</span>
-									{/if}
-								</span>
-								<strong class="num">{formatBRL(payment.amount)}</strong>
-							</li>
-						{/each}
-					</ul>
-				{/if}
+				{@render settlementList(evaluation.detailedPayments, 'd', true)}
 			</article>
 		</div>
 	</section>
@@ -227,12 +227,7 @@
 								<dt>Despesas compartilhadas</dt>
 								<dd class="num">{formatBRL(member.sharedGross)}</dd>
 							</div>
-							{#each member.sharedByMethod as methodSummary (methodSummary.paymentMethodName)}
-								<div class="row sub">
-									<dt>{methodSummary.paymentMethodName}</dt>
-									<dd class="num">{formatBRL(methodSummary.amount)}</dd>
-								</div>
-							{/each}
+							{@render methodBreakdown(member.sharedByMethod)}
 						{/if}
 						{#if member.inflowCredit.gt(ZERO)}
 							<div class="row">
@@ -269,12 +264,7 @@
 								<dt>Abates</dt>
 								<dd class="num positive">-{formatBRL(member.totalAbates)}</dd>
 							</div>
-							{#each member.abatesByMethod as methodSummary (methodSummary.paymentMethodName)}
-								<div class="row sub">
-									<dt>{methodSummary.paymentMethodName}</dt>
-									<dd class="num">{formatBRL(methodSummary.amount)}</dd>
-								</div>
-							{/each}
+							{@render methodBreakdown(member.abatesByMethod)}
 						{/if}
 
 						{#if member.cashInflowsReceived.gt(ZERO)}

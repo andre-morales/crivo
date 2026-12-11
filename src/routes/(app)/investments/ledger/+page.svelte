@@ -74,33 +74,8 @@
 </div>
 
 <style lang="scss">
-	@use 'tokens' as *;
-
-	.page-head h1 {
-		margin: 0 0 0.25rem;
-		font-size: 1.45rem;
-	}
-
-	.page-head p {
-		margin: 0;
-	}
-
 	h2 {
 		margin: 0 0 0.75rem;
 		font-size: 1.1rem;
-	}
-
-	.tx-edit-box {
-		margin: 0.75rem 0 1.25rem;
-		padding: 1rem;
-		border: 1px solid $accent;
-		border-radius: $card-radius;
-		background: $accent-soft;
-	}
-
-	.tx-edit-box h3 {
-		margin: 0 0 0.75rem;
-		font-size: 0.95rem;
-		color: $accent;
 	}
 </style>

@@ -1,35 +1,22 @@
 <script lang="ts">
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
+	import AssetTypeBadges from '#lib/components/portfolio/AssetTypeBadges.svelte';
+	import TotalReturnKpiCard from '#lib/components/portfolio/TotalReturnKpiCard.svelte';
+	import XirrKpiCard from '#lib/components/portfolio/XirrKpiCard.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
-	import { ZERO } from '#lib/utils/decimal';
-	import { ASSET_CLASS_LABELS, formatIndexerRate, RF_TYPE_SHORT_LABELS } from '#lib/finance/labels';
+	import { formatAssetTypeLabel } from '#lib/finance/labels';
 	import { isoToBrDate } from '#lib/utils/date';
+	import { ZERO } from '#lib/utils/decimal';
 	import { VALUATION_MODE_OPTIONS, type ValuationMode } from '#lib/utils/performance-chart';
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { PageData } from './$types';
 	import AllocationCard from './AllocationCard.svelte';
 	import PerformanceChartCard from './PerformanceChartCard.svelte';
-
-	type DashboardPositionRow = PageData['dashboard']['openPositions'][number];
-
-	/**
-	 * Format a position's class/type and rate into a single sortable label.
-	 */
-	function formatPositionTypeSortValue(item: DashboardPositionRow): string {
-		if (item.assetClass === 'RENDA_FIXA') {
-			const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
-			if (item.indexer && item.rate) {
-				return `${typeLabel} ${formatIndexerRate(item.indexer, item.rate)}`;
-			}
-			return typeLabel;
-		}
-		return ASSET_CLASS_LABELS[item.assetClass];
-	}
 
 	const { data }: { data: PageData } = $props();
 	const d = $derived(data.dashboard);
@@ -42,7 +29,7 @@
 		() => d.openPositions,
 		{
 			name: { kind: 'text', value: (r) => r.name },
-			type: { kind: 'text', value: formatPositionTypeSortValue },
+			type: { kind: 'text', value: formatAssetTypeLabel },
 			maturityDate: { kind: 'date', value: (r) => r.maturityDate },
 			curveGross: { kind: 'decimal', value: (r) => r.curve.grossValue },
 			marketGross: { kind: 'decimal', value: (r) => r.market?.grossValue ?? null },
@@ -172,58 +159,14 @@
 			{/if}
 		</article>
 
-		<article class="card kpi">
-			<span class="kpi__label">Lucro Total (Bruto)</span>
-			{#if valuation}
-				<div class="kpi__value-row">
-					<strong class="kpi__value">
-						<Money value={valuation.totalReturnGross} signed />
-					</strong>
-					{#if valuation.totalReturnPercentGross}
-						<span class="kpi__value-pct">
-							(<Percent value={valuation.totalReturnPercentGross} signed />)
-						</span>
-					{/if}
-				</div>
-				<span class="kpi__sub">
-					<span class="muted">Líquido:</span>
-					<strong><Money value={valuation.totalReturnNet} signed /></strong>
-					{#if valuation.totalReturnPercentNet}
-						(<Percent value={valuation.totalReturnPercentNet} signed />)
-					{/if}
-				</span>
-			{:else}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
-			{/if}
-		</article>
+		<TotalReturnKpiCard metrics={valuation} />
 
-		<article class="card kpi">
-			<span class="kpi__label">
-				TIR (XIRR) (Bruto)
-				<HelpTooltip>
-					Taxa Interna de Retorno anualizada (base 365 dias corridos) consolidando todos os aportes,
-					cupons, proventos, amortizações, vendas e o saldo atual de toda a carteira.
-				</HelpTooltip>
-			</span>
-			{#if valuation?.xirrGross}
-				<strong class="kpi__value">
-					<Percent value={valuation.xirrGross} signed suffix=" a.a." />
-				</strong>
-				<span class="kpi__sub">
-					<span class="muted">Líquido:</span>
-					<strong><Percent value={valuation.xirrNet} signed suffix=" a.a." /></strong>
-				</span>
-			{:else if !valuation}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">Sem marcação a mercado disponível.</span>
-			{:else}
-				<strong class="kpi__value muted">—</strong>
-				<span class="kpi__sub muted">
-					Necessário ao menos 1 dia corrido entre os fluxos de caixa.
-				</span>
-			{/if}
-		</article>
+		<XirrKpiCard metrics={valuation}>
+			{#snippet tooltip()}
+				Taxa Interna de Retorno anualizada (base 365 dias corridos) consolidando todos os aportes,
+				cupons, proventos, amortizações, vendas e o saldo atual de toda a carteira.
+			{/snippet}
+		</XirrKpiCard>
 
 		<article class="card kpi">
 			<span class="kpi__label">Principal Restante</span>
@@ -334,20 +277,7 @@
 									{/if}
 								</td>
 								<td>
-									<div class="badges badges--nowrap">
-										{#if item.assetClass === 'RENDA_FIXA'}
-											{#if item.rfType}
-												<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
-											{/if}
-											{#if item.indexer && item.rate}
-												<span class="badge badge--accent">
-													{formatIndexerRate(item.indexer, item.rate)}
-												</span>
-											{/if}
-										{:else}
-											<span class="badge">{ASSET_CLASS_LABELS[item.assetClass]}</span>
-										{/if}
-									</div>
+									<AssetTypeBadges asset={item} />
 								</td>
 								<td class="num muted">
 									{item.maturityDate ? isoToBrDate(item.maturityDate) : '—'}
@@ -389,36 +319,6 @@
 {/if}
 
 <style lang="scss">
-	@use 'tokens' as *;
-
-	.page-head {
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-		}
-	}
-
-	.head-controls {
-		display: flex;
-		align-items: flex-end;
-		gap: 0.65rem;
-		flex-wrap: wrap;
-	}
-
-	.asof-row {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-	}
-
-	.asof-input {
-		width: 145px;
-	}
-
 	.inline-link {
 		font-size: 0.88rem;
 	}
@@ -442,16 +342,7 @@
 	}
 
 	.section-head {
-		display: flex;
 		align-items: baseline;
-		justify-content: space-between;
-		gap: 0.75rem;
-		flex-wrap: wrap;
 		margin-bottom: 0.75rem;
-
-		h2 {
-			margin: 0;
-			font-size: 1.1rem;
-		}
 	}
 </style>

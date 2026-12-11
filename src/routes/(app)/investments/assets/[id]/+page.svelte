@@ -540,23 +540,6 @@
 		font-size: 0.86rem;
 	}
 
-	.head-controls {
-		display: flex;
-		align-items: flex-end;
-		gap: 0.65rem;
-		flex-wrap: wrap;
-	}
-
-	.asof-row {
-		display: flex;
-		gap: 0.5rem;
-		align-items: center;
-	}
-
-	.asof-input {
-		width: 145px;
-	}
-
 	.edit-card {
 		margin-bottom: 1.25rem;
 	}
@@ -564,12 +547,6 @@
 	h2 {
 		margin: 0 0 0.3rem;
 		font-size: 1.1rem;
-	}
-
-	h3 {
-		margin: 1.25rem 0 0.5rem;
-		font-size: 0.95rem;
-		color: $text-muted;
 	}
 
 	section > p.muted {
@@ -645,19 +622,6 @@
 	.manual-toggle-row {
 		margin-top: 0.5rem;
 		margin-bottom: 0.75rem;
-	}
-
-	.tx-edit-box {
-		margin: 0.75rem 0 1.25rem;
-		padding: 1rem;
-		border: 1px solid $accent;
-		border-radius: $card-radius;
-		background: $accent-soft;
-	}
-
-	.tx-edit-box h3 {
-		margin: 0 0 0.75rem;
-		color: $accent;
 	}
 
 	.danger-row {

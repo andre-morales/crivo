@@ -128,6 +128,16 @@ const DAY_15_ANNIVERSARY_RF_TYPES = new Set<RfType>([
 ]);
 const BUY_DATE_ANNIVERSARY_RF_TYPES = new Set<RfType>(['CDB', 'LCI', 'LCA']);
 
+/**
+ * Minimal asset classification and rate fields used to render compact class/type/rate labels.
+ */
+export interface AssetTypeSummary {
+	assetClass: AssetClass;
+	rfType: RfType | null;
+	indexer: Indexer | null;
+	rate: Decimal | null;
+}
+
 export interface ResolvedAnniversaryConfig {
 	anniversaryDay: number | null;
 	useLotDateAnniversary: boolean;
@@ -227,4 +237,19 @@ export function formatIndexerRate(indexer: Indexer, rateFraction: Decimal): stri
 		case 'SELIC_PLUS':
 			return `Selic + ${pct} a.a.`;
 	}
+}
+
+/**
+ * Format an asset's class/type and rate into a single compact sortable label
+ * (e.g. "CDB 110,00% CDI", "Tesouro IPCA + 6,50% a.a.", "FIIs").
+ */
+export function formatAssetTypeLabel(item: AssetTypeSummary): string {
+	if (item.assetClass === 'RENDA_FIXA') {
+		const typeLabel = item.rfType ? RF_TYPE_SHORT_LABELS[item.rfType] : 'RF';
+		if (item.indexer && item.rate) {
+			return `${typeLabel} ${formatIndexerRate(item.indexer, item.rate)}`;
+		}
+		return typeLabel;
+	}
+	return ASSET_CLASS_LABELS[item.assetClass];
 }

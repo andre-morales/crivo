@@ -60,15 +60,7 @@ export function createBillEntry(ctx: UserDb, input: BillEntryInput): BillMutatio
 			.values({
 				userId: ctx.userId,
 				referenceMonth: input.referenceMonth,
-				kind: input.kind,
-				splitScope: prepared.effectiveScope,
-				status: 'CONFIRMED',
-				description: input.description,
-				date: input.date,
-				amount: input.amount,
-				paymentMethodId: prepared.effectivePaymentMethodId,
-				paidByMemberId: prepared.effectivePaidByMemberId,
-				notes: input.notes
+				...toConfirmedEntryFields(input, prepared)
 			})
 			.returning({ id: billEntries.id })
 			.all();
@@ -99,17 +91,7 @@ export function updateBillEntry(
 
 	ctx.db.transaction((tx) => {
 		tx.update(billEntries)
-			.set({
-				kind: input.kind,
-				splitScope: prepared.effectiveScope,
-				status: 'CONFIRMED',
-				description: input.description,
-				date: input.date,
-				amount: input.amount,
-				paymentMethodId: prepared.effectivePaymentMethodId,
-				paidByMemberId: prepared.effectivePaidByMemberId,
-				notes: input.notes
-			})
+			.set(toConfirmedEntryFields(input, prepared))
 			.where(and(eq(billEntries.id, entryId), eq(billEntries.userId, ctx.userId)))
 			.run();
 
@@ -160,6 +142,26 @@ export function deleteBillEntry(ctx: UserDb, entryId: number): BillMutationResul
 		.where(and(eq(billEntries.id, entryId), eq(billEntries.userId, ctx.userId)))
 		.run();
 	return { ok: true };
+}
+
+/**
+ * Build the shared column payload for confirmed `bill_entries` inserts and updates.
+ */
+function toConfirmedEntryFields(
+	input: Omit<BillEntryInput, 'referenceMonth'>,
+	prepared: Extract<PreparedEntryResult, { ok: true }>
+) {
+	return {
+		kind: input.kind,
+		splitScope: prepared.effectiveScope,
+		status: 'CONFIRMED' as const,
+		description: input.description,
+		date: input.date,
+		amount: input.amount,
+		paymentMethodId: prepared.effectivePaymentMethodId,
+		paidByMemberId: prepared.effectivePaidByMemberId,
+		notes: input.notes
+	};
 }
 
 /**
