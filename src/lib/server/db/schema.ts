@@ -10,6 +10,7 @@ import {
 	text,
 	uniqueIndex
 } from 'drizzle-orm/sqlite-core';
+import { AI_PROPOSAL_STATUSES } from '#lib/ai/messages';
 import {
 	BILL_CYCLE_STATUSES,
 	BILL_ENTRY_KINDS,
@@ -251,6 +252,47 @@ export const preferences = sqliteTable('preferences', {
 		.notNull()
 		.default(sql`CURRENT_TIMESTAMP`)
 });
+
+const AI_MESSAGE_ROLES = ['USER', 'ASSISTANT'] as const;
+export type AiMessageRole = (typeof AI_MESSAGE_ROLES)[number];
+
+export const aiConversations = sqliteTable(
+	'ai_conversations',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		userId: integer('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		title: text('title').notNull(),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`),
+		updatedAt: text('updated_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('ai_conversations_user_updated_idx').on(table.userId, table.updatedAt)]
+);
+
+export const aiMessages = sqliteTable(
+	'ai_messages',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		conversationId: integer('conversation_id')
+			.notNull()
+			.references(() => aiConversations.id, { onDelete: 'cascade' }),
+		role: text('role', { enum: AI_MESSAGE_ROLES }).notNull(),
+		content: text('content').notNull(),
+		attachmentsJson: text('attachments_json'),
+		proposalJson: text('proposal_json'),
+		proposalStatus: text('proposal_status', { enum: AI_PROPOSAL_STATUSES }),
+		proposalResultJson: text('proposal_result_json'),
+		createdAt: text('created_at')
+			.notNull()
+			.default(sql`CURRENT_TIMESTAMP`)
+	},
+	(table) => [index('ai_messages_conversation_idx').on(table.conversationId, table.id)]
+);
 
 export const billMembers = sqliteTable(
 	'bill_members',

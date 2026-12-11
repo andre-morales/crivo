@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { requireUserDb } from '#lib/server/auth/session';
 import { safeParseFormSchema } from '#lib/server/forms';
-import { fetchGeminiModels, type GeminiModelOption } from '#lib/server/gemini/models';
+import { fetchGeminiModels, type GeminiModelOption } from '#lib/server/ai/drivers/gemini/models';
 import { getGeminiPreferences, saveGeminiPreferences } from '#lib/server/preferences';
 import { toast } from '#lib/server/toast';
 import type { Actions, PageServerLoad } from './$types';

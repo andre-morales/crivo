@@ -3,7 +3,7 @@
 	import { enhance } from '$app/forms';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import Combobox, { type ComboboxOption } from '#lib/components/ui/Combobox.svelte';
-	import type { GeminiModelOption } from '#lib/server/gemini/models';
+	import type { GeminiModelOption } from '#lib/server/ai/drivers/gemini/models';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
@@ -63,7 +63,8 @@
 			<div>
 				<h2>Gemini (Google AI)</h2>
 				<p class="muted">
-					Chave de API e modelo padrão compatível com chamadas de ferramentas e leitura de PDF.
+					Chave de API e modelo padrão compatível com chamadas de ferramentas e leitura de
+					documentos.
 				</p>
 			</div>
 		</div>
@@ -152,7 +153,7 @@
 				</div>
 				{#if models.length > 0}
 					<span class="hint muted">
-						{models.length} modelos compatíveis com ferramentas e PDF carregados em tempo real.
+						{models.length} modelos compatíveis com ferramentas e documentos carregados em tempo real.
 					</span>
 				{/if}
 			</div>

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { requireUserDb } from '#lib/server/auth/session';
-import { fetchGeminiModels } from '#lib/server/gemini/models';
+import { fetchGeminiModels } from '#lib/server/ai/drivers/gemini/models';
 import { getGeminiPreferences } from '#lib/server/preferences';
 import type { RequestHandler } from './$types';
 
