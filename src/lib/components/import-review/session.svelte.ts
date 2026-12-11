@@ -1,6 +1,6 @@
 /**
- * Svelte 5 reactive session controller managing triage tab, selection, row expansion,
- * and unchanged-field disclosure state for any multi-row import review modal.
+ * Svelte 5 reactive session controller managing triage tab, selection, and row expansion
+ * state for any multi-row import review modal.
  */
 import { SvelteSet } from 'svelte/reactivity';
 
@@ -23,8 +23,6 @@ export interface ImportReviewSession<TTab extends string> {
 	toggleExpand: (id: number) => void;
 	expandRow: (id: number) => void;
 	toggleExpandVisible: () => void;
-	isShowingUnchanged: (id: number) => boolean;
-	toggleShowUnchanged: (id: number) => void;
 	reset: () => void;
 }
 
@@ -41,7 +39,6 @@ export function createImportReviewSession<TTab extends string>(
 	// (and satisfies svelte/prefer-svelte-reactivity).
 	const selectedIds = new SvelteSet<number>();
 	const expandedIds = new SvelteSet<number>();
-	const showUnchangedIds = new SvelteSet<number>();
 
 	const visibleIds = $derived(getVisibleIds(activeTab));
 	const hasVisibleRows = $derived(visibleIds.length > 0);
@@ -112,23 +109,10 @@ export function createImportReviewSession<TTab extends string>(
 		}
 	}
 
-	function isShowingUnchanged(id: number): boolean {
-		return showUnchangedIds.has(id);
-	}
-
-	function toggleShowUnchanged(id: number): void {
-		if (showUnchangedIds.has(id)) {
-			showUnchangedIds.delete(id);
-		} else {
-			showUnchangedIds.add(id);
-		}
-	}
-
 	function reset(): void {
 		activeTab = initialTab;
 		selectedIds.clear();
 		expandedIds.clear();
-		showUnchangedIds.clear();
 	}
 
 	return {
@@ -161,8 +145,6 @@ export function createImportReviewSession<TTab extends string>(
 		toggleExpand,
 		expandRow,
 		toggleExpandVisible,
-		isShowingUnchanged,
-		toggleShowUnchanged,
 		reset
 	};
 }

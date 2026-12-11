@@ -122,8 +122,7 @@
 
 			{#snippet lockedTooltip()}
 				{#if field.policy === 'locked-populated'}
-					Campo já preenchido no ativo existente — mantido sem alteração para evitar sobrescrita
-					acidental.
+					Campo já preenchido no ativo existente.
 				{:else if targetAsset && targetAsset.buyLotCount >= 2}
 					Este ativo possui {targetAsset.buyLotCount} lotes de compra. Edite os lançamentos manualmente
 					na página do ativo para preservar o histórico FIFO.

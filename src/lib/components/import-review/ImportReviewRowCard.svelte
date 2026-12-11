@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { ChevronDown, ChevronRight, ChevronUp } from '@lucide/svelte';
+	import { ChevronDown, ChevronUp } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
+	import Details from '#lib/components/ui/Details.svelte';
 
 	interface Props {
 		index: number;
@@ -11,10 +12,8 @@
 		disabled?: boolean;
 		unchangedCount?: number;
 		unchangedPreview?: string;
-		showUnchanged?: boolean;
 		onToggleSelect: () => void;
 		onToggleExpand: () => void;
-		onToggleShowUnchanged?: () => void;
 		badges?: Snippet;
 		headerMeta?: Snippet;
 		metric?: Snippet;
@@ -32,10 +31,8 @@
 		disabled = false,
 		unchangedCount = 0,
 		unchangedPreview = '',
-		showUnchanged = false,
 		onToggleSelect,
 		onToggleExpand,
-		onToggleShowUnchanged,
 		badges,
 		headerMeta,
 		metric,
@@ -46,7 +43,7 @@
 </script>
 
 <article class={['row-card', { selected, expanded }]}>
-	<div class="head">
+	<header class="head">
 		<label class="check-cell">
 			<input type="checkbox" checked={selected} {disabled} onchange={onToggleSelect} />
 			<span class="row-index muted">#{index + 1}</span>
@@ -69,13 +66,11 @@
 				<span class="metric">{@render metric()}</span>
 			{/if}
 
-			<span class="chevron muted">
-				{#if expanded}
-					<ChevronUp size={16} />
-				{:else}
-					<ChevronDown size={16} />
-				{/if}
-			</span>
+			{#if expanded}
+				<ChevronUp size={16} />
+			{:else}
+				<ChevronDown size={16} />
+			{/if}
 		</button>
 
 		{#if headerMeta}
@@ -83,45 +78,31 @@
 				{@render headerMeta()}
 			</div>
 		{/if}
-	</div>
+	</header>
 
 	{#if expanded}
 		<div class="body">
 			{@render children()}
 
-			{#if unchangedCount > 0 && unchangedContent && onToggleShowUnchanged}
-				<div class="unchanged-section">
-					<button type="button" class="unchanged-toggle" onclick={onToggleShowUnchanged}>
-						{#if showUnchanged}
-							<ChevronDown size={14} />
-							<span>
-								Ocultar {unchangedCount}
-								{unchangedCount === 1 ? 'campo inalterado' : 'campos inalterados'}
-							</span>
-						{:else}
-							<ChevronRight size={14} />
-							<span>
-								Mostrar {unchangedCount}
-								{unchangedCount === 1 ? 'campo inalterado' : 'campos inalterados'}
-							</span>
-							{#if unchangedPreview}
-								<span class="unchanged-preview muted">({unchangedPreview})</span>
-							{/if}
+			{#if unchangedCount > 0 && unchangedContent}
+				<Details>
+					{#snippet summary(isOpen)}
+						{isOpen ? 'Ocultar' : 'Mostrar'}
+						{unchangedCount}
+						campos inalterados
+						{#if !isOpen && unchangedPreview}
+							<span class="unchanged-preview muted">({unchangedPreview})</span>
 						{/if}
-					</button>
+					{/snippet}
 
-					{#if showUnchanged}
-						<div class="unchanged-body">
-							{@render unchangedContent()}
-						</div>
-					{/if}
-				</div>
+					{@render unchangedContent()}
+				</Details>
 			{/if}
 
 			{#if footer}
-				<div class="foot">
+				<footer>
 					{@render footer()}
-				</div>
+				</footer>
 			{/if}
 		</div>
 	{/if}
@@ -129,6 +110,13 @@
 
 <style lang="scss">
 	@use 'tokens' as *;
+
+	header {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+		padding: 0.65rem 0.85rem;
+	}
 
 	.row-card {
 		border: 1px solid $border;
@@ -141,13 +129,6 @@
 		}
 	}
 
-	.head {
-		display: flex;
-		align-items: center;
-		gap: 0.35rem;
-		padding: 0.65rem 0.85rem;
-	}
-
 	.check-cell {
 		display: inline-flex;
 		align-items: center;
@@ -155,12 +136,6 @@
 		flex-shrink: 0;
 		cursor: pointer;
 		padding: 0.2rem 0.25rem 0.2rem 0;
-
-		input[type='checkbox'] {
-			margin: 0;
-			accent-color: $accent;
-			cursor: pointer;
-		}
 	}
 
 	.row-index {
@@ -227,13 +202,6 @@
 		text-align: right;
 	}
 
-	.chevron {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
 	.header-meta {
 		display: inline-flex;
 		align-items: center;
@@ -248,44 +216,11 @@
 		gap: 0.75rem;
 	}
 
-	.unchanged-section {
-		display: flex;
-		flex-direction: column;
-		gap: 0.65rem;
-		padding-top: 0.25rem;
-	}
-
-	.unchanged-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		align-self: flex-start;
-		padding: 0.2rem 0.35rem;
-		margin-left: -0.35rem;
-		border: none;
-		border-radius: 4px;
-		background: transparent;
-		color: $text-muted;
-		font: 600 0.8rem $font-sans;
-		cursor: pointer;
-		text-align: left;
-		flex-wrap: wrap;
-
-		&:hover {
-			background: $surface-muted;
-			color: $text;
-		}
-	}
-
 	.unchanged-preview {
 		font-weight: 400;
 	}
 
-	.unchanged-body {
-		padding-top: 0.15rem;
-	}
-
-	.foot {
+	footer {
 		padding-top: 0.55rem;
 		border-top: 1px solid $surface-muted;
 		display: flex;

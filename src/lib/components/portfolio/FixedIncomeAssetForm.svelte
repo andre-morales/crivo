@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
+	import Details from '#lib/components/ui/Details.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import type { RfType, TaxRegime } from '#lib/finance/interfaces';
 	import {
@@ -209,10 +210,8 @@
 		</label>
 	</div>
 
-	<details>
-		<summary>Opções avançadas</summary>
-
-		<div class="form-grid">
+	<Details variant="bordered" summary="Opções avançadas">
+		<div class="form-grid advanced-grid">
 			<label class="field">
 				<span>Regime tributário</span>
 				<select class="input" name="taxRegime" bind:value={taxRegime}>
@@ -264,7 +263,7 @@
 				</label>
 			{/if}
 		</div>
-	</details>
+	</Details>
 
 	<div class="form-actions">
 		<button class="btn btn--filled btn--lg" type="submit">{submitLabel}</button>
@@ -272,37 +271,13 @@
 </form>
 
 <style lang="scss">
-	@use 'tokens' as tokens;
-
 	.form-actions {
 		display: flex;
 		justify-content: flex-start;
 	}
 
-	details {
-		margin: 0 0 1rem;
-		font-size: 0.88rem;
-		border: 1px solid tokens.$border;
-		border-radius: tokens.$card-radius;
-
-		summary {
-			height: tokens.$control-h-md;
-			line-height: tokens.$control-h-md;
-			padding: 0 0.65rem;
-			cursor: pointer;
-			user-select: none;
-			white-space: nowrap;
-			transition: color 0.12s ease;
-
-			&:hover {
-				color: tokens.$accent;
-			}
-		}
-
-		.form-grid {
-			padding: 0.5rem 0.65rem 0.65rem;
-			margin-bottom: 0;
-		}
+	.advanced-grid {
+		margin-bottom: 0;
 
 		.input {
 			max-width: 420px;

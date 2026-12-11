@@ -156,12 +156,6 @@
 		color: $text;
 		cursor: pointer;
 		user-select: none;
-
-		input[type='checkbox'] {
-			margin: 0;
-			accent-color: $accent;
-			cursor: pointer;
-		}
 	}
 
 	.tabs-wrap {

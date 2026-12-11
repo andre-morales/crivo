@@ -54,6 +54,12 @@ textarea.input {
 	line-height: 1.5;
 }
 
+input[type='checkbox'] {
+	margin: 0;
+	accent-color: $accent;
+	cursor: pointer;
+}
+
 .form-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

@@ -537,16 +537,12 @@
 				disabled={submitting}
 				unchangedCount={item.targetAsset ? item.diff.unchangedKeys.length : 0}
 				unchangedPreview={item.targetAsset ? formatUnchangedPreview(item) : ''}
-				showUnchanged={session.isShowingUnchanged(item.row.index)}
 				footer={hasStatementPreview ? statementFooter : undefined}
 				onToggleSelect={() => {
 					session.toggleSelect(item.row.index);
 				}}
 				onToggleExpand={() => {
 					session.toggleExpand(item.row.index);
-				}}
-				onToggleShowUnchanged={() => {
-					session.toggleShowUnchanged(item.row.index);
 				}}
 			>
 				{#snippet badges()}
