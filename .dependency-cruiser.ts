@@ -96,13 +96,25 @@ const config: IConfiguration = {
 			}
 		},
 		{
+			name: 'import-review-domain-agnostic',
+			severity: 'error',
+			comment:
+				'src/lib/components/import-review/ primitives must remain domain-agnostic and cannot import ai, finance, bills, server, routes, or domain component folders.',
+			from: {
+				path: '^src/lib/components/import-review/'
+			},
+			to: {
+				path: '^(src/lib/ai/|src/lib/finance/|src/lib/bills/|src/lib/server/|src/routes/|src/lib/components/(auth|bills|charts|format|portfolio)/)'
+			}
+		},
+		{
 			name: 'client-no-server-runtime',
 			severity: 'error',
 			comment:
-				'Client-reachable components, utils, and .svelte routes cannot import runtime values from src/lib/server/ (use `import type` only).',
+				'Client-reachable components, utils, and .svelte routes cannot import runtime values from src/lib/server/ (use `import type` or colocated `*.remote.ts` RPC modules).',
 			from: {
 				path: '^(src/lib/components/|src/lib/utils/|src/routes/.*\\.svelte$)',
-				pathNot: '\\.test\\.ts$'
+				pathNot: '\\.(test|remote)\\.ts$'
 			},
 			to: {
 				path: '^src/lib/server/',
