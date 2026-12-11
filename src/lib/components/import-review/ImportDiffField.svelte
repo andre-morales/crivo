@@ -12,7 +12,6 @@
 		dbMetaNote?: string | null;
 		aiDisplay?: string;
 		span2?: boolean;
-		tooltipPlacement?: 'top' | 'bottom';
 		disabled?: boolean;
 		onSelectKeep?: () => void;
 		onSelectAi?: () => void;
@@ -28,7 +27,6 @@
 		dbMetaNote = null,
 		aiDisplay = '—',
 		span2 = false,
-		tooltipPlacement = 'top',
 		disabled = false,
 		onSelectKeep,
 		onSelectAi,
@@ -63,7 +61,7 @@
 		{:else}
 			<Redo2 size={12} />
 		{/if}
-		<span class='hint-text'>
+		<span class="hint-text">
 			{ACTION_VERBS[kind]} ({value})
 		</span>
 	</button>
@@ -76,7 +74,7 @@
 			<span class="label-meta">· {dbMetaNote}</span>
 		{/if}
 		{#if tooltip}
-			<HelpTooltip placement={tooltipPlacement}>
+			<HelpTooltip>
 				{@render tooltip()}
 			</HelpTooltip>
 		{/if}
@@ -90,7 +88,7 @@
 	</div>
 
 	{#if showRevert || showApply}
-		<div class='diff-hint'>
+		<div class="diff-hint">
 			{#if showRevert && onSelectKeep}
 				{@render actionLink('revert', originalLabel, onSelectKeep)}
 			{/if}

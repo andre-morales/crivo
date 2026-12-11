@@ -499,7 +499,7 @@
 					</span>
 					{#if proposal.statementDateEstimated}
 						<span class="badge badge--warning">Estimada</span>
-						<HelpTooltip placement="bottom">
+						<HelpTooltip>
 							A data de posição não constava no documento e foi preenchida com a data de hoje.
 							Ajuste se necessário.
 						</HelpTooltip>
