@@ -10,13 +10,14 @@
 	import PopoverMenu from '#lib/components/ui/PopoverMenu.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
-	import { formatPercent, HUNDRED } from '#lib/utils/decimal';
 	import type { PortfolioComparisonSeries } from '#lib/finance/portfolio/types';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
 	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';
 	import {
-		BENCHMARK_DASHES,
+		buildBenchmarkLineDataset,
+		buildCdiAfterBodyCallback,
 		buildPerformanceChartOptions,
+		buildPortfolioLineDataset,
 		formatAxisDate,
 		rebaseToPeriodReturns,
 		resolveWindowStartIndex,
@@ -26,6 +27,8 @@
 		type TaxBasis,
 		type Timeframe,
 		TIMEFRAME_OPTIONS,
+		toBrlChartPoints,
+		toPercentChartPoints,
 		TOTAL_INVESTED_DASH,
 		VALUATION_MODE_OPTIONS,
 		type ValuationMode
@@ -142,55 +145,18 @@
 		const w = windowed;
 		if (!w) return { labels: [], datasets: [] };
 
-		if (chartMode === 'RETURN') {
-			const datasets: Array<ChartDataset<'line', number[]>> = [
-				{
-					label: 'Sua carteira',
-					data: w.portfolioReturns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-					borderColor: getPerformanceSeriesColor('PORTFOLIO'),
-					backgroundColor: 'rgba(29, 78, 216, 0.06)',
-					borderWidth: 2.5,
-					fill: true,
-					tension: 0.12,
-					pointRadius: 0,
-					pointHoverRadius: 4
-				}
-			];
-
-			for (const bench of w.benchmarks) {
-				if (!bench.hasData) continue;
-				datasets.push({
-					label: bench.label,
-					data: bench.returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-					borderColor: bench.color,
-					borderWidth: 1.8,
-					borderDash: BENCHMARK_DASHES[bench.id] ?? [],
-					fill: false,
-					tension: 0.12,
-					pointRadius: 0,
-					pointHoverRadius: 3,
-					hidden: !enabledIds.includes(bench.id)
-				});
-			}
-
-			return { labels: w.labels, datasets };
-		}
-
+		const isReturn = chartMode === 'RETURN';
 		const datasets: Array<ChartDataset<'line', number[]>> = [
-			{
-				label: 'Sua carteira',
-				data: w.portfolioValues.map((v) => v.toDecimalPlaces(2).toNumber()),
-				borderColor: getPerformanceSeriesColor('PORTFOLIO'),
-				backgroundColor: 'rgba(29, 78, 216, 0.06)',
-				borderWidth: 2.5,
-				fill: true,
-				tension: 0.12,
-				pointRadius: 0,
-				pointHoverRadius: 4
-			},
-			{
+			buildPortfolioLineDataset(
+				'Sua carteira',
+				isReturn ? toPercentChartPoints(w.portfolioReturns) : toBrlChartPoints(w.portfolioValues)
+			)
+		];
+
+		if (!isReturn) {
+			datasets.push({
 				label: 'Total aportado',
-				data: w.cumulativeInvested.map((v) => v.toDecimalPlaces(2).toNumber()),
+				data: toBrlChartPoints(w.cumulativeInvested),
 				borderColor: getPerformanceSeriesColor('TOTAL_INVESTED'),
 				borderWidth: 1.5,
 				borderDash: TOTAL_INVESTED_DASH,
@@ -199,23 +165,22 @@
 				pointRadius: 0,
 				pointHoverRadius: 3,
 				hidden: !showTotalInvested
-			}
-		];
+			});
+		}
 
 		for (const bench of w.benchmarks) {
 			if (!bench.hasData) continue;
-			datasets.push({
-				label: bench.label,
-				data: bench.shadowValues.map((v) => v.toDecimalPlaces(2).toNumber()),
-				borderColor: bench.color,
-				borderWidth: 1.8,
-				borderDash: BENCHMARK_DASHES[bench.id] ?? [],
-				fill: false,
-				tension: 0.12,
-				pointRadius: 0,
-				pointHoverRadius: 3,
-				hidden: !enabledIds.includes(bench.id)
-			});
+			datasets.push(
+				buildBenchmarkLineDataset({
+					id: bench.id,
+					label: bench.label,
+					data: isReturn
+						? toPercentChartPoints(bench.returns)
+						: toBrlChartPoints(bench.shadowValues),
+					color: bench.color,
+					hidden: !enabledIds.includes(bench.id)
+				})
+			);
 		}
 
 		return { labels: w.labels, datasets };
@@ -232,12 +197,7 @@
 		return buildPerformanceChartOptions({
 			dates: w.dates,
 			unit: 'PERCENT',
-			afterBody: (idx) => {
-				if (!w.cdiReturns) return [];
-				const cdiAtIdx = w.cdiReturns[idx];
-				if (!cdiAtIdx.gt('0.0001')) return [];
-				return [` % do CDI: ${formatPercent(w.portfolioReturns[idx].div(cdiAtIdx), 2)}`];
-			}
+			afterBody: buildCdiAfterBodyCallback(w.portfolioReturns, w.cdiReturns)
 		});
 	});
 

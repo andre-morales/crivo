@@ -6,20 +6,13 @@ import {
 	persistChatExchange,
 	updateMessageProposalStatus
 } from '#lib/server/ai/conversations';
-import {
-	createDb,
-	type CrivoDb,
-	type DbConnection,
-	runMigrations,
-	type UserDb
-} from '#lib/server/db';
+import type { CrivoDb, DbConnection, UserDb } from '#lib/server/db';
 import {
 	assets,
 	brokers,
 	fixedIncomeTerms,
 	manualValuations,
-	transactions,
-	users
+	transactions
 } from '#lib/server/db/schema';
 import {
 	applyFixedIncomeImport,
@@ -27,15 +20,7 @@ import {
 } from '#lib/server/portfolio/import-fixed-income';
 import { toIsoDate } from '#lib/utils/date';
 import { d } from '#lib/utils/decimal';
-
-function createTestUserDb(conn: DbConnection, username: string): UserDb {
-	const user = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.get();
-	return { db: conn.db, userId: user.id };
-}
+import { createTestUserDb, openTestDb } from '../helpers/db';
 
 describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 	let conn: DbConnection | null = null;
@@ -46,8 +31,7 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 	});
 
 	it('creates new Renda Fixa assets with BUY lot and market valuation, and skips unchecked rows', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		const [broker] = conn.db
@@ -126,8 +110,7 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 	});
 
 	it('updates matched assets non-destructively, divides marketValue by openQuantity, and upserts same-date valuations idempotently', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		const [broker] = conn.db
@@ -243,8 +226,7 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 	});
 
 	it('handles zero-tx matched assets by inserting initial BUY and warns on closed positions', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		const [emptyAsset] = conn.db
@@ -363,8 +345,7 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 	});
 
 	it('rolls back atomically on cross-tenant targetAssetId and supports atomic chat confirmation with savepoints', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const alice = createTestUserDb(conn, 'alice');
 		const bob = createTestUserDb(conn, 'bob');
 
@@ -478,8 +459,7 @@ describe('applyFixedIncomeImport (write matrix, lot locks & safety checks)', () 
 	});
 
 	it('updates clean single BUY lots, locks multi-lot or partially-sold assets, and protects blank-fill rules', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		// 1. Clean single-lot asset with zero rate on CDI_PCT (fillable) + null rfType (fillable)

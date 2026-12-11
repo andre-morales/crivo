@@ -6,7 +6,7 @@
 	import Percent from '#lib/components/format/Percent.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
-	import { HUNDRED } from '#lib/utils/decimal';
+	import { formatDecimalInput, HUNDRED } from '#lib/utils/decimal';
 	import type { ActionData, PageData } from './$types';
 
 	const { data, form }: { data: PageData; form: ActionData } = $props();
@@ -17,18 +17,11 @@
 	const activeMembers = $derived(data.members.filter((member) => member.active));
 
 	/**
-	 * Format an optional Decimal as a plain decimal string for form input defaults.
-	 */
-	function formatDecimalInput(value: Decimal | null, decimals = 2): string {
-		return value ? value.toDecimalPlaces(decimals).toFixed(decimals).replace('.', ',') : '';
-	}
-
-	/**
 	 * Format a stored fractional cap (e.g. 0.30) as a percentage input string (e.g. "30").
 	 */
 	function formatCapInput(value: Decimal | null): string {
 		if (!value) return '';
-		return value.times(HUNDRED).toDecimalPlaces(2).toFixed().replace('.', ',');
+		return formatDecimalInput(value.times(HUNDRED).toDecimalPlaces(2));
 	}
 </script>
 
@@ -100,7 +93,7 @@
 		</form>
 
 		{#if data.members.length === 0}
-			<p class="muted empty">Nenhum participante cadastrado ainda.</p>
+			<p class="muted empty empty--spaced">Nenhum participante cadastrado ainda.</p>
 		{:else}
 			<div class="table-wrap">
 				<table class="table">
@@ -198,7 +191,7 @@
 													name="defaultIncome"
 													type="text"
 													inputmode="decimal"
-													value={formatDecimalInput(member.defaultIncome)}
+													value={formatDecimalInput(member.defaultIncome, 2)}
 												/>
 											</label>
 											<label class="field">
@@ -218,7 +211,7 @@
 													name="defaultWeight"
 													type="text"
 													inputmode="decimal"
-													value={member.defaultWeight.toFixed().replace('.', ',')}
+													value={formatDecimalInput(member.defaultWeight)}
 												/>
 											</label>
 											<label class="field">
@@ -264,7 +257,7 @@
 		{/if}
 
 		{#if activeMembers.length === 0}
-			<p class="muted empty">
+			<p class="muted empty empty--spaced">
 				Cadastre ao menos um participante ativo acima para criar meios de pagamento.
 			</p>
 		{:else}
@@ -331,7 +324,7 @@
 		{/if}
 
 		{#if data.paymentMethods.length === 0}
-			<p class="muted empty">Nenhum meio de pagamento cadastrado ainda.</p>
+			<p class="muted empty empty--spaced">Nenhum meio de pagamento cadastrado ainda.</p>
 		{:else}
 			<div class="table-wrap">
 				<table class="table">
@@ -532,10 +525,5 @@
 
 	.edit-grid {
 		margin-bottom: 0;
-	}
-
-	.empty {
-		margin: 0.5rem 0 0;
-		font-size: 0.92rem;
 	}
 </style>

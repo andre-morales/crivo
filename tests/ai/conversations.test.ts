@@ -7,18 +7,10 @@ import {
 	persistChatExchange,
 	updateMessageProposalStatus
 } from '#lib/server/ai/conversations';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { aiMessages, users } from '#lib/server/db/schema';
+import type { DbConnection } from '#lib/server/db';
+import { aiMessages } from '#lib/server/db/schema';
 import { toIsoDate } from '#lib/utils/date';
-
-function createTestUserDb(conn: DbConnection, username: string): UserDb {
-	const user = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.get();
-	return { db: conn.db, userId: user.id };
-}
+import { createTestUserDb, openTestDb } from '../helpers/db';
 
 describe('AI conversations SQLite persistence', () => {
 	let conn: DbConnection | null = null;
@@ -29,8 +21,7 @@ describe('AI conversations SQLite persistence', () => {
 	});
 
 	it('creates threads, persists ordered exchanges, and enforces per-user isolation', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const alice = createTestUserDb(conn, 'alice');
 		const bob = createTestUserDb(conn, 'bob');
 
@@ -71,8 +62,7 @@ describe('AI conversations SQLite persistence', () => {
 	});
 
 	it('truncates long opening messages into concise single-line thread titles', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const alice = createTestUserDb(conn, 'alice');
 
 		const longPrompt =
@@ -89,8 +79,7 @@ describe('AI conversations SQLite persistence', () => {
 	});
 
 	it('persists attachment metadata and proposals and blocks duplicate or cross-tenant confirmation', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const alice = createTestUserDb(conn, 'alice');
 		const bob = createTestUserDb(conn, 'bob');
 

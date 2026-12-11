@@ -1,7 +1,6 @@
-import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { RECURRING_AMOUNT_MODES } from '#lib/bills/types';
-import { d, ZERO } from '#lib/utils/decimal';
+import { participantsJsonSchema } from '#lib/server/bills/schemas';
 import {
 	optionalDecimal,
 	optionalPositiveInt,
@@ -10,22 +9,13 @@ import {
 	requiredEnum,
 	requiredString
 } from '#lib/server/forms';
+import { ZERO } from '#lib/utils/decimal';
 
-const participantItemSchema = z.object({
-	memberId: positiveInt,
-	weight: jsonRequiredDecimal('Peso do participante').refine((value) => value.gt(ZERO), {
-		error: 'O peso de cada participante deve ser maior que zero.'
-	})
+const participantsArraySchema = participantsJsonSchema({
+	fieldLabel: 'participantes da conta fixa',
+	emptyError: 'Selecione ao menos um participante para a conta fixa.',
+	duplicateError: 'Participante duplicado na conta fixa.'
 });
-
-const participantsArraySchema = parseJsonField('participantes da conta fixa').pipe(
-	z
-		.array(participantItemSchema)
-		.min(1, 'Selecione ao menos um participante para a conta fixa.')
-		.refine((items) => new Set(items.map((item) => item.memberId)).size === items.length, {
-			error: 'Participante duplicado na conta fixa.'
-		})
-);
 
 const dueDaySchema: z.ZodType<number> = z
 	.union([z.string(), z.number()])
@@ -64,44 +54,6 @@ export const updateTemplateSchema = z
 		error: 'Informe um valor padrão maior que zero para contas de valor fixo.'
 	});
 
-export const toggleTemplateSchema = z.object({
-	id: positiveInt,
-	active: z.enum(['true', 'false']).transform((value) => value === 'true')
-});
-
 export const deleteTemplateSchema = z.object({
 	id: positiveInt
 });
-
-/**
- * Parse a JSON-encoded hidden form field safely.
- */
-function parseJsonField(label: string): z.ZodType {
-	return z.string().transform((raw, ctx) => {
-		try {
-			return JSON.parse(raw) as unknown;
-		} catch {
-			ctx.addIssue(`Dados inválidos em ${label}.`);
-			return z.NEVER;
-		}
-	});
-}
-
-/**
- * Parse a required string/number decimal field from JSON payloads.
- */
-function jsonRequiredDecimal(label: string): z.ZodType<Decimal> {
-	return z.union([z.string(), z.number()]).transform((raw, ctx) => {
-		const normalized = String(raw).trim().replace(',', '.');
-		if (normalized.length === 0) {
-			ctx.addIssue(`Informe um valor válido para ${label}.`);
-			return z.NEVER;
-		}
-		try {
-			return d(normalized);
-		} catch {
-			ctx.addIssue(`Valor numérico inválido para ${label}: "${normalized}".`);
-			return z.NEVER;
-		}
-	});
-}

@@ -10,21 +10,10 @@ import {
 	listBillMembers,
 	listPaymentMethods
 } from '#lib/server/bills/settings';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { billCycles, users } from '#lib/server/db/schema';
+import type { DbConnection } from '#lib/server/db';
+import { billCycles } from '#lib/server/db/schema';
 import { toIsoDate } from '#lib/utils/date';
-
-/**
- * Create a test user and return its tenant-scoped `UserDb` context.
- */
-function createTestUserDb(conn: DbConnection, username: string): UserDb {
-	const [user] = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.all();
-	return { db: conn.db, userId: user.id };
-}
+import { createTestUserDb, openTestDb } from '../helpers/db';
 
 describe('bills cycle workspace & entry lifecycle', () => {
 	let conn: DbConnection | null = null;
@@ -35,8 +24,7 @@ describe('bills cycle workspace & entry lifecycle', () => {
 	});
 
 	it('requires active members before opening a cycle and copies member defaults on open', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 		const month = toYearMonth('2026-12');
 
@@ -71,8 +59,7 @@ describe('bills cycle workspace & entry lifecycle', () => {
 	});
 
 	it('evaluates cycle entries, updates per-cycle income caps, edits entries, and blocks closed cycles', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 		const bobCtx = createTestUserDb(conn, 'bob');
 		const month = toYearMonth('2026-12');

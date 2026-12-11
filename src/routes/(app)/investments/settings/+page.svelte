@@ -194,7 +194,7 @@
 		</form>
 
 		{#if data.brokers.length === 0}
-			<p class="muted empty">Nenhuma corretora cadastrada ainda.</p>
+			<p class="muted empty empty--spaced">Nenhuma corretora cadastrada ainda.</p>
 		{:else}
 			<div class="table-wrap">
 				<table class="table">
@@ -267,11 +267,6 @@
 	.actions {
 		display: flex;
 		justify-content: flex-start;
-	}
-
-	.empty {
-		margin: 0.5rem 0 0;
-		font-size: 0.92rem;
 	}
 
 	@media (max-width: 640px) {

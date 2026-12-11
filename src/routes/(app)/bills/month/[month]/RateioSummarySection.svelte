@@ -393,9 +393,4 @@
 			gap: 0.35rem;
 		}
 	}
-
-	.empty {
-		margin: 0;
-		font-size: 0.9rem;
-	}
 </style>

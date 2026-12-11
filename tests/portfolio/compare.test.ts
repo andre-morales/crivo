@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { toMarketBenchmarkId } from '#lib/finance/benchmarks';
 import { d } from '#lib/utils/decimal';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { cachedOnlineValuations, indexRates, marketBenchmarks, users } from '#lib/server/db/schema';
-import { seedNewUser } from '#lib/server/db/seed';
+import type { DbConnection, UserDb } from '#lib/server/db';
+import { cachedOnlineValuations, indexRates, marketBenchmarks } from '#lib/server/db/schema';
 import { getPortfolioComparison } from '#lib/server/portfolio/compare';
 import {
 	createAssetFromForm,
@@ -12,32 +11,15 @@ import {
 } from '#lib/server/portfolio/mutations';
 import { EMPTY_ASSET_FILTER } from '#lib/utils/asset-filter';
 import { toIsoDate } from '#lib/utils/date';
-
-/**
- * Helper to build FormData from a plain key/value object in integration tests.
- */
-function makeFormData(entries: Record<string, string>): FormData {
-	const fd = new FormData();
-	for (const [key, value] of Object.entries(entries)) {
-		fd.set(key, value);
-	}
-	return fd;
-}
+import { createTestUserDb, makeFormData, openTestDb } from '../helpers/db';
 
 describe('getPortfolioComparison integration', () => {
 	let conn: DbConnection;
 	let ctx: UserDb;
 
 	beforeEach(() => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
-		const user = conn.db
-			.insert(users)
-			.values({ username: 'tester', passwordHash: 'scrypt:00:00' })
-			.returning({ id: users.id })
-			.get();
-		ctx = { db: conn.db, userId: user.id };
-		seedNewUser(conn.db, user.id);
+		conn = openTestDb();
+		ctx = createTestUserDb(conn, 'tester', { seed: true });
 	});
 
 	afterEach(() => {

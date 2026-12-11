@@ -8,13 +8,15 @@
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
 	import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
-	import { formatPercent, HUNDRED } from '#lib/utils/decimal';
+	import { formatPercent } from '#lib/utils/decimal';
 	import type { PortfolioPerformanceSeries } from '#lib/finance/portfolio/types';
 	import { getPerformanceSeriesColor } from '#lib/utils/chart';
 	import { calendarDaysBetween, type IsoDate, isoToBrDate } from '#lib/utils/date';
 	import {
-		BENCHMARK_DASHES,
+		buildBenchmarkLineDataset,
+		buildCdiAfterBodyCallback,
 		buildPerformanceChartOptions,
+		buildPortfolioLineDataset,
 		formatAxisDate,
 		rebaseToPeriodReturns,
 		resolveWindowStartIndex,
@@ -22,6 +24,7 @@
 		TAX_BASIS_OPTIONS,
 		type TaxBasis,
 		type Timeframe,
+		toPercentChartPoints,
 		type ValuationMode
 	} from '#lib/utils/performance-chart';
 
@@ -99,33 +102,19 @@
 		}
 
 		const datasets: Array<ChartDataset<'line', number[]>> = [
-			{
-				label: 'Carteira',
-				data: w.portfolioReturns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-				borderColor: getPerformanceSeriesColor('PORTFOLIO'),
-				backgroundColor: 'rgba(29, 78, 216, 0.06)',
-				borderWidth: 2.5,
-				fill: true,
-				tension: 0.12,
-				pointRadius: 0,
-				pointHoverRadius: 4
-			}
+			buildPortfolioLineDataset('Carteira', toPercentChartPoints(w.portfolioReturns))
 		];
 
 		for (const bench of w.benchmarks) {
 			if (!bench.hasData) continue;
-			datasets.push({
-				label: bench.label,
-				data: bench.returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber()),
-				borderColor: getPerformanceSeriesColor(bench.id),
-				borderWidth: 1.8,
-				borderDash: BENCHMARK_DASHES[bench.id] ?? [],
-				fill: false,
-				tension: 0.12,
-				pointRadius: 0,
-				pointHoverRadius: 3,
-				hidden: !enabledBenchmarks[bench.id]
-			});
+			datasets.push(
+				buildBenchmarkLineDataset({
+					id: bench.id,
+					label: bench.label,
+					data: toPercentChartPoints(bench.returns),
+					hidden: !enabledBenchmarks[bench.id]
+				})
+			);
 		}
 
 		return {
@@ -141,13 +130,7 @@
 		return buildPerformanceChartOptions({
 			dates: w.dates,
 			unit: 'PERCENT',
-			afterBody: (idx) => {
-				if (!w.cdiReturns) return [];
-				const cdiAtIdx = w.cdiReturns[idx];
-				if (!cdiAtIdx.gt('0.0001')) return [];
-				const portAtIdx = w.portfolioReturns[idx];
-				return [` % do CDI: ${formatPercent(portAtIdx.div(cdiAtIdx), 2)}`];
-			}
+			afterBody: buildCdiAfterBodyCallback(w.portfolioReturns, w.cdiReturns)
 		});
 	});
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { d } from '#lib/utils/decimal';
 import { registerUser } from '#lib/server/auth/session';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
+import type { DbConnection, UserDb } from '#lib/server/db';
 import {
 	getAssetDetail,
 	listAllAssets,
@@ -30,17 +30,7 @@ import {
 	saveProjectionAssumptions
 } from '#lib/server/portfolio/settings';
 import { toIsoDate } from '#lib/utils/date.ts';
-
-/**
- * Helper to build FormData from a plain key/value object.
- */
-function makeFormData(entries: Record<string, string>): FormData {
-	const fd = new FormData();
-	for (const [key, value] of Object.entries(entries)) {
-		fd.set(key, value);
-	}
-	return fd;
-}
+import { makeFormData, openTestDb } from '../helpers/db';
 
 describe('multi-user portfolio isolation', () => {
 	let conn: DbConnection;
@@ -48,8 +38,7 @@ describe('multi-user portfolio isolation', () => {
 	let bob: UserDb;
 
 	beforeEach(() => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const regA = registerUser(conn.db, 'alice', 'alice-pass');
 		const regB = registerUser(conn.db, 'bob', 'bob-pass');
 		if (!regA.ok || !regB.ok) throw new Error('Failed to create test users');

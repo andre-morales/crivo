@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { d } from '#lib/utils/decimal';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { brokers, indexRates, users } from '#lib/server/db/schema';
+import type { DbConnection, UserDb } from '#lib/server/db';
+import { brokers, indexRates } from '#lib/server/db/schema';
 import { getFixedIncomeAssetDetail } from '#lib/server/portfolio/fixed-income';
 import { listAllAssets, listGlobalTransactions } from '#lib/server/portfolio/assets';
 import {
@@ -12,31 +12,15 @@ import {
 	updateTransactionFromForm
 } from '#lib/server/portfolio/mutations';
 import { toIsoDate } from '#lib/utils/date.ts';
-
-/**
- * Helper to build FormData from a plain key/value object in integration tests.
- */
-function makeFormData(entries: Record<string, string>): FormData {
-	const fd = new FormData();
-	for (const [key, value] of Object.entries(entries)) {
-		fd.set(key, value);
-	}
-	return fd;
-}
+import { createTestUserDb, makeFormData, openTestDb } from '../helpers/db';
 
 describe('Fixed income vertical slice integration', () => {
 	let conn: DbConnection;
 	let ctx: UserDb;
 
 	beforeEach(() => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
-		const user = conn.db
-			.insert(users)
-			.values({ username: 'tester', passwordHash: 'scrypt:00:00' })
-			.returning({ id: users.id })
-			.get();
-		ctx = { db: conn.db, userId: user.id };
+		conn = openTestDb();
+		ctx = createTestUserDb(conn);
 	});
 
 	afterEach(() => {

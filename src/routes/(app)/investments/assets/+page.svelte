@@ -270,7 +270,7 @@
 									</td>
 									{#if !hiddenColumns.includes('type')}
 										<td>
-											<div class="badges">
+											<div class="badges badges--nowrap">
 												{#if item.assetClass === 'RENDA_FIXA'}
 													{#if item.rfType}
 														<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
@@ -445,35 +445,9 @@
 		font-size: 0.92rem;
 	}
 
-	.asset-link {
-		color: $accent;
-	}
-
-	.asset-link:hover {
-		text-decoration: underline;
-	}
-
-	.sub {
-		font-size: 0.8rem;
-		margin-top: 0.15rem;
-	}
-
-	.badges {
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		gap: 0.35rem;
-		white-space: nowrap;
-	}
-
 	.table-legend {
 		margin: 0.65rem 0 0;
 		font-size: 0.82rem;
 		color: $text-muted;
-	}
-
-	.estimated-value {
-		color: $warning;
-		font-weight: 600;
 	}
 </style>

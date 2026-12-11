@@ -406,3 +406,69 @@
 	width: 100%;
 	justify-content: center;
 }
+
+/* Shared table, badge, empty-state, and modal-form utilities */
+.sub {
+	font-size: 0.8rem;
+	margin-top: 0.15rem;
+}
+
+.badges {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.badges--nowrap {
+	display: flex;
+	flex-wrap: nowrap;
+	white-space: nowrap;
+}
+
+.asset-link {
+	color: $accent;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+.estimated-value {
+	color: $warning;
+	font-weight: 600;
+}
+
+.empty {
+	margin: 0;
+	font-size: 0.9rem;
+}
+
+.empty--spaced {
+	margin-top: 0.5rem;
+}
+
+.empty-card {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.65rem;
+
+	h2,
+	p {
+		margin: 0;
+	}
+}
+
+.modal-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+}
+
+.modal-form__actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+}

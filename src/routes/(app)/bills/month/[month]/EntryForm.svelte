@@ -14,13 +14,13 @@
 		toYearMonth,
 		type YearMonth
 	} from '#lib/bills/year-month';
+	import ParticipantSelect from '#lib/components/bills/ParticipantSelect.svelte';
 	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import DateInput from '#lib/components/ui/DateInput.svelte';
 	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
-	import { d, ONE, roundMoney, ZERO } from '#lib/utils/decimal';
+	import { formatDecimalInput, parseDecimalInput, roundMoney, ZERO } from '#lib/utils/decimal';
 	import type { BillEntryRow } from '#lib/server/bills/cycles';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
 	import { type IsoDate, toIsoDate } from '#lib/utils/date';
@@ -49,43 +49,6 @@
 		onSaved
 	}: Props = $props();
 
-	/**
-	 * Build the initial participant selection map (all members checked for new entries).
-	 */
-	function buildInitialSelection(
-		entry: BillEntryRow | undefined,
-		memberList: readonly BillMemberRow[]
-	): Record<number, boolean> {
-		const map: Record<number, boolean> = {};
-		if (entry) {
-			const selectedIds = new Set(entry.participants.map((p) => p.memberId));
-			for (const member of memberList) {
-				map[member.id] = selectedIds.has(member.id);
-			}
-			return map;
-		}
-		for (const member of memberList) {
-			map[member.id] = true;
-		}
-		return map;
-	}
-
-	/**
-	 * Build the initial participant weight map.
-	 */
-	function buildInitialWeights(
-		entry: BillEntryRow | undefined,
-		memberList: readonly BillMemberRow[]
-	): Record<number, string> {
-		const map: Record<number, string> = {};
-		const byId = new Map(entry?.participants.map((p) => [p.memberId, p.weight]) ?? []);
-		for (const member of memberList) {
-			const weight = byId.get(member.id);
-			map[member.id] = weight ? weight.toFixed().replace('.', ',') : '1';
-		}
-		return map;
-	}
-
 	let kind = $derived<BillEntryKind>(initialEntry?.kind ?? 'EXPENSE');
 	let splitScope = $derived<BillSplitScope>(initialEntry?.splitScope ?? 'SHARED');
 	let paymentSource = $derived(
@@ -97,16 +60,12 @@
 		initialEntry?.paidByMemberId ?? (members.length > 0 ? members[0].id : 0)
 	);
 	let description = $derived(initialEntry?.description ?? '');
-	let amountText = $derived(initialEntry ? initialEntry.amount.toFixed(2).replace('.', ',') : '');
+	let amountText = $derived(formatDecimalInput(initialEntry?.amount, 2));
 	const dateValue = $derived<string>(initialEntry?.date ?? todayIso);
 	let notesText = $derived(initialEntry?.notes ?? '');
-	let showCustomWeights = $derived(
-		initialEntry ? initialEntry.participants.some((p) => !p.weight.eq(ONE)) : false
-	);
-	let selectedMap = $derived(buildInitialSelection(initialEntry, members));
-	let weightsMap = $derived(buildInitialWeights(initialEntry, members));
 	let installmentCount = $state(1);
 	let firstMonthOverride = $state<YearMonth | null>(null);
+	let participantsResetKey = $state(0);
 
 	const resolvedSource = $derived(resolvePaymentSource(paymentSource, paymentMethods, members));
 
@@ -132,12 +91,12 @@
 		}
 		const lastMonth = addMonths(effectiveFirstMonth, installmentCount - 1);
 		let perSliceText = '';
-		const clean = amountText.trim().replace(',', '.');
-		if (clean) {
+		const trimmed = amountText.trim();
+		if (trimmed) {
 			try {
-				const total = d(clean);
+				const total = parseDecimalInput(trimmed);
 				if (total.gt(ZERO)) {
-					const approx = roundMoney(total.div(installmentCount)).toFixed(2).replace('.', ',');
+					const approx = formatDecimalInput(roundMoney(total.div(installmentCount)), 2);
 					perSliceText = ` (~R$ ${approx}/mês)`;
 				}
 			} catch {
@@ -148,19 +107,6 @@
 	});
 
 	const effectiveScope = $derived<BillSplitScope>(kind === 'CASH_INFLOW' ? 'SHARED' : splitScope);
-
-	const selectedCount = $derived(members.filter((m) => selectedMap[m.id]).length);
-
-	const participantsJson = $derived(
-		JSON.stringify(
-			members
-				.filter((member) => selectedMap[member.id])
-				.map((member) => ({
-					memberId: member.id,
-					weight: showCustomWeights ? (weightsMap[member.id] ?? '1') : '1'
-				}))
-		)
-	);
 
 	/**
 	 * Switch between Despesa and Reembolso, resetting installment state on inflow.
@@ -174,36 +120,6 @@
 	}
 
 	/**
-	 * Select all displayed members and switch to shared split scope.
-	 */
-	function selectAllMembers(): void {
-		const next: Record<number, boolean> = {};
-		for (const member of members) {
-			next[member.id] = true;
-		}
-		selectedMap = next;
-		splitScope = 'SHARED';
-	}
-
-	/**
-	 * Invert the current participant selection.
-	 */
-	function invertSelection(): void {
-		const next: Record<number, boolean> = {};
-		for (const member of members) {
-			next[member.id] = !selectedMap[member.id];
-		}
-		selectedMap = next;
-	}
-
-	/**
-	 * Toggle a single participant in the selection map.
-	 */
-	function toggleParticipant(memberId: number): void {
-		selectedMap = { ...selectedMap, [memberId]: !selectedMap[memberId] };
-	}
-
-	/**
 	 * Reset fields after submitting a new entry (when not editing an existing row).
 	 */
 	function resetCreateForm(): void {
@@ -211,11 +127,9 @@
 		amountText = '';
 		notesText = '';
 		splitScope = 'SHARED';
-		showCustomWeights = false;
 		installmentCount = 1;
 		firstMonthOverride = null;
-		selectedMap = buildInitialSelection(undefined, members);
-		weightsMap = buildInitialWeights(undefined, members);
+		participantsResetKey += 1;
 	}
 </script>
 
@@ -245,7 +159,6 @@
 	{/if}
 	<input type="hidden" name="kind" value={kind} />
 	<input type="hidden" name="splitScope" value={effectiveScope} />
-	<input type="hidden" name="participantsJson" value={participantsJson} />
 
 	<div class="form-grid">
 		<div class="field">
@@ -403,56 +316,15 @@
 		<p class="muted installment-preview">{installmentPreview}</p>
 	{/if}
 
-	<div class="participants-box">
-		<div class="participants-head">
-			<span class="participants-title">
-				{kind === 'CASH_INFLOW' ? 'Crédito dividido entre' : 'Quem paga'}
-				<span class="muted">({selectedCount} selecionado(s))</span>
-			</span>
-
-			<div class="participants-presets">
-				<button type="button" class="btn btn--outlined btn--sm" onclick={selectAllMembers}>
-					Todos
-				</button>
-				<button type="button" class="btn btn--outlined btn--sm" onclick={invertSelection}>
-					Inverter
-				</button>
-				<ToggleSwitch
-					checked={showCustomWeights}
-					label="Pesos personalizados"
-					onChange={(checked: boolean) => {
-						showCustomWeights = checked;
-					}}
-				/>
-			</div>
-		</div>
-
-		<div class="participants-list">
-			{#each members as member (member.id)}
-				<div class="participant-chip">
-					<button
-						type="button"
-						class="pill"
-						class:pill--active={selectedMap[member.id]}
-						onclick={() => {
-							toggleParticipant(member.id);
-						}}
-					>
-						{member.name}
-					</button>
-					{#if showCustomWeights && selectedMap[member.id]}
-						<input
-							class="input num weight-input"
-							type="text"
-							inputmode="decimal"
-							title="Peso de {member.name}"
-							bind:value={weightsMap[member.id]}
-						/>
-					{/if}
-				</div>
-			{/each}
-		</div>
-	</div>
+	<ParticipantSelect
+		{members}
+		initialParticipants={initialEntry?.participants}
+		title={kind === 'CASH_INFLOW' ? 'Crédito dividido entre' : 'Quem paga'}
+		resetKey={participantsResetKey}
+		onSelectAll={() => {
+			splitScope = 'SHARED';
+		}}
+	/>
 
 	<div class="entry-form__footer">
 		<button class="btn btn--filled btn--lg" type="submit" disabled={members.length === 0}>
@@ -472,53 +344,6 @@
 
 	.entry-form .form-grid {
 		margin-bottom: 0;
-	}
-
-	.participants-box {
-		padding: 0.85rem;
-		border: 1px solid $border;
-		border-radius: 6px;
-		background: $surface-muted;
-		display: flex;
-		flex-direction: column;
-		gap: 0.65rem;
-	}
-
-	.participants-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		flex-wrap: wrap;
-	}
-
-	.participants-title {
-		font-size: 0.88rem;
-		font-weight: 600;
-	}
-
-	.participants-presets {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.35rem 0.5rem;
-	}
-
-	.participants-list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
-		align-items: center;
-	}
-
-	.participant-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-	}
-
-	.weight-input {
-		width: 64px;
 	}
 
 	.entry-form__footer {

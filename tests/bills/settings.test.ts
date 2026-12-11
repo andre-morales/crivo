@@ -13,21 +13,10 @@ import {
 	updateBillMember,
 	updatePaymentMethod
 } from '#lib/server/bills/settings';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { billEntries, users } from '#lib/server/db/schema';
+import type { DbConnection } from '#lib/server/db';
+import { billEntries } from '#lib/server/db/schema';
 import { toIsoDate } from '#lib/utils/date';
-
-/**
- * Create a test user and return its tenant-scoped `UserDb` context.
- */
-function createTestUserDb(conn: DbConnection, username: string): UserDb {
-	const [user] = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.all();
-	return { db: conn.db, userId: user.id };
-}
+import { createTestUserDb, openTestDb } from '../helpers/db';
 
 describe('bills settings CRUD & tenant isolation', () => {
 	let conn: DbConnection | null = null;
@@ -38,8 +27,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 	});
 
 	it('manages family members and enforces duplicate, active toggle, and reference guards', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		expect(
@@ -113,8 +101,7 @@ describe('bills settings CRUD & tenant isolation', () => {
 	});
 
 	it('manages payment methods, guards against referenced deletion, and isolates tenants', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const aliceCtx = createTestUserDb(conn, 'alice');
 		const bobCtx = createTestUserDb(conn, 'bob');
 

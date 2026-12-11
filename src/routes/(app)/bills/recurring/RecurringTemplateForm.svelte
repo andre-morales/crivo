@@ -7,12 +7,12 @@
 		resolvePaymentSource
 	} from '#lib/bills/payment-source';
 	import type { RecurringAmountMode } from '#lib/bills/types';
+	import ParticipantSelect from '#lib/components/bills/ParticipantSelect.svelte';
 	import PaymentSourceSelect from '#lib/components/bills/PaymentSourceSelect.svelte';
 	import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-	import ToggleSwitch from '#lib/components/ui/ToggleSwitch.svelte';
-	import { ONE } from '#lib/utils/decimal';
 	import type { RecurringTemplateRow } from '#lib/server/bills/recurring';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
+	import { formatDecimalInput } from '#lib/utils/decimal';
 
 	interface Props {
 		members: BillMemberRow[];
@@ -34,104 +34,19 @@
 		onCancel
 	}: Props = $props();
 
-	/**
-	 * Build initial participant selection map (all active members selected for new templates).
-	 */
-	function buildInitialSelection(
-		template: RecurringTemplateRow | undefined,
-		memberList: readonly BillMemberRow[]
-	): Record<number, boolean> {
-		const map: Record<number, boolean> = {};
-		if (template) {
-			const selectedIds = new Set(template.participants.map((p) => p.memberId));
-			for (const member of memberList) {
-				map[member.id] = selectedIds.has(member.id);
-			}
-			return map;
-		}
-		for (const member of memberList) {
-			map[member.id] = true;
-		}
-		return map;
-	}
-
-	/**
-	 * Build initial participant weight map.
-	 */
-	function buildInitialWeights(
-		template: RecurringTemplateRow | undefined,
-		memberList: readonly BillMemberRow[]
-	): Record<number, string> {
-		const map: Record<number, string> = {};
-		const byId = new Map(template?.participants.map((p) => [p.memberId, p.weight]) ?? []);
-		for (const member of memberList) {
-			const weight = byId.get(member.id);
-			map[member.id] = weight ? weight.toFixed().replace('.', ',') : '1';
-		}
-		return map;
-	}
-
 	let name = $derived(initialTemplate?.name ?? '');
 	let dueDay = $derived(initialTemplate ? String(initialTemplate.dueDay) : '10');
 	let amountMode = $derived<RecurringAmountMode>(initialTemplate?.amountMode ?? 'FIXED');
-	let defaultAmountText = $derived(
-		initialTemplate?.defaultAmount ? initialTemplate.defaultAmount.toFixed(2).replace('.', ',') : ''
-	);
+	let defaultAmountText = $derived(formatDecimalInput(initialTemplate?.defaultAmount, 2));
 	let paymentSource = $derived(
 		initialTemplate
 			? encodePaymentSource(initialTemplate.paymentMethodId, initialTemplate.paidByMemberId)
 			: defaultPaymentSource(paymentMethods, members)
 	);
 	let notesText = $derived(initialTemplate?.notes ?? '');
-	let showCustomWeights = $derived(
-		initialTemplate ? initialTemplate.participants.some((p) => !p.weight.eq(ONE)) : false
-	);
-	let selectedMap = $derived(buildInitialSelection(initialTemplate, members));
-	let weightsMap = $derived(buildInitialWeights(initialTemplate, members));
+	let participantsResetKey = $state(0);
 
 	const resolvedSource = $derived(resolvePaymentSource(paymentSource, paymentMethods, members));
-
-	const selectedCount = $derived(members.filter((m) => selectedMap[m.id]).length);
-
-	const participantsJson = $derived(
-		JSON.stringify(
-			members
-				.filter((member) => selectedMap[member.id])
-				.map((member) => ({
-					memberId: member.id,
-					weight: showCustomWeights ? (weightsMap[member.id] ?? '1') : '1'
-				}))
-		)
-	);
-
-	/**
-	 * Select all displayed members.
-	 */
-	function selectAllMembers(): void {
-		const next: Record<number, boolean> = {};
-		for (const member of members) {
-			next[member.id] = true;
-		}
-		selectedMap = next;
-	}
-
-	/**
-	 * Invert the current participant selection.
-	 */
-	function invertSelection(): void {
-		const next: Record<number, boolean> = {};
-		for (const member of members) {
-			next[member.id] = !selectedMap[member.id];
-		}
-		selectedMap = next;
-	}
-
-	/**
-	 * Toggle a single participant in the selection map.
-	 */
-	function toggleParticipant(memberId: number): void {
-		selectedMap = { ...selectedMap, [memberId]: !selectedMap[memberId] };
-	}
 
 	/**
 	 * Reset create form fields after saving a new template.
@@ -142,9 +57,7 @@
 		amountMode = 'FIXED';
 		defaultAmountText = '';
 		notesText = '';
-		showCustomWeights = false;
-		selectedMap = buildInitialSelection(undefined, members);
-		weightsMap = buildInitialWeights(undefined, members);
+		participantsResetKey += 1;
 	}
 </script>
 
@@ -167,7 +80,6 @@
 		<input type="hidden" name="id" value={initialTemplate.id} />
 	{/if}
 	<input type="hidden" name="amountMode" value={amountMode} />
-	<input type="hidden" name="participantsJson" value={participantsJson} />
 	<input type="hidden" name="paymentMethodId" value={resolvedSource.paymentMethodId ?? ''} />
 	<input type="hidden" name="paidByMemberId" value={resolvedSource.paidByMemberId} />
 
@@ -239,53 +151,12 @@
 		</label>
 	</div>
 
-	<div class="participants">
-		<div class="head">
-			<span class="title">
-				Participantes padrão <span class="muted">({selectedCount} selecionado(s))</span>
-			</span>
-			<div class="presets">
-				<button type="button" class="btn btn--outlined btn--sm" onclick={selectAllMembers}>
-					Todos
-				</button>
-				<button type="button" class="btn btn--outlined btn--sm" onclick={invertSelection}>
-					Inverter
-				</button>
-				<ToggleSwitch
-					checked={showCustomWeights}
-					label="Pesos personalizados"
-					onChange={(checked: boolean) => {
-						showCustomWeights = checked;
-					}}
-				/>
-			</div>
-		</div>
-
-		<div class="list">
-			{#each members as member (member.id)}
-				<div class="chip">
-					<button
-						type="button"
-						class={['pill', { 'pill--active': selectedMap[member.id] }]}
-						onclick={() => {
-							toggleParticipant(member.id);
-						}}
-					>
-						{member.name}
-					</button>
-					{#if showCustomWeights && selectedMap[member.id]}
-						<input
-							class="input num weight"
-							type="text"
-							inputmode="decimal"
-							title="Peso de {member.name}"
-							bind:value={weightsMap[member.id]}
-						/>
-					{/if}
-				</div>
-			{/each}
-		</div>
-	</div>
+	<ParticipantSelect
+		{members}
+		initialParticipants={initialTemplate?.participants}
+		title="Participantes padrão"
+		resetKey={participantsResetKey}
+	/>
 
 	<div class="footer">
 		{#if onCancel}
@@ -308,53 +179,6 @@
 		.form-grid {
 			margin-bottom: 0;
 		}
-	}
-
-	.participants {
-		padding: 0.85rem;
-		border: 1px solid $border;
-		border-radius: 6px;
-		background: $surface-muted;
-		display: flex;
-		flex-direction: column;
-		gap: 0.65rem;
-	}
-
-	.head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		flex-wrap: wrap;
-	}
-
-	.title {
-		font-size: 0.88rem;
-		font-weight: 600;
-	}
-
-	.presets {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.35rem 0.5rem;
-	}
-
-	.list {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.45rem;
-		align-items: center;
-	}
-
-	.chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-	}
-
-	.weight {
-		width: 64px;
 	}
 
 	.footer {

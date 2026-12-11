@@ -2,12 +2,13 @@
  * Shared timeframe windowing, TWR rebasing, date formatting, and Chart.js
  * configuration helpers for portfolio performance & comparison charts.
  */
-import type { ChartOptions, TooltipItem } from 'chart.js';
+import type { ChartDataset, ChartOptions, TooltipItem } from 'chart.js';
 import type Decimal from 'decimal.js';
 import type { AvailableBenchmarkId } from '#lib/finance/benchmarks';
-import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/utils/decimal';
 import type { GrossNet, ValuationTracks } from '#lib/finance/valuation';
+import { getPerformanceSeriesColor } from '#lib/utils/chart';
 import { addMonths, formatIsoDate, type IsoDate, isoToBrDate, parseIsoDate } from '#lib/utils/date';
+import { d, formatBRL, formatPercent, HUNDRED, ONE } from '#lib/utils/decimal';
 
 export type Timeframe = '1M' | '3M' | '6M' | 'YTD' | '1A' | 'ALL';
 export type TaxBasis = 'GROSS' | 'NET';
@@ -32,13 +33,13 @@ export const TIMEFRAME_OPTIONS: ReadonlyArray<{ value: Timeframe; label: string 
 	{ value: 'ALL', label: 'Tudo' }
 ];
 
-export const BENCHMARK_DASHES: Partial<Record<AvailableBenchmarkId, number[]>> = {
+export const TOTAL_INVESTED_DASH: number[] = [5, 4];
+
+const BENCHMARK_DASHES: Partial<Record<AvailableBenchmarkId, number[]>> = {
 	CDI: [],
 	IPCA: [4, 3],
 	SELIC: [6, 4]
 };
-
-export const TOTAL_INVESTED_DASH: number[] = [5, 4];
 
 const TIMEFRAME_MONTHS: Partial<Record<Timeframe, number>> = {
 	'1M': 1,
@@ -120,6 +121,79 @@ export function formatAxisDate(iso: IsoDate, longSpan: boolean): string {
 export function formatMonthYear(iso: IsoDate): string {
 	const { year, month } = parseIsoDate(iso);
 	return `${String(month).padStart(2, '0')}/${year}`;
+}
+
+/**
+ * Convert decimal return fractions into 2-decimal percentage chart points.
+ */
+export function toPercentChartPoints(returns: readonly Decimal[]): number[] {
+	return returns.map((v) => v.times(HUNDRED).toDecimalPlaces(2).toNumber());
+}
+
+/**
+ * Convert BRL `Decimal` wealth values into 2-decimal numeric chart points.
+ */
+export function toBrlChartPoints(values: readonly Decimal[]): number[] {
+	return values.map((v) => v.toDecimalPlaces(2).toNumber());
+}
+
+/**
+ * Build the primary Chart.js line dataset for the user's portfolio series.
+ */
+export function buildPortfolioLineDataset(
+	label: string,
+	data: number[]
+): ChartDataset<'line', number[]> {
+	return {
+		label,
+		data,
+		borderColor: getPerformanceSeriesColor('PORTFOLIO'),
+		backgroundColor: 'rgba(29, 78, 216, 0.06)',
+		borderWidth: 2.5,
+		fill: true,
+		tension: 0.12,
+		pointRadius: 0,
+		pointHoverRadius: 4
+	};
+}
+
+/**
+ * Build a Chart.js line dataset for a benchmark series with consistent dash and hover styling.
+ */
+export function buildBenchmarkLineDataset(params: {
+	id: AvailableBenchmarkId;
+	label: string;
+	data: number[];
+	color?: string;
+	hidden: boolean;
+}): ChartDataset<'line', number[]> {
+	return {
+		label: params.label,
+		data: params.data,
+		borderColor: params.color ?? getPerformanceSeriesColor(params.id),
+		borderWidth: 1.8,
+		borderDash: BENCHMARK_DASHES[params.id] ?? [],
+		fill: false,
+		tension: 0.12,
+		pointRadius: 0,
+		pointHoverRadius: 3,
+		hidden: params.hidden
+	};
+}
+
+/**
+ * Build the `% do CDI` tooltip `afterBody` callback for TWR return charts.
+ */
+export function buildCdiAfterBodyCallback(
+	portfolioReturns: readonly Decimal[],
+	cdiReturns: readonly Decimal[] | null
+): (dataIndex: number) => string[] {
+	return (idx) => {
+		if (!cdiReturns) return [];
+		const cdiAtIdx = cdiReturns[idx];
+		if (!cdiAtIdx.gt('0.0001')) return [];
+		return [` % do CDI: ${formatPercent(portfolioReturns[idx].div(cdiAtIdx), 2)}`];
+	};
 }
 
 /**

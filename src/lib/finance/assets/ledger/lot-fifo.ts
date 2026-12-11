@@ -3,31 +3,20 @@ import type { IsoDate } from '#lib/utils/date';
 import { maxZero, ZERO } from '#lib/utils/decimal';
 import type { LedgerTransaction } from '../../transactions';
 import {
+	BaseAccount,
+	type LedgerTotals,
 	type OpenLot,
-	type ReplayableAccount,
-	resolveDisposalQuantity,
-	sortTransactionsChronologically
+	replayAccount,
+	resolveDisposalQuantity
 } from './core';
 
-export interface LotFifoResult {
+/**
+ * Finalized LOT_FIFO ledger replay result for Renda Fixa and Fundos.
+ */
+export interface LotFifoResult extends LedgerTotals {
 	openLots: OpenLot[];
-	openQuantity: Decimal;
-	remainingCostBasis: Decimal;
-	totalInvested: Decimal;
-	totalSalesGross: Decimal;
-	totalSalesNet: Decimal;
 	totalCouponsGross: Decimal;
 	totalCouponsNet: Decimal;
-	totalDividendsGross: Decimal;
-	totalDividendsNet: Decimal;
-	totalJcpGross: Decimal;
-	totalJcpNet: Decimal;
-	totalAmortizationsGross: Decimal;
-	totalAmortizationsNet: Decimal;
-	totalCashReceivedNet: Decimal;
-	totalTaxPaid: Decimal;
-	totalFees: Decimal;
-	realizedGainGross: Decimal;
 }
 
 /**
@@ -38,35 +27,16 @@ export function replayLotFifoLedger(
 	transactions: readonly LedgerTransaction[],
 	asOfDate?: IsoDate
 ): LotFifoResult {
-	const sorted = sortTransactionsChronologically(transactions, asOfDate);
-	const account = new LotFifoAccount();
-
-	for (const tx of sorted) {
-		account.apply(tx);
-	}
-
-	return account.toResult();
+	return replayAccount(new LotFifoAccount(), transactions, asOfDate).toResult();
 }
 
 /**
  * Stateful LOT_FIFO ledger account for Renda Fixa and Fundos.
  */
-export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
+export class LotFifoAccount extends BaseAccount<OpenLot[]> {
 	private readonly openLots: OpenLot[] = [];
-	private totalInvested = ZERO;
-	private totalSalesGross = ZERO;
-	private totalSalesNet = ZERO;
 	private totalCouponsGross = ZERO;
 	private totalCouponsNet = ZERO;
-	private totalDividendsGross = ZERO;
-	private totalDividendsNet = ZERO;
-	private totalJcpGross = ZERO;
-	private totalJcpNet = ZERO;
-	private totalAmortizationsGross = ZERO;
-	private totalAmortizationsNet = ZERO;
-	private totalTaxPaid = ZERO;
-	private totalFees = ZERO;
-	private realizedGainGross = ZERO;
 
 	/**
 	 * Apply a single chronological transaction to this LOT_FIFO account.
@@ -123,26 +93,9 @@ export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 
 		return {
 			openLots: this.openLots,
-			openQuantity,
-			remainingCostBasis,
-			totalInvested: this.totalInvested,
-			totalSalesGross: this.totalSalesGross,
-			totalSalesNet: this.totalSalesNet,
+			...this.buildBaseTotals(openQuantity, remainingCostBasis, this.totalCouponsNet),
 			totalCouponsGross: this.totalCouponsGross,
-			totalCouponsNet: this.totalCouponsNet,
-			totalDividendsGross: this.totalDividendsGross,
-			totalDividendsNet: this.totalDividendsNet,
-			totalJcpGross: this.totalJcpGross,
-			totalJcpNet: this.totalJcpNet,
-			totalAmortizationsGross: this.totalAmortizationsGross,
-			totalAmortizationsNet: this.totalAmortizationsNet,
-			totalCashReceivedNet: this.totalCouponsNet
-				.plus(this.totalDividendsNet)
-				.plus(this.totalJcpNet)
-				.plus(this.totalAmortizationsNet),
-			totalTaxPaid: this.totalTaxPaid,
-			totalFees: this.totalFees,
-			realizedGainGross: this.realizedGainGross
+			totalCouponsNet: this.totalCouponsNet
 		};
 	}
 
@@ -167,8 +120,7 @@ export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 			unitCost: costBasis.div(qty),
 			taxAlreadyPaid: ZERO
 		});
-		this.totalInvested = this.totalInvested.plus(costBasis);
-		this.totalFees = this.totalFees.plus(fee);
+		this.recordBuy(costBasis, fee);
 	}
 
 	/**
@@ -178,13 +130,7 @@ export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	private applyDisposal(tx: LedgerTransaction, gross: Decimal, tax: Decimal, fee: Decimal): void {
 		const qty = resolveDisposalQuantity(tx, this.openLots);
 		const allocatedCost = consumeLotsFifo(this.openLots, qty);
-		const netProceeds = gross.minus(tax).minus(fee);
-
-		this.totalSalesGross = this.totalSalesGross.plus(gross);
-		this.totalSalesNet = this.totalSalesNet.plus(netProceeds);
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-		this.realizedGainGross = this.realizedGainGross.plus(gross.minus(fee).minus(allocatedCost));
+		this.recordDisposal(gross, tax, fee, allocatedCost);
 	}
 
 	/**
@@ -193,13 +139,7 @@ export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	 */
 	private applyAmortization(gross: Decimal, tax: Decimal, fee: Decimal): void {
 		const costReduced = amortizeOpenLotsCostBasis(this.openLots, gross);
-		const excessGain = gross.minus(costReduced).minus(fee);
-
-		this.totalAmortizationsGross = this.totalAmortizationsGross.plus(gross);
-		this.totalAmortizationsNet = this.totalAmortizationsNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-		this.realizedGainGross = this.realizedGainGross.plus(excessGain);
+		this.recordAmortization(gross, tax, fee, costReduced);
 	}
 
 	/**
@@ -209,26 +149,6 @@ export class LotFifoAccount implements ReplayableAccount<OpenLot[]> {
 	private applyCoupon(gross: Decimal, tax: Decimal, fee: Decimal): void {
 		this.totalCouponsGross = this.totalCouponsGross.plus(gross);
 		this.totalCouponsNet = this.totalCouponsNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-	}
-
-	/**
-	 * Apply a DIVIDEND transaction to this LOT_FIFO account.
-	 */
-	private applyDividend(gross: Decimal, tax: Decimal, fee: Decimal): void {
-		this.totalDividendsGross = this.totalDividendsGross.plus(gross);
-		this.totalDividendsNet = this.totalDividendsNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-	}
-
-	/**
-	 * Apply a JCP transaction to this LOT_FIFO account.
-	 */
-	private applyJcp(gross: Decimal, tax: Decimal, fee: Decimal): void {
-		this.totalJcpGross = this.totalJcpGross.plus(gross);
-		this.totalJcpNet = this.totalJcpNet.plus(gross.minus(tax).minus(fee));
 		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
 		this.totalFees = this.totalFees.plus(fee);
 	}

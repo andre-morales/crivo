@@ -2,7 +2,13 @@
 	import type Decimal from 'decimal.js';
 	import { enhance } from '$app/forms';
 	import Money from '#lib/components/format/Money.svelte';
-	import { d, HUNDRED, roundMoney, ZERO } from '#lib/utils/decimal';
+	import {
+		formatDecimalInput,
+		HUNDRED,
+		parseDecimalInput,
+		roundMoney,
+		ZERO
+	} from '#lib/utils/decimal';
 	import type { CycleMemberRow } from '#lib/server/bills/cycles';
 
 	interface Props {
@@ -27,13 +33,11 @@
 		cycleMembers.map((member) => {
 			const patch = edits[member.memberId];
 			const participates = patch?.participates ?? member.participates;
-			const incomeText =
-				patch?.incomeText ??
-				(member.income !== null ? member.income.toFixed(2).replace('.', ',') : '');
+			const incomeText = patch?.incomeText ?? formatDecimalInput(member.income, 2);
 			const capText =
 				patch?.capText ??
 				(member.incomeCapPercent !== null
-					? member.incomeCapPercent.times(HUNDRED).toDecimalPlaces(2).toFixed().replace('.', ',')
+					? formatDecimalInput(member.incomeCapPercent.times(HUNDRED).toDecimalPlaces(2))
 					: '');
 			return {
 				memberId: member.memberId,
@@ -74,14 +78,12 @@
 	 * Compute a live preview of the BRL protective cap limit from edited input strings.
 	 */
 	function previewCapLimit(incomeText: string, capText: string): Decimal | null {
-		const cleanIncome = incomeText.trim().replace(',', '.');
-		const cleanCap = capText.trim().replace(',', '.');
-		if (!cleanIncome || !cleanCap) {
+		if (!incomeText.trim() || !capText.trim()) {
 			return null;
 		}
 		try {
-			const income = d(cleanIncome);
-			const cap = d(cleanCap);
+			const income = parseDecimalInput(incomeText);
+			const cap = parseDecimalInput(capText);
 			if (income.isNegative() || !cap.gt(ZERO) || cap.gt(HUNDRED)) {
 				return null;
 			}

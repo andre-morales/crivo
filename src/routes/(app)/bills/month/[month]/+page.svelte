@@ -378,19 +378,6 @@
 		min-width: 170px;
 	}
 
-	.modal-form {
-		display: flex;
-		flex-direction: column;
-		gap: 0.85rem;
-	}
-
-	.modal-form__actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 0.25rem;
-	}
-
 	.control-row {
 		display: flex;
 		justify-content: flex-end;

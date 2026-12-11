@@ -32,7 +32,7 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--icon`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.table*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
+- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.badges*`, `.table*`, `.sub`, `.asset-link`, `.estimated-value`, `.empty*`, `.empty-card`, `.modal-form*`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 
@@ -60,7 +60,7 @@ One financial instrument at a time:
 
 - `types.ts` — Shared single-asset historical input and cursor contracts (`AssetHistoryInput`, `DailyAssetValuation`, `AssetDailyCursor`).
 - `daily-cursor.ts` — Asset-class daily valuation cursor dispatcher (`createAssetDailyCursor`).
-- `ledger/core.ts` — Shared `OpenLot`, `ReplayableAccount`, chronological sorting, disposal quantity resolution, and `abstract class LedgerCursor`.
+- `ledger/core.ts` — Shared `OpenLot`, `LedgerTotals`, `ReplayableAccount`, `abstract class BaseAccount`, `replayAccount`, chronological sorting, disposal quantity resolution, and `abstract class LedgerCursor`.
 - `ledger/lot-fifo.ts` — `LotFifoAccount` engine (`replayLotFifoLedger`) with FIFO lot consumption, amortizations, and come-cotas.
 - `ledger/lot-fifo-cursor.ts` — Monotonic forward `LotFifoCursor` stepping open FIFO lots across sampled dates.
 - `ledger/weighted-average.ts` — `WeightedAverageAccount` engine (`replayWeightedAverageLedger`) for Preço Médio Ponderado and splits.
@@ -130,7 +130,9 @@ Pure client-safe TypeScript defining document attachment limits/MIME resolution,
 - `drizzle/0012_drop_market_benchmark_label.sql` — Drops the `label` column from `market_benchmarks` so symbols serve directly as labels.
 - `drizzle/0018_add_preferences.sql` — Adds the tenant-scoped `preferences` table (`gemini_api_key`, `gemini_model`).
 - `drizzle/0019_add_ai_chat.sql` — Adds the tenant-scoped `ai_conversations` and `ai_messages` tables for persisted assistant threads and staged import proposals.
-- `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `isOneOf`).
+- `forms.ts` — Zod-based `FormData` parsing & validation primitives (`parseFormSchema`, `safeParseFormSchema`, `positiveInt`, `requiredString`, `optionalString`, `optionalPositiveInt`, `optionalNonNegativeInt`, `requiredDecimal`, `optionalDecimal`, `requiredIsoDate`, `optionalIsoDate`, `requiredEnum`, `parseJsonField`, `jsonRequiredDecimal`, `jsonOptionalDecimal`, `isOneOf`).
+- `bills/helpers.ts` — Shared tenant-scoped bills persistence helpers (`isCycleClosed`, `loadOwnedMemberIds`, `loadMemberAndMethodLookups`, `validateParticipantsAndPaymentSource`, `loadFallbackActiveParticipants`, `insertEntryParticipants`).
+- `bills/schemas.ts` — Shared bills Zod form schemas (`participantsJsonSchema`, `incomeCapPercentSchema`, `toggleActiveSchema`).
 - `bcb/format.ts` — BCB SGS date-window chunking helper (`buildDateChunks`).
 - `bcb/sync.ts` — BCB SGS API sync for `CDI`, `SELIC`, `IPCA` (`syncAllBcbIndices`, `syncBcbIndex`, `getIndexSyncStatus`).
 - `yahoo/client.ts` — `yahoo-finance2` driver (`fetchYahooDailySeries`) fetching daily close / adjClose prices.
@@ -157,11 +159,11 @@ Pure client-safe TypeScript defining document attachment limits/MIME resolution,
 ## Shared Utilities (`src/lib/utils/`)
 
 - `date.ts` — Pure UTC ISO date arithmetic (`parseIsoDate`, `formatIsoDate`, `addCalendarDays`, `addMonths`, `calendarDaysBetween`, `isoToBrDate`, `brDateToIso`, `getTodayIsoDate`).
-- `decimal.ts` — `decimal.js` wrapper (`d`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `ONE`, `ZERO`, `HUNDRED`, BRL/PU/quantity/percent formatters, plus shared `devalue` / SvelteKit transport codecs `encodeDecimal`, `decodeDecimal`, `decimalTransport`, `decimalReducers`, `decimalRevivers`).
+- `decimal.ts` — `decimal.js` wrapper (`d`, `sum`, `maxZero`, `zeroArray`, `roundMoney`, `ONE`, `ZERO`, `HUNDRED`, `parseDecimalInput`, `formatDecimalInput`, BRL/PU/quantity/percent formatters, plus shared `devalue` / SvelteKit transport codecs `encodeDecimal`, `decodeDecimal`, `decimalTransport`, `decimalReducers`, `decimalRevivers`).
 - `disclosure.svelte.ts` — Svelte 5 runes disclosure controller (`createDisclosure`, `Disclosure`) for collapsible drawers and inline panels with locked-open and dismissible auto-open signals.
 - `asset-filter.ts` — Composable multi-select asset filtering (`AssetFilter`, `matchesAssetFilter`, `deriveAssetFilterFacets`, URL query parsing/serialization).
 - `chart.ts` — Tree-shaken Chart.js registration (`Chart` with Doughnut + Line controllers/scales), pinned + deterministic hashed palette helpers (`getAllocationSliceColor`, `getPerformanceSeriesColor`), and in-place data sync helpers (`cloneChartData`, `syncChartData`).
-- `performance-chart.ts` — Shared timeframe/tax/valuation options, windowing, TWR rebasing, date formatting, and Chart.js line options factory (`resolveWindowStartIndex`, `rebaseToPeriodReturns`, `selectTwrLevels`, `buildPerformanceChartOptions`).
+- `performance-chart.ts` — Shared timeframe/tax/valuation options, windowing, TWR rebasing, date formatting, and Chart.js dataset/options/tooltip builders (`resolveWindowStartIndex`, `rebaseToPeriodReturns`, `selectValuationTrack`, `toPercentChartPoints`, `toBrlChartPoints`, `buildPortfolioLineDataset`, `buildBenchmarkLineDataset`, `buildCdiAfterBodyCallback`, `buildPerformanceChartOptions`).
 - `sort.ts` — Multi-type table comparison helpers (`compareValues`, `SortKind`).
 - `table-sort.svelte.ts` — Svelte 5 runes sortable table controller (`createTableSort`).
 - `toast.ts` — Shared Zod toast payload schemas, types, and duration resolver (`ToastPayload`, `ToastVariant`, `parseToastPayload`, `parseFormToast`, `resolveToastDurationMs`).
@@ -174,6 +176,8 @@ Pure client-safe TypeScript defining document attachment limits/MIME resolution,
 Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and domain-focused folders (`auth/`, `charts/`, `format/`, `portfolio/`). Single-route page fragments are co-located alongside their routes under `src/routes/`.
 
 - `auth/AuthCard.svelte` — Centered authentication card shell for login and registration pages.
+- `bills/ParticipantSelect.svelte` — Reusable weighted bills participant selector (presets, custom weight toggle, and hidden `participantsJson` submission) shared by `EntryForm` and `RecurringTemplateForm`.
+- `bills/PaymentSourceSelect.svelte` — Grouped payment method / direct member selector for bills forms.
 - `charts/BenchmarkFootnotes.svelte` — Estimated/partial-coverage benchmark and pre-tax simulation footnotes for chart cards.
 - `charts/TimeframeSelector.svelte` — Reusable timeframe `SegmentedControl` (`1M`, `3M`, `6M`, `YTD`, `1A`, `Tudo`).
 - `format/Money.svelte` — Exact BRL currency formatter component (optional `signed` mode).
@@ -198,7 +202,8 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `ui/CollapsibleToggle.svelte` — Remote toggle button bound to `Disclosure` with `primary` (`btn--filled` → `btn--outlined`) and `secondary` (`btn--outlined`) variants.
 - `ui/ColumnPicker.svelte` — Reusable dropdown checklist for toggling table column visibility.
 - `ui/Combobox.svelte` — Searchable input + dropdown select supporting free-text value mode and `displayLabel` selection mode.
-- `ui/ConfirmDialog.svelte` — Native `<dialog>` confirmation modal for destructive actions.
+- `ui/ConfirmDialog.svelte` — Confirmation dialog for destructive actions composed on top of `ModalDialog` (`size="sm"`).
+- `ui/ModalDialog.svelte` — Native `<dialog>` modal shell supporting `sm` / `md` / `lg` / `xl` sizes, optional close button, header/subheader/footer snippets, and backdrop/Escape dismissal.
 - `ui/DateInput.svelte` — Locale-friendly date input component (`DD/MM/YYYY` display with ISO submission).
 - `ui/HelpTooltip.svelte` — Hover/focus explanation popover for financial concepts.
 - `ui/PopoverMenu.svelte` — Reusable dropdown menu shell with outside-click and Escape handling using Svelte 5 snippets.
@@ -215,8 +220,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `+layout.server.ts` — Exposes authenticated `user` to the layout shell.
 - `+layout.svelte` — Top navigation shell (`Dashboard`, `Comparador`, `Ativos`, `Lançamentos`, `Configurações`, user badge + logout).
 - `+page.server.ts` / `+page.svelte` — Portfolio dashboard (`Na Curva | A Mercado` KPIs, `PerformanceChartCard`, allocation cards, positions table).
-- `AllocationCard.svelte` — Progress-bar breakdown card for portfolio allocation slices.
-- `AllocationPieCard.svelte` — Chart.js doughnut allocation card with hover/legend breakdown.
+- `AllocationCard.svelte` — Portfolio allocation breakdown card supporting both progress-bar (`variant="bars"`) and Chart.js doughnut (`variant="pie"`) views.
 - `PerformanceChartCard.svelte` — Interactive TWR line chart (`Bruto | Líquido`, timeframe rebasing, benchmark chips, `% do CDI` badge).
 - `compare/+page.server.ts` / `compare/+page.svelte` — Portfolio & filtered-slice comparator (`AssetFilterBar`, `ComparisonChartCard`, benchmark management dialog).
 - `compare/ComparisonChartCard.svelte` — Interactive R$ Shadow Portfolio ("E se...") & TWR chart with `PopoverMenu` benchmark picker and summary comparison table.

@@ -7,14 +7,13 @@ import type { BillEntryKind, BillSplitScope, WeightedParticipant } from '#lib/bi
 import type { YearMonth } from '#lib/bills/year-month';
 import { ZERO } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
-import {
-	billCycles,
-	billEntries,
-	billEntryParticipants,
-	billMembers,
-	billPaymentMethods
-} from '#lib/server/db/schema';
+import { billEntries, billEntryParticipants } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import {
+	insertEntryParticipants,
+	isCycleClosed,
+	validateParticipantsAndPaymentSource
+} from './helpers';
 import type { BillMutationResult } from './settings';
 
 /**
@@ -88,17 +87,9 @@ export function updateBillEntry(
 	entryId: number,
 	input: Omit<BillEntryInput, 'referenceMonth'>
 ): BillMutationResult {
-	const existing = ctx.db
-		.select({ id: billEntries.id, referenceMonth: billEntries.referenceMonth })
-		.from(billEntries)
-		.where(and(eq(billEntries.id, entryId), eq(billEntries.userId, ctx.userId)))
-		.get();
-	if (!existing) {
-		return { ok: false, error: 'Lançamento não encontrado.' };
-	}
-
-	if (isCycleClosed(ctx, existing.referenceMonth)) {
-		return { ok: false, error: 'Ciclo fechado não permite editar lançamentos.' };
+	const guard = requireMutableEntry(ctx, entryId, 'editar');
+	if (!guard.ok) {
+		return guard;
 	}
 
 	const prepared = prepareEntryInput(ctx, input);
@@ -141,17 +132,9 @@ export function confirmPendingBillEntry(
 		return { ok: false, error: 'O valor confirmado deve ser maior que zero.' };
 	}
 
-	const existing = ctx.db
-		.select({ id: billEntries.id, referenceMonth: billEntries.referenceMonth })
-		.from(billEntries)
-		.where(and(eq(billEntries.id, entryId), eq(billEntries.userId, ctx.userId)))
-		.get();
-	if (!existing) {
-		return { ok: false, error: 'Lançamento não encontrado.' };
-	}
-
-	if (isCycleClosed(ctx, existing.referenceMonth)) {
-		return { ok: false, error: 'Ciclo fechado não permite confirmar lançamentos.' };
+	const guard = requireMutableEntry(ctx, entryId, 'confirmar');
+	if (!guard.ok) {
+		return guard;
 	}
 
 	ctx.db
@@ -167,17 +150,9 @@ export function confirmPendingBillEntry(
  * Delete an entry from an open cycle.
  */
 export function deleteBillEntry(ctx: UserDb, entryId: number): BillMutationResult {
-	const existing = ctx.db
-		.select({ id: billEntries.id, referenceMonth: billEntries.referenceMonth })
-		.from(billEntries)
-		.where(and(eq(billEntries.id, entryId), eq(billEntries.userId, ctx.userId)))
-		.get();
-	if (!existing) {
-		return { ok: false, error: 'Lançamento não encontrado.' };
-	}
-
-	if (isCycleClosed(ctx, existing.referenceMonth)) {
-		return { ok: false, error: 'Ciclo fechado não permite remover lançamentos.' };
+	const guard = requireMutableEntry(ctx, entryId, 'remover');
+	if (!guard.ok) {
+		return guard;
 	}
 
 	ctx.db
@@ -188,34 +163,23 @@ export function deleteBillEntry(ctx: UserDb, entryId: number): BillMutationResul
 }
 
 /**
- * Insert weighted participant rows for an entry inside a transaction.
+ * Verify an entry belongs to the current user and sits inside an open cycle.
  */
-function insertEntryParticipants(
-	tx: Parameters<Parameters<UserDb['db']['transaction']>[0]>[0],
-	entryId: number,
-	participants: readonly WeightedParticipant[]
-): void {
-	tx.insert(billEntryParticipants)
-		.values(
-			participants.map((participant) => ({
-				entryId,
-				memberId: participant.memberId,
-				weight: participant.weight
-			}))
-		)
-		.run();
-}
-
-/**
- * Check whether a cycle exists for `referenceMonth` and is already closed.
- */
-function isCycleClosed(ctx: UserDb, referenceMonth: YearMonth): boolean {
-	const cycle = ctx.db
-		.select({ status: billCycles.status })
-		.from(billCycles)
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
+function requireMutableEntry(ctx: UserDb, entryId: number, actionVerb: string): BillMutationResult {
+	const existing = ctx.db
+		.select({ id: billEntries.id, referenceMonth: billEntries.referenceMonth })
+		.from(billEntries)
+		.where(and(eq(billEntries.id, entryId), eq(billEntries.userId, ctx.userId)))
 		.get();
-	return cycle?.status === 'CLOSED';
+	if (!existing) {
+		return { ok: false, error: 'Lançamento não encontrado.' };
+	}
+
+	if (isCycleClosed(ctx, existing.referenceMonth)) {
+		return { ok: false, error: `Ciclo fechado não permite ${actionVerb} lançamentos.` };
+	}
+
+	return { ok: true };
 }
 
 /**
@@ -229,69 +193,25 @@ function prepareEntryInput(
 	if (!input.amount.gt(ZERO)) {
 		return { ok: false, error: 'O valor do lançamento deve ser maior que zero.' };
 	}
-	if (input.participants.length === 0) {
-		return { ok: false, error: 'Selecione ao menos um participante para o lançamento.' };
-	}
 
-	const ownedMemberIds = new Set(
-		ctx.db
-			.select({ id: billMembers.id })
-			.from(billMembers)
-			.where(eq(billMembers.userId, ctx.userId))
-			.all()
-			.map((row) => row.id)
-	);
-
-	if (!ownedMemberIds.has(input.paidByMemberId)) {
-		return { ok: false, error: 'Pagador inválido ou não pertence à sua conta.' };
-	}
-
-	const seenParticipants = new Set<number>();
-	for (const participant of input.participants) {
-		if (!ownedMemberIds.has(participant.memberId)) {
-			return { ok: false, error: 'Participante inválido ou não pertence à sua conta.' };
-		}
-		if (seenParticipants.has(participant.memberId)) {
-			return { ok: false, error: 'Participante duplicado no lançamento.' };
-		}
-		if (!participant.weight.gt(ZERO)) {
-			return { ok: false, error: 'O peso de cada participante deve ser maior que zero.' };
-		}
-		seenParticipants.add(participant.memberId);
+	const validated = validateParticipantsAndPaymentSource(ctx, {
+		participants: input.participants,
+		paymentMethodId: input.paymentMethodId,
+		paidByMemberId: input.paidByMemberId,
+		ignorePaymentMethod: input.kind === 'CASH_INFLOW',
+		emptyParticipantsError: 'Selecione ao menos um participante para o lançamento.',
+		duplicateParticipantError: 'Participante duplicado no lançamento.'
+	});
+	if (!validated.ok) {
+		return validated;
 	}
 
 	const effectiveScope: BillSplitScope = input.kind === 'CASH_INFLOW' ? 'SHARED' : input.splitScope;
 
-	if (input.kind === 'CASH_INFLOW' || input.paymentMethodId === null) {
-		return {
-			ok: true,
-			effectiveScope,
-			effectivePaymentMethodId: null,
-			effectivePaidByMemberId: input.paidByMemberId
-		};
-	}
-
-	const method = ctx.db
-		.select({
-			id: billPaymentMethods.id,
-			ownerMemberId: billPaymentMethods.ownerMemberId
-		})
-		.from(billPaymentMethods)
-		.where(
-			and(
-				eq(billPaymentMethods.id, input.paymentMethodId),
-				eq(billPaymentMethods.userId, ctx.userId)
-			)
-		)
-		.get();
-	if (!method) {
-		return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
-	}
-
 	return {
 		ok: true,
 		effectiveScope,
-		effectivePaymentMethodId: method.id,
-		effectivePaidByMemberId: method.ownerMemberId
+		effectivePaymentMethodId: validated.paymentMethodId,
+		effectivePaidByMemberId: validated.paidByMemberId
 	};
 }

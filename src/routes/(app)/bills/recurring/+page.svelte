@@ -254,33 +254,11 @@
 		font-size: 1.1rem;
 	}
 
-	.empty-card {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.65rem;
-
-		h2,
-		p {
-			margin: 0;
-		}
-	}
-
-	.sub {
-		font-size: 0.8rem;
-		margin-top: 0.15rem;
-	}
-
 	.row-actions {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
 		white-space: nowrap;
-	}
-
-	.empty {
-		margin: 0;
-		font-size: 0.92rem;
 	}
 
 	.hidden-form {

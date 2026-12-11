@@ -32,7 +32,7 @@
 </script>
 
 {#if transactions.length === 0}
-	<p class="muted empty">{emptyMessage}</p>
+	<p class="muted empty empty--spaced">{emptyMessage}</p>
 {:else}
 	<div class="table-wrap">
 		<table class="table">
@@ -133,23 +133,9 @@
 {/if}
 
 <style lang="scss">
-	@use 'tokens' as *;
-
 	.row-actions {
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	.asset-link {
-		color: $accent;
-	}
-
-	.asset-link:hover {
-		text-decoration: underline;
-	}
-
-	.empty {
-		margin: 0.5rem 0 0;
 	}
 </style>

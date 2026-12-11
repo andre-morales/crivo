@@ -1,19 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { uiState, users } from '#lib/server/db/schema';
+import type { DbConnection } from '#lib/server/db';
+import { uiState } from '#lib/server/db/schema';
 import { getUiState, setUiState } from '#lib/server/ui-state';
-
-/**
- * Create a test user and return its `UserDb` context.
- */
-function createTestUserDb(conn: DbConnection, username = 'tester'): UserDb {
-	const user = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.get();
-	return { db: conn.db, userId: user.id };
-}
+import { createTestUserDb, openTestDb } from './helpers/db';
 
 describe('ui-state SQLite driver', () => {
 	let conn: DbConnection | null = null;
@@ -24,8 +13,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('returns a fresh default copy when a key is not stored yet', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		const first = getUiState(ctx, 'assets.hiddenColumns');
@@ -37,8 +25,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('inserts and upserts validated UI state values', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		const inserted = setUiState(ctx, 'assets.hiddenColumns', ['marketValue', 'brokerName']);
@@ -51,8 +38,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('isolates UI state entries per user', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const alice = createTestUserDb(conn, 'alice');
 		const bob = createTestUserDb(conn, 'bob');
 
@@ -64,8 +50,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('prunes stale column names and deduplicates entries on read', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		conn.db
@@ -81,8 +66,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('falls back to default when stored JSON is malformed or has an invalid shape', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		conn.db
@@ -107,8 +91,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('rejects invalid payloads when setting UI state', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		expect(setUiState(ctx, 'assets.hiddenColumns', 'marketValue')).toEqual({
@@ -122,8 +105,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('persists assets.sort and defaults to name ascending', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		expect(getUiState(ctx, 'assets.sort')).toEqual({ key: 'name', dir: 'asc' });
@@ -136,8 +118,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('falls back to default sort when stored sort is stale and rejects invalid sort payloads', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		conn.db
@@ -155,8 +136,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('defaults dashboard.marketBenchmarks and normalizes/deduplicates symbols', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		expect(getUiState(ctx, 'dashboard.marketBenchmarks')).toEqual([
@@ -176,8 +156,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('defaults compare.benchmarks to CDI + IPCA and normalizes mixed BCB/market IDs', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		expect(getUiState(ctx, 'compare.benchmarks')).toEqual(['CDI', 'IPCA']);
@@ -195,8 +174,7 @@ describe('ui-state SQLite driver', () => {
 	});
 
 	it('defaults nav.railExpanded to false, persists booleans, and rejects non-booleans', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn);
 
 		expect(getUiState(ctx, 'nav.railExpanded')).toBe(false);

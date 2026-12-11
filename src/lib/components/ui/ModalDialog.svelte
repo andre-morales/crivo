@@ -5,7 +5,8 @@
 	interface Props {
 		open: boolean;
 		title: string;
-		size?: 'md' | 'lg' | 'xl';
+		size?: 'sm' | 'md' | 'lg' | 'xl';
+		showCloseButton?: boolean;
 		onClose: () => void;
 		subtitle?: Snippet;
 		headerExtra?: Snippet;
@@ -18,6 +19,7 @@
 		open,
 		title,
 		size = 'md',
+		showCloseButton = true,
 		onClose,
 		subtitle,
 		headerExtra,
@@ -41,7 +43,7 @@
 
 <dialog
 	bind:this={dialogEl}
-	class={['dialog', { lg: size === 'lg', xl: size === 'xl' }]}
+	class={['dialog', { sm: size === 'sm', lg: size === 'lg', xl: size === 'xl' }]}
 	oncancel={(e) => {
 		e.preventDefault();
 		onClose();
@@ -65,9 +67,11 @@
 					<div class="subtitle">{@render subtitle()}</div>
 				{/if}
 			</div>
-			<button class="btn btn--icon btn--sm" type="button" title="Fechar" onclick={onClose}>
-				<X size={18} />
-			</button>
+			{#if showCloseButton}
+				<button class="btn btn--icon btn--sm" type="button" title="Fechar" onclick={onClose}>
+					<X size={18} />
+				</button>
+			{/if}
 		</header>
 		{#if subheader}
 			<div class="subheader">
@@ -97,6 +101,10 @@
 		background: $surface;
 		color: $text;
 		box-shadow: 0 18px 40px rgba(15, 23, 42, 0.22);
+	}
+
+	.sm {
+		width: min(440px, calc(100vw - 2rem));
 	}
 
 	.lg {

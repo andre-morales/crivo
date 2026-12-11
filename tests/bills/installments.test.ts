@@ -16,21 +16,10 @@ import {
 	listBillMembers,
 	listPaymentMethods
 } from '#lib/server/bills/settings';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { billCycles, billEntries, users } from '#lib/server/db/schema';
+import type { DbConnection } from '#lib/server/db';
+import { billCycles, billEntries } from '#lib/server/db/schema';
 import { toIsoDate } from '#lib/utils/date';
-
-/**
- * Create a test user and return its tenant-scoped `UserDb` context.
- */
-function createTestUserDb(conn: DbConnection, username: string): UserDb {
-	const [user] = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.all();
-	return { db: conn.db, userId: user.id };
-}
+import { createTestUserDb, openTestDb } from '../helpers/db';
 
 describe('bills installment plans', () => {
 	let conn: DbConnection | null = null;
@@ -41,8 +30,7 @@ describe('bills installment plans', () => {
 	});
 
 	it('materializes cent-exact slices across year boundaries with copied weighted participants', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		createBillMember(ctx, {
@@ -129,8 +117,7 @@ describe('bills installment plans', () => {
 	});
 
 	it('allows removing a single slice from an open cycle and restoring it idempotently via instantiateInstallmentsForCycle', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		createBillMember(ctx, {
@@ -188,8 +175,7 @@ describe('bills installment plans', () => {
 	});
 
 	it('supports installments on DEBIT buckets and raw members, while rejecting closed cycles', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		createBillMember(ctx, {
@@ -288,8 +274,7 @@ describe('bills installment plans', () => {
 	});
 
 	it('cancels only open slices while preserving closed-cycle slices and isolates tenants', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const aliceCtx = createTestUserDb(conn, 'alice');
 		const bobCtx = createTestUserDb(conn, 'bob');
 

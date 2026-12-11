@@ -7,16 +7,12 @@ import {
 	toggleRecurringTemplateActive,
 	updateRecurringTemplate
 } from '#lib/server/bills/recurring';
+import { toggleActiveSchema } from '#lib/server/bills/schemas';
 import { listBillMembers, listPaymentMethods } from '#lib/server/bills/settings';
 import { safeParseFormSchema } from '#lib/server/forms';
 import { toast } from '#lib/server/toast';
 import type { Actions, PageServerLoad } from './$types';
-import {
-	createTemplateSchema,
-	deleteTemplateSchema,
-	toggleTemplateSchema,
-	updateTemplateSchema
-} from './schemas';
+import { createTemplateSchema, deleteTemplateSchema, updateTemplateSchema } from './schemas';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const ctx = requireUserDb(locals);
@@ -73,7 +69,7 @@ export const actions: Actions = {
 	toggleTemplate: async ({ locals, request }) => {
 		const ctx = requireUserDb(locals);
 		const formData = await request.formData();
-		const parsed = safeParseFormSchema(toggleTemplateSchema, formData);
+		const parsed = safeParseFormSchema(toggleActiveSchema, formData);
 		if (!parsed.ok) {
 			return fail(400, toast('error', parsed.error));
 		}

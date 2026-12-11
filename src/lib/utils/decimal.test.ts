@@ -5,11 +5,13 @@ import {
 	decimalSign,
 	decimalTransport,
 	formatBRL,
+	formatDecimalInput,
 	formatNumberBR,
 	formatPercent,
 	formatPU,
 	formatQuantity,
 	maxZero,
+	parseDecimalInput,
 	roundMoney,
 	sum,
 	ZERO,
@@ -67,6 +69,18 @@ describe('decimal helpers', () => {
 		const arr = zeroArray(3);
 		expect(arr).toHaveLength(3);
 		expect(arr.every((v) => v.eq(ZERO))).toBe(true);
+	});
+
+	it('formats and parses pt-BR decimal input strings', () => {
+		expect(formatDecimalInput(null)).toBe('');
+		expect(formatDecimalInput(undefined, 2)).toBe('');
+		expect(formatDecimalInput(d('1234.5'), 2)).toBe('1234,50');
+		expect(formatDecimalInput(d('1.5'))).toBe('1,5');
+		expect(formatDecimalInput(d('30'))).toBe('30');
+
+		expect(parseDecimalInput(' 1234,56 ').toFixed(2)).toBe('1234.56');
+		expect(parseDecimalInput('42.5').toFixed()).toBe('42.5');
+		expect(() => parseDecimalInput('   ')).toThrow();
 	});
 
 	it('encodes and decodes Decimal values via decimalTransport', () => {

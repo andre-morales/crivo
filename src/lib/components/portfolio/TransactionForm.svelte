@@ -95,7 +95,7 @@
 		{#if assets && !initial}
 			<label class="field span-2">
 				<span>Ativo</span>
-				<select class="input input" name="assetId" bind:value={selectedAssetId} required>
+				<select class="input" name="assetId" bind:value={selectedAssetId} required>
 					{#each assets as asset (asset.id)}
 						<option value={asset.id}>{asset.name}</option>
 					{/each}

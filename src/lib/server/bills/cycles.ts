@@ -21,10 +21,10 @@ import {
 	billCycleMembers,
 	billCycles,
 	billEntries,
-	billEntryParticipants,
-	billMembers
+	billEntryParticipants
 } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import { loadOwnedMemberIds } from './helpers';
 import { instantiateInstallmentsForCycle } from './installments';
 import { instantiateRecurringBillsForCycle } from './recurring';
 import {
@@ -215,14 +215,7 @@ export function saveCycleMembers(
 		return { ok: false, error: 'Ciclo fechado não pode ser alterado.' };
 	}
 
-	const ownedIds = new Set(
-		ctx.db
-			.select({ id: billMembers.id })
-			.from(billMembers)
-			.where(eq(billMembers.userId, ctx.userId))
-			.all()
-			.map((row) => row.id)
-	);
+	const ownedIds = loadOwnedMemberIds(ctx);
 	const seen = new Set<number>();
 	for (const update of updates) {
 		if (!ownedIds.has(update.memberId)) {

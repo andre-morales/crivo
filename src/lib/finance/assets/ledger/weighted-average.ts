@@ -2,27 +2,18 @@ import type Decimal from 'decimal.js';
 import type { IsoDate } from '#lib/utils/date';
 import { maxZero, ZERO } from '#lib/utils/decimal';
 import type { LedgerTransaction } from '../../transactions';
-import { type ReplayableAccount, sortTransactionsChronologically } from './core';
+import { BaseAccount, type LedgerTotals, replayAccount } from './core';
 
-export interface WeightedAverageResult {
-	openQuantity: Decimal;
-	remainingCostBasis: Decimal;
+/**
+ * Finalized Preço Médio Ponderado ledger replay result for Ações, FIIs, and ETFs.
+ */
+export interface WeightedAverageResult extends LedgerTotals {
 	averageCost: Decimal;
-	totalInvested: Decimal;
-	totalSalesGross: Decimal;
-	totalSalesNet: Decimal;
-	totalDividendsGross: Decimal;
-	totalDividendsNet: Decimal;
-	totalJcpGross: Decimal;
-	totalJcpNet: Decimal;
-	totalAmortizationsGross: Decimal;
-	totalAmortizationsNet: Decimal;
-	totalCashReceivedNet: Decimal;
-	totalTaxPaid: Decimal;
-	totalFees: Decimal;
-	realizedGainGross: Decimal;
 }
 
+/**
+ * Point-in-time snapshot of a Preço Médio Ponderado position.
+ */
 export interface WeightedAverageSnapshot {
 	openQuantity: Decimal;
 	remainingCostBasis: Decimal;
@@ -39,35 +30,16 @@ export function replayWeightedAverageLedger(
 	transactions: readonly LedgerTransaction[],
 	asOfDate?: IsoDate
 ): WeightedAverageResult {
-	const sorted = sortTransactionsChronologically(transactions, asOfDate);
-	const account = new WeightedAverageAccount();
-
-	for (const tx of sorted) {
-		account.apply(tx);
-	}
-
-	return account.toResult();
+	return replayAccount(new WeightedAverageAccount(), transactions, asOfDate).toResult();
 }
 
 /**
  * Stateful Preço Médio Ponderado (weighted average cost) account for Ações, FIIs, and ETFs.
  */
-export class WeightedAverageAccount implements ReplayableAccount<WeightedAverageSnapshot> {
+export class WeightedAverageAccount extends BaseAccount<WeightedAverageSnapshot> {
 	private openQuantity = ZERO;
 	private remainingCostBasis = ZERO;
 	private averageCost = ZERO;
-	private totalInvested = ZERO;
-	private totalSalesGross = ZERO;
-	private totalSalesNet = ZERO;
-	private totalDividendsGross = ZERO;
-	private totalDividendsNet = ZERO;
-	private totalJcpGross = ZERO;
-	private totalJcpNet = ZERO;
-	private totalAmortizationsGross = ZERO;
-	private totalAmortizationsNet = ZERO;
-	private totalTaxPaid = ZERO;
-	private totalFees = ZERO;
-	private realizedGainGross = ZERO;
 	private firstBuyDate: IsoDate | null = null;
 
 	/**
@@ -119,24 +91,8 @@ export class WeightedAverageAccount implements ReplayableAccount<WeightedAverage
 	 */
 	public toResult(): WeightedAverageResult {
 		return {
-			openQuantity: this.openQuantity,
-			remainingCostBasis: this.remainingCostBasis,
-			averageCost: this.averageCost,
-			totalInvested: this.totalInvested,
-			totalSalesGross: this.totalSalesGross,
-			totalSalesNet: this.totalSalesNet,
-			totalDividendsGross: this.totalDividendsGross,
-			totalDividendsNet: this.totalDividendsNet,
-			totalJcpGross: this.totalJcpGross,
-			totalJcpNet: this.totalJcpNet,
-			totalAmortizationsGross: this.totalAmortizationsGross,
-			totalAmortizationsNet: this.totalAmortizationsNet,
-			totalCashReceivedNet: this.totalDividendsNet
-				.plus(this.totalJcpNet)
-				.plus(this.totalAmortizationsNet),
-			totalTaxPaid: this.totalTaxPaid,
-			totalFees: this.totalFees,
-			realizedGainGross: this.realizedGainGross
+			...this.buildBaseTotals(this.openQuantity, this.remainingCostBasis),
+			averageCost: this.averageCost
 		};
 	}
 
@@ -154,8 +110,7 @@ export class WeightedAverageAccount implements ReplayableAccount<WeightedAverage
 		this.openQuantity = this.openQuantity.plus(qty);
 		this.remainingCostBasis = this.remainingCostBasis.plus(cost);
 		this.averageCost = this.remainingCostBasis.div(this.openQuantity);
-		this.totalInvested = this.totalInvested.plus(cost);
-		this.totalFees = this.totalFees.plus(fee);
+		this.recordBuy(cost, fee);
 	}
 
 	/**
@@ -187,11 +142,7 @@ export class WeightedAverageAccount implements ReplayableAccount<WeightedAverage
 			this.averageCost = this.remainingCostBasis.div(this.openQuantity);
 		}
 
-		this.totalSalesGross = this.totalSalesGross.plus(gross);
-		this.totalSalesNet = this.totalSalesNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-		this.realizedGainGross = this.realizedGainGross.plus(gross.minus(fee).minus(allocatedCost));
+		this.recordDisposal(gross, tax, fee, allocatedCost);
 	}
 
 	/**
@@ -205,31 +156,7 @@ export class WeightedAverageAccount implements ReplayableAccount<WeightedAverage
 			? this.remainingCostBasis.div(this.openQuantity)
 			: ZERO;
 
-		this.totalAmortizationsGross = this.totalAmortizationsGross.plus(gross);
-		this.totalAmortizationsNet = this.totalAmortizationsNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-		this.realizedGainGross = this.realizedGainGross.plus(gross.minus(costReduced).minus(fee));
-	}
-
-	/**
-	 * Apply a DIVIDEND event to this WEIGHTED_AVERAGE account.
-	 */
-	private applyDividend(gross: Decimal, tax: Decimal, fee: Decimal): void {
-		this.totalDividendsGross = this.totalDividendsGross.plus(gross);
-		this.totalDividendsNet = this.totalDividendsNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
-	}
-
-	/**
-	 * Apply a JCP (Juros sobre Capital Próprio) event to this WEIGHTED_AVERAGE account.
-	 */
-	private applyJcp(gross: Decimal, tax: Decimal, fee: Decimal): void {
-		this.totalJcpGross = this.totalJcpGross.plus(gross);
-		this.totalJcpNet = this.totalJcpNet.plus(gross.minus(tax).minus(fee));
-		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
-		this.totalFees = this.totalFees.plus(fee);
+		this.recordAmortization(gross, tax, fee, costReduced);
 	}
 
 	/**

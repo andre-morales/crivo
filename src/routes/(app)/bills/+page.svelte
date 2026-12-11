@@ -252,18 +252,6 @@
 		flex-wrap: wrap;
 	}
 
-	.empty-card {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.65rem;
-
-		h2,
-		p {
-			margin: 0;
-		}
-	}
-
 	.section-head {
 		display: flex;
 		align-items: center;
@@ -286,22 +274,6 @@
 		}
 	}
 
-	.sub {
-		font-size: 0.8rem;
-		margin-top: 0.15rem;
-	}
-
-	.badges {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 0.3rem;
-	}
-
-	.empty {
-		margin: 0;
-		font-size: 0.92rem;
-	}
-
 	.row-actions {
 		display: inline-flex;
 		width: 100%;
@@ -311,16 +283,10 @@
 		white-space: nowrap;
 	}
 
-	.modal-form {
+	.modal-form .actions {
 		display: flex;
-		flex-direction: column;
-		gap: 0.85rem;
-
-		.actions {
-			display: flex;
-			justify-content: flex-end;
-			gap: 0.5rem;
-			margin-top: 0.25rem;
-		}
+		justify-content: flex-end;
+		gap: 0.5rem;
+		margin-top: 0.25rem;
 	}
 </style>

@@ -79,6 +79,28 @@ export function decimalSign(value: Decimal | null | undefined): -1 | 0 | 1 {
 }
 
 /**
+ * Parse a user-entered pt-BR decimal string (trimming whitespace and normalizing `,` to `.`).
+ */
+export function parseDecimalInput(raw: string): Decimal {
+	return d(raw.trim().replace(',', '.'));
+}
+
+/**
+ * Format an optional `Decimal` for pt-BR text inputs (using `,` as decimal separator).
+ * When `decimals` is provided, rounds half-up to fixed precision; otherwise preserves natural digits.
+ */
+export function formatDecimalInput(value: Decimal | null | undefined, decimals?: number): string {
+	if (!value) {
+		return '';
+	}
+	const formatted =
+		decimals === undefined
+			? value.toFixed()
+			: value.toDecimalPlaces(decimals, Decimal.ROUND_HALF_UP).toFixed(decimals);
+	return formatted.replace('.', ',');
+}
+
+/**
  * Format an arbitrary-precision quantity without trailing zeros or scientific notation.
  */
 export function formatQuantity(value: Decimal, maxDecimals = 6): string {

@@ -12,18 +12,22 @@ import type {
 	WeightedParticipant
 } from '#lib/bills/types';
 import { formatYearMonth, type YearMonth } from '#lib/bills/year-month';
-import { ONE, ZERO } from '#lib/utils/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
 import {
 	billCycles,
 	billEntries,
-	billEntryParticipants,
 	billInstallmentPlanParticipants,
-	billInstallmentPlans,
-	billMembers,
-	billPaymentMethods
+	billInstallmentPlans
 } from '#lib/server/db/schema';
 import type { IsoDate } from '#lib/utils/date';
+import {
+	insertEntryParticipants,
+	isCycleClosed,
+	loadFallbackActiveParticipants,
+	loadMemberAndMethodLookups,
+	validateParticipantsAndPaymentSource
+} from './helpers';
 import type { BillMutationResult } from './settings';
 
 /**
@@ -122,58 +126,19 @@ export function createInstallmentPlan(
 	if (!input.totalAmount.gt(ZERO)) {
 		return { ok: false, error: 'O valor total da compra parcelada deve ser maior que zero.' };
 	}
-	if (input.participants.length === 0) {
-		return { ok: false, error: 'Selecione ao menos um participante para o parcelamento.' };
+	const validated = validateParticipantsAndPaymentSource(ctx, {
+		participants: input.participants,
+		paymentMethodId: input.paymentMethodId,
+		paidByMemberId: input.paidByMemberId,
+		emptyParticipantsError: 'Selecione ao menos um participante para o parcelamento.',
+		duplicateParticipantError: 'Participante duplicado no lançamento.'
+	});
+	if (!validated.ok) {
+		return validated;
 	}
 
-	const ownedMemberIds = new Set(
-		ctx.db
-			.select({ id: billMembers.id })
-			.from(billMembers)
-			.where(eq(billMembers.userId, ctx.userId))
-			.all()
-			.map((row) => row.id)
-	);
-
-	const seenParticipants = new Set<number>();
-	for (const participant of input.participants) {
-		if (!ownedMemberIds.has(participant.memberId)) {
-			return { ok: false, error: 'Participante inválido ou não pertence à sua conta.' };
-		}
-		if (seenParticipants.has(participant.memberId)) {
-			return { ok: false, error: 'Participante duplicado no lançamento.' };
-		}
-		if (!participant.weight.gt(ZERO)) {
-			return { ok: false, error: 'O peso de cada participante deve ser maior que zero.' };
-		}
-		seenParticipants.add(participant.memberId);
-	}
-
-	let effectivePaymentMethodId: number | null = null;
-	let effectivePaidByMemberId = input.paidByMemberId;
-
-	if (input.paymentMethodId !== null) {
-		const method = ctx.db
-			.select({
-				id: billPaymentMethods.id,
-				ownerMemberId: billPaymentMethods.ownerMemberId
-			})
-			.from(billPaymentMethods)
-			.where(
-				and(
-					eq(billPaymentMethods.id, input.paymentMethodId),
-					eq(billPaymentMethods.userId, ctx.userId)
-				)
-			)
-			.get();
-		if (!method) {
-			return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
-		}
-		effectivePaymentMethodId = method.id;
-		effectivePaidByMemberId = method.ownerMemberId;
-	} else if (!ownedMemberIds.has(input.paidByMemberId)) {
-		return { ok: false, error: 'Pagador inválido ou não pertence à sua conta.' };
-	}
+	const effectivePaymentMethodId = validated.paymentMethodId;
+	const effectivePaidByMemberId = validated.paidByMemberId;
 
 	const slices = generateInstallmentSchedule(
 		input.totalAmount,
@@ -251,15 +216,7 @@ export function createInstallmentPlan(
 				.returning({ id: billEntries.id })
 				.all();
 
-			tx.insert(billEntryParticipants)
-				.values(
-					input.participants.map((participant) => ({
-						entryId: entry.id,
-						memberId: participant.memberId,
-						weight: participant.weight
-					}))
-				)
-				.run();
+			insertEntryParticipants(tx, entry.id, input.participants);
 		}
 	});
 
@@ -273,12 +230,7 @@ export function instantiateInstallmentsForCycle(
 	ctx: UserDb,
 	referenceMonth: YearMonth
 ): SyncInstallmentsResult {
-	const cycle = ctx.db
-		.select({ status: billCycles.status })
-		.from(billCycles)
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
-		.get();
-	if (cycle?.status === 'CLOSED') {
+	if (isCycleClosed(ctx, referenceMonth)) {
 		return { ok: false, error: 'Ciclo fechado não pode receber parcelas.' };
 	}
 
@@ -348,11 +300,7 @@ export function instantiateInstallmentsForCycle(
 		}
 	}
 
-	const fallbackMembers = ctx.db
-		.select({ id: billMembers.id })
-		.from(billMembers)
-		.where(and(eq(billMembers.userId, ctx.userId), eq(billMembers.active, true)))
-		.all();
+	const fallbackParticipants = loadFallbackActiveParticipants(ctx);
 
 	ctx.db.transaction((tx) => {
 		for (const { plan, slice } of pendingSlices) {
@@ -379,21 +327,9 @@ export function instantiateInstallmentsForCycle(
 
 			const planParticipants = participantsByPlan.get(plan.id);
 			const participantsToCopy =
-				planParticipants && planParticipants.length > 0
-					? planParticipants
-					: fallbackMembers.map((member) => ({ memberId: member.id, weight: ONE }));
+				planParticipants && planParticipants.length > 0 ? planParticipants : fallbackParticipants;
 
-			if (participantsToCopy.length > 0) {
-				tx.insert(billEntryParticipants)
-					.values(
-						participantsToCopy.map((participant) => ({
-							entryId: entry.id,
-							memberId: participant.memberId,
-							weight: participant.weight
-						}))
-					)
-					.run();
-			}
+			insertEntryParticipants(tx, entry.id, participantsToCopy);
 		}
 	});
 
@@ -420,26 +356,7 @@ export function listInstallmentPlans(ctx: UserDb): InstallmentPlansOverview {
 		};
 	}
 
-	const memberNameById = new Map(
-		ctx.db
-			.select({ id: billMembers.id, name: billMembers.name })
-			.from(billMembers)
-			.where(eq(billMembers.userId, ctx.userId))
-			.all()
-			.map((row) => [row.id, row.name])
-	);
-	const methodById = new Map(
-		ctx.db
-			.select({
-				id: billPaymentMethods.id,
-				name: billPaymentMethods.name,
-				kind: billPaymentMethods.kind
-			})
-			.from(billPaymentMethods)
-			.where(eq(billPaymentMethods.userId, ctx.userId))
-			.all()
-			.map((row) => [row.id, row])
-	);
+	const { memberNameById, methodById } = loadMemberAndMethodLookups(ctx);
 	const cycleStatusByMonth = new Map<YearMonth, BillCycleStatus>(
 		ctx.db
 			.select({ referenceMonth: billCycles.referenceMonth, status: billCycles.status })

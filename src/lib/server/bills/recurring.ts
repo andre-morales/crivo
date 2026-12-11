@@ -5,18 +5,22 @@ import type Decimal from 'decimal.js';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import type { PaymentMethodKind, RecurringAmountMode, WeightedParticipant } from '#lib/bills/types';
 import { buildIsoDateInMonth, type YearMonth } from '#lib/bills/year-month';
-import { ONE, ZERO } from '#lib/utils/decimal';
+import { ZERO } from '#lib/utils/decimal';
 import type { UserDb } from '#lib/server/db';
 import {
-	billCycles,
 	billEntries,
-	billEntryParticipants,
-	billMembers,
-	billPaymentMethods,
 	billRecurringTemplateParticipants,
 	billRecurringTemplates
 } from '#lib/server/db/schema';
 import type { BillEntryParticipantRow } from './cycles';
+import {
+	type BillTx,
+	insertEntryParticipants,
+	isCycleClosed,
+	loadFallbackActiveParticipants,
+	loadMemberAndMethodLookups,
+	validateParticipantsAndPaymentSource
+} from './helpers';
 import type { BillMutationResult } from './settings';
 
 /**
@@ -81,26 +85,7 @@ export function listRecurringTemplates(ctx: UserDb): RecurringTemplateRow[] {
 		return [];
 	}
 
-	const memberNameById = new Map(
-		ctx.db
-			.select({ id: billMembers.id, name: billMembers.name })
-			.from(billMembers)
-			.where(eq(billMembers.userId, ctx.userId))
-			.all()
-			.map((row) => [row.id, row.name])
-	);
-	const methodById = new Map(
-		ctx.db
-			.select({
-				id: billPaymentMethods.id,
-				name: billPaymentMethods.name,
-				kind: billPaymentMethods.kind
-			})
-			.from(billPaymentMethods)
-			.where(eq(billPaymentMethods.userId, ctx.userId))
-			.all()
-			.map((row) => [row.id, row])
-	);
+	const { memberNameById, methodById } = loadMemberAndMethodLookups(ctx);
 
 	const participantRows = ctx.db
 		.select({
@@ -314,12 +299,7 @@ export function instantiateRecurringBillsForCycle(
 	ctx: UserDb,
 	referenceMonth: YearMonth
 ): SyncRecurringResult {
-	const cycle = ctx.db
-		.select({ status: billCycles.status })
-		.from(billCycles)
-		.where(and(eq(billCycles.userId, ctx.userId), eq(billCycles.referenceMonth, referenceMonth)))
-		.get();
-	if (cycle?.status === 'CLOSED') {
+	if (isCycleClosed(ctx, referenceMonth)) {
 		return { ok: false, error: 'Ciclo fechado não pode receber contas fixas.' };
 	}
 
@@ -347,11 +327,7 @@ export function instantiateRecurringBillsForCycle(
 		return { ok: true, createdCount: 0 };
 	}
 
-	const fallbackMembers = ctx.db
-		.select({ id: billMembers.id })
-		.from(billMembers)
-		.where(and(eq(billMembers.userId, ctx.userId), eq(billMembers.active, true)))
-		.all();
+	const fallbackParticipants = loadFallbackActiveParticipants(ctx);
 
 	ctx.db.transaction((tx) => {
 		for (const template of missingTemplates) {
@@ -378,19 +354,9 @@ export function instantiateRecurringBillsForCycle(
 			const participantsToCopy =
 				template.participants.length > 0
 					? template.participants.map((p) => ({ memberId: p.memberId, weight: p.weight }))
-					: fallbackMembers.map((m) => ({ memberId: m.id, weight: ONE }));
+					: fallbackParticipants;
 
-			if (participantsToCopy.length > 0) {
-				tx.insert(billEntryParticipants)
-					.values(
-						participantsToCopy.map((participant) => ({
-							entryId: entry.id,
-							memberId: participant.memberId,
-							weight: participant.weight
-						}))
-					)
-					.run();
-			}
+			insertEntryParticipants(tx, entry.id, participantsToCopy);
 		}
 	});
 
@@ -401,7 +367,7 @@ export function instantiateRecurringBillsForCycle(
  * Insert weighted participant rows for a recurring template inside a transaction.
  */
 function insertTemplateParticipants(
-	tx: Parameters<Parameters<UserDb['db']['transaction']>[0]>[0],
+	tx: BillTx,
 	templateId: number,
 	participants: readonly WeightedParticipant[]
 ): void {
@@ -441,66 +407,21 @@ function prepareRecurringTemplateInput(
 		};
 	}
 
-	if (input.participants.length === 0) {
-		return { ok: false, error: 'Selecione ao menos um participante para a conta fixa.' };
-	}
-
-	const ownedMemberIds = new Set(
-		ctx.db
-			.select({ id: billMembers.id })
-			.from(billMembers)
-			.where(eq(billMembers.userId, ctx.userId))
-			.all()
-			.map((row) => row.id)
-	);
-
-	const seenParticipants = new Set<number>();
-	for (const participant of input.participants) {
-		if (!ownedMemberIds.has(participant.memberId)) {
-			return { ok: false, error: 'Participante inválido ou não pertence à sua conta.' };
-		}
-		if (seenParticipants.has(participant.memberId)) {
-			return { ok: false, error: 'Participante duplicado na conta fixa.' };
-		}
-		if (!participant.weight.gt(ZERO)) {
-			return { ok: false, error: 'O peso de cada participante deve ser maior que zero.' };
-		}
-		seenParticipants.add(participant.memberId);
-	}
-
-	if (input.paymentMethodId === null) {
-		if (!ownedMemberIds.has(input.paidByMemberId)) {
-			return { ok: false, error: 'Pagador inválido ou não pertence à sua conta.' };
-		}
-		return {
-			ok: true,
-			paymentMethodId: null,
-			paidByMemberId: input.paidByMemberId,
-			defaultAmount: input.defaultAmount
-		};
-	}
-
-	const method = ctx.db
-		.select({
-			id: billPaymentMethods.id,
-			ownerMemberId: billPaymentMethods.ownerMemberId
-		})
-		.from(billPaymentMethods)
-		.where(
-			and(
-				eq(billPaymentMethods.id, input.paymentMethodId),
-				eq(billPaymentMethods.userId, ctx.userId)
-			)
-		)
-		.get();
-	if (!method) {
-		return { ok: false, error: 'Meio de pagamento inválido ou não pertence à sua conta.' };
+	const validated = validateParticipantsAndPaymentSource(ctx, {
+		participants: input.participants,
+		paymentMethodId: input.paymentMethodId,
+		paidByMemberId: input.paidByMemberId,
+		emptyParticipantsError: 'Selecione ao menos um participante para a conta fixa.',
+		duplicateParticipantError: 'Participante duplicado na conta fixa.'
+	});
+	if (!validated.ok) {
+		return validated;
 	}
 
 	return {
 		ok: true,
-		paymentMethodId: method.id,
-		paidByMemberId: method.ownerMemberId,
+		paymentMethodId: validated.paymentMethodId,
+		paidByMemberId: validated.paidByMemberId,
 		defaultAmount: input.defaultAmount
 	};
 }

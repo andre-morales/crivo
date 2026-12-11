@@ -4,6 +4,30 @@ import { ZERO } from '#lib/utils/decimal';
 import type { TransactionType } from '../../interfaces';
 import type { LedgerTransaction } from '../../transactions';
 
+/**
+ * Common cash-flow, tax, fee, and realized-gain totals shared across ledger replay results.
+ */
+export interface LedgerTotals {
+	openQuantity: Decimal;
+	remainingCostBasis: Decimal;
+	totalInvested: Decimal;
+	totalSalesGross: Decimal;
+	totalSalesNet: Decimal;
+	totalDividendsGross: Decimal;
+	totalDividendsNet: Decimal;
+	totalJcpGross: Decimal;
+	totalJcpNet: Decimal;
+	totalAmortizationsGross: Decimal;
+	totalAmortizationsNet: Decimal;
+	totalCashReceivedNet: Decimal;
+	totalTaxPaid: Decimal;
+	totalFees: Decimal;
+	realizedGainGross: Decimal;
+}
+
+/**
+ * Single open acquisition lot tracked by FIFO ledger accounting.
+ */
 export interface OpenLot {
 	txId: number;
 	date: IsoDate;
@@ -16,9 +40,146 @@ export interface OpenLot {
 	taxAlreadyPaid: Decimal;
 }
 
+/**
+ * Stateful ledger account contract stepped chronologically by `LedgerCursor`.
+ */
 export interface ReplayableAccount<TSnapshot> {
 	apply: (tx: LedgerTransaction) => void;
 	snapshot: () => TSnapshot;
+}
+
+/**
+ * Abstract base ledger account holding shared cash-flow, tax, fee, and realized-gain
+ * accumulators reused by `LotFifoAccount` and `WeightedAverageAccount`.
+ */
+export abstract class BaseAccount<TSnapshot> implements ReplayableAccount<TSnapshot> {
+	protected totalInvested = ZERO;
+	protected totalSalesGross = ZERO;
+	protected totalSalesNet = ZERO;
+	protected totalDividendsGross = ZERO;
+	protected totalDividendsNet = ZERO;
+	protected totalJcpGross = ZERO;
+	protected totalJcpNet = ZERO;
+	protected totalAmortizationsGross = ZERO;
+	protected totalAmortizationsNet = ZERO;
+	protected totalTaxPaid = ZERO;
+	protected totalFees = ZERO;
+	protected realizedGainGross = ZERO;
+
+	/**
+	 * Record invested capital and fees for a BUY event.
+	 */
+	protected recordBuy(costBasis: Decimal, fee: Decimal): void {
+		this.totalInvested = this.totalInvested.plus(costBasis);
+		this.totalFees = this.totalFees.plus(fee);
+	}
+
+	/**
+	 * Record gross/net proceeds, tax, fees, and realized capital gain/loss for a disposal event.
+	 */
+	protected recordDisposal(
+		gross: Decimal,
+		tax: Decimal,
+		fee: Decimal,
+		allocatedCost: Decimal
+	): void {
+		this.totalSalesGross = this.totalSalesGross.plus(gross);
+		this.totalSalesNet = this.totalSalesNet.plus(gross.minus(tax).minus(fee));
+		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
+		this.totalFees = this.totalFees.plus(fee);
+		this.realizedGainGross = this.realizedGainGross.plus(gross.minus(fee).minus(allocatedCost));
+	}
+
+	/**
+	 * Record gross/net amortization cash flow, tax, fees, and excess gain over reduced cost basis.
+	 */
+	protected recordAmortization(
+		gross: Decimal,
+		tax: Decimal,
+		fee: Decimal,
+		costReduced: Decimal
+	): void {
+		this.totalAmortizationsGross = this.totalAmortizationsGross.plus(gross);
+		this.totalAmortizationsNet = this.totalAmortizationsNet.plus(gross.minus(tax).minus(fee));
+		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
+		this.totalFees = this.totalFees.plus(fee);
+		this.realizedGainGross = this.realizedGainGross.plus(gross.minus(costReduced).minus(fee));
+	}
+
+	/**
+	 * Apply a DIVIDEND cash distribution event.
+	 */
+	protected applyDividend(gross: Decimal, tax: Decimal, fee: Decimal): void {
+		this.totalDividendsGross = this.totalDividendsGross.plus(gross);
+		this.totalDividendsNet = this.totalDividendsNet.plus(gross.minus(tax).minus(fee));
+		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
+		this.totalFees = this.totalFees.plus(fee);
+	}
+
+	/**
+	 * Apply a JCP (Juros sobre Capital Próprio) distribution event.
+	 */
+	protected applyJcp(gross: Decimal, tax: Decimal, fee: Decimal): void {
+		this.totalJcpGross = this.totalJcpGross.plus(gross);
+		this.totalJcpNet = this.totalJcpNet.plus(gross.minus(tax).minus(fee));
+		this.totalTaxPaid = this.totalTaxPaid.plus(tax);
+		this.totalFees = this.totalFees.plus(fee);
+	}
+
+	/**
+	 * Build the shared `LedgerTotals` slice for finalized ledger replay results.
+	 */
+	protected buildBaseTotals(
+		openQuantity: Decimal,
+		remainingCostBasis: Decimal,
+		extraCashReceivedNet: Decimal = ZERO
+	): LedgerTotals {
+		return {
+			openQuantity,
+			remainingCostBasis,
+			totalInvested: this.totalInvested,
+			totalSalesGross: this.totalSalesGross,
+			totalSalesNet: this.totalSalesNet,
+			totalDividendsGross: this.totalDividendsGross,
+			totalDividendsNet: this.totalDividendsNet,
+			totalJcpGross: this.totalJcpGross,
+			totalJcpNet: this.totalJcpNet,
+			totalAmortizationsGross: this.totalAmortizationsGross,
+			totalAmortizationsNet: this.totalAmortizationsNet,
+			totalCashReceivedNet: extraCashReceivedNet
+				.plus(this.totalDividendsNet)
+				.plus(this.totalJcpNet)
+				.plus(this.totalAmortizationsNet),
+			totalTaxPaid: this.totalTaxPaid,
+			totalFees: this.totalFees,
+			realizedGainGross: this.realizedGainGross
+		};
+	}
+
+	/**
+	 * Apply a single chronological transaction to this ledger account.
+	 */
+	public abstract apply(tx: LedgerTransaction): void;
+
+	/**
+	 * Capture the current position state as a point-in-time snapshot.
+	 */
+	public abstract snapshot(): TSnapshot;
+}
+
+/**
+ * Sort transactions chronologically up to `asOfDate` and replay them into `account`.
+ */
+export function replayAccount<TAccount extends ReplayableAccount<unknown>>(
+	account: TAccount,
+	transactions: readonly LedgerTransaction[],
+	asOfDate?: IsoDate
+): TAccount {
+	const sorted = sortTransactionsChronologically(transactions, asOfDate);
+	for (const tx of sorted) {
+		account.apply(tx);
+	}
+	return account;
 }
 
 /**

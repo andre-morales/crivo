@@ -13,7 +13,6 @@
 	import { createTableSort } from '#lib/utils/table-sort.svelte';
 	import type { PageData } from './$types';
 	import AllocationCard from './AllocationCard.svelte';
-	import AllocationPieCard from './AllocationPieCard.svelte';
 	import PerformanceChartCard from './PerformanceChartCard.svelte';
 
 	type DashboardPositionRow = PageData['dashboard']['openPositions'][number];
@@ -282,8 +281,13 @@
 	<!-- Allocation Breakdowns -->
 	{#if d.openPositionCount > 0}
 		<section class="alloc-grid">
-			<AllocationPieCard title="Alocação por Classe" items={d.byAssetClass} />
-			<AllocationPieCard title="Alocação por Indexador" subtitle="Renda Fixa" items={d.byIndexer} />
+			<AllocationCard variant="pie" title="Alocação por Classe" items={d.byAssetClass} />
+			<AllocationCard
+				variant="pie"
+				title="Alocação por Indexador"
+				subtitle="Renda Fixa"
+				items={d.byIndexer}
+			/>
 			<AllocationCard title="Alocação por Vencimento" subtitle="Renda Fixa" items={d.byMaturity} />
 		</section>
 	{/if}
@@ -330,7 +334,7 @@
 									{/if}
 								</td>
 								<td>
-									<div class="badges">
+									<div class="badges badges--nowrap">
 										{#if item.assetClass === 'RENDA_FIXA'}
 											{#if item.rfType}
 												<span class="badge">{RF_TYPE_SHORT_LABELS[item.rfType]}</span>
@@ -419,18 +423,6 @@
 		font-size: 0.88rem;
 	}
 
-	.empty-card {
-		display: flex;
-		flex-direction: column;
-		gap: 0.65rem;
-		align-items: flex-start;
-
-		h2,
-		p {
-			margin: 0;
-		}
-	}
-
 	.empty-actions {
 		display: flex;
 		gap: 0.65rem;
@@ -461,31 +453,5 @@
 			margin: 0;
 			font-size: 1.1rem;
 		}
-	}
-
-	.asset-link {
-		color: $accent;
-
-		&:hover {
-			text-decoration: underline;
-		}
-	}
-
-	.sub {
-		font-size: 0.8rem;
-		margin-top: 0.15rem;
-	}
-
-	.badges {
-		display: flex;
-		flex-wrap: nowrap;
-		align-items: center;
-		gap: 0.35rem;
-		white-space: nowrap;
-	}
-
-	.estimated-value {
-		color: $warning;
-		font-weight: 600;
 	}
 </style>

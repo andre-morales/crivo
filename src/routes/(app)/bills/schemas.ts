@@ -1,17 +1,19 @@
-import type Decimal from 'decimal.js';
 import { z } from 'zod';
 import { BILL_ENTRY_KINDS, BILL_SPLIT_SCOPES } from '#lib/bills/types';
 import { toYearMonth, type YearMonth } from '#lib/bills/year-month';
-import { d, HUNDRED, ZERO } from '#lib/utils/decimal';
+import { incomeCapPercentSchema, participantsJsonSchema } from '#lib/server/bills/schemas';
 import {
+	jsonOptionalDecimal,
 	optionalPositiveInt,
 	optionalString,
+	parseJsonField,
 	positiveInt,
 	requiredDecimal,
 	requiredEnum,
 	requiredIsoDate,
 	requiredString
 } from '#lib/server/forms';
+import { ZERO } from '#lib/utils/decimal';
 
 export const openCycleSchema = z.object({
 	referenceMonth: requiredYearMonth('Mês de referência'),
@@ -23,11 +25,7 @@ const cycleMemberItemSchema = z.object({
 	income: jsonOptionalDecimal('Renda no mês').refine((value) => !value?.isNegative(), {
 		error: 'Renda no mês não pode ser negativa.'
 	}),
-	incomeCapPercent: jsonOptionalDecimal('Teto de renda (%)')
-		.refine((value) => value === null || (value.gt(ZERO) && value.lte(HUNDRED)), {
-			error: 'Teto de renda deve ser maior que 0% e no máximo 100%.'
-		})
-		.transform((value) => (value === null ? null : value.div(HUNDRED))),
+	incomeCapPercent: incomeCapPercentSchema(jsonOptionalDecimal('Teto de renda (%)')),
 	participates: z.boolean()
 });
 
@@ -38,21 +36,11 @@ export const saveCycleMembersSchema = z.object({
 	)
 });
 
-const participantItemSchema = z.object({
-	memberId: positiveInt,
-	weight: jsonRequiredDecimal('Peso do participante').refine((value) => value.gt(ZERO), {
-		error: 'O peso de cada participante deve ser maior que zero.'
-	})
+const participantsArraySchema = participantsJsonSchema({
+	fieldLabel: 'participantes do lançamento',
+	emptyError: 'Selecione ao menos um participante para o lançamento.',
+	duplicateError: 'Participante duplicado no lançamento.'
 });
-
-const participantsArraySchema = parseJsonField('participantes do lançamento').pipe(
-	z
-		.array(participantItemSchema)
-		.min(1, 'Selecione ao menos um participante para o lançamento.')
-		.refine((items) => new Set(items.map((item) => item.memberId)).size === items.length, {
-			error: 'Participante duplicado no lançamento.'
-		})
-);
 
 const entryBaseFields = {
 	kind: requiredEnum(BILL_ENTRY_KINDS, 'Selecione um tipo de lançamento válido.'),
@@ -144,60 +132,6 @@ function requiredYearMonth(label: string): z.ZodType<YearMonth> {
 			return toYearMonth(raw);
 		} catch {
 			ctx.addIssue(`Mês inválido para ${label}: "${raw}". Use AAAA-MM.`);
-			return z.NEVER;
-		}
-	});
-}
-
-/**
- * Parse a JSON-encoded hidden form field safely.
- */
-function parseJsonField(label: string): z.ZodType {
-	return z.string().transform((raw, ctx) => {
-		try {
-			return JSON.parse(raw) as unknown;
-		} catch {
-			ctx.addIssue(`Dados inválidos em ${label}.`);
-			return z.NEVER;
-		}
-	});
-}
-
-/**
- * Parse an optional string/null decimal field from JSON payloads.
- */
-function jsonOptionalDecimal(label: string): z.ZodType<Decimal | null> {
-	return z.union([z.string(), z.null()]).transform((raw, ctx) => {
-		if (raw === null) {
-			return null;
-		}
-		const normalized = raw.trim().replace(',', '.');
-		if (normalized.length === 0) {
-			return null;
-		}
-		try {
-			return d(normalized);
-		} catch {
-			ctx.addIssue(`Valor numérico inválido para ${label}: "${normalized}".`);
-			return z.NEVER;
-		}
-	});
-}
-
-/**
- * Parse a required string/number decimal field from JSON payloads.
- */
-function jsonRequiredDecimal(label: string): z.ZodType<Decimal> {
-	return z.union([z.string(), z.number()]).transform((raw, ctx) => {
-		const normalized = String(raw).trim().replace(',', '.');
-		if (normalized.length === 0) {
-			ctx.addIssue(`Informe um valor válido para ${label}.`);
-			return z.NEVER;
-		}
-		try {
-			return d(normalized);
-		} catch {
-			ctx.addIssue(`Valor numérico inválido para ${label}: "${normalized}".`);
 			return z.NEVER;
 		}
 	});

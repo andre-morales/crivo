@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { requireUserDb } from '#lib/server/auth/session';
+import { toggleActiveSchema } from '#lib/server/bills/schemas';
 import {
 	createBillMember,
 	createPaymentMethod,
@@ -18,7 +19,6 @@ import type { Actions, PageServerLoad } from './$types';
 import {
 	memberFormSchema,
 	paymentMethodFormSchema,
-	toggleActiveFormSchema,
 	updateMemberFormSchema,
 	updatePaymentMethodFormSchema
 } from './schemas';
@@ -69,7 +69,7 @@ export const actions: Actions = {
 	toggleMember: async ({ locals, request }) => {
 		const ctx = requireUserDb(locals);
 		const formData = await request.formData();
-		const parsed = safeParseFormSchema(toggleActiveFormSchema, formData);
+		const parsed = safeParseFormSchema(toggleActiveSchema, formData);
 		if (!parsed.ok) {
 			return fail(400, toast('error', 'Dados inválidos para atualizar membro.'));
 		}
@@ -133,7 +133,7 @@ export const actions: Actions = {
 	togglePaymentMethod: async ({ locals, request }) => {
 		const ctx = requireUserDb(locals);
 		const formData = await request.formData();
-		const parsed = safeParseFormSchema(toggleActiveFormSchema, formData);
+		const parsed = safeParseFormSchema(toggleActiveSchema, formData);
 		if (!parsed.ok) {
 			return fail(400, toast('error', 'Dados inválidos para atualizar meio de pagamento.'));
 		}

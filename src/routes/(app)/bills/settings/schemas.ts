@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PAYMENT_METHOD_KINDS } from '#lib/bills/types';
-import { HUNDRED, ONE, ZERO } from '#lib/utils/decimal';
+import { incomeCapPercentSchema } from '#lib/server/bills/schemas';
 import {
 	optionalDecimal,
 	optionalString,
@@ -8,17 +8,14 @@ import {
 	requiredEnum,
 	requiredString
 } from '#lib/server/forms';
+import { ONE, ZERO } from '#lib/utils/decimal';
 
 const memberFields = {
 	name: requiredString('Informe o nome do membro.'),
 	defaultIncome: optionalDecimal('Renda padrão').refine((value) => !value?.isNegative(), {
 		error: 'Renda padrão não pode ser negativa.'
 	}),
-	incomeCapPercent: optionalDecimal('Teto de renda (%)')
-		.refine((value) => value === null || (value.gt(ZERO) && value.lte(HUNDRED)), {
-			error: 'Teto de renda deve ser maior que 0% e no máximo 100%.'
-		})
-		.transform((value) => (value === null ? null : value.div(HUNDRED))),
+	incomeCapPercent: incomeCapPercentSchema(optionalDecimal('Teto de renda (%)')),
 	defaultWeight: optionalDecimal('Peso padrão')
 		.refine((value) => value === null || value.gt(ZERO), {
 			error: 'Peso padrão deve ser maior que zero.'
@@ -48,11 +45,6 @@ export const paymentMethodFormSchema = z.object(paymentMethodFields);
 export const updatePaymentMethodFormSchema = z.object({
 	id: positiveInt,
 	...paymentMethodFields
-});
-
-export const toggleActiveFormSchema = z.object({
-	id: positiveInt,
-	active: z.enum(['true', 'false']).transform((value) => value === 'true')
 });
 
 /**

@@ -1,6 +1,6 @@
 import type Decimal from 'decimal.js';
 import { z } from 'zod';
-import { d } from '#lib/utils/decimal';
+import { parseDecimalInput } from '#lib/utils/decimal';
 import { type IsoDate, toIsoDate } from '#lib/utils/date';
 
 export type FormParseResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -105,6 +105,46 @@ export function requiredEnum<T extends readonly [string, ...string[]]>(
 }
 
 /**
+ * Parse a JSON-encoded hidden form field safely.
+ */
+export function parseJsonField(label: string): z.ZodType {
+	return z.string().transform((raw, ctx) => {
+		try {
+			return JSON.parse(raw) as unknown;
+		} catch {
+			ctx.addIssue(`Dados inválidos em ${label}.`);
+			return z.NEVER;
+		}
+	});
+}
+
+/**
+ * Parse a required string or number decimal field from JSON payloads (accepting pt-BR comma decimals).
+ */
+export function jsonRequiredDecimal(label: string): z.ZodType<Decimal> {
+	return z.union([z.string(), z.number()]).transform((raw, ctx) => {
+		const trimmed = String(raw).trim();
+		if (trimmed.length === 0) {
+			ctx.addIssue(`Informe um valor válido para ${label}.`);
+			return z.NEVER;
+		}
+		return parseDecimalOrAddIssue(trimmed, label, ctx);
+	});
+}
+
+/**
+ * Parse an optional string or null decimal field from JSON payloads (accepting pt-BR comma decimals).
+ */
+export function jsonOptionalDecimal(label: string): z.ZodType<Decimal | null> {
+	return z.union([z.string(), z.null()]).transform((raw, ctx) => {
+		if (raw === null || raw.trim().length === 0) {
+			return null;
+		}
+		return parseDecimalOrAddIssue(raw, label, ctx);
+	});
+}
+
+/**
  * Type guard verifying a form string belongs to a readonly enum list.
  */
 export function isOneOf<T extends string>(list: readonly T[], value: string): value is T {
@@ -135,15 +175,20 @@ function formDataToRecord(formData: FormData): Record<string, string> {
  * Parse a non-empty string into a `Decimal` (accepting pt-BR comma decimals) or attach a Zod issue.
  */
 function decimal(label: string) {
-	return z.string().transform((raw, ctx) => {
-		const normalized = raw.replace(',', '.');
-		try {
-			return d(normalized);
-		} catch {
-			ctx.addIssue(`Valor numérico inválido para ${label}: "${normalized}".`);
-			return z.NEVER;
-		}
-	});
+	return z.string().transform((raw, ctx) => parseDecimalOrAddIssue(raw, label, ctx));
+}
+
+/**
+ * Convert a raw pt-BR decimal string into `Decimal`, or record a Zod validation issue.
+ */
+function parseDecimalOrAddIssue(raw: string, label: string, ctx: z.RefinementCtx): Decimal {
+	try {
+		return parseDecimalInput(raw);
+	} catch {
+		const normalized = raw.trim().replace(',', '.');
+		ctx.addIssue(`Valor numérico inválido para ${label}: "${normalized}".`);
+		return z.NEVER;
+	}
 }
 
 /**

@@ -149,9 +149,4 @@
 		background: $surface-muted;
 		font-size: 0.85rem;
 	}
-
-	.empty {
-		margin: 0;
-		font-size: 0.88rem;
-	}
 </style>

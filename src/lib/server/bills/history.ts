@@ -180,6 +180,8 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 		return { ok: false, error: 'Não foi possível gerar o relatório deste ciclo.' };
 	}
 
+	const reportPayload = {...artifact, closedAt};
+
 	ctx.db.transaction((tx) => {
 		tx.update(billCycles)
 			.set({
@@ -192,16 +194,7 @@ export function closeBillCycle(ctx: UserDb, input: CloseCycleInput): CloseCycleR
 			.run();
 
 		tx.insert(billCycleReports)
-			.values({
-				cycleId: cycle.id,
-				reportVersion: artifact.reportVersion,
-				reportHtml: artifact.reportHtml,
-				entryCount: artifact.entryCount,
-				totalSharedGross: artifact.totalSharedGross,
-				totalPersonal: artifact.totalPersonal,
-				cappedMemberNamesJson: artifact.cappedMemberNamesJson,
-				createdAt: closedAt
-			})
+			.values({ cycleId: cycle.id, ...reportPayload })
 			.run();
 	});
 
@@ -245,29 +238,13 @@ export function regenerateClosedCycleReport(
 		return { ok: false, error: 'Não foi possível gerar o relatório deste ciclo.' };
 	}
 
+	const reportPayload = {...artifact, generatedAt};
 	ctx.db
 		.insert(billCycleReports)
-		.values({
-			cycleId: cycle.id,
-			reportVersion: artifact.reportVersion,
-			reportHtml: artifact.reportHtml,
-			entryCount: artifact.entryCount,
-			totalSharedGross: artifact.totalSharedGross,
-			totalPersonal: artifact.totalPersonal,
-			cappedMemberNamesJson: artifact.cappedMemberNamesJson,
-			createdAt: generatedAt
-		})
+		.values({ cycleId: cycle.id, ...reportPayload })
 		.onConflictDoUpdate({
 			target: billCycleReports.cycleId,
-			set: {
-				reportVersion: artifact.reportVersion,
-				reportHtml: artifact.reportHtml,
-				entryCount: artifact.entryCount,
-				totalSharedGross: artifact.totalSharedGross,
-				totalPersonal: artifact.totalPersonal,
-				cappedMemberNamesJson: artifact.cappedMemberNamesJson,
-				createdAt: generatedAt
-			}
+			set: reportPayload
 		})
 		.run();
 

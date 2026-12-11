@@ -250,11 +250,6 @@
 		font-size: 1.1rem;
 	}
 
-	.sub {
-		font-size: 0.8rem;
-		margin-top: 0.15rem;
-	}
-
 	.row-actions {
 		display: inline-flex;
 		align-items: center;
@@ -282,11 +277,6 @@
 		border-radius: $card-radius;
 		background: $surface;
 		font-size: 0.84rem;
-	}
-
-	.empty {
-		margin: 0;
-		font-size: 0.92rem;
 	}
 
 	.hidden-form {

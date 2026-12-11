@@ -17,20 +17,8 @@ import {
 	listBillMembers,
 	listPaymentMethods
 } from '#lib/server/bills/settings';
-import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
-import { users } from '#lib/server/db/schema';
-
-/**
- * Create a test user and return its tenant-scoped `UserDb` context.
- */
-function createTestUserDb(conn: DbConnection, username: string): UserDb {
-	const [user] = conn.db
-		.insert(users)
-		.values({ username, passwordHash: 'scrypt:00:00' })
-		.returning({ id: users.id })
-		.all();
-	return { db: conn.db, userId: user.id };
-}
+import type { DbConnection } from '#lib/server/db';
+import { createTestUserDb, openTestDb } from '../helpers/db';
 
 describe('bills recurring templates & cycle instantiation', () => {
 	let conn: DbConnection | null = null;
@@ -41,8 +29,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 	});
 
 	it('validates CRUD rules and auto-instantiates active fixed/variable templates on openBillCycle', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const ctx = createTestUserDb(conn, 'alice');
 
 		createBillMember(ctx, {
@@ -209,8 +196,7 @@ describe('bills recurring templates & cycle instantiation', () => {
 	});
 
 	it('updates, deletes templates without removing existing cycle entries, and isolates tenants', () => {
-		conn = createDb(':memory:');
-		runMigrations(conn.db);
+		conn = openTestDb();
 		const aliceCtx = createTestUserDb(conn, 'alice');
 		const bobCtx = createTestUserDb(conn, 'bob');
 

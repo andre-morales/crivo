@@ -10,7 +10,7 @@
 	import type { YearMonth } from '#lib/bills/year-month';
 	import Money from '#lib/components/format/Money.svelte';
 	import SortableTh from '#lib/components/ui/SortableTh.svelte';
-	import { ZERO } from '#lib/utils/decimal';
+	import { formatDecimalInput, ZERO } from '#lib/utils/decimal';
 	import type { BillEntryRow } from '#lib/server/bills/cycles';
 	import type { BillMemberRow, PaymentMethodRow } from '#lib/server/bills/settings';
 	import { type IsoDate, isoToBrDate } from '#lib/utils/date';
@@ -164,11 +164,11 @@
 	</div>
 
 	{#if entries.length === 0}
-		<p class="muted empty">
+		<p class="muted empty empty--spaced">
 			Nenhum lançamento neste ciclo ainda. Use "+ Novo lançamento" para começar.
 		</p>
 	{:else if filteredEntries.length === 0}
-		<p class="muted empty">Nenhum lançamento corresponde aos filtros aplicados.</p>
+		<p class="muted empty empty--spaced">Nenhum lançamento corresponde aos filtros aplicados.</p>
 	{:else}
 		<div class="table-wrap">
 			<table class="table">
@@ -245,7 +245,7 @@
 											type="text"
 											inputmode="decimal"
 											placeholder="Valor"
-											value={entry.amount.gt(ZERO) ? entry.amount.toFixed(2).replace('.', ',') : ''}
+											value={entry.amount.gt(ZERO) ? formatDecimalInput(entry.amount, 2) : ''}
 											required
 										/>
 										<button class="btn btn--filled btn--sm" type="submit">Confirmar</button>
@@ -344,17 +344,6 @@
 		margin-bottom: 1rem;
 	}
 
-	.sub {
-		font-size: 0.8rem;
-		margin-top: 0.15rem;
-	}
-
-	.badges {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 0.3rem;
-	}
-
 	.row-actions {
 		display: inline-flex;
 		align-items: center;
@@ -364,11 +353,6 @@
 
 	.edit-row {
 		background: $surface-muted;
-	}
-
-	.empty {
-		margin: 0.5rem 0 0;
-		font-size: 0.92rem;
 	}
 
 	@media (max-width: 768px) {

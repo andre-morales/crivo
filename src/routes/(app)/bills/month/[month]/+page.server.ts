@@ -41,10 +41,8 @@ import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, params }) => {
 	const ctx = requireUserDb(locals);
-	let month: YearMonth;
-	try {
-		month = toYearMonth(params.month);
-	} catch {
+	const month = parseMonthParam(params.month);
+	if (!month) {
 		throw error(404, 'Mês inválido.');
 	}
 
@@ -214,10 +212,8 @@ export const actions: Actions = {
 
 	updateReport: async ({ locals, params }) => {
 		const ctx = requireUserDb(locals);
-		let month: YearMonth;
-		try {
-			month = toYearMonth(params.month);
-		} catch {
+		const month = parseMonthParam(params.month);
+		if (!month) {
 			return fail(400, toast('error', 'Mês de referência inválido.'));
 		}
 
@@ -231,10 +227,8 @@ export const actions: Actions = {
 
 	deleteCycle: async ({ locals, params }) => {
 		const ctx = requireUserDb(locals);
-		let month: YearMonth;
-		try {
-			month = toYearMonth(params.month);
-		} catch {
+		const month = parseMonthParam(params.month);
+		if (!month) {
 			return fail(400, toast('error', 'Mês de referência inválido.'));
 		}
 
@@ -247,6 +241,17 @@ export const actions: Actions = {
 		throw redirect(303, '/bills');
 	}
 };
+
+/**
+ * Parse and validate a `YYYY-MM` route parameter, returning `null` when malformed.
+ */
+function parseMonthParam(raw: string): YearMonth | null {
+	try {
+		return toYearMonth(raw);
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Validate a cycle sync form submission and run a recurring/installment instantiator.
