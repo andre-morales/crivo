@@ -239,21 +239,25 @@ function mapGeminiError(err: unknown): AiEngineError {
 	}
 	if (status === 429) {
 		return new AiEngineError(
-			'Limite de requisições do Gemini atingido. Tente novamente em instantes.',
+			'Limite de requisições do modelo atingido.',
 			429
 		);
 	}
 	if (status === 400) {
 		return new AiEngineError(
-			'Requisição rejeitada pela API do Gemini. Verifique o modelo e a chave em Configurações.',
+			'Requisição rejeitada pelo servidor de IA. Verifique o modelo e a chave em Configurações.',
 			400
 		);
 	}
+	if (status === 503) {
+		return new AiEngineError(
+			'Modelo muito requisitado no momento. Tente novamente em breve',
+			503
+		);
+	}
 
-	return new AiEngineError(
-		'Não foi possível se comunicar com o Gemini. Tente novamente em instantes.',
-		502
-	);
+	// TODO: Should we log these to a console?
+	return new AiEngineError('Não foi possível se comunicar com o Gemini.', 502);
 }
 
 /**

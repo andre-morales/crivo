@@ -191,12 +191,7 @@
 		if (draft.rows.length === 0) {
 			return [{ label: 'Nenhuma posição de Renda Fixa encontrada', tone: 'default' }];
 		}
-		const pills: ImportSummaryPill[] = [
-			{
-				label: `${draft.rows.length} ${draft.rows.length === 1 ? 'posição' : 'posições'}`,
-				tone: 'default'
-			}
-		];
+		const pills: ImportSummaryPill[] = [];
 		if (triageCounts.new > 0) {
 			pills.push({
 				label: `${triageCounts.new} ${triageCounts.new === 1 ? 'novo' : 'novos'}`,
@@ -205,14 +200,8 @@
 		}
 		if (triageCounts.updates > 0) {
 			pills.push({
-				label: `${triageCounts.updates} com atualizações`,
+				label: `${triageCounts.updates} atualizações`,
 				tone: 'warning'
-			});
-		}
-		if (triageCounts.unchanged > 0) {
-			pills.push({
-				label: `${triageCounts.unchanged} sem atualizações`,
-				tone: 'default'
 			});
 		}
 		if (proposal.skippedNonRfCount > 0) {

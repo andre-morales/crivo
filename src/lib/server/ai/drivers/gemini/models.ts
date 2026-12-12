@@ -10,8 +10,7 @@ const GEMINI_MODELS_ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_PAGES = 10;
 
-const EXCLUDED_MODEL_PATTERNS =
-	/(?:^gemini-1\.0\b|^gemini-pro(?:-vision)?$|image|imagen|veo|video|tts|audio|robotics|computer-use|embedding|deep-research|nano-banana)/i;
+const ALLOWED_MODELS = /gemini-.*|gemma-.*/i;
 
 const rawGeminiModelSchema = z.object({
 	name: z.string(),
@@ -40,41 +39,6 @@ export interface GeminiModelOption {
 export type FetchGeminiModelsResult =
 	{ ok: true; models: GeminiModelOption[] } | { ok: false; error: string };
 
-/**
- * Filter raw Gemini `/v1beta/models` entries to models supporting `generateContent`,
- * tool calling, and document input (excluding image/video/audio/TTS/embedding/legacy 1.0 models).
- */
-export function filterGeminiModels(rawModels: readonly RawGeminiModel[]): GeminiModelOption[] {
-	const seen = new Set<string>();
-	const filtered: GeminiModelOption[] = [];
-
-	for (const model of rawModels) {
-		const methods = model.supportedGenerationMethods ?? [];
-		if (!methods.includes('generateContent')) {
-			continue;
-		}
-
-		const id = model.name.replace(/^models\//, '');
-		if (!id.startsWith('gemini-') || EXCLUDED_MODEL_PATTERNS.test(id)) {
-			continue;
-		}
-		if (seen.has(id)) {
-			continue;
-		}
-		seen.add(id);
-
-		const displayName = model.displayName?.trim();
-		filtered.push({
-			id,
-			displayName: displayName && displayName.length > 0 ? displayName : id,
-			description: model.description?.trim() ?? '',
-			inputTokenLimit: model.inputTokenLimit ?? null,
-			outputTokenLimit: model.outputTokenLimit ?? null
-		});
-	}
-
-	return filtered.sort((a, b) => b.id.localeCompare(a.id));
-}
 
 /**
  * Fetch available Gemini models in real time using the provided API key.
@@ -137,4 +101,34 @@ export async function fetchGeminiModels(apiKey: string): Promise<FetchGeminiMode
 		ok: true,
 		models: filterGeminiModels(collected)
 	};
+}
+
+/**
+ * Filter raw Gemini `/v1beta/models` entries to models supporting `generateContent`,
+ * tool calling, and document input.
+ */
+export function filterGeminiModels(rawModels: readonly RawGeminiModel[]): GeminiModelOption[] {
+	const filtered: GeminiModelOption[] = [];
+
+	for (const model of rawModels) {
+		if (!model.supportedGenerationMethods?.includes('generateContent')) continue;
+		
+		// Models under 256k input aren't usually for parsing
+		if ((model.inputTokenLimit ?? 0) < 256 * 1024) continue;
+
+		const id = model.name.replace(/^models\//, '');
+		if (!ALLOWED_MODELS.test(id)) continue;
+
+		const displayName = model.displayName?.trim();
+		filtered.push({
+			id,
+			displayName: displayName && displayName.length > 0 ? displayName : id,
+			description: model.description?.trim() ?? '',
+			inputTokenLimit: model.inputTokenLimit ?? null,
+			outputTokenLimit: model.outputTokenLimit ?? null
+		});
+	}
+
+	const sorted = filtered.sort((a, b) => b.id.localeCompare(a.id));
+	return sorted;
 }
