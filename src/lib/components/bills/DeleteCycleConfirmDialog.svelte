@@ -29,6 +29,7 @@
 	bind:this={formEl}
 	method="POST"
 	{action}
+	hidden
 	use:enhance={() =>
 		async ({ update }) => {
 			onClose();
@@ -68,9 +69,3 @@
 		Esta ação <strong>não pode ser desfeita</strong>.
 	{/if}
 </ConfirmDialog>
-
-<style>
-	form {
-		display: none;
-	}
-</style>

@@ -229,7 +229,7 @@
 			type="file"
 			multiple
 			accept={SUPPORTED_DOCUMENT_ACCEPT}
-			class="hidden-file"
+			hidden
 			disabled={isDropzoneDisabled}
 			onchange={handleFileInputChange}
 		/>
@@ -314,10 +314,6 @@
 
 <style lang="scss">
 	@use 'tokens' as *;
-
-	.hidden-file {
-		display: none;
-	}
 
 	.dropzone {
 		display: flex;

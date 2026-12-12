@@ -218,7 +218,7 @@
 			pendingDeleteTemplate = null;
 			await update();
 		}}
-	class="hidden-form"
+	hidden
 >
 	<input type="hidden" name="id" value={pendingDeleteTemplate?.id ?? ''} />
 </form>

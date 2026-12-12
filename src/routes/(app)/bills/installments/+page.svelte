@@ -213,7 +213,7 @@
 			pendingCancelPlan = null;
 			await update();
 		}}
-	class="hidden-form"
+	hidden
 >
 	<input type="hidden" name="planId" value={pendingCancelPlan?.id ?? ''} />
 </form>

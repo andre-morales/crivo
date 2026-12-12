@@ -29,10 +29,10 @@ Design rationale lives in `docs/DESIGN.md`; deferred ideas in `docs/FUTURE-IDEAS
 - `src/hooks.ts` — SvelteKit universal transport hooks (lossless `Decimal` serialization).
 - `src/hooks.server.ts` — Server request hook resolving session cookies and guarding authenticated routes.
 - `src/styles/tokens.scss` — Static Sass variables resolved at compile time, imported explicitly with `@use 'tokens' as *;` (resolved via Vite `loadPaths: ['src/styles']`) (control heights `$control-h-lg/md/sm` = 38/32/28px, colors, surfaces, borders, radii, semantic status tones).
-- `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `.num` tabular numerals, `.muted`, `.num-right`).
+- `src/styles/base.scss` — Global element resets (`box-sizing`, typography, `button { font-family: inherit }`, `[hidden] { display: none !important }`, `.num` tabular numerals, `.muted`, `.num-right`).
 - `src/styles/buttons.scss` — Button variants (`.btn`, `.btn--filled`, `.btn--outlined`, `.btn--text`, `.btn--icon`, `.btn--danger`, `.btn--sm`).
 - `src/styles/forms.scss` — Shared form layout & inputs (`.field`, `.input`, `.form-grid`, `.span-2`).
-- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.badges*`, `.table*`, `.sub`, `.asset-link`, `.estimated-value`, `.empty*`, `.empty-card`, `.modal-form*`, `.row-actions`, `.hidden-form`, `.tx-edit-box`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.head-controls`, `.asof-row`, `.asof-input`, `.section-head`, `.section-title`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
+- `src/styles/primitives.scss` — Reusable UI primitives (`.card`, `.badge*`, `.badges*`, `.table*`, `.sub`, `.asset-link`, `.estimated-value`, `.empty*`, `.empty-card`, `.modal-form*`, `.row-actions`, `.tx-edit-box`, `.pill-group`, `.pill*`, `.stack`, `.page-head`, `.head-controls`, `.asof-row`, `.asof-input`, `.section-head`, `.section-title`, `.inline-link`, `.kpi-grid`, `.kpi*`, `.chart-card*`, `.legend-chip*`, `.dot`, `.estimated-mark`, `.popover-*`).
 
 ---
 

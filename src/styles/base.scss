@@ -25,6 +25,11 @@ button {
 	font-family: inherit;
 }
 
+/* Enforce native HTML `hidden` over author display rules; keep responsive hides in @media. */
+[hidden] {
+	display: none !important;
+}
+
 .num {
 	font-family: $font-mono;
 	font-variant-numeric: tabular-nums;

@@ -124,7 +124,7 @@
 		type="file"
 		multiple
 		accept={SUPPORTED_DOCUMENT_ACCEPT}
-		class="hidden-file"
+		hidden
 		disabled={isInputDisabled || isAtDocumentLimit}
 		onchange={handleFileChange}
 	/>
@@ -175,10 +175,6 @@
 		gap: 0.5rem;
 		padding: 0.5rem;
 		border-top: 1px solid $border;
-	}
-
-	.hidden-file {
-		display: none;
 	}
 
 	form {

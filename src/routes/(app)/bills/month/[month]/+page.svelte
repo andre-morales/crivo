@@ -314,7 +314,7 @@
 					updateReportConfirmOpen = false;
 					await update();
 				}}
-			class="hidden-form"
+			hidden
 		></form>
 
 		<ConfirmDialog
