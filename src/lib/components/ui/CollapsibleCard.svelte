@@ -17,7 +17,7 @@
 
 {#if disclosure.isOpen}
 	<section class="card">
-		<div class="head">
+		<header>
 			<div>
 				<h2>{title}</h2>
 				{#if subtitle}
@@ -30,14 +30,14 @@
 					Fechar
 				</button>
 			{/if}
-		</div>
+		</header>
 
 		{@render children()}
 	</section>
 {/if}
 
 <style lang="scss">
-	.head {
+	header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;

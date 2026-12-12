@@ -16,12 +16,12 @@
 	const activeMembers = $derived(data.members.filter((member) => member.active));
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Cadastros</h1>
 		<p class="muted">Configure os participantes do rateio e os meios de pagamento.</p>
 	</div>
-</section>
+</header>
 
 <div class="stack">
 	<!-- Family Members -->

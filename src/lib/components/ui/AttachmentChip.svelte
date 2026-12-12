@@ -18,6 +18,14 @@
 	const CODE_EXTS = new Set(['.json', '.xml', '.html', '.htm']);
 	const DOCUMENT_EXTS = new Set(['.pdf', '.doc', '.docx', '.odt', '.txt', '.md', '.rtf']);
 
+	const ICON_BY_KIND = {
+		spreadsheet: FileSpreadsheet,
+		image: FileImage,
+		code: FileCode,
+		document: FileText,
+		generic: File
+	} as const;
+
 	const {
 		filename,
 		sizeBytes,
@@ -29,6 +37,7 @@
 	}: Props = $props();
 
 	const iconKind = $derived(resolveIconKind(filename, mimeType));
+	const FileIcon = $derived(ICON_BY_KIND[iconKind]);
 	const sizeLabel = $derived(formatFileSize(sizeBytes));
 
 	function resolveIconKind(name: string, rawMime: string | null): IconKind {
@@ -84,19 +93,7 @@
 		}
 	]}
 >
-	<span class="icon">
-		{#if iconKind === 'spreadsheet'}
-			<FileSpreadsheet size={15} />
-		{:else if iconKind === 'image'}
-			<FileImage size={15} />
-		{:else if iconKind === 'code'}
-			<FileCode size={15} />
-		{:else if iconKind === 'document'}
-			<FileText size={15} />
-		{:else}
-			<File size={15} />
-		{/if}
-	</span>
+	<FileIcon size={15} />
 
 	<span class="name" title={filename}>{filename}</span>
 	<span class="size num">{sizeLabel}</span>
@@ -125,7 +122,7 @@
 		border: 1px solid $border;
 		border-radius: $card-radius;
 		background: $surface-muted;
-		color: $text;
+		color: $text-muted;
 		font-size: 0.84rem;
 		max-width: 100%;
 
@@ -146,20 +143,12 @@
 		&.on-accent {
 			background: rgba(255, 255, 255, 0.16);
 			border-color: rgba(255, 255, 255, 0.32);
-			color: $surface;
+			color: rgba(255, 255, 255, 0.85);
 
-			.icon,
-			.size {
-				color: rgba(255, 255, 255, 0.85);
+			.name {
+				color: $surface;
 			}
 		}
-	}
-
-	.icon {
-		display: inline-flex;
-		align-items: center;
-		flex-shrink: 0;
-		color: $text-muted;
 	}
 
 	.name {
@@ -169,11 +158,11 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-weight: 500;
+		color: $text;
 	}
 
 	.size {
 		font-size: 0.78rem;
-		color: $text-muted;
 		white-space: nowrap;
 		flex-shrink: 0;
 	}

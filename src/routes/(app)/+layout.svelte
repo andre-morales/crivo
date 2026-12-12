@@ -119,7 +119,7 @@
 	{/if}
 
 	<div class="shell__main">
-		<header class="topbar" class:topbar--contextual={contextualTopbar !== null}>
+		<header>
 			<div class="topbar__inner">
 				<div class="topbar__left">
 					{#if contextualTopbar}
@@ -149,7 +149,7 @@
 				{#if data.user}
 					<div class="topbar__right">
 						{#if showTopbarNav}
-							<nav class="nav">
+							<nav>
 								{#each topbarNavItems as item (item.href)}
 									<a
 										href={item.href}
@@ -177,7 +177,7 @@
 			</div>
 		</header>
 
-		<main class="container">
+		<main>
 			{@render children()}
 		</main>
 	</div>
@@ -200,7 +200,7 @@
 		flex-direction: column;
 	}
 
-	.topbar {
+	header {
 		background: $surface;
 		border-bottom: 1px solid $border;
 		height: 55px;
@@ -284,7 +284,7 @@
 		letter-spacing: -0.02em;
 	}
 
-	.nav {
+	nav {
 		display: flex;
 		align-items: center;
 		gap: 0.35rem;
@@ -323,7 +323,7 @@
 		border-left: 1px solid $border;
 	}
 
-	.container {
+	main {
 		width: 100%;
 		max-width: 1400px;
 		margin: 0 auto;

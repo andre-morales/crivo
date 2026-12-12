@@ -48,7 +48,7 @@
 	}
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Dashboard</h1>
 		<p class="muted">Acompanhe os ciclos de rateio abertos e o histórico de fechamentos.</p>
@@ -61,7 +61,7 @@
 			</button>
 		</div>
 	{/if}
-</section>
+</header>
 
 {#if !data.hasActiveMembers}
 	<section class="card empty-card">
@@ -74,7 +74,7 @@
 	</section>
 {:else}
 	<section class="card">
-		<div class="section-head">
+		<header class="section-head">
 			<h2>Rateios ({filteredCycles.length})</h2>
 			<SegmentedControl
 				size="sm"
@@ -82,7 +82,7 @@
 				value={statusFilter}
 				onChange={handleFilterChange}
 			/>
-		</div>
+		</header>
 
 		{#if data.cycles.length === 0}
 			<p class="muted empty">
@@ -210,7 +210,7 @@
 					placeholder="Ex: Fechamento de dezembro"
 				/>
 			</label>
-			<div class="actions">
+			<div class="modal-form__actions">
 				<button
 					class="btn btn--outlined btn--lg"
 					type="button"
@@ -251,12 +251,5 @@
 		width: 100%;
 		justify-content: space-between;
 		gap: 0.5rem;
-	}
-
-	.modal-form .actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-top: 0.25rem;
 	}
 </style>

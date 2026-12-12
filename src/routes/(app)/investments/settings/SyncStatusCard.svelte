@@ -88,7 +88,7 @@
 </script>
 
 <section class="card">
-	<div class="section-head">
+	<header class="section-head">
 		<div>
 			<h2>{title}</h2>
 			<p class="muted">{description}</p>
@@ -96,7 +96,7 @@
 		<button class="btn btn--filled btn--lg" type="button" onclick={triggerSync} disabled={syncing}>
 			{syncing ? 'Sincronizando...' : buttonLabel}
 		</button>
-	</div>
+	</header>
 
 	{#if results}
 		<ul class="sync-log">

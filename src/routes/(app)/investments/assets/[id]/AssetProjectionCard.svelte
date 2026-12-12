@@ -33,7 +33,7 @@
 </script>
 
 <section class="card">
-	<div class="head">
+	<header>
 		<div>
 			<h2 class="title">
 				Projeção na Curva
@@ -80,7 +80,7 @@
 				</div>
 			</label>
 		</form>
-	</div>
+	</header>
 
 	{#if projection}
 		<div class="grid">
@@ -203,7 +203,7 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.head {
+	header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;

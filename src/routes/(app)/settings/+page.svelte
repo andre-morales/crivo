@@ -52,22 +52,21 @@
 	}
 </script>
 
-<section class="header">
-	<h1>Configurações</h1>
-	<p class="muted">Preferências gerais da conta e integrações.</p>
-</section>
+<header class="page-head">
+	<div>
+		<h1>Configurações</h1>
+		<p class="muted">Preferências gerais da conta e integrações.</p>
+	</div>
+</header>
 
 <div class="stack">
 	<section class="card panel">
-		<div class="head">
-			<div>
-				<h2>Gemini (Google AI)</h2>
-				<p class="muted">
-					Chave de API e modelo padrão compatível com chamadas de ferramentas e leitura de
-					documentos.
-				</p>
-			</div>
-		</div>
+		<header>
+			<h2>Gemini (Google AI)</h2>
+			<p class="muted">
+				Chave de API e modelo padrão compatível com chamadas de ferramentas e leitura de documentos.
+			</p>
+		</header>
 
 		{#if form?.geminiError}
 			<div class="alert">
@@ -170,29 +169,10 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.header {
-		margin-bottom: 1.5rem;
-
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-		}
-	}
-
-	.stack {
-		display: flex;
-		flex-direction: column;
-		gap: 1.25rem;
-	}
-
 	.panel {
 		max-width: 680px;
 
-		.head {
+		header {
 			margin-bottom: 1rem;
 
 			h2 {

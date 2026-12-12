@@ -266,14 +266,14 @@
 	flex-direction: column;
 	gap: 0.85rem;
 	margin-bottom: 1.25rem;
-}
 
-.chart-card__head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.75rem 1rem;
-	flex-wrap: wrap;
+	> header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+		flex-wrap: wrap;
+	}
 }
 
 .chart-card__title {

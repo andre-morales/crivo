@@ -34,7 +34,7 @@
 	}
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Comparador</h1>
 		<p class="muted">
@@ -46,7 +46,7 @@
 	<button class="btn btn--filled btn--lg" type="button" onclick={openBenchmarksDialog}>
 		Configurar benchmarks
 	</button>
-</section>
+</header>
 
 {#if data.evaluationErrors.length > 0}
 	<Callout variant="warning">

@@ -97,10 +97,12 @@
 	}
 </script>
 
-<section class="page-header">
-	<h1>Configurações</h1>
-	<p class="muted">Gerencie corretoras, sincronização de índices BCB e premissas de projeção.</p>
-</section>
+<header class="page-head">
+	<div>
+		<h1>Configurações</h1>
+		<p class="muted">Gerencie corretoras, sincronização de índices BCB e premissas de projeção.</p>
+	</div>
+</header>
 
 <div class="stack">
 	<SyncStatusCard
@@ -226,19 +228,6 @@
 </div>
 
 <style lang="scss">
-	.page-header {
-		margin-bottom: 1.25rem;
-
-		h1 {
-			margin: 0 0 0.25rem;
-			font-size: 1.45rem;
-		}
-
-		p {
-			margin: 0;
-		}
-	}
-
 	h2 {
 		margin: 0 0 0.25rem;
 		font-size: 1.1rem;

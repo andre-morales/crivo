@@ -58,7 +58,7 @@
 	}
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Contas Fixas</h1>
 		<p class="muted">
@@ -70,7 +70,7 @@
 			+ Nova conta fixa
 		</button>
 	{/if}
-</section>
+</header>
 
 {#if data.activeMembers.length === 0}
 	<section class="card empty-card">

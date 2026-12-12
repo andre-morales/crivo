@@ -119,10 +119,10 @@
 </script>
 
 <section class="card">
-	<div class="section-head">
+	<header class="section-head">
 		<h2>Lançamentos do Ciclo ({filteredEntries.length})</h2>
 		{#if !isClosed}
-			<div class="section-head__actions">
+			<div class="actions">
 				<form method="POST" action="?/syncRecurring" use:enhance>
 					<input type="hidden" name="referenceMonth" value={referenceMonth} />
 					<button class="btn btn--filled btn--sm" type="submit">Sincronizar contas fixas</button>
@@ -133,7 +133,7 @@
 				</form>
 			</div>
 		{/if}
-	</div>
+	</header>
 
 	<div class="filter-bar">
 		<input
@@ -308,7 +308,7 @@
 		margin-bottom: 0.75rem;
 	}
 
-	.section-head__actions {
+	.actions {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;

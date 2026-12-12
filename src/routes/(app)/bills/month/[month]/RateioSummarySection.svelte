@@ -55,7 +55,7 @@
 	<div class="member-grid">
 		{#each evaluation.members as member (member.memberId)}
 			<article class="card member">
-				<div class="head">
+				<header>
 					<strong>{member.memberName}</strong>
 					<div class="badges">
 						{#if member.wasCapped}
@@ -69,7 +69,7 @@
 							<span class="badge">Quitado</span>
 						{/if}
 					</div>
-				</div>
+				</header>
 
 				<dl class="breakdown">
 					{#if member.sharedGross.gt(ZERO)}
@@ -153,8 +153,8 @@
 </section>
 
 <section class="two-col">
-	<article class="card">
-		<div class="settlement-head">
+	<article class="card settlement">
+		<header>
 			<h2>
 				Acerto Final
 				<HelpTooltip>
@@ -171,7 +171,7 @@
 					settlementView = next;
 				}}
 			/>
-		</div>
+		</header>
 		{#if displayedPayments.length === 0}
 			<p class="muted empty">Tudo quitado. Nenhum pagamento necessário.</p>
 		{:else}
@@ -256,7 +256,7 @@
 		flex-direction: column;
 		gap: 0.75rem;
 
-		.head {
+		header {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
@@ -315,7 +315,7 @@
 		gap: 1rem;
 	}
 
-	.settlement-head {
+	.settlement > header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

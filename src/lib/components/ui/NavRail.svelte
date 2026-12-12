@@ -33,7 +33,7 @@
 {/if}
 
 <aside class={['rail', { expanded, 'mobile-open': mobileOpen }]}>
-	<div class="head">
+	<header>
 		<button
 			type="button"
 			class="btn btn--icon btn--lg toggle-btn"
@@ -55,7 +55,7 @@
 		>
 			<X size={20} />
 		</button>
-	</div>
+	</header>
 
 	{#snippet navLink(item: NavRailItem)}
 		<a
@@ -64,21 +64,19 @@
 			title={expanded ? undefined : item.label}
 			onclick={onclosemobile}
 		>
-			<span class="icon">
-				<item.icon size={20} />
-			</span>
+			<item.icon size={20} />
 			<span class="label">{item.label}</span>
 		</a>
 	{/snippet}
 
-	<nav class="nav">
+	<nav>
 		{#each topItems as item (item.id)}
 			{@render navLink(item)}
 		{/each}
 	</nav>
 
 	{#if bottomItems.length > 0}
-		<nav class="nav bottom">
+		<nav class="bottom">
 			{#each bottomItems as item (item.id)}
 				{@render navLink(item)}
 			{/each}
@@ -115,7 +113,7 @@
 		}
 	}
 
-	.head {
+	header {
 		height: 55px;
 		padding: 0 10px;
 		border-bottom: 1px solid $border;
@@ -128,7 +126,7 @@
 		display: none;
 	}
 
-	.nav {
+	nav {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
@@ -167,14 +165,6 @@
 		}
 	}
 
-	.icon {
-		width: 20px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
 	.label {
 		opacity: 0;
 		transition: opacity 0.12s ease;
@@ -205,7 +195,7 @@
 			}
 		}
 
-		.head {
+		header {
 			justify-content: flex-end;
 		}
 

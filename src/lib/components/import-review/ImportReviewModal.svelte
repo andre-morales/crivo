@@ -2,7 +2,7 @@
 	/**
 	 * Domain-agnostic review modal shell (`ModalDialog size="xl"` + triage tabs, select-all,
 	 * expand-all, and confirmation footer).
-	 * 
+	 *
 	 * Concrete domain modals like `FixedIncomeImportModal` supply their row cards and domain logic
 	 * through snippets and `ImportReviewSession` here.
 	 */

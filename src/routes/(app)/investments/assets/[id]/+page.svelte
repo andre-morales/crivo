@@ -120,7 +120,7 @@
 	});
 </script>
 
-<section class="detail-head">
+<header class="page-head detail-head">
 	<div>
 		<h1>{data.asset.name}</h1>
 		<div class="meta-badges">
@@ -197,7 +197,7 @@
 			variant="secondary"
 		/>
 	</div>
-</section>
+</header>
 
 {#if editDrawer.isOpen}
 	<div class="edit-card">
@@ -283,7 +283,7 @@
 		</section>
 
 		<section class="card">
-			<div class="card-head">
+			<header>
 				<h2>{data.kind === 'RENDA_FIXA' ? 'Marcação a Mercado (PU)' : 'Cotação'}</h2>
 				{#if isOnlineSyncEligible}
 					<div class="online-toggle-wrap">
@@ -322,7 +322,7 @@
 						</HelpTooltip>
 					</div>
 				{/if}
-			</div>
+			</header>
 
 			{#if !isOnlineSyncEligible || !onlineSyncEnabled}
 				<p class="muted">
@@ -487,15 +487,6 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.detail-head {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		gap: 1rem;
-		flex-wrap: wrap;
-		margin-bottom: 1.25rem;
-	}
-
 	.detail-head h1 {
 		margin: 0 0 0.45rem;
 		font-size: 1.5rem;
@@ -571,17 +562,17 @@
 		margin-top: 1.25rem;
 	}
 
-	.card-head {
+	.card > header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
 		flex-wrap: wrap;
 		margin-bottom: 0.3rem;
-	}
 
-	.card-head h2 {
-		margin: 0;
+		h2 {
+			margin: 0;
+		}
 	}
 
 	.online-toggle-wrap {

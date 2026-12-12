@@ -109,7 +109,7 @@
 	);
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Ativos</h1>
 		<p class="muted">
@@ -134,7 +134,7 @@
 			openLabel="Fechar formulário"
 		/>
 	</div>
-</section>
+</header>
 
 <div class="stack">
 	<CollapsibleCard disclosure={createDrawer} title="Novo ativo">
@@ -173,7 +173,7 @@
 
 	{#if data.assets.length > 0}
 		<section class="card">
-			<div class="list-toolbar">
+			<header>
 				<AssetFilterBar
 					{facets}
 					value={filter}
@@ -196,7 +196,7 @@
 						onChange={handleHiddenColumnsChange}
 					/>
 				</div>
-			</div>
+			</header>
 
 			{#if assetsSort.rows.length === 0}
 				<p class="empty-filter muted">Nenhum ativo corresponde aos filtros selecionados.</p>
@@ -369,9 +369,9 @@
 					</table>
 				</div>
 
-				<p class="table-legend">
+				<footer>
 					<span class="estimated-value num">~</span> Valores em âmbar usam estimativa de taxas do BCB.
-				</p>
+				</footer>
 			{/if}
 		</section>
 	{/if}
@@ -397,7 +397,7 @@
 		overflow-x: auto;
 	}
 
-	.list-toolbar {
+	.card > header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
@@ -434,8 +434,8 @@
 		font-size: 0.92rem;
 	}
 
-	.table-legend {
-		margin: 0.65rem 0 0;
+	.card > footer {
+		margin-top: 0.65rem;
 		font-size: 0.82rem;
 		color: $text-muted;
 	}

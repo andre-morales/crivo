@@ -75,7 +75,7 @@
 	}
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<div class="title-row">
 			<h1>Rateio — {formatYearMonth(cycle.referenceMonth)}</h1>
@@ -142,7 +142,7 @@
 			Rendas e tetos
 		</button>
 	</div>
-</section>
+</header>
 
 {#key cycle.id}
 	<div class="stack">

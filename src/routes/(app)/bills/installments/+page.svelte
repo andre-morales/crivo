@@ -33,7 +33,7 @@
 	}
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Parcelas</h1>
 		<p class="muted">
@@ -41,7 +41,7 @@
 			ciclo.
 		</p>
 	</div>
-</section>
+</header>
 
 <div class="stack">
 	<section class="kpi-grid">

@@ -55,7 +55,7 @@
 	}}
 >
 	<div class="content">
-		<header class="header">
+		<header>
 			<div class="titles">
 				<div class="title-row">
 					<h2>{title}</h2>
@@ -82,7 +82,7 @@
 			{@render children()}
 		</div>
 		{#if footer}
-			<footer class="footer">
+			<footer>
 				{@render footer()}
 			</footer>
 		{/if}
@@ -125,7 +125,7 @@
 			overflow: hidden;
 		}
 
-		.header {
+		header {
 			position: relative;
 			z-index: 2;
 			flex-shrink: 0;
@@ -153,7 +153,7 @@
 			background: $bg;
 		}
 
-		.footer {
+		footer {
 			flex-shrink: 0;
 			padding: 0.85rem 1.25rem;
 			border-top: 1px solid $border;
@@ -171,7 +171,7 @@
 		gap: 0.9rem;
 	}
 
-	.header {
+	header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;

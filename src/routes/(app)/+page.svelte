@@ -5,12 +5,12 @@
 	const { data }: PageProps = $props();
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>{data.user ? `Olá, ${data.user.username}` : 'Início'}</h1>
 		<p class="muted">Escolha uma área para começar.</p>
 	</div>
-</section>
+</header>
 
 <section class="hub-grid">
 	<a href="/investments/dashboard" class="card hub-card">

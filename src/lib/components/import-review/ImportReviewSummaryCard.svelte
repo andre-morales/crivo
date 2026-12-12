@@ -45,8 +45,8 @@
 </script>
 
 {#if status === 'CONFIRMED'}
-	<div class="card-box confirmed">
-		<div class="confirmed-head">
+	<article class="card-box confirmed">
+		<header>
 			<CircleCheck size={17} />
 			<strong>Importação confirmada</strong>
 			{#if confirmedText}
@@ -55,7 +55,7 @@
 			{#if confirmedLink}
 				<a href={confirmedLink.href} class="inline-link end-link">{confirmedLink.label}</a>
 			{/if}
-		</div>
+		</header>
 		{#if warnings.length > 0}
 			<ul class="warnings">
 				{#each warnings as warning (warning)}
@@ -63,7 +63,7 @@
 				{/each}
 			</ul>
 		{/if}
-	</div>
+	</article>
 {:else if status === 'DISMISSED'}
 	<div class="card-box dismissed muted">
 		<CircleX size={16} />
@@ -85,8 +85,8 @@
 {:else if loading}
 	<div class="card-box muted">{loadingLabel}</div>
 {:else}
-	<div class="card-box pending">
-		<div class="top">
+	<article class="card-box pending">
+		<header>
 			<div class="heading">
 				<strong class="title">{title}</strong>
 				{#if subtitle}
@@ -109,7 +109,7 @@
 					{reviewLabel}
 				</button>
 			</div>
-		</div>
+		</header>
 
 		{#if pills.length > 0}
 			<div class="pills">
@@ -133,7 +133,7 @@
 		{#if errorMessage}
 			<Callout variant="error">{errorMessage}</Callout>
 		{/if}
-	</div>
+	</article>
 {/if}
 
 <style lang="scss">
@@ -149,6 +149,18 @@
 
 		&.confirmed {
 			border-color: $positive;
+
+			> header {
+				display: flex;
+				align-items: center;
+				gap: 0.45rem;
+				flex-wrap: wrap;
+				color: $positive;
+
+				strong {
+					color: $text;
+				}
+			}
 		}
 
 		&.dismissed {
@@ -161,6 +173,14 @@
 			display: flex;
 			flex-direction: column;
 			gap: 0.55rem;
+
+			> header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 0.75rem;
+				flex-wrap: wrap;
+			}
 		}
 	}
 
@@ -176,18 +196,6 @@
 		flex-wrap: wrap;
 	}
 
-	.confirmed-head {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		flex-wrap: wrap;
-		color: $positive;
-
-		strong {
-			color: $text;
-		}
-	}
-
 	.end-link {
 		margin-left: auto;
 	}
@@ -197,14 +205,6 @@
 		padding-left: 1.2rem;
 		color: $warning;
 		font-size: 0.82rem;
-	}
-
-	.top {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		flex-wrap: wrap;
 	}
 
 	.heading {

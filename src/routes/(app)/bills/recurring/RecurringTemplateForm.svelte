@@ -158,7 +158,7 @@
 		resetKey={participantsResetKey}
 	/>
 
-	<div class="footer">
+	<div class="actions">
 		{#if onCancel}
 			<button class="btn btn--outlined btn--lg" type="button" onclick={onCancel}>Cancelar</button>
 		{/if}
@@ -181,7 +181,7 @@
 		}
 	}
 
-	.footer {
+	.actions {
 		display: flex;
 		justify-content: flex-end;
 		gap: 0.5rem;

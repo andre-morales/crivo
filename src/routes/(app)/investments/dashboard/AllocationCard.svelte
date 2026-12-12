@@ -76,12 +76,12 @@
 </script>
 
 <section class="card panel">
-	<div class="head">
+	<header>
 		<h2>{title}</h2>
 		{#if subtitle}
 			<span class="muted subtitle">{subtitle}</span>
 		{/if}
-	</div>
+	</header>
 
 	{#if items.length === 0}
 		<p class="muted empty">{emptyMessage}</p>
@@ -140,7 +140,7 @@
 		gap: 0.85rem;
 	}
 
-	.head {
+	header {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;

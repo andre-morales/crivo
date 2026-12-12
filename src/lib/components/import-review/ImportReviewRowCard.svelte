@@ -43,7 +43,7 @@
 </script>
 
 <article class={['row-card', { selected, expanded }]}>
-	<header class="head">
+	<header>
 		<label class="check-cell">
 			<input type="checkbox" checked={selected} {disabled} onchange={onToggleSelect} />
 			<span class="row-index muted">#{index + 1}</span>

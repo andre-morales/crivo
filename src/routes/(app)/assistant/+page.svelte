@@ -171,7 +171,7 @@
 	}
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Assistente</h1>
 		<p class="muted">
@@ -182,7 +182,7 @@
 			{/if}
 		</p>
 	</div>
-</section>
+</header>
 
 {#if !data.aiStatus.configured}
 	<div class="notice">

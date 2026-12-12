@@ -10,7 +10,7 @@
 	let editingTx = $state<TransactionRow | null>(null);
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Lançamentos</h1>
 		<p class="muted">
@@ -18,7 +18,7 @@
 			desdobramentos.
 		</p>
 	</div>
-</section>
+</header>
 
 <div class="stack">
 	<section class="card">

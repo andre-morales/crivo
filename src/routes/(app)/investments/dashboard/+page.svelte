@@ -40,7 +40,7 @@
 	);
 </script>
 
-<section class="page-head">
+<header class="page-head">
 	<div>
 		<h1>Dashboard</h1>
 		<p class="muted">
@@ -68,7 +68,7 @@
 		</form>
 		<a href="/investments/assets" class="btn btn--filled btn--lg">+ Novo ativo</a>
 	</div>
-</section>
+</header>
 
 {#if d.evaluationErrors.length > 0}
 	{#each d.evaluationErrors as err (err.assetId)}
@@ -238,10 +238,10 @@
 	<!-- Open Positions Table -->
 	{#if d.openPositions.length > 0}
 		<section class="card">
-			<div class="section-head">
+			<header class="section-head">
 				<h2>Posições em Aberto</h2>
 				<a href="/investments/assets" class="inline-link">Gerenciar todos os ativos →</a>
-			</div>
+			</header>
 			<div class="table-wrap">
 				<table class="table">
 					<thead>

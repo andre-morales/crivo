@@ -157,7 +157,7 @@
 </script>
 
 <section class="card chart-card">
-	<div class="chart-card__head">
+	<header>
 		<div class="chart-card__title">
 			<h2>Rentabilidade vs. Benchmarks</h2>
 			<HelpTooltip>
@@ -179,7 +179,7 @@
 			/>
 			<TimeframeSelector size="sm" value={timeframe} onChange={handleTimeframeChange} />
 		</div>
-	</div>
+	</header>
 
 	{#if isEmpty}
 		<p class="muted chart-card__empty">

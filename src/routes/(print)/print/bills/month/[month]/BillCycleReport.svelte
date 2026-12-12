@@ -177,13 +177,13 @@
 			<div class="two-column-grid">
 				{#each evaluation.paymentMethods as method (method.paymentMethodId)}
 					<article class="card method-card avoid-break">
-						<div class="card-head">
+						<header>
 							<div class="badges">
 								<h3>{method.paymentMethodName}</h3>
 								<span class="badge">{PAYMENT_METHOD_KIND_LABELS[method.kind]}</span>
 							</div>
 							<strong class="num">{formatBRL(method.totalAmount)}</strong>
-						</div>
+						</header>
 						<p class="muted owner">
 							Titular: {memberNameById.get(method.ownerMemberId) ?? `#${method.ownerMemberId}`}
 						</p>
@@ -205,7 +205,7 @@
 		<div class="two-column-grid">
 			{#each evaluation.members as member (member.memberId)}
 				<article class="card member-card avoid-break">
-					<div class="card-head">
+					<header>
 						<h3>{member.memberName}</h3>
 						<div class="badges">
 							{#if member.wasCapped}
@@ -219,7 +219,7 @@
 								<span class="badge">Quitado</span>
 							{/if}
 						</div>
-					</div>
+					</header>
 
 					<dl class="breakdown">
 						{#if member.sharedGross.gt(ZERO)}
@@ -439,7 +439,7 @@
 		gap: 18px;
 	}
 
-	header {
+	.report > header {
 		display: flex;
 		align-items: flex-start;
 		justify-content: space-between;
@@ -529,7 +529,7 @@
 		gap: 8px;
 	}
 
-	.card-head {
+	.card > header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;

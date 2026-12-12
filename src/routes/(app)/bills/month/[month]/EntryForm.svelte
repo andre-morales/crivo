@@ -326,7 +326,7 @@
 		}}
 	/>
 
-	<div class="entry-form__footer">
+	<div class="actions">
 		<button class="btn btn--filled btn--lg" type="submit" disabled={members.length === 0}>
 			{submitLabel}
 		</button>
@@ -346,7 +346,7 @@
 		margin-bottom: 0;
 	}
 
-	.entry-form__footer {
+	.actions {
 		display: flex;
 		justify-content: flex-start;
 	}

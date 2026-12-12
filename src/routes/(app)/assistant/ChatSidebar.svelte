@@ -36,12 +36,12 @@
 </script>
 
 <aside class="sidebar card">
-	<div class="head">
+	<header>
 		<button type="button" class="btn btn--filled new-btn" {disabled} onclick={onNew}>
 			<Plus size={16} />
 			Nova conversa
 		</button>
-	</div>
+	</header>
 
 	<div class="list">
 		{#if conversations.length === 0}
@@ -57,7 +57,7 @@
 							await onSelect(thread.id);
 						}}
 					>
-						<MessageSquare size={15} class="icon" />
+						<MessageSquare size={15} />
 						<span class="title">{thread.title}</span>
 						<span class="date muted">{formatThreadDate(thread.updatedAt)}</span>
 					</button>
@@ -103,7 +103,7 @@
 		min-height: 0;
 	}
 
-	.head {
+	header {
 		padding: 0.75rem;
 		border-bottom: 1px solid $border;
 	}

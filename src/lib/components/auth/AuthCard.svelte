@@ -15,10 +15,10 @@
 
 <div class="shell">
 	<section class="card panel">
-		<div class="head">
+		<header>
 			<h1>{title}</h1>
 			<p class="muted">{subtitle}</p>
-		</div>
+		</header>
 
 		{#if error}
 			<Callout variant="error">{error}</Callout>
@@ -27,9 +27,9 @@
 		{@render children()}
 
 		{#if footer}
-			<div class="footer">
+			<footer>
 				{@render footer()}
-			</div>
+			</footer>
 		{/if}
 	</section>
 </div>
@@ -53,7 +53,7 @@
 		gap: 1rem;
 	}
 
-	.head {
+	header {
 		h1 {
 			margin: 0 0 0.25rem;
 			font-size: 1.4rem;
@@ -65,7 +65,7 @@
 		}
 	}
 
-	.footer {
+	footer {
 		padding-top: 0.75rem;
 		border-top: 1px solid $border;
 		font-size: 0.88rem;
