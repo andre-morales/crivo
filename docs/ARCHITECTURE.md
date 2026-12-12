@@ -191,11 +191,12 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `import-review/ImportReviewRowCard.svelte` — Collapsible selectable item card with summary badges, metric delta slot, unchanged-fields disclosure, and optional statement footer.
 - `import-review/ImportDiffField.svelte` — Per-field diff wrapper with `Atual | Extrato` switch, semantic state tints (`keep` / `ai` / `custom` / `locked`), and untruncated clickable comparison hints.
 - `portfolio/AssetFilterBar.svelte` — Reusable multi-select asset class and Renda Fixa sub-filter pill bar.
-- `portfolio/AssetImportModal.svelte` — Drag-and-drop multi-document (1–5 files) Renda Fixa importer modal built on `ModalDialog`, calling `/api/ai/extract-fixed-income` and transitioning directly into `FixedIncomeImportReview` (`mode="modal"`).
+- `portfolio/AssetImportModal.svelte` — Drag-and-drop multi-document (1–5 files) Renda Fixa importer modal built on `ModalDialog`, calling `/api/ai/extract-fixed-income` and transitioning directly into `FixedIncomeImportModal` (with a discard `ConfirmDialog` guard).
 - `portfolio/AssetTypeBadges.svelte` — Compact inline asset class, Renda Fixa subtype, and indexer/rate badge cluster shared by `/investments/dashboard` and `/investments/assets`.
 - `portfolio/FixedIncomeAssetForm.svelte` — Create/edit form for Renda Fixa asset metadata and terms.
-- `portfolio/FixedIncomeImportReview.remote.ts` — Self-contained SvelteKit remote query (`getFixedIncomeImportContext`) and commands (`confirmFixedIncomeImport`, `dismissFixedIncomeImport`).
-- `portfolio/FixedIncomeImportReview.svelte` — Renda Fixa orchestrator supporting both chat-card (`mode="card"`) and direct-modal (`mode="modal"`) workflows, wiring `fixed-income-import-diff.ts`, broker divider groups, `createImportReviewSession`, `<ImportReviewSummaryCard>`, and `<ImportReviewModal>`.
+- `portfolio/fixed-income-import.remote.ts` — Self-contained SvelteKit remote query (`getFixedIncomeImportContext`) and commands (`confirmFixedIncomeImport`, `dismissFixedIncomeImport`).
+- `portfolio/FixedIncomeImportCard.svelte` — Chat proposal summary card for `/assistant` rendering `<ImportReviewSummaryCard>` (`PENDING` / `CONFIRMED` / `DISMISSED` + dismiss action) and opening `FixedIncomeImportModal`.
+- `portfolio/FixedIncomeImportModal.svelte` — Self-contained Renda Fixa review modal wiring `fixed-income-import-diff.ts`, broker divider groups, `createImportReviewSession`, `<ImportReviewModal>`, and `confirmFixedIncomeImport`.
 - `portfolio/FixedIncomeImportRowFields.svelte` — Renda Fixa expanded field grid (`Vínculo` combobox, per-row `Data base` with estimated badge, `Corretora` selector, new/changed/unchanged field modes, locked lot-history & populated-field tooltips).
 - `portfolio/NonRfAssetForm.svelte` — Create/edit form for `FII`, `ETF`, `FUNDO`, and `ACAO` assets.
 - `portfolio/TotalReturnKpiCard.svelte` — Shared "Lucro Total (Bruto / Líquido)" KPI card used across `/investments/dashboard`, `FixedIncomePositionView`, and `NonRfPositionView`.
@@ -248,7 +249,7 @@ Shared Svelte 5 components split into domain-agnostic UI primitives (`ui/`) and 
 - `api/sync/market/+server.ts` — `POST` endpoint syncing market benchmarks and the current user's online-enabled assets.
 - `api/ui-state/+server.ts` — `PUT` endpoint validating and persisting transient UI state entries.
 - `bills/settings/SettingsForm.svelte` — Route-local create/edit form for family members and payment methods on `/bills/settings`.
-- `(app)/assistant/+page.server.ts` / `+page.svelte` / `ChatSidebar.svelte` / `ChatComposer.svelte` / `ChatFeed.svelte` / `ChatMessageProposal.svelte` — SQLite-persisted multi-thread AI assistant route with multi-document upload (1–5 files) and inline `FixedIncomeImportReview` confirmation.
+- `(app)/assistant/+page.server.ts` / `+page.svelte` / `ChatSidebar.svelte` / `ChatComposer.svelte` / `ChatFeed.svelte` / `ChatMessageProposal.svelte` — SQLite-persisted multi-thread AI assistant route with multi-document upload (1–5 files) and inline `FixedIncomeImportCard` confirmation.
 - `api/ai/chat/+server.ts` — `POST` endpoint accepting JSON or `multipart/form-data` (up to 5 `document` entries) for conversational AI turns and staged tool proposals.
 - `api/ai/conversations/[id]/+server.ts` — `DELETE` endpoint removing a tenant-owned assistant conversation.
 - `api/ai/extract-fixed-income/+server.ts` — `POST` endpoint accepting 1–5 `document` uploads and executing the Structured Output document extraction façade.

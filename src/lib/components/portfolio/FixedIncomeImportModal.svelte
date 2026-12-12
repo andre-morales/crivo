@@ -1,4 +1,10 @@
 <script lang="ts">
+	/**
+	 * Self-contained Renda Fixa import review modal shared by `/assistant` (`FixedIncomeImportCard`)
+	 * and `/investments/assets` (`AssetImportModal`). Loads portfolio context via remote RPC,
+	 * runs the Renda Fixa diff/grouping engine inside the generic `ImportReviewModal` shell, and
+	 * submits confirmed rows through `confirmFixedIncomeImport`.
+	 */
 	import { TriangleExclamationPoint } from '@lucide/svelte';
 	import { isHttpError } from '@sveltejs/kit';
 	import {
@@ -22,69 +28,53 @@
 		FixedIncomeImportProposal,
 		FixedIncomeImportSummary
 	} from '#lib/ai/fixed-income-import-schema';
-	import type { AiProposalStatus } from '#lib/ai/messages';
 	import Money from '#lib/components/format/Money.svelte';
 	import ImportReviewModal from '#lib/components/import-review/ImportReviewModal.svelte';
 	import ImportReviewRowCard from '#lib/components/import-review/ImportReviewRowCard.svelte';
-	import ImportReviewSummaryCard from '#lib/components/import-review/ImportReviewSummaryCard.svelte';
 	import { createImportReviewSession } from '#lib/components/import-review/session.svelte';
-	import type {
-		ImportSummaryPill,
-		ImportTriageTabOption
-	} from '#lib/components/import-review/types';
-	import Callout from '#lib/components/ui/Callout.svelte';
+	import type { ImportTriageTabOption } from '#lib/components/import-review/types';
 	import type { ComboboxOption } from '#lib/components/ui/Combobox.svelte';
-	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import { getToastContext } from '#lib/components/ui/toast.svelte';
 	import { RF_TYPE_LABELS } from '#lib/finance/labels';
 	import type { AiChatMessage } from '#lib/server/ai/conversations';
-	import { isIsoDate, isoToBrDate } from '#lib/utils/date';
+	import { isIsoDate } from '#lib/utils/date';
 	import { d, formatBRL } from '#lib/utils/decimal';
 	import {
 		confirmFixedIncomeImport,
-		dismissFixedIncomeImport,
 		getFixedIncomeImportContext
-	} from './FixedIncomeImportReview.remote';
+	} from './fixed-income-import.remote';
 	import FixedIncomeImportRowFields from './FixedIncomeImportRowFields.svelte';
 
 	interface Props {
+		open: boolean;
 		proposal: FixedIncomeImportProposal;
-		mode?: 'card' | 'modal';
-		open?: boolean;
-		status?: AiProposalStatus;
-		resultSummary?: FixedIncomeImportSummary | null;
 		messageId?: number | null;
-		onClose?: () => void;
-		onConfirmed?: (summary: FixedIncomeImportSummary) => Promise<void> | void;
-		onMessageUpdated?: (updated: AiChatMessage) => void;
+		onClose: () => void;
+		onLoadError?: () => void;
+		onConfirmed?: (
+			summary: FixedIncomeImportSummary,
+			message: AiChatMessage | null
+		) => Promise<void> | void;
 		onSubmittingChange?: (submitting: boolean) => void;
 	}
 
 	const {
+		open,
 		proposal,
-		mode = 'card',
-		open = false,
-		status = 'PENDING',
-		resultSummary = null,
 		messageId = null,
 		onClose,
+		onLoadError,
 		onConfirmed,
-		onMessageUpdated,
 		onSubmittingChange
 	}: Props = $props();
 
 	const toastController = getToastContext();
-	const isModalMode = $derived(mode === 'modal');
-	const contextQuery = $derived(
-		status === 'PENDING' && (!isModalMode || open) ? getFixedIncomeImportContext() : null
-	);
+	const contextQuery = $derived(open ? getFixedIncomeImportContext() : null);
 	const existingAssets = $derived(contextQuery?.ready ? contextQuery.current.existingAssets : []);
 	const brokers = $derived(contextQuery?.ready ? contextQuery.current.brokers : []);
 	const assetById = $derived(new Map(existingAssets.map((asset) => [asset.id, asset])));
 	const brokerNameById = $derived(new Map(brokers.map((broker) => [broker.id, broker.name])));
 
-	let modalOpen = $state(false);
-	const isReviewOpen = $derived(isModalMode ? open : modalOpen);
 	let submitting = $state(false);
 	let submitError = $state<string | null>(null);
 	let validationError = $state<string | null>(null);
@@ -155,10 +145,21 @@
 		return tabs;
 	});
 
-	// Depends on `status`, `proposal`, `contextQuery?.ready`, and `assetById`: initializes the
+	// Depends on `open` and `contextQuery?.error`: if loading portfolio context fails while opening,
+	// notify via toast and close cleanly rather than rendering a dead modal.
+	$effect(() => {
+		if (!open || !contextQuery?.error) return;
+		toastController.show({
+			variant: 'error',
+			message: 'Não foi possível carregar os ativos e corretoras para revisão.'
+		});
+		(onLoadError ?? onClose)();
+	});
+
+	// Depends on `open`, `proposal`, `contextQuery?.ready`, and `assetById`: initializes the
 	// mutable per-asset diff draft once portfolio context loads or a new proposal arrives.
 	$effect(() => {
-		if (status !== 'PENDING' || !contextQuery?.ready) return;
+		if (!open || !contextQuery?.ready) return;
 		if (proposal !== syncedProposal || !syncedWithContext) {
 			syncedProposal = proposal;
 			syncedWithContext = true;
@@ -178,98 +179,6 @@
 			description: [asset.ticker, asset.issuer].filter(Boolean).join(' · ') || 'Renda Fixa'
 		}))
 	]);
-
-	const summarySubtitle = $derived.by(() => {
-		const parts: string[] = [];
-
-		const rawBrokerNames: string[] = [];
-		if (evaluatedRows.length > 0) {
-			for (const item of evaluatedRows) {
-				const rawId = item.targetAsset?.brokerId ?? Number(item.row.values.brokerId);
-				const resolved =
-					Number.isInteger(rawId) && rawId > 0 ? (brokerNameById.get(rawId) ?? null) : null;
-				const label = resolved ?? item.row.source.detectedBrokerName;
-				if (label && !rawBrokerNames.includes(label)) rawBrokerNames.push(label);
-			}
-		} else {
-			for (const row of proposal.rows) {
-				if (row.detectedBrokerName && !rawBrokerNames.includes(row.detectedBrokerName)) {
-					rawBrokerNames.push(row.detectedBrokerName);
-				}
-			}
-		}
-		if (rawBrokerNames.length > 0) {
-			parts.push(rawBrokerNames.sort((a, b) => a.localeCompare(b, 'pt-BR')).join(', '));
-		}
-
-		const dateSource =
-			draft.rows.length > 0
-				? draft.rows.map((row) => ({
-						date: row.statementDate,
-						estimated: row.source.statementDateEstimated
-					}))
-				: proposal.rows.map((row) => ({
-						date: row.statementDate,
-						estimated: row.statementDateEstimated
-					}));
-		const uniqueDates = [
-			...new Set(dateSource.map((item) => item.date).filter((value) => isIsoDate(value)))
-		].sort((a, b) => a.localeCompare(b));
-		const firstDate = uniqueDates.at(0);
-		const lastDate = uniqueDates.at(-1);
-		if (firstDate && lastDate) {
-			if (firstDate === lastDate) {
-				const allEstimated = dateSource.length > 0 && dateSource.every((item) => item.estimated);
-				const formatted = isoToBrDate(firstDate);
-				parts.push(allEstimated ? `${formatted} (estimada)` : formatted);
-			} else {
-				parts.push(`${isoToBrDate(firstDate)} – ${isoToBrDate(lastDate)}`);
-			}
-		}
-
-		return parts.join(' · ') || null;
-	});
-
-	const summaryPills = $derived.by<ImportSummaryPill[]>(() => {
-		if (draft.rows.length === 0) {
-			return [{ label: 'Nenhuma posição de Renda Fixa encontrada', tone: 'default' }];
-		}
-		const pills: ImportSummaryPill[] = [];
-		if (triageCounts.new > 0) {
-			pills.push({
-				label: `${triageCounts.new} ${triageCounts.new === 1 ? 'novo' : 'novos'}`,
-				tone: 'accent'
-			});
-		}
-		if (triageCounts.updates > 0) {
-			pills.push({
-				label: `${triageCounts.updates} atualizações`,
-				tone: 'warning'
-			});
-		}
-		if (proposal.skippedNonRfCount > 0) {
-			pills.push({
-				label: `${proposal.skippedNonRfCount} não-RF ${proposal.skippedNonRfCount === 1 ? 'ignorada' : 'ignoradas'}`,
-				tone: 'default'
-			});
-		}
-		return pills;
-	});
-
-	const confirmedText = $derived.by(() => {
-		if (!resultSummary) return null;
-		const skippedPart = resultSummary.skipped > 0 ? `, ${resultSummary.skipped} ignorado(s)` : '';
-		const firstDate = resultSummary.valuationDates.at(0);
-		const lastDate = resultSummary.valuationDates.at(-1);
-		let datePrefix = '';
-		if (firstDate && lastDate) {
-			datePrefix =
-				firstDate === lastDate
-					? `em ${isoToBrDate(firstDate)} — `
-					: `em ${isoToBrDate(firstDate)} – ${isoToBrDate(lastDate)} — `;
-		}
-		return `${datePrefix}${resultSummary.created} criado(s), ${resultSummary.updated} atualizado(s)${skippedPart}`;
-	});
 
 	const selectedSummaryCounts = $derived.by(() => {
 		let newSelected = 0;
@@ -299,17 +208,10 @@
 		submitError = next;
 	}
 
-	function handleConfirmSuccess(
-		summary: FixedIncomeImportSummary,
-		message: AiChatMessage | null
-	): void {
-		modalOpen = false;
+	function handleConfirmSuccess(summary: FixedIncomeImportSummary): void {
 		validationError = null;
 		submitError = null;
 		session.reset();
-		if (message) {
-			onMessageUpdated?.(message);
-		}
 		const { created, updated, warnings } = summary;
 		toastController.show({
 			variant: warnings.length > 0 ? 'warning' : 'success',
@@ -322,25 +224,6 @@
 			return err.body.message;
 		}
 		return fallback;
-	}
-
-	async function handleRetryContext(): Promise<void> {
-		if (!contextQuery) return;
-		await contextQuery.refresh();
-	}
-
-	function handleOpenReview(): void {
-		validationError = null;
-		submitError = null;
-		modalOpen = true;
-	}
-
-	function handleCloseReview(): void {
-		if (isModalMode) {
-			onClose?.();
-		} else {
-			modalOpen = false;
-		}
 	}
 
 	function handleRowStatementDateChange(rowIndex: number, nextIso: string): void {
@@ -394,27 +277,10 @@
 				messageId,
 				proposal: result.payload
 			});
-			handleConfirmSuccess(summary, message);
-			await onConfirmed?.(summary);
+			handleConfirmSuccess(summary);
+			await onConfirmed?.(summary, message);
 		} catch (err) {
 			setSubmitError(extractRemoteErrorMessage(err, 'Não foi possível confirmar a importação.'));
-		} finally {
-			setSubmitting(false);
-		}
-	}
-
-	async function handleDismissClick(): Promise<void> {
-		if (messageId === null) return;
-
-		setSubmitting(true);
-		setSubmitError(null);
-
-		try {
-			const { message } = await dismissFixedIncomeImport({ messageId });
-			onMessageUpdated?.(message);
-			toastController.show({ variant: 'info', message: 'Proposta de importação descartada.' });
-		} catch (err) {
-			setSubmitError(extractRemoteErrorMessage(err, 'Não foi possível descartar a proposta.'));
 		} finally {
 			setSubmitting(false);
 		}
@@ -470,56 +336,9 @@
 	}
 </script>
 
-{#if !isModalMode}
-	<ImportReviewSummaryCard
-		{status}
-		title="Importação de Renda Fixa"
-		subtitle={summarySubtitle}
-		pills={summaryPills}
-		{confirmedText}
-		confirmedLink={{ href: '/investments/assets', label: 'Ver ativos' }}
-		warnings={resultSummary?.warnings ?? []}
-		reviewDisabled={draft.rows.length === 0}
-		busy={submitting}
-		loading={status === 'PENDING' && !contextQuery?.ready}
-		loadingLabel="Carregando ativos e corretoras para revisão..."
-		loadErrorMessage={contextQuery?.error
-			? 'Não foi possível carregar os ativos e corretoras para revisão.'
-			: null}
-		errorMessage={!modalOpen ? submitError : null}
-		onOpenReview={handleOpenReview}
-		onDismiss={messageId !== null ? handleDismissClick : undefined}
-		onRetryLoad={handleRetryContext}
-	/>
-{:else if open && status === 'PENDING' && !contextQuery?.ready}
-	{#snippet retryFooter()}
-		<div class="loading-footer">
-			<button type="button" class="btn btn--outlined" onclick={handleRetryContext}>
-				Tentar novamente
-			</button>
-		</div>
-	{/snippet}
-
-	<ModalDialog
-		open={true}
-		title="Revisar importação · Renda Fixa"
-		size="sm"
-		footer={contextQuery?.error ? retryFooter : undefined}
-		onClose={handleCloseReview}
-	>
-		{#if contextQuery?.error}
-			<Callout variant="error">
-				Não foi possível carregar os ativos e corretoras para revisão.
-			</Callout>
-		{:else}
-			<p class="loading-text muted">Carregando ativos e corretoras para revisão...</p>
-		{/if}
-	</ModalDialog>
-{/if}
-
-{#if status === 'PENDING' && contextQuery?.ready}
+{#if contextQuery?.ready}
 	<ImportReviewModal
-		open={isReviewOpen}
+		{open}
 		title="Revisar importação · Renda Fixa"
 		{session}
 		tabs={triageTabs}
@@ -529,7 +348,7 @@
 		emptyMessage="Nenhuma posição corresponde ao filtro selecionado."
 		errorMessage={validationError ?? submitError}
 		onConfirm={handleConfirmClick}
-		onClose={handleCloseReview}
+		{onClose}
 	>
 		{#snippet headerBadge()}
 			{#if proposal.skippedNonRfCount > 0}
@@ -765,15 +584,5 @@
 
 	.selection-breakdown {
 		margin-left: 0.2rem;
-	}
-
-	.loading-text {
-		margin: 0;
-		font-size: 0.88rem;
-	}
-
-	.loading-footer {
-		display: flex;
-		justify-content: flex-end;
 	}
 </style>

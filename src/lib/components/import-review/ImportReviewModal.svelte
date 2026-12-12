@@ -1,4 +1,11 @@
 <script lang="ts" generics="TTab extends string">
+	/**
+	 * Domain-agnostic review modal shell (`ModalDialog size="xl"` + triage tabs, select-all,
+	 * expand-all, and confirmation footer).
+	 * 
+	 * Concrete domain modals like `FixedIncomeImportModal` supply their row cards and domain logic
+	 * through snippets and `ImportReviewSession` here.
+	 */
 	import type { Snippet } from 'svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';

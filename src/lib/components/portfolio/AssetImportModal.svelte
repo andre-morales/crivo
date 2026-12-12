@@ -1,4 +1,9 @@
 <script lang="ts">
+	/**
+	 * Dedicated `/investments/assets` upload modal, runs the stateless
+	 * `/api/ai/extract-fixed-income` extraction endpoint, and hands the ephemeral proposal
+	 * directly to `FixedIncomeImportModal`.
+	 */
 	import { Upload } from '@lucide/svelte';
 	import {
 		MAX_DOCUMENT_COUNT,
@@ -6,7 +11,7 @@
 		validateStagedDocuments
 	} from '#lib/ai/attachments';
 	import type { FixedIncomeImportProposal } from '#lib/ai/fixed-income-import-schema';
-	import FixedIncomeImportReview from '#lib/components/portfolio/FixedIncomeImportReview.svelte';
+	import FixedIncomeImportModal from '#lib/components/portfolio/FixedIncomeImportModal.svelte';
 	import AttachmentChip from '#lib/components/ui/AttachmentChip.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
 	import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
@@ -290,11 +295,11 @@
 </ModalDialog>
 
 {#if activeProposal}
-	<FixedIncomeImportReview
-		mode="modal"
+	<FixedIncomeImportModal
 		open={true}
 		proposal={activeProposal}
 		onClose={handleReviewRequestClose}
+		onLoadError={handleDiscardConfirm}
 		onConfirmed={handleReviewConfirmed}
 	/>
 {/if}

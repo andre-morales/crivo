@@ -1,4 +1,8 @@
 <script lang="ts">
+	/**
+	 * Expanded per-row Renda Fixa editor rendered inside `ImportReviewRowCard`: target asset
+	 * combobox, per-row `Data base`, and diff-aware editable/locked `ImportDiffField` controls.
+	 */
 	import {
 		type ComputedFieldDiff,
 		type ComputedRowDiff,

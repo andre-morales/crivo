@@ -1,6 +1,6 @@
 /**
  * Self-contained SvelteKit remote query and commands for Renda Fixa import review.
- * Allows any UI component (chat proposal or standalone drawer) to load its own reference
+ * Allows any UI component (chat proposal card or standalone modal) to load its own reference
  * context and confirm/dismiss imports without coupling to the hosting route's `load` function.
  */
 import { error } from '@sveltejs/kit';
@@ -25,7 +25,7 @@ import {
 } from '#lib/server/portfolio/import-fixed-income';
 
 /**
- * Reference options needed by `FixedIncomeImportReview` to target existing assets and brokers.
+ * Reference options needed by Renda Fixa import review components to target existing assets and brokers.
  */
 export interface FixedIncomeImportContext {
 	existingAssets: FixedIncomeImportAssetOption[];
@@ -65,7 +65,7 @@ const dismissFixedIncomeCommandSchema = z.object({
 });
 
 /**
- * Load the authenticated user's existing Renda Fixa assets and brokers for the import form.
+ * Load the authenticated user's existing Renda Fixa assets and brokers for the import review modal.
  */
 export const getFixedIncomeImportContext = query((): FixedIncomeImportContext => {
 	const { locals } = getRequestEvent();
