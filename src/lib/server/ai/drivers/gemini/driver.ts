@@ -1,7 +1,8 @@
+/* eslint-disable camelcase -- @google/genai Interactions API uses snake_case wire properties */
 /**
- * Gemini AI provider driver wrapping the official `@google/genai` Node SDK.
+ * Gemini AI provider driver wrapping the official `@google/genai` Interactions API.
  */
-import { ApiError, type Content, GoogleGenAI, type Part, type Tool } from '@google/genai';
+import { GoogleGenAI, type Interactions } from '@google/genai';
 import type { z } from 'zod';
 import type {
 	AiChatParams,
@@ -12,11 +13,22 @@ import type {
 	AiProviderStatus,
 	AiStructuredParams,
 	AiToolCall,
-	AiToolDeclaration
+	AiToolDeclaration,
+	AiToolResultInput
 } from '#lib/server/ai/driver';
+import { isGeminiSessionExpiredError, mapGeminiError } from '#lib/server/ai/drivers/gemini/errors';
 import { AiEngineError } from '#lib/server/ai/errors';
 import type { UserDb } from '#lib/server/db';
 import { getGeminiPreferences } from '#lib/server/preferences';
+
+const TEXT_DOCUMENT_MIMES = new Set<string>([
+	'text/plain',
+	'text/markdown',
+	'text/html',
+	'text/xml',
+	'text/rtf',
+	'application/json'
+]);
 
 interface GeminiConfig {
 	apiKey: string;
@@ -74,38 +86,33 @@ function requireGeminiConfig(ctx: UserDb): GeminiConfig {
 }
 
 /**
- * Execute a conversational turn against the configured Gemini model.
+ * Execute a conversational turn via `ai.interactions.create` with server-side state chaining
+ * (`previous_interaction_id`) and transparent history-replay fallback on session expiry or model switch.
  */
 async function runGeminiChat(config: GeminiConfig, params: AiChatParams): Promise<AiChatResult> {
 	const ai = new GoogleGenAI({ apiKey: config.apiKey });
-	const tools = toGeminiTools(params.tools);
+	const tools = toInteractionTools(params.tools);
+	const canChain = Boolean(params.sessionId && params.sessionModel === config.model);
 
 	try {
-		const response = await ai.models.generateContent({
-			model: config.model,
-			contents: toGeminiContents(params.turns),
-			config: {
-				systemInstruction: params.systemInstruction,
-				...(tools ? { tools } : {})
-			}
-		});
+		const interaction = canChain
+			? await createChainedOrFallbackInteraction(ai, config, params, tools)
+			: await createFreshChatInteraction(ai, config, params, tools);
 
-		const text = response.text?.trim() ?? '';
-		const toolCalls: AiToolCall[] = (response.functionCalls ?? [])
-			.filter(
-				(fc): fc is typeof fc & { name: string } =>
-					typeof fc.name === 'string' && fc.name.length > 0
-			)
-			.map((fc) => ({
-				name: fc.name,
-				args: fc.args ?? {}
-			}));
+		const text = extractInteractionText(interaction);
+		const toolCalls = extractInteractionToolCalls(interaction);
 
 		if (!text && toolCalls.length === 0) {
 			throw new AiEngineError('O Gemini não retornou conteúdo para esta mensagem.', 502);
 		}
 
-		return { text, toolCalls };
+		return {
+			text,
+			toolCalls,
+			sessionId:
+				typeof interaction.id === 'string' && interaction.id.length > 0 ? interaction.id : null,
+			model: config.model
+		};
 	} catch (err) {
 		if (err instanceof AiEngineError) {
 			throw err;
@@ -115,32 +122,78 @@ async function runGeminiChat(config: GeminiConfig, params: AiChatParams): Promis
 }
 
 /**
- * Execute a single-shot Structured Output request against Gemini and validate the
- * returned JSON payload against the provided Zod schema.
+ * Attempt to continue a stored Gemini interaction chain, falling back once to full SQLite
+ * text-history replay only when Gemini indicates the previous interaction expired or is invalid.
+ */
+async function createChainedOrFallbackInteraction(
+	ai: GoogleGenAI,
+	config: GeminiConfig,
+	params: AiChatParams,
+	tools: Interactions.Tool[] | undefined
+): Promise<Interactions.Interaction> {
+	const steps = buildChainedTurnSteps(params.latestTurn, params.pendingToolResults);
+
+	try {
+		return await ai.interactions.create({
+			model: config.model,
+			store: true,
+			previous_interaction_id: params.sessionId ?? undefined,
+			system_instruction: params.systemInstruction,
+			input: steps,
+			...(tools ? { tools } : {})
+		});
+	} catch (err) {
+		if (!isGeminiSessionExpiredError(err)) {
+			throw err;
+		}
+		return createFreshChatInteraction(ai, config, params, tools);
+	}
+}
+
+/**
+ * Seed a fresh stored Gemini interaction from SQLite text history plus the new user turn.
+ */
+async function createFreshChatInteraction(
+	ai: GoogleGenAI,
+	config: GeminiConfig,
+	params: AiChatParams,
+	tools: Interactions.Tool[] | undefined
+): Promise<Interactions.Interaction> {
+	const steps = buildFallbackHistorySteps(params.history, params.latestTurn);
+
+	return ai.interactions.create({
+		model: config.model,
+		store: true,
+		system_instruction: params.systemInstruction,
+		input: steps,
+		...(tools ? { tools } : {})
+	});
+}
+
+/**
+ * Execute a stateless single-shot Structured Output request via `ai.interactions.create`
+ * (`store: false`) and validate the returned JSON payload against the provided Zod schema.
  */
 async function runGeminiStructured<TSchema extends z.ZodType>(
 	config: GeminiConfig,
 	params: AiStructuredParams<TSchema>
 ): Promise<z.output<TSchema>> {
 	const ai = new GoogleGenAI({ apiKey: config.apiKey });
-	const parts: Part[] = [];
-	if (params.document) {
-		parts.push(toGeminiPart(params.document));
-	}
-	parts.push({ text: params.prompt });
+	const content: Interactions.Content[] = [
+		...(params.documents ?? []).map(toInteractionDocumentContent),
+		{ type: 'text', text: params.prompt }
+	];
 
 	let rawText: string;
 	try {
-		const response = await ai.models.generateContent({
+		const interaction = await ai.interactions.create({
 			model: config.model,
-			contents: [{ role: 'user', parts }],
-			config: {
-				systemInstruction: params.systemInstruction,
-				responseMimeType: 'application/json',
-				responseJsonSchema: params.jsonSchema
-			}
+			store: false,
+			system_instruction: params.systemInstruction,
+			input: content,
+			response_format: params.jsonSchema
 		});
-		rawText = response.text?.trim() ?? '';
+		rawText = extractInteractionText(interaction);
 	} catch (err) {
 		if (err instanceof AiEngineError) {
 			throw err;
@@ -171,109 +224,142 @@ async function runGeminiStructured<TSchema extends z.ZodType>(
 }
 
 /**
- * Convert provider-agnostic conversation turns into Gemini `Content[]`.
+ * Build the `Step[]` input for a chained interaction turn: any resolved `function_result`
+ * steps followed by the new `user_input` step.
  */
-function toGeminiContents(turns: readonly AiConversationTurn[]): Content[] {
-	return turns.map((turn) => {
-		const parts: Part[] = [];
-		if (turn.document) {
-			parts.push(toGeminiPart(turn.document));
-		}
-		parts.push({ text: turn.text });
+function buildChainedTurnSteps(
+	latestTurn: AiConversationTurn,
+	pendingToolResults?: readonly AiToolResultInput[]
+): Interactions.Step[] {
+	const steps: Interactions.Step[] = [];
 
-		return {
-			role: turn.role === 'USER' ? 'user' : 'model',
-			parts
-		};
-	});
-}
-
-/**
- * Convert a validated document payload into a Gemini multimodal inline `Part`.
- */
-function toGeminiPart(doc: AiDocumentInput): Part {
-	return {
-		inlineData: {
-			mimeType: doc.mimeType,
-			data: Buffer.from(doc.bytes).toString('base64')
-		}
-	};
-}
-
-/**
- * Convert provider-agnostic tool declarations into Gemini `Tool[]`, or `undefined` if empty.
- */
-function toGeminiTools(tools?: readonly AiToolDeclaration[]): Tool[] | undefined {
-	if (!tools || tools.length === 0) {
-		return undefined;
+	for (const toolResult of pendingToolResults ?? []) {
+		steps.push({
+			type: 'function_result',
+			call_id: toolResult.callId,
+			name: toolResult.name,
+			result: toolResult.result
+		});
 	}
 
+	steps.push({
+		type: 'user_input',
+		content: toInteractionTurnContent(latestTurn)
+	});
+
+	return steps;
+}
+
+/**
+ * Build a full `Step[]` sequence replaying stored SQLite turns plus the latest user turn.
+ */
+function buildFallbackHistorySteps(
+	history: readonly AiConversationTurn[],
+	latestTurn: AiConversationTurn
+): Interactions.Step[] {
+	const steps: Interactions.Step[] = history.map((turn) =>
+		turn.role === 'USER'
+			? { type: 'user_input', content: toInteractionTurnContent(turn) }
+			: { type: 'model_output', content: [{ type: 'text', text: turn.text }] }
+	);
+
+	steps.push({
+		type: 'user_input',
+		content: toInteractionTurnContent(latestTurn)
+	});
+
+	return steps;
+}
+
+/**
+ * Convert a single conversation turn into Interactions API content blocks.
+ */
+function toInteractionTurnContent(turn: AiConversationTurn): Interactions.Content[] {
 	return [
-		{
-			functionDeclarations: tools.map((tool) => ({
-				name: tool.name,
-				description: tool.description,
-				parametersJsonSchema: tool.parametersJsonSchema
-			}))
-		}
+		...(turn.documents ?? []).map(toInteractionDocumentContent),
+		{ type: 'text', text: turn.text }
 	];
 }
 
 /**
- * Translate SDK and HTTP errors from Gemini into concise pt-BR `AiEngineError` instances.
+ * Map a validated uploaded document into the appropriate Interactions API content block
+ * (`image` for raster images, `text` for UTF-8 text documents, `document` for PDF/CSV/Office).
  */
-function mapGeminiError(err: unknown): AiEngineError {
-	const status = extractErrorStatus(err);
-
-	if (status === 401 || status === 403) {
-		return new AiEngineError(
-			'Chave de API do Gemini inválida ou sem permissão. Verifique em Configurações.',
-			400
-		);
-	}
-	if (status === 404) {
-		return new AiEngineError(
-			'Modelo Gemini não encontrado. Atualize o modelo selecionado em Configurações.',
-			400
-		);
-	}
-	if (status === 429) {
-		return new AiEngineError(
-			'Limite de requisições do modelo atingido.',
-			429
-		);
-	}
-	if (status === 400) {
-		return new AiEngineError(
-			'Requisição rejeitada pelo servidor de IA. Verifique o modelo e a chave em Configurações.',
-			400
-		);
-	}
-	if (status === 503) {
-		return new AiEngineError(
-			'Modelo muito requisitado no momento. Tente novamente em breve',
-			503
-		);
+function toInteractionDocumentContent(doc: AiDocumentInput): Interactions.Content {
+	if (doc.mimeType.startsWith('image/')) {
+		return {
+			type: 'image',
+			mime_type: doc.mimeType,
+			data: Buffer.from(doc.bytes).toString('base64')
+		};
 	}
 
-	// TODO: Should we log these to a console?
-	return new AiEngineError('Não foi possível se comunicar com o Gemini.', 502);
+	if (TEXT_DOCUMENT_MIMES.has(doc.mimeType)) {
+		const decoded = new TextDecoder('utf-8').decode(doc.bytes);
+		return {
+			type: 'text',
+			text: `--- Arquivo: ${doc.filename} ---\n${decoded}`
+		};
+	}
+
+	return {
+		type: 'document',
+		mime_type: doc.mimeType,
+		data: Buffer.from(doc.bytes).toString('base64')
+	};
 }
 
 /**
- * Extract an HTTP status code from a Gemini `ApiError` or error-like object when available.
+ * Convert provider-agnostic tool declarations into Interactions API function tool definitions.
  */
-function extractErrorStatus(err: unknown): number | null {
-	if (err instanceof ApiError) {
-		return err.status;
+function toInteractionTools(tools?: readonly AiToolDeclaration[]): Interactions.Tool[] | undefined {
+	if (!tools || tools.length === 0) {
+		return undefined;
 	}
-	if (
-		typeof err === 'object' &&
-		err !== null &&
-		'status' in err &&
-		typeof err.status === 'number'
-	) {
-		return err.status;
+
+	return tools.map((tool) => ({
+		type: 'function',
+		name: tool.name,
+		description: tool.description,
+		parameters: tool.parametersJsonSchema
+	}));
+}
+
+/**
+ * Extract trimmed assistant text from an Interactions API response, checking `output_text`
+ * first and falling back to concatenated `model_output` text blocks.
+ */
+function extractInteractionText(interaction: Interactions.Interaction): string {
+	if (typeof interaction.output_text === 'string' && interaction.output_text.trim().length > 0) {
+		return interaction.output_text.trim();
 	}
-	return null;
+
+	const chunks: string[] = [];
+	for (const step of interaction.steps ?? []) {
+		if (step.type !== 'model_output') continue;
+		for (const item of step.content ?? []) {
+			if (item.type === 'text' && item.text.trim().length > 0) {
+				chunks.push(item.text.trim());
+			}
+		}
+	}
+	return chunks.join('\n').trim();
+}
+
+/**
+ * Extract normalized `AiToolCall[]` from `function_call` steps in an Interactions API response.
+ */
+function extractInteractionToolCalls(interaction: Interactions.Interaction): AiToolCall[] {
+	const calls: AiToolCall[] = [];
+	for (const step of interaction.steps ?? []) {
+		if (step.type !== 'function_call') continue;
+		if (typeof step.id !== 'string' || step.id.length === 0) continue;
+		if (typeof step.name !== 'string' || step.name.length === 0) continue;
+		calls.push({
+			id: step.id,
+			name: step.name,
+			args: step.arguments
+		});
+	}
+	return calls;
 }

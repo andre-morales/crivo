@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { Bot, FileText } from '@lucide/svelte';
+	import { Bot } from '@lucide/svelte';
 	import type { Snippet } from 'svelte';
+	import AttachmentChip from '#lib/components/ui/AttachmentChip.svelte';
 	import type { AiChatMessage } from '#lib/server/ai/conversations';
-	import { formatFileSize } from './format';
 
 	interface Props {
 		messages: readonly AiChatMessage[];
@@ -39,12 +39,13 @@
 				<div class={['bubble', { wide: msg.proposal !== null }]}>
 					{#if msg.attachments.length > 0}
 						<div class="attachments">
-							{#each msg.attachments as att (att.filename)}
-								<span class="att-chip">
-									<FileText size={13} />
-									<span>{att.filename}</span>
-									<span class="att-size">({formatFileSize(att.sizeBytes)})</span>
-								</span>
+							{#each msg.attachments as att, i (`${att.filename}-${i}`)}
+								<AttachmentChip
+									filename={att.filename}
+									mimeType={att.mimeType}
+									sizeBytes={att.sizeBytes}
+									tone={msg.role === 'USER' ? 'on-accent' : 'default'}
+								/>
 							{/each}
 						</div>
 					{/if}
@@ -120,12 +121,6 @@
 				color: $surface;
 				border-color: $accent;
 			}
-
-			.att-chip {
-				background: rgba(255, 255, 255, 0.16);
-				border-color: rgba(255, 255, 255, 0.32);
-				color: $surface;
-			}
 		}
 
 		&.assistant {
@@ -157,20 +152,6 @@
 		flex-wrap: wrap;
 		gap: 0.35rem;
 		margin-bottom: 0.45rem;
-	}
-
-	.att-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3rem;
-		padding: 0.15rem 0.5rem;
-		border-radius: 999px;
-		border: 1px solid $border;
-		font-size: 0.78rem;
-	}
-
-	.att-size {
-		opacity: 0.8;
 	}
 
 	.text {

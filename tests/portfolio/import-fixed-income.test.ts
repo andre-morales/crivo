@@ -41,12 +41,12 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 			.all();
 
 		const input = confirmFixedIncomeImportSchema.parse({
-			statementDate: '2026-12-09',
-			brokerId: broker.id,
 			rows: [
 				{
 					included: true,
 					targetAssetId: null,
+					statementDate: '2026-12-09',
+					brokerId: broker.id,
 					name: 'LCA Banco ABC 95% CDI',
 					rfType: 'LCA',
 					ticker: 'LCA26001',
@@ -62,6 +62,8 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 				{
 					included: false,
 					targetAssetId: null,
+					statementDate: '2026-12-08',
+					brokerId: null,
 					name: 'CDB Ignorado',
 					rfType: 'CDB',
 					ticker: null,
@@ -83,7 +85,7 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 			updated: 0,
 			skipped: 1,
 			warnings: [],
-			valuationDate: '2026-12-09'
+			valuationDates: ['2026-12-09']
 		});
 
 		const createdAssets = conn.db.select().from(assets).all();
@@ -158,12 +160,12 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 
 		const buildPayload = (marketValue: number) =>
 			confirmFixedIncomeImportSchema.parse({
-				statementDate: '2026-12-09',
-				brokerId: broker.id,
 				rows: [
 					{
 						included: true,
 						targetAssetId: existing.id,
+						statementDate: '2026-12-09',
+						brokerId: broker.id,
 						name: 'CRI Direcional PDF',
 						rfType: 'CRI',
 						ticker: 'CRI025999',
@@ -283,12 +285,12 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 			.run();
 
 		const input = confirmFixedIncomeImportSchema.parse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [
 				{
 					included: true,
 					targetAssetId: emptyAsset.id,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'CDB Sem Lançamentos',
 					rfType: 'CDB',
 					ticker: null,
@@ -304,6 +306,8 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 				{
 					included: true,
 					targetAssetId: closedAsset.id,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'CDB Encerrado',
 					rfType: 'CDB',
 					ticker: null,
@@ -362,12 +366,12 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 			.all();
 
 		const badBatch = confirmFixedIncomeImportSchema.parse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [
 				{
 					included: true,
 					targetAssetId: null,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'CDB Alice Novo',
 					rfType: 'CDB',
 					ticker: null,
@@ -383,6 +387,8 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 				{
 					included: true,
 					targetAssetId: bobAsset.id,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'Invasão',
 					rfType: 'CDB',
 					ticker: null,
@@ -412,10 +418,6 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 			assistantProposal: {
 				kind: 'fixed_income_import',
 				data: {
-					statementDate: toIsoDate('2026-12-09'),
-					statementDateEstimated: false,
-					detectedBrokerName: null,
-					suggestedBrokerId: null,
 					skippedNonRfCount: 0,
 					rows: []
 				}
@@ -423,8 +425,6 @@ describe('applyFixedIncomeImport (atomic & idempotent)', () => {
 		});
 
 		const validBatch = confirmFixedIncomeImportSchema.parse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [badBatch.rows[0]]
 		});
 
@@ -600,12 +600,12 @@ describe('applyFixedIncomeImport (write matrix, lot locks & safety checks)', () 
 		expect(partialCand.hasNonBuyTransactions).toBe(true);
 
 		const payload = confirmFixedIncomeImportSchema.parse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [
 				{
 					included: true,
 					targetAssetId: singleLot.id,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'CDB Limpo Atualizado',
 					rfType: 'CDB',
 					ticker: 'NOVO99', // must NOT overwrite existing ORIG01
@@ -621,6 +621,8 @@ describe('applyFixedIncomeImport (write matrix, lot locks & safety checks)', () 
 				{
 					included: true,
 					targetAssetId: multiLot.id,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'Tesouro Selic 2029',
 					rfType: 'TESOURO',
 					ticker: null,
@@ -636,6 +638,8 @@ describe('applyFixedIncomeImport (write matrix, lot locks & safety checks)', () 
 				{
 					included: true,
 					targetAssetId: partialSold.id,
+					statementDate: '2026-12-09',
+					brokerId: null,
 					name: 'CDB Parcial',
 					rfType: 'CDB',
 					ticker: null,
@@ -727,5 +731,150 @@ describe('applyFixedIncomeImport (write matrix, lot locks & safety checks)', () 
 			.all();
 		expect(partialVals).toHaveLength(1);
 		expect(partialVals[0].unitPrice.eq(d('1100'))).toBe(true);
+	});
+
+	it('writes distinct per-row valuation dates and brokers across a multi-broker batch and rejects foreign brokerIds', () => {
+		conn = openTestDb();
+		const alice = createTestUserDb(conn, 'alice');
+		const bob = createTestUserDb(conn, 'bob');
+
+		const [btg] = conn.db
+			.insert(brokers)
+			.values({ userId: alice.userId, name: 'BTG Pactual' })
+			.returning({ id: brokers.id })
+			.all();
+		const [xp] = conn.db
+			.insert(brokers)
+			.values({ userId: alice.userId, name: 'XP' })
+			.returning({ id: brokers.id })
+			.all();
+		const [bobBroker] = conn.db
+			.insert(brokers)
+			.values({ userId: bob.userId, name: 'Corretora Bob' })
+			.returning({ id: brokers.id })
+			.all();
+
+		const [blankBrokerAsset] = conn.db
+			.insert(assets)
+			.values({
+				userId: alice.userId,
+				name: 'LCI Sem Corretora',
+				brokerId: null,
+				assetClass: 'RENDA_FIXA',
+				rfType: 'LCI',
+				taxRegime: 'EXEMPT'
+			})
+			.returning({ id: assets.id })
+			.all();
+		conn.db
+			.insert(fixedIncomeTerms)
+			.values({ assetId: blankBrokerAsset.id, indexer: 'CDI_PCT', rate: d('0.92') })
+			.run();
+		conn.db
+			.insert(transactions)
+			.values({
+				assetId: blankBrokerAsset.id,
+				type: 'BUY',
+				date: toIsoDate('2025-04-01'),
+				quantity: d('1'),
+				unitPrice: d('5000'),
+				grossAmount: d('5000')
+			})
+			.run();
+
+		// Cross-tenant brokerId on an included row must reject atomically
+		const foreignPayload = confirmFixedIncomeImportSchema.parse({
+			rows: [
+				{
+					included: true,
+					targetAssetId: null,
+					statementDate: '2026-12-10',
+					brokerId: bobBroker.id,
+					name: 'CDB Invasor',
+					rfType: 'CDB',
+					ticker: null,
+					issuer: null,
+					indexer: 'PRE',
+					ratePercent: 12,
+					buyDate: '2025-01-01',
+					maturityDate: null,
+					investedAmount: 1000,
+					marketValue: 1050,
+					quantity: null
+				}
+			]
+		});
+		expect(() => applyFixedIncomeImport(alice, foreignPayload)).toThrow(/Corretora selecionada/);
+
+		const multiPayload = confirmFixedIncomeImportSchema.parse({
+			rows: [
+				{
+					included: true,
+					targetAssetId: null,
+					statementDate: '2026-12-11',
+					brokerId: btg.id,
+					name: 'CDB BTG',
+					rfType: 'CDB',
+					ticker: null,
+					issuer: 'BTG',
+					indexer: 'CDI_PCT',
+					ratePercent: 105,
+					buyDate: '2025-05-01',
+					maturityDate: '2028-05-01',
+					investedAmount: 8000,
+					marketValue: 8400,
+					quantity: null
+				},
+				{
+					included: true,
+					targetAssetId: blankBrokerAsset.id,
+					statementDate: '2026-12-09',
+					brokerId: xp.id,
+					name: 'LCI Sem Corretora',
+					rfType: 'LCI',
+					ticker: null,
+					issuer: null,
+					indexer: 'CDI_PCT',
+					ratePercent: 92,
+					buyDate: '2025-04-01',
+					maturityDate: null,
+					investedAmount: 5000,
+					marketValue: 5350,
+					quantity: null
+				}
+			]
+		});
+
+		const summary = applyFixedIncomeImport(alice, multiPayload);
+		expect(summary).toEqual({
+			created: 1,
+			updated: 1,
+			skipped: 0,
+			warnings: [],
+			valuationDates: ['2026-12-09', '2026-12-11']
+		});
+
+		const allAliceAssets = conn.db
+			.select()
+			.from(assets)
+			.where(eq(assets.userId, alice.userId))
+			.all();
+		const createdBtg = allAliceAssets.find((a) => a.name === 'CDB BTG')!;
+		const updatedXp = allAliceAssets.find((a) => a.id === blankBrokerAsset.id)!;
+		expect(createdBtg.brokerId).toBe(btg.id);
+		expect(updatedXp.brokerId).toBe(xp.id);
+
+		const btgVals = conn.db
+			.select()
+			.from(manualValuations)
+			.where(eq(manualValuations.assetId, createdBtg.id))
+			.all();
+		const xpVals = conn.db
+			.select()
+			.from(manualValuations)
+			.where(eq(manualValuations.assetId, updatedXp.id))
+			.all();
+		expect(btgVals.map((v) => v.date)).toEqual(['2026-12-11']);
+		expect(xpVals.map((v) => v.date)).toEqual(['2026-12-09']);
 	});
 });

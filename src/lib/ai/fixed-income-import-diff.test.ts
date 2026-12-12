@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type {
+	BrokerMatchOption,
 	FixedIncomeImportProposal,
 	MatchedFixedIncomeRow
 } from '#lib/ai/fixed-income-import-schema';
@@ -9,11 +10,19 @@ import {
 	computeRowDiff,
 	createInitialImportDraft,
 	type FixedIncomeImportAssetOption,
+	groupRowsByBroker,
 	NEW_TARGET_VALUE,
 	resolveDbValuation,
-	syncRowsForStatementDateChange,
+	syncRowForStatementDateChange,
 	validateAndBuildConfirmPayload
 } from './fixed-income-import-diff';
+
+const BROKERS: BrokerMatchOption[] = [
+	{ id: 1, name: 'Inter' },
+	{ id: 2, name: 'BTG Pactual' },
+	{ id: 3, name: 'XP Investimentos' }
+];
+const BROKER_NAME_BY_ID = new Map(BROKERS.map((broker) => [broker.id, broker.name]));
 
 function makeAsset(
 	overrides: Partial<FixedIncomeImportAssetOption> = {}
@@ -53,6 +62,10 @@ function makeMatchedRow(overrides: Partial<MatchedFixedIncomeRow> = {}): Matched
 		netValue: 1185.0,
 		marketValue: 1180.12,
 		quantity: null,
+		statementDate: toIsoDate('2026-12-09'),
+		statementDateEstimated: false,
+		detectedBrokerName: 'Inter',
+		suggestedBrokerId: 1,
 		inferredTaxRegime: 'EXEMPT',
 		taxWarning: null,
 		suggestedAssetId: 10,
@@ -65,10 +78,6 @@ function makeMatchedRow(overrides: Partial<MatchedFixedIncomeRow> = {}): Matched
 
 function makeProposal(rows: MatchedFixedIncomeRow[]): FixedIncomeImportProposal {
 	return {
-		statementDate: toIsoDate('2026-12-09'),
-		statementDateEstimated: false,
-		detectedBrokerName: 'Inter',
-		suggestedBrokerId: 1,
 		skippedNonRfCount: 1,
 		rows
 	};
@@ -81,7 +90,7 @@ describe('fixed-income-import-diff', () => {
 		const draft = createInitialImportDraft(makeProposal([makeMatchedRow()]), assetMap);
 
 		const [row] = draft.rows;
-		const diff = computeRowDiff(row, asset, draft.statementDate, draft.selectedBrokerId);
+		const diff = computeRowDiff(row, asset, BROKER_NAME_BY_ID);
 
 		// Name and single-lot investedAmount default safely to Atual (detected diff, not yet updating)
 		expect(row.values.name).toBe('CRI MRV E4 S442');
@@ -154,25 +163,25 @@ describe('fixed-income-import-diff', () => {
 			assetMap
 		);
 
-		const diff0 = computeRowDiff(draft.rows[0], positiveDbAsset, draft.statementDate, '1');
+		const diff0 = computeRowDiff(draft.rows[0], positiveDbAsset, BROKER_NAME_BY_ID);
 		expect(diff0.fields.ratePercent.hasDiff).toBe(false);
 		expect(diff0.fields.ratePercent.policy).toBe('locked-populated');
 		expect(diff0.fields.issuer.hasDiff).toBe(false);
 		expect(draft.rows[0].values.issuer).toBe('Emissor DB');
 		expect(diff0.classification).toBe('unchanged');
 
-		const diff1 = computeRowDiff(draft.rows[1], spreadZeroAsset, draft.statementDate, '1');
+		const diff1 = computeRowDiff(draft.rows[1], spreadZeroAsset, BROKER_NAME_BY_ID);
 		expect(diff1.fields.ratePercent.policy).toBe('locked-populated');
 		expect(diff1.fields.ratePercent.hasDiff).toBe(false);
 
-		const diff2 = computeRowDiff(draft.rows[2], preZeroAsset, draft.statementDate, '1');
+		const diff2 = computeRowDiff(draft.rows[2], preZeroAsset, BROKER_NAME_BY_ID);
 		expect(diff2.fields.ratePercent.policy).toBe('blank-fill');
 		expect(diff2.fields.ratePercent.hasDiff).toBe(true);
 		expect(diff2.fields.ratePercent.isUpdating).toBe(true);
 		expect(draft.rows[2].values.ratePercent).toBe('13,5');
 	});
 
-	it('resolves historical valuations without leaking future snapshots and syncs on statementDate change', () => {
+	it('resolves historical valuations without leaking future snapshots and syncs per-row statementDate changes', () => {
 		const asset = makeAsset({
 			valuations: [
 				{ date: toIsoDate('2026-09-30'), marketValue: 1100.0 },
@@ -207,18 +216,19 @@ describe('fixed-income-import-diff', () => {
 			]),
 			assetMap
 		);
-		const diffDec = computeRowDiff(draft.rows[0], asset, '2026-12-09', '1');
+		const diffDec = computeRowDiff(draft.rows[0], asset, BROKER_NAME_BY_ID);
 		expect(diffDec.classification).toBe('unchanged');
 
-		// Changing statementDate back to 2026-10-15 compares against Sept (1100) -> auto-updates
-		syncRowsForStatementDateChange(draft.rows, assetMap, '2026-12-09', '2026-10-15');
-		const diffOct = computeRowDiff(draft.rows[0], asset, '2026-10-15', '1');
+		// Changing row statementDate back to 2026-10-15 compares against Sept (1100) -> auto-updates
+		draft.rows[0].statementDate = '2026-10-15';
+		syncRowForStatementDateChange(draft.rows[0], asset, '2026-12-09', '2026-10-15');
+		const diffOct = computeRowDiff(draft.rows[0], asset, BROKER_NAME_BY_ID);
 		expect(diffOct.fields.marketValue.hasDiff).toBe(true);
 		expect(diffOct.fields.marketValue.activeSource).toBe('ai');
 		expect(diffOct.fields.marketValue.dbMetaNote).toBe('em 30/09/2026');
 	});
 
-	it('locks BUY lot fields for multi-lot or partially-sold assets and counts broker blank-fill in triage', () => {
+	it('handles brokerId as a standard diffable field (blank-fill vs locked-populated) alongside lot locks', () => {
 		const multiLot = makeAsset({
 			id: 20,
 			buyLotCount: 2,
@@ -228,6 +238,7 @@ describe('fixed-income-import-diff', () => {
 		const partialSold = makeAsset({
 			id: 21,
 			buyLotCount: 1,
+			brokerId: 2,
 			hasNonBuyTransactions: true
 		});
 		const assetMap = new Map([
@@ -242,37 +253,94 @@ describe('fixed-income-import-diff', () => {
 					name: multiLot.name,
 					issuer: multiLot.issuer,
 					investedAmount: 5000,
-					marketValue: 1180.12
+					marketValue: 1180.12,
+					suggestedBrokerId: 1
 				}),
 				makeMatchedRow({
 					suggestedAssetId: partialSold.id,
 					name: partialSold.name,
-					issuer: partialSold.issuer
+					issuer: partialSold.issuer,
+					suggestedBrokerId: 1
 				})
 			]),
 			assetMap
 		);
 
-		const multiDiff = computeRowDiff(draft.rows[0], multiLot, draft.statementDate, '1');
+		const multiDiff = computeRowDiff(draft.rows[0], multiLot, BROKER_NAME_BY_ID);
 		expect(multiDiff.fields.buyDate.policy).toBe('locked-lot-history');
 		expect(multiDiff.fields.investedAmount.policy).toBe('locked-lot-history');
 		expect(multiDiff.fields.investedAmount.hasDiff).toBe(false);
-		// Blank brokerId with selected header broker counts as 1 active update
-		expect(multiDiff.willFillBroker).toBe(true);
+		expect(multiDiff.fields.brokerId.policy).toBe('blank-fill');
+		expect(multiDiff.fields.brokerId.dbDisplay).toBe('Sem corretora');
+		expect(multiDiff.fields.brokerId.aiDisplay).toBe('Inter');
+		expect(multiDiff.fields.brokerId.isUpdating).toBe(true);
 		expect(multiDiff.activeUpdateCount).toBe(1);
 		expect(multiDiff.classification).toBe('updates');
 
-		// Clearing header broker returns row to unchanged
-		const noBrokerDiff = computeRowDiff(draft.rows[0], multiLot, draft.statementDate, '');
-		expect(noBrokerDiff.willFillBroker).toBe(false);
-		expect(noBrokerDiff.classification).toBe('unchanged');
+		// Clearing row broker returns brokerId activeSource to 'keep' (detected diff remains 1, active becomes 0)
+		draft.rows[0].values.brokerId = '';
+		const clearedBrokerDiff = computeRowDiff(draft.rows[0], multiLot, BROKER_NAME_BY_ID);
+		expect(clearedBrokerDiff.fields.brokerId.activeSource).toBe('keep');
+		expect(clearedBrokerDiff.fields.brokerId.isUpdating).toBe(false);
+		expect(clearedBrokerDiff.activeUpdateCount).toBe(0);
 
-		const partialDiff = computeRowDiff(draft.rows[1], partialSold, draft.statementDate, '1');
+		// Existing populated brokerId is locked-populated
+		const partialDiff = computeRowDiff(draft.rows[1], partialSold, BROKER_NAME_BY_ID);
 		expect(partialDiff.fields.buyDate.policy).toBe('locked-lot-history');
 		expect(partialDiff.fields.investedAmount.policy).toBe('locked-lot-history');
+		expect(partialDiff.fields.brokerId.policy).toBe('locked-populated');
+		expect(partialDiff.fields.brokerId.dbDisplay).toBe('BTG Pactual');
+		expect(partialDiff.fields.brokerId.hasDiff).toBe(false);
 	});
 
-	it('recomputes diffs on target reassignment and builds honest payloads', () => {
+	it('groups rows alphabetically by effective broker with Sem corretora last', () => {
+		const btgAsset = makeAsset({ id: 10, brokerId: 2 });
+		const blankBrokerAsset = makeAsset({ id: 11, brokerId: null });
+		const assetMap = new Map([
+			[btgAsset.id, btgAsset],
+			[blankBrokerAsset.id, blankBrokerAsset]
+		]);
+
+		const draft = createInitialImportDraft(
+			makeProposal([
+				makeMatchedRow({ suggestedAssetId: null, name: 'Sem Corretora', suggestedBrokerId: null }),
+				makeMatchedRow({ suggestedAssetId: null, name: 'XP Novo', suggestedBrokerId: 3 }),
+				makeMatchedRow({
+					suggestedAssetId: btgAsset.id,
+					name: 'BTG Existente',
+					suggestedBrokerId: 1 // existing asset's brokerId (BTG=2) takes precedence
+				}),
+				makeMatchedRow({
+					suggestedAssetId: blankBrokerAsset.id,
+					name: 'Inter Blank Fill',
+					suggestedBrokerId: 1
+				})
+			]),
+			assetMap
+		);
+
+		const evaluated = draft.rows.map((row) => ({
+			row,
+			targetAsset:
+				row.targetValue === NEW_TARGET_VALUE
+					? null
+					: (assetMap.get(Number(row.targetValue)) ?? null)
+		}));
+
+		const groups = groupRowsByBroker(evaluated, BROKERS);
+		expect(groups.map((g) => g.brokerName)).toEqual([
+			'BTG Pactual',
+			'Inter',
+			'XP Investimentos',
+			'Sem corretora'
+		]);
+		expect(groups[0].items.map((i) => i.row.source.name)).toEqual(['BTG Existente']);
+		expect(groups[1].items.map((i) => i.row.source.name)).toEqual(['Inter Blank Fill']);
+		expect(groups[2].items.map((i) => i.row.source.name)).toEqual(['XP Novo']);
+		expect(groups[3].items.map((i) => i.row.source.name)).toEqual(['Sem Corretora']);
+	});
+
+	it('recomputes diffs on target reassignment and builds honest per-row payloads', () => {
 		const assetA = makeAsset({ id: 10, singleBuyAmount: 1000.004 });
 		const assetB = makeAsset({ id: 20, name: 'Outro Ativo', valuations: [] });
 		const assetMap = new Map([
@@ -281,8 +349,19 @@ describe('fixed-income-import-diff', () => {
 		]);
 
 		const proposal = makeProposal([
-			makeMatchedRow({ suggestedAssetId: assetA.id, ratePercent: null }),
-			makeMatchedRow({ suggestedAssetId: null, name: 'CDB Novo', ratePercent: null })
+			makeMatchedRow({
+				suggestedAssetId: assetA.id,
+				ratePercent: null,
+				statementDate: toIsoDate('2026-12-08'),
+				suggestedBrokerId: 1
+			}),
+			makeMatchedRow({
+				suggestedAssetId: null,
+				name: 'CDB Novo',
+				ratePercent: null,
+				statementDate: toIsoDate('2026-12-09'),
+				suggestedBrokerId: 2
+			})
 		]);
 
 		const draft = createInitialImportDraft(proposal, assetMap);
@@ -296,6 +375,8 @@ describe('fixed-income-import-diff', () => {
 		expect(res.ok).toBe(true);
 		if (res.ok) {
 			expect(res.payload.rows[0].included).toBe(true);
+			expect(res.payload.rows[0].statementDate).toBe('2026-12-08');
+			expect(res.payload.rows[0].brokerId).toBe(1);
 			expect(res.payload.rows[0].marketValue).toBeNull();
 			expect(res.payload.rows[0].investedAmount).toBe(1000.004);
 			expect(res.payload.rows[1].included).toBe(false);
@@ -313,7 +394,11 @@ describe('fixed-income-import-diff', () => {
 
 		// Reassigning row 1 to assetA while row 0 also targets assetA -> duplicate target blocked
 		draft.rows[1].targetValue = String(assetA.id);
-		draft.rows[1].values = buildInitialRowValues(draft.rows[1].source, assetA, draft.statementDate);
+		draft.rows[1].values = buildInitialRowValues(
+			draft.rows[1].source,
+			assetA,
+			draft.rows[1].statementDate
+		);
 		const dupTarget = validateAndBuildConfirmPayload(draft, new Set([0, 1]), assetMap);
 		expect(dupTarget.ok).toBe(false);
 		if (!dupTarget.ok) {
@@ -323,12 +408,16 @@ describe('fixed-income-import-diff', () => {
 
 		// Reassigning row 0 to NEW restores extracted source values
 		draft.rows[0].targetValue = NEW_TARGET_VALUE;
-		draft.rows[0].values = buildInitialRowValues(draft.rows[0].source, null, draft.statementDate);
+		draft.rows[0].values = buildInitialRowValues(
+			draft.rows[0].source,
+			null,
+			draft.rows[0].statementDate
+		);
 		expect(draft.rows[0].values.name).toBe('CRI MRV E4 S442 RIZA SEC');
 		expect(draft.rows[0].values.ratePercent).toBe('');
 	});
 
-	it('validates calendar dates and unparseable numeric inputs via Zod with row focus', () => {
+	it('validates per-row calendar dates and unparseable numeric inputs via Zod with row focus', () => {
 		const asset = makeAsset({ id: 10, singleBuyAmount: 1000 });
 		const assetMap = new Map([[asset.id, asset]]);
 		const draft = createInitialImportDraft(
@@ -336,14 +425,15 @@ describe('fixed-income-import-diff', () => {
 			assetMap
 		);
 
-		// Invalid calendar date (Feb 31) rejected even though it matches YYYY-MM-DD shape
-		draft.statementDate = '2026-02-31';
+		// Invalid calendar date (Feb 31) on row 0 rejected with focus on row 0
+		draft.rows[0].statementDate = '2026-02-31';
 		const badStmtDate = validateAndBuildConfirmPayload(draft, new Set([0]), assetMap);
 		expect(badStmtDate.ok).toBe(false);
 		if (!badStmtDate.ok) {
-			expect(badStmtDate.focusRowIndex).toBeNull();
+			expect(badStmtDate.focusRowIndex).toBe(0);
+			expect(badStmtDate.error).toContain('Posição #1:');
 		}
-		draft.statementDate = '2026-12-09';
+		draft.rows[0].statementDate = '2026-12-09';
 
 		// Unparseable text in optional numeric field fails instead of silently becoming null
 		draft.rows[0].values.marketValue = 'abc';
@@ -380,14 +470,14 @@ describe('fixed-income-import-diff', () => {
 			assetMap
 		);
 
-		const initialDiff = computeRowDiff(draft.rows[0], asset, draft.statementDate, '1');
+		const initialDiff = computeRowDiff(draft.rows[0], asset, BROKER_NAME_BY_ID);
 		expect(initialDiff.activeUpdateCount).toBe(0);
 		expect(initialDiff.detectedDiffCount).toBe(0);
 		expect(initialDiff.totalUpdateCount).toBe(0);
 
 		// Manually editing an unchanged field (name) yields 1/1 rather than 1/0
 		draft.rows[0].values.name = 'CRI MRV Renomeado';
-		const editedDiff = computeRowDiff(draft.rows[0], asset, draft.statementDate, '1');
+		const editedDiff = computeRowDiff(draft.rows[0], asset, BROKER_NAME_BY_ID);
 		expect(editedDiff.detectedDiffCount).toBe(0);
 		expect(editedDiff.activeUpdateCount).toBe(1);
 		expect(editedDiff.totalUpdateCount).toBe(1);

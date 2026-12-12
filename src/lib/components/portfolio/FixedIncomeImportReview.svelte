@@ -7,6 +7,7 @@
 		computeRowDiff,
 		createInitialImportDraft,
 		type FixedIncomeImportAssetOption,
+		groupRowsByBroker,
 		type ImportDraftState,
 		type ImportFieldKey,
 		type ImportRowDraft,
@@ -14,7 +15,7 @@
 		parseEditableNumber,
 		resolveTargetAsset,
 		type RfTriageTab,
-		syncRowsForStatementDateChange,
+		syncRowForStatementDateChange,
 		validateAndBuildConfirmPayload
 	} from '#lib/ai/fixed-income-import-diff';
 	import type {
@@ -31,9 +32,9 @@
 		ImportSummaryPill,
 		ImportTriageTabOption
 	} from '#lib/components/import-review/types';
+	import Callout from '#lib/components/ui/Callout.svelte';
 	import type { ComboboxOption } from '#lib/components/ui/Combobox.svelte';
-	import DateInput from '#lib/components/ui/DateInput.svelte';
-	import HelpTooltip from '#lib/components/ui/HelpTooltip.svelte';
+	import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 	import { getToastContext } from '#lib/components/ui/toast.svelte';
 	import { RF_TYPE_LABELS } from '#lib/finance/labels';
 	import type { AiChatMessage } from '#lib/server/ai/conversations';
@@ -48,29 +49,42 @@
 
 	interface Props {
 		proposal: FixedIncomeImportProposal;
+		mode?: 'card' | 'modal';
+		open?: boolean;
 		status?: AiProposalStatus;
 		resultSummary?: FixedIncomeImportSummary | null;
 		messageId?: number | null;
+		onClose?: () => void;
+		onConfirmed?: (summary: FixedIncomeImportSummary) => Promise<void> | void;
 		onMessageUpdated?: (updated: AiChatMessage) => void;
 		onSubmittingChange?: (submitting: boolean) => void;
 	}
 
 	const {
 		proposal,
+		mode = 'card',
+		open = false,
 		status = 'PENDING',
 		resultSummary = null,
 		messageId = null,
+		onClose,
+		onConfirmed,
 		onMessageUpdated,
 		onSubmittingChange
 	}: Props = $props();
 
 	const toastController = getToastContext();
-	const contextQuery = $derived(status === 'PENDING' ? getFixedIncomeImportContext() : null);
+	const isModalMode = $derived(mode === 'modal');
+	const contextQuery = $derived(
+		status === 'PENDING' && (!isModalMode || open) ? getFixedIncomeImportContext() : null
+	);
 	const existingAssets = $derived(contextQuery?.ready ? contextQuery.current.existingAssets : []);
 	const brokers = $derived(contextQuery?.ready ? contextQuery.current.brokers : []);
 	const assetById = $derived(new Map(existingAssets.map((asset) => [asset.id, asset])));
+	const brokerNameById = $derived(new Map(brokers.map((broker) => [broker.id, broker.name])));
 
 	let modalOpen = $state(false);
+	const isReviewOpen = $derived(isModalMode ? open : modalOpen);
 	let submitting = $state(false);
 	let submitError = $state<string | null>(null);
 	let validationError = $state<string | null>(null);
@@ -79,8 +93,6 @@
 	let syncedWithContext = false;
 
 	let draft = $state<ImportDraftState>({
-		statementDate: '',
-		selectedBrokerId: '',
 		rows: []
 	});
 
@@ -93,7 +105,7 @@
 	const evaluatedRows = $derived<EvaluatedRow[]>(
 		draft.rows.map((row) => {
 			const targetAsset = resolveTargetAsset(row.targetValue, assetById);
-			const diff = computeRowDiff(row, targetAsset, draft.statementDate, draft.selectedBrokerId);
+			const diff = computeRowDiff(row, targetAsset, brokerNameById);
 			return { row, targetAsset, diff };
 		})
 	);
@@ -127,6 +139,8 @@
 		)
 	);
 
+	const groupedVisibleRows = $derived(groupRowsByBroker(visibleRows, brokers));
+
 	const triageTabs = $derived.by<Array<ImportTriageTabOption<RfTriageTab>>>(() => {
 		const tabs: Array<ImportTriageTabOption<RfTriageTab>> = [
 			{ value: 'all', label: `Todos (${triageCounts.all})` }
@@ -152,12 +166,6 @@
 		}
 	});
 
-	const selectedBrokerName = $derived.by(() => {
-		if (!draft.selectedBrokerId) return null;
-		const id = Number(draft.selectedBrokerId);
-		return brokers.find((broker) => broker.id === id)?.name ?? null;
-	});
-
 	const targetOptions = $derived<ComboboxOption[]>([
 		{
 			value: NEW_TARGET_VALUE,
@@ -173,17 +181,52 @@
 
 	const summarySubtitle = $derived.by(() => {
 		const parts: string[] = [];
-		const brokerLabel = selectedBrokerName ?? proposal.detectedBrokerName;
-		if (brokerLabel) parts.push(brokerLabel);
-		const dateIso = draft.statementDate || proposal.statementDate;
-		if (isIsoDate(dateIso)) {
-			const dateStr = isoToBrDate(dateIso);
-			parts.push(
-				proposal.statementDateEstimated
-					? `Posição em ${dateStr} (estimada)`
-					: `Posição em ${dateStr}`
-			);
+
+		const rawBrokerNames: string[] = [];
+		if (evaluatedRows.length > 0) {
+			for (const item of evaluatedRows) {
+				const rawId = item.targetAsset?.brokerId ?? Number(item.row.values.brokerId);
+				const resolved =
+					Number.isInteger(rawId) && rawId > 0 ? (brokerNameById.get(rawId) ?? null) : null;
+				const label = resolved ?? item.row.source.detectedBrokerName;
+				if (label && !rawBrokerNames.includes(label)) rawBrokerNames.push(label);
+			}
+		} else {
+			for (const row of proposal.rows) {
+				if (row.detectedBrokerName && !rawBrokerNames.includes(row.detectedBrokerName)) {
+					rawBrokerNames.push(row.detectedBrokerName);
+				}
+			}
 		}
+		if (rawBrokerNames.length > 0) {
+			parts.push(rawBrokerNames.sort((a, b) => a.localeCompare(b, 'pt-BR')).join(', '));
+		}
+
+		const dateSource =
+			draft.rows.length > 0
+				? draft.rows.map((row) => ({
+						date: row.statementDate,
+						estimated: row.source.statementDateEstimated
+					}))
+				: proposal.rows.map((row) => ({
+						date: row.statementDate,
+						estimated: row.statementDateEstimated
+					}));
+		const uniqueDates = [
+			...new Set(dateSource.map((item) => item.date).filter((value) => isIsoDate(value)))
+		].sort((a, b) => a.localeCompare(b));
+		const firstDate = uniqueDates.at(0);
+		const lastDate = uniqueDates.at(-1);
+		if (firstDate && lastDate) {
+			if (firstDate === lastDate) {
+				const allEstimated = dateSource.length > 0 && dateSource.every((item) => item.estimated);
+				const formatted = isoToBrDate(firstDate);
+				parts.push(allEstimated ? `${formatted} (estimada)` : formatted);
+			} else {
+				parts.push(`${isoToBrDate(firstDate)} – ${isoToBrDate(lastDate)}`);
+			}
+		}
+
 		return parts.join(' · ') || null;
 	});
 
@@ -216,7 +259,16 @@
 	const confirmedText = $derived.by(() => {
 		if (!resultSummary) return null;
 		const skippedPart = resultSummary.skipped > 0 ? `, ${resultSummary.skipped} ignorado(s)` : '';
-		return `em ${isoToBrDate(resultSummary.valuationDate)} — ${resultSummary.created} criado(s), ${resultSummary.updated} atualizado(s)${skippedPart}`;
+		const firstDate = resultSummary.valuationDates.at(0);
+		const lastDate = resultSummary.valuationDates.at(-1);
+		let datePrefix = '';
+		if (firstDate && lastDate) {
+			datePrefix =
+				firstDate === lastDate
+					? `em ${isoToBrDate(firstDate)} — `
+					: `em ${isoToBrDate(firstDate)} – ${isoToBrDate(lastDate)} — `;
+		}
+		return `${datePrefix}${resultSummary.created} criado(s), ${resultSummary.updated} atualizado(s)${skippedPart}`;
 	});
 
 	const selectedSummaryCounts = $derived.by(() => {
@@ -284,14 +336,21 @@
 	}
 
 	function handleCloseReview(): void {
-		modalOpen = false;
+		if (isModalMode) {
+			onClose?.();
+		} else {
+			modalOpen = false;
+		}
 	}
 
-	function handleStatementDateChange(nextIso: string): void {
-		const prevDate = draft.statementDate;
-		draft.statementDate = nextIso;
+	function handleRowStatementDateChange(rowIndex: number, nextIso: string): void {
+		const row = draft.rows.at(rowIndex);
+		if (!row) return;
+		const prevDate = row.statementDate;
+		row.statementDate = nextIso;
 		if (isIsoDate(nextIso)) {
-			syncRowsForStatementDateChange(draft.rows, assetById, prevDate, nextIso);
+			const targetAsset = resolveTargetAsset(row.targetValue, assetById);
+			syncRowForStatementDateChange(row, targetAsset, prevDate, nextIso);
 		}
 		validationError = null;
 	}
@@ -301,7 +360,7 @@
 		if (!row || row.targetValue === nextTargetValue) return;
 		row.targetValue = nextTargetValue;
 		const nextAsset = resolveTargetAsset(nextTargetValue, assetById);
-		row.values = buildInitialRowValues(row.source, nextAsset, draft.statementDate);
+		row.values = buildInitialRowValues(row.source, nextAsset, row.statementDate);
 		validationError = null;
 	}
 
@@ -336,6 +395,7 @@
 				proposal: result.payload
 			});
 			handleConfirmSuccess(summary, message);
+			await onConfirmed?.(summary);
 		} catch (err) {
 			setSubmitError(extractRemoteErrorMessage(err, 'Não foi possível confirmar a importação.'));
 		} finally {
@@ -410,30 +470,56 @@
 	}
 </script>
 
-<ImportReviewSummaryCard
-	{status}
-	title="Importação de Renda Fixa"
-	subtitle={summarySubtitle}
-	pills={summaryPills}
-	{confirmedText}
-	confirmedLink={{ href: '/investments/assets', label: 'Ver ativos' }}
-	warnings={resultSummary?.warnings ?? []}
-	reviewDisabled={draft.rows.length === 0}
-	busy={submitting}
-	loading={status === 'PENDING' && !contextQuery?.ready}
-	loadingLabel="Carregando ativos e corretoras para revisão..."
-	loadErrorMessage={contextQuery?.error
-		? 'Não foi possível carregar os ativos e corretoras para revisão.'
-		: null}
-	errorMessage={!modalOpen ? submitError : null}
-	onOpenReview={handleOpenReview}
-	onDismiss={messageId !== null ? handleDismissClick : undefined}
-	onRetryLoad={handleRetryContext}
-/>
+{#if !isModalMode}
+	<ImportReviewSummaryCard
+		{status}
+		title="Importação de Renda Fixa"
+		subtitle={summarySubtitle}
+		pills={summaryPills}
+		{confirmedText}
+		confirmedLink={{ href: '/investments/assets', label: 'Ver ativos' }}
+		warnings={resultSummary?.warnings ?? []}
+		reviewDisabled={draft.rows.length === 0}
+		busy={submitting}
+		loading={status === 'PENDING' && !contextQuery?.ready}
+		loadingLabel="Carregando ativos e corretoras para revisão..."
+		loadErrorMessage={contextQuery?.error
+			? 'Não foi possível carregar os ativos e corretoras para revisão.'
+			: null}
+		errorMessage={!modalOpen ? submitError : null}
+		onOpenReview={handleOpenReview}
+		onDismiss={messageId !== null ? handleDismissClick : undefined}
+		onRetryLoad={handleRetryContext}
+	/>
+{:else if open && status === 'PENDING' && !contextQuery?.ready}
+	{#snippet retryFooter()}
+		<div class="loading-footer">
+			<button type="button" class="btn btn--outlined" onclick={handleRetryContext}>
+				Tentar novamente
+			</button>
+		</div>
+	{/snippet}
+
+	<ModalDialog
+		open={true}
+		title="Revisar importação · Renda Fixa"
+		size="sm"
+		footer={contextQuery?.error ? retryFooter : undefined}
+		onClose={handleCloseReview}
+	>
+		{#if contextQuery?.error}
+			<Callout variant="error">
+				Não foi possível carregar os ativos e corretoras para revisão.
+			</Callout>
+		{:else}
+			<p class="loading-text muted">Carregando ativos e corretoras para revisão...</p>
+		{/if}
+	</ModalDialog>
+{/if}
 
 {#if status === 'PENDING' && contextQuery?.ready}
 	<ImportReviewModal
-		open={modalOpen}
+		open={isReviewOpen}
 		title="Revisar importação · Renda Fixa"
 		{session}
 		tabs={triageTabs}
@@ -456,166 +542,134 @@
 			{/if}
 		{/snippet}
 
-		{#snippet headerControls()}
-			<div class="header-controls">
-				<label class="inline-control">
-					<span>Corretora:</span>
-					<select
-						class="input input--sm broker-select"
-						disabled={submitting}
-						bind:value={draft.selectedBrokerId}
-					>
-						<option value="">Sem corretora</option>
-						{#each brokers as broker (broker.id)}
-							<option value={String(broker.id)}>{broker.name}</option>
-						{/each}
-					</select>
-				</label>
-
-				<span class="ctrl-sep">·</span>
-
-				<label class="inline-control">
-					<span>Data base:</span>
-					<span class="date-wrap">
-						<DateInput
-							size="sm"
-							value={draft.statementDate}
-							disabled={submitting}
-							onChange={(nextIso: string) => {
-								handleStatementDateChange(nextIso);
-							}}
-						/>
-					</span>
-					{#if proposal.statementDateEstimated}
-						<span class="badge badge--warning">Estimada</span>
-						<HelpTooltip>
-							A data de posição não constava no documento e foi preenchida com a data de hoje.
-							Ajuste se necessário.
-						</HelpTooltip>
-					{/if}
-				</label>
+		{#each groupedVisibleRows as group (group.key)}
+			<div class="broker-divider">
+				<span class="broker-divider-label">{group.brokerName}</span>
 			</div>
-		{/snippet}
 
-		{#each visibleRows as item (item.row.index)}
-			{const matchBadge = $derived(resolveMatchBadge(item))}
-			{const updatesStatus = $derived(resolveUpdatesStatus(item))}
-			{const marketParsed = $derived(parseEditableNumber(item.row.values.marketValue))}
-			{const prevMarket = $derived(item.diff.dbValuation.marketValue)}
-			{const hasStatementPreview = $derived(
-				item.row.source.grossValue !== null ||
-					item.row.source.irAmount !== null ||
-					item.row.source.netValue !== null ||
-					item.row.source.taxWarning !== null
-			)}
+			{#each group.items as item (item.row.index)}
+				{const matchBadge = $derived(resolveMatchBadge(item))}
+				{const updatesStatus = $derived(resolveUpdatesStatus(item))}
+				{const marketParsed = $derived(parseEditableNumber(item.row.values.marketValue))}
+				{const prevMarket = $derived(item.diff.dbValuation.marketValue)}
+				{const hasStatementPreview = $derived(
+					item.row.source.grossValue !== null ||
+						item.row.source.irAmount !== null ||
+						item.row.source.netValue !== null ||
+						item.row.source.taxWarning !== null
+				)}
 
-			{#snippet statementFooter()}
-				{#if item.row.source.grossValue !== null || item.row.source.irAmount !== null || item.row.source.netValue !== null}
-					<span class="statement-strip muted num">
-						Extrato:
-						{#if item.row.source.grossValue !== null}
-							Bruto <Money value={d(item.row.source.grossValue)} />
-						{/if}
-						{#if item.row.source.irAmount !== null}
-							· IR <Money value={d(item.row.source.irAmount)} />
-						{/if}
-						{#if item.row.source.netValue !== null}
-							· Líq. <Money value={d(item.row.source.netValue)} />
-						{/if}
-					</span>
-				{/if}
-
-				{#if item.row.source.taxWarning}
-					<span class="tax-warn">
-						<TriangleExclamationPoint size={13} />
-						{item.row.source.taxWarning}
-					</span>
-				{/if}
-			{/snippet}
-
-			<ImportReviewRowCard
-				index={item.row.index}
-				title={resolveRowTitle(item)}
-				subtitle={resolveRowSubtitle(item)}
-				selected={session.isSelected(item.row.index)}
-				expanded={session.isExpanded(item.row.index)}
-				disabled={submitting}
-				unchangedCount={item.targetAsset ? item.diff.unchangedKeys.length : 0}
-				unchangedPreview={item.targetAsset ? formatUnchangedPreview(item) : ''}
-				footer={hasStatementPreview ? statementFooter : undefined}
-				onToggleSelect={() => {
-					session.toggleSelect(item.row.index);
-				}}
-				onToggleExpand={() => {
-					session.toggleExpand(item.row.index);
-				}}
-			>
-				{#snippet badges()}
-					{#if matchBadge}
-						<span class="badge badge--warning">{matchBadge}</span>
+				{#snippet statementFooter()}
+					{#if item.row.source.grossValue !== null || item.row.source.irAmount !== null || item.row.source.netValue !== null}
+						<span class="statement-strip muted num">
+							Extrato:
+							{#if item.row.source.grossValue !== null}
+								Bruto <Money value={d(item.row.source.grossValue)} />
+							{/if}
+							{#if item.row.source.irAmount !== null}
+								· IR <Money value={d(item.row.source.irAmount)} />
+							{/if}
+							{#if item.row.source.netValue !== null}
+								· Líq. <Money value={d(item.row.source.netValue)} />
+							{/if}
+						</span>
 					{/if}
 
-					{#if updatesStatus}
-						<span class={['updates-status', 'num', { warning: updatesStatus.warning }]}>
-							{updatesStatus.label}
+					{#if item.row.source.taxWarning}
+						<span class="tax-warn">
+							<TriangleExclamationPoint size={13} />
+							{item.row.source.taxWarning}
 						</span>
 					{/if}
 				{/snippet}
 
-				{#snippet metric()}
-					<span class="metric-label muted">
-						{item.targetAsset === null && marketParsed === null ? 'Aplicado' : 'Mercado'}
-					</span>
-					<span class="metric-values num">
-						{#if item.targetAsset === null}
-							<strong>
-								{formatBRL(d(marketParsed ?? item.row.source.investedAmount))}
-							</strong>
-						{:else if item.diff.fields.marketValue.isUpdating && marketParsed !== null}
-							<span class="old-val muted">
-								{prevMarket !== null ? formatBRL(d(prevMarket)) : 'Curva'}
-							</span>
-							<span class="arrow muted">→</span>
-							<strong>{formatBRL(d(marketParsed))}</strong>
-						{:else if prevMarket !== null}
-							<strong>{formatBRL(d(prevMarket))}</strong>
-						{:else}
-							<span class="muted">Curva</span>
-						{/if}
-					</span>
-				{/snippet}
-
-				<FixedIncomeImportRowFields
-					row={item.row}
-					diff={item.diff}
-					targetAsset={item.targetAsset}
-					{targetOptions}
-					{selectedBrokerName}
-					mode={item.targetAsset === null ? 'new' : 'changed'}
+				<ImportReviewRowCard
+					index={item.row.index}
+					title={resolveRowTitle(item)}
+					subtitle={resolveRowSubtitle(item)}
+					selected={session.isSelected(item.row.index)}
+					expanded={session.isExpanded(item.row.index)}
 					disabled={submitting}
-					onTargetChange={(nextValue: string) => {
-						handleTargetChange(item.row.index, nextValue);
+					unchangedCount={item.targetAsset ? item.diff.unchangedKeys.length : 0}
+					unchangedPreview={item.targetAsset ? formatUnchangedPreview(item) : ''}
+					footer={hasStatementPreview ? statementFooter : undefined}
+					onToggleSelect={() => {
+						session.toggleSelect(item.row.index);
 					}}
-					onFieldChange={(key: ImportFieldKey, nextValue: string) => {
-						handleFieldChange(item.row.index, key, nextValue);
+					onToggleExpand={() => {
+						session.toggleExpand(item.row.index);
 					}}
-				/>
+				>
+					{#snippet badges()}
+						{#if matchBadge}
+							<span class="badge badge--warning">{matchBadge}</span>
+						{/if}
 
-				{#snippet unchangedContent()}
+						{#if updatesStatus}
+							<span class={['updates-status', 'num', { warning: updatesStatus.warning }]}>
+								{updatesStatus.label}
+							</span>
+						{/if}
+					{/snippet}
+
+					{#snippet metric()}
+						<span class="metric-label muted">
+							{item.targetAsset === null && marketParsed === null ? 'Aplicado' : 'Mercado'}
+						</span>
+						<span class="metric-values num">
+							{#if item.targetAsset === null}
+								<strong>
+									{formatBRL(d(marketParsed ?? item.row.source.investedAmount))}
+								</strong>
+							{:else if item.diff.fields.marketValue.isUpdating && marketParsed !== null}
+								<span class="old-val muted">
+									{prevMarket !== null ? formatBRL(d(prevMarket)) : 'Curva'}
+								</span>
+								<span class="arrow muted">→</span>
+								<strong>{formatBRL(d(marketParsed))}</strong>
+							{:else if prevMarket !== null}
+								<strong>{formatBRL(d(prevMarket))}</strong>
+							{:else}
+								<span class="muted">Curva</span>
+							{/if}
+						</span>
+					{/snippet}
+
 					<FixedIncomeImportRowFields
 						row={item.row}
 						diff={item.diff}
 						targetAsset={item.targetAsset}
 						{targetOptions}
-						{selectedBrokerName}
-						mode="unchanged"
+						{brokers}
+						mode={item.targetAsset === null ? 'new' : 'changed'}
 						disabled={submitting}
+						onTargetChange={(nextValue: string) => {
+							handleTargetChange(item.row.index, nextValue);
+						}}
+						onStatementDateChange={(nextIso: string) => {
+							handleRowStatementDateChange(item.row.index, nextIso);
+						}}
 						onFieldChange={(key: ImportFieldKey, nextValue: string) => {
 							handleFieldChange(item.row.index, key, nextValue);
 						}}
 					/>
-				{/snippet}
-			</ImportReviewRowCard>
+
+					{#snippet unchangedContent()}
+						<FixedIncomeImportRowFields
+							row={item.row}
+							diff={item.diff}
+							targetAsset={item.targetAsset}
+							{targetOptions}
+							{brokers}
+							mode="unchanged"
+							disabled={submitting}
+							onFieldChange={(key: ImportFieldKey, nextValue: string) => {
+								handleFieldChange(item.row.index, key, nextValue);
+							}}
+						/>
+					{/snippet}
+				</ImportReviewRowCard>
+			{/each}
 		{/each}
 
 		{#snippet footerSummary()}
@@ -633,34 +687,31 @@
 <style lang="scss">
 	@use 'tokens' as *;
 
-	.header-controls {
+	.broker-divider {
 		display: flex;
 		align-items: center;
-		gap: 0.5rem 0.65rem;
-		flex-wrap: wrap;
-		margin-top: 0.25rem;
-	}
-
-	.inline-control {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		font-size: 0.82rem;
-		font-weight: 500;
+		gap: 0.75rem;
+		margin-top: 0.35rem;
 		color: $text-muted;
+		font-size: 0.78rem;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+
+		&:first-child {
+			margin-top: 0;
+		}
+
+		&::before,
+		&::after {
+			content: '';
+			flex: 1;
+			height: 1px;
+			background: $border;
+		}
 	}
 
-	.broker-select {
-		min-width: 155px;
-	}
-
-	.date-wrap {
-		width: 145px;
-		display: inline-flex;
-	}
-
-	.ctrl-sep {
-		color: $tonal;
+	.broker-divider-label {
+		white-space: nowrap;
 	}
 
 	.updates-status {
@@ -714,5 +765,15 @@
 
 	.selection-breakdown {
 		margin-left: 0.2rem;
+	}
+
+	.loading-text {
+		margin: 0;
+		font-size: 0.88rem;
+	}
+
+	.loading-footer {
+		display: flex;
+		justify-content: flex-end;
 	}
 </style>

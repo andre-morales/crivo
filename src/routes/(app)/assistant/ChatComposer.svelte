@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { FileText, Paperclip, Send, X } from '@lucide/svelte';
+	import { Paperclip, Send } from '@lucide/svelte';
 	import {
-		MAX_DOCUMENT_BYTES,
-		resolveDocumentMimeType,
-		SUPPORTED_DOCUMENT_ACCEPT
+		MAX_DOCUMENT_COUNT,
+		SUPPORTED_DOCUMENT_ACCEPT,
+		validateStagedDocuments
 	} from '#lib/ai/attachments';
+	import AttachmentChip from '#lib/components/ui/AttachmentChip.svelte';
 	import Callout from '#lib/components/ui/Callout.svelte';
-	import { formatFileSize } from './format';
 
 	interface Props {
 		configured: boolean;
 		disabled?: boolean;
 		sending?: boolean;
 		sendError?: string | null;
-		onSend: (payload: { text: string; document: File | null }) => Promise<boolean>;
+		onSend: (payload: { text: string; documents: File[] }) => Promise<boolean>;
 		onClearSendError?: () => void;
 	}
 
@@ -27,55 +27,57 @@
 	}: Props = $props();
 
 	let draft = $state('');
-	let selectedDocument = $state<File | null>(null);
+	let selectedDocuments = $state<File[]>([]);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 	let validationError = $state<string | null>(null);
 
 	const isInputDisabled = $derived(disabled || sending || !configured);
+	const isAtDocumentLimit = $derived(selectedDocuments.length >= MAX_DOCUMENT_COUNT);
 	const activeError = $derived(validationError ?? sendError);
 
-	function clearSelectedDocument(): void {
-		selectedDocument = null;
+	function clearSelectedDocuments(): void {
+		selectedDocuments = [];
 		if (fileInputEl) {
 			fileInputEl.value = '';
 		}
 	}
 
+	function removeSelectedDocument(index: number): void {
+		selectedDocuments = selectedDocuments.filter((_, i) => i !== index);
+		validationError = null;
+	}
+
 	function handleFileChange(event: Event): void {
 		const input = event.currentTarget as HTMLInputElement;
-		const file = input.files?.[0] ?? null;
-		if (!file) return;
+		const incoming = Array.from(input.files ?? []);
+		input.value = '';
+		if (incoming.length === 0) return;
 
-		if (!resolveDocumentMimeType(file.name, file.type)) {
-			validationError = 'Formato de documento não suportado.';
-			clearSelectedDocument();
-			return;
-		}
-		if (file.size > MAX_DOCUMENT_BYTES) {
-			validationError = 'O documento excede o limite de 20 MB.';
-			clearSelectedDocument();
+		const error = validateStagedDocuments(selectedDocuments.length, incoming);
+		if (error) {
+			validationError = error;
 			return;
 		}
 
 		validationError = null;
 		onClearSendError?.();
-		selectedDocument = file;
+		selectedDocuments = [...selectedDocuments, ...incoming];
 	}
 
 	function resetComposer(): void {
 		draft = '';
-		clearSelectedDocument();
+		clearSelectedDocuments();
 	}
 
 	async function handleSubmit(): Promise<void> {
 		const text = draft.trim();
-		const document = selectedDocument;
-		if ((!text && !document) || isInputDisabled) {
+		const documents = [...selectedDocuments];
+		if ((!text && documents.length === 0) || isInputDisabled) {
 			return;
 		}
 
 		validationError = null;
-		const succeeded = await onSend({ text, document });
+		const succeeded = await onSend({ text, documents });
 		if (succeeded) {
 			resetComposer();
 		}
@@ -95,22 +97,19 @@
 	</div>
 {/if}
 
-{#if selectedDocument}
-	<div class="staged-file">
-		<span class="staged-chip">
-			<FileText size={14} />
-			<span class="staged-name">{selectedDocument.name}</span>
-			<span class="muted">({formatFileSize(selectedDocument.size)})</span>
-			<button
-				type="button"
-				class="btn btn--icon btn--sm"
-				title="Remover documento"
+{#if selectedDocuments.length > 0}
+	<div class="staged-files">
+		{#each selectedDocuments as file, i (`${file.name}-${i}`)}
+			<AttachmentChip
+				filename={file.name}
+				mimeType={file.type}
+				sizeBytes={file.size}
 				disabled={isInputDisabled}
-				onclick={clearSelectedDocument}
-			>
-				<X size={14} />
-			</button>
-		</span>
+				onRemove={() => {
+					removeSelectedDocument(i);
+				}}
+			/>
+		{/each}
 	</div>
 {/if}
 
@@ -123,16 +122,19 @@
 	<input
 		bind:this={fileInputEl}
 		type="file"
+		multiple
 		accept={SUPPORTED_DOCUMENT_ACCEPT}
 		class="hidden-file"
-		disabled={isInputDisabled}
+		disabled={isInputDisabled || isAtDocumentLimit}
 		onchange={handleFileChange}
 	/>
 	<button
 		type="button"
 		class="btn btn--outlined btn--icon btn--lg"
-		title="Anexar"
-		disabled={isInputDisabled}
+		title={isAtDocumentLimit
+			? `Limite de ${MAX_DOCUMENT_COUNT} documentos atingido`
+			: `Anexar documentos (até ${MAX_DOCUMENT_COUNT})`}
+		disabled={isInputDisabled || isAtDocumentLimit}
 		onclick={() => {
 			fileInputEl?.click();
 		}}
@@ -144,7 +146,7 @@
 		class="input prompt"
 		rows={2}
 		placeholder={configured
-			? 'Digite sua mensagem ou anexe um documento.'
+			? 'Digite sua mensagem ou anexe até 5 documentos.'
 			: 'Configure o modelo de IA em Configurações para conversar.'}
 		disabled={isInputDisabled}
 		bind:value={draft}
@@ -153,7 +155,7 @@
 	<button
 		type="submit"
 		class="btn btn--filled btn--lg send-btn"
-		disabled={isInputDisabled || (!draft.trim() && !selectedDocument)}
+		disabled={isInputDisabled || (!draft.trim() && selectedDocuments.length === 0)}
 	>
 		<Send size={16} />
 		{sending ? 'Enviando...' : 'Enviar'}
@@ -167,29 +169,12 @@
 		padding: 0 1rem 0.75rem;
 	}
 
-	.staged-file {
+	.staged-files {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
 		padding: 0.5rem;
 		border-top: 1px solid $border;
-		background: $surface;
-	}
-
-	.staged-chip {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		padding: 0.2rem 0.3rem 0.2rem 0.6rem;
-		border-radius: $card-radius;
-		border: 1px solid $border;
-		background: $surface-muted;
-		font-size: 0.82rem;
-	}
-
-	.staged-name {
-		max-width: 320px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-weight: 500;
 	}
 
 	.hidden-file {

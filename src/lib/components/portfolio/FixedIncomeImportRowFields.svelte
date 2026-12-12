@@ -7,6 +7,7 @@
 		type ImportFieldKey,
 		type ImportRowDraft
 	} from '#lib/ai/fixed-income-import-diff';
+	import type { BrokerMatchOption } from '#lib/ai/fixed-income-import-schema';
 	import ImportDiffField from '#lib/components/import-review/ImportDiffField.svelte';
 	import type { ImportFieldState } from '#lib/components/import-review/types';
 	import Combobox, { type ComboboxOption } from '#lib/components/ui/Combobox.svelte';
@@ -20,10 +21,11 @@
 		diff: ComputedRowDiff;
 		targetAsset: FixedIncomeImportAssetOption | null;
 		targetOptions: readonly ComboboxOption[];
-		selectedBrokerName: string | null;
+		brokers: readonly BrokerMatchOption[];
 		mode: 'new' | 'changed' | 'unchanged';
 		disabled?: boolean;
 		onTargetChange?: (nextValue: string) => void;
+		onStatementDateChange?: (nextIso: string) => void;
 		onFieldChange: (key: ImportFieldKey, nextValue: string) => void;
 	}
 
@@ -32,10 +34,11 @@
 		diff,
 		targetAsset,
 		targetOptions,
-		selectedBrokerName,
+		brokers,
 		mode,
 		disabled = false,
 		onTargetChange,
+		onStatementDateChange,
 		onFieldChange
 	}: Props = $props();
 
@@ -92,21 +95,33 @@
 			</span>
 		{/if}
 
-		{#if diff.willFillBroker && selectedBrokerName}
-			<span class="badge badge--warning">+ Corretora: {selectedBrokerName}</span>
+		{#if onStatementDateChange}
+			<div class="date-control">
+				<span class="target-label">Data base</span>
+				<span class="date-wrap">
+					<DateInput
+						size="sm"
+						value={row.statementDate}
+						{disabled}
+						onChange={(nextIso: string) => {
+							onStatementDateChange(nextIso);
+						}}
+					/>
+				</span>
+				{#if row.source.statementDateEstimated}
+					<span class="badge badge--warning">Estimada</span>
+					<HelpTooltip>
+						A data de posição não constava no documento e foi preenchida com a data de hoje. Ajuste
+						se necessário.
+					</HelpTooltip>
+				{/if}
+			</div>
 		{/if}
 	</div>
 {/if}
 
 {#if fieldKeys.length === 0 && mode === 'changed'}
-	<p class="no-diffs muted">
-		{#if diff.willFillBroker && selectedBrokerName}
-			Nenhuma divergência nos campos do ativo — apenas a corretora em branco será preenchida com
-			<strong>{selectedBrokerName}</strong>.
-		{:else}
-			Nenhuma divergência encontrada entre o extrato e o ativo atual.
-		{/if}
-	</p>
+	<p class="no-diffs muted">Nenhuma divergência encontrada entre o extrato e o ativo atual.</p>
 {:else if fieldKeys.length > 0}
 	<div class="fields-grid">
 		{#each fieldKeys as key (key)}
@@ -171,6 +186,20 @@
 					>
 						{#each RF_TYPES as typeOpt (typeOpt)}
 							<option value={typeOpt}>{RF_TYPE_LABELS[typeOpt]}</option>
+						{/each}
+					</select>
+				{:else if key === 'brokerId'}
+					<select
+						class="input input--sm"
+						disabled={locked}
+						value={row.values.brokerId}
+						onchange={(e) => {
+							onFieldChange('brokerId', e.currentTarget.value);
+						}}
+					>
+						<option value="">Sem corretora</option>
+						{#each brokers as broker (broker.id)}
+							<option value={String(broker.id)}>{broker.name}</option>
 						{/each}
 					</select>
 				{:else if key === 'indexer'}
@@ -249,6 +278,19 @@
 		display: inline-flex;
 		align-items: center;
 		font-size: 0.78rem;
+	}
+
+	.date-control {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		margin-left: auto;
+		flex-wrap: wrap;
+	}
+
+	.date-wrap {
+		width: 145px;
+		display: inline-flex;
 	}
 
 	.no-diffs {

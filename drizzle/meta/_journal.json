@@ -141,6 +141,13 @@
       "when": 1797292800000,
       "tag": "0019_add_ai_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1797379200000,
+      "tag": "0020_add_ai_session_state",
+      "breakpoints": true
     }
   ]
 }

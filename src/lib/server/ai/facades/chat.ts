@@ -1,5 +1,6 @@
 /**
- * Conversational AI façade backed by Function Calling and SQLite thread persistence.
+ * Conversational AI façade backed by Function Calling, stateful provider sessions,
+ * and SQLite thread persistence.
  */
 import {
 	FIXED_INCOME_IMPORT_JSON_SCHEMA,
@@ -7,20 +8,26 @@ import {
 	fixedIncomeStatementExtractionSchema
 } from '#lib/ai/fixed-income-import-schema';
 import { matchExtractedFixedIncomePositions } from '#lib/ai/fixed-income-matcher';
-import type { AiMessageAttachment, AiMessageProposal, AiProposalStatus } from '#lib/ai/messages';
+import type {
+	AiMessageAttachment,
+	AiMessageProposal,
+	AiMessageProposalResult,
+	AiProposalStatus
+} from '#lib/ai/messages';
 import { runAiChat } from '#lib/server/ai/client';
 import {
 	type AiChatMessage,
 	type AiConversationSummary,
+	type AiPendingToolCall,
 	getConversation,
 	persistChatExchange
 } from '#lib/server/ai/conversations';
-import { type RawDocumentInput, validateDocument } from '#lib/server/ai/documents';
+import { type RawDocumentInput, validateDocuments } from '#lib/server/ai/documents';
 import type {
 	AiConversationTurn,
-	AiDocumentInput,
 	AiToolCall,
-	AiToolDeclaration
+	AiToolDeclaration,
+	AiToolResultInput
 } from '#lib/server/ai/driver';
 import { AiEngineError } from '#lib/server/ai/errors';
 import { ASSISTANT_CHAT_SYSTEM_PROMPT } from '#lib/server/ai/prompts';
@@ -29,12 +36,13 @@ import { loadFixedIncomeMatchContext } from '#lib/server/portfolio/import-fixed-
 import { getTodayIsoDate } from '#lib/utils/date';
 
 const PROPOSE_FIXED_INCOME_TOOL_NAME = 'propose_fixed_income_positions';
-const DEFAULT_DOCUMENT_USER_MESSAGE = 'Extraia as posições de Renda Fixa deste documento.';
+const DEFAULT_SINGLE_DOCUMENT_USER_MESSAGE = 'Extraia as posições de Renda Fixa deste documento.';
+const DEFAULT_MULTI_DOCUMENT_USER_MESSAGE = 'Extraia as posições de Renda Fixa destes documentos.';
 
 const PROPOSE_FIXED_INCOME_DECLARATION: AiToolDeclaration = {
 	name: PROPOSE_FIXED_INCOME_TOOL_NAME,
 	description:
-		'Propõe posições de Renda Fixa extraídas de um documento de extrato de posições para revisão e confirmação do usuário antes de gravar no banco de dados.',
+		'Propõe posições de Renda Fixa extraídas de um ou mais documentos de extrato de posições para revisão e confirmação do usuário antes de gravar no banco de dados.',
 	parametersJsonSchema: FIXED_INCOME_IMPORT_JSON_SCHEMA
 };
 
@@ -44,7 +52,7 @@ const PROPOSE_FIXED_INCOME_DECLARATION: AiToolDeclaration = {
 export interface SendChatMessageInput {
 	conversationId: number | null;
 	message: string;
-	document?: RawDocumentInput | null;
+	documents?: readonly RawDocumentInput[];
 }
 
 /**
@@ -65,29 +73,49 @@ export async function sendChatMessage(
 	input: SendChatMessageInput
 ): Promise<SendChatMessageResult> {
 	const trimmedMessage = input.message.trim();
-	const rawDocument = input.document ?? null;
+	const rawDocuments = input.documents ?? [];
 
-	if (!trimmedMessage && !rawDocument) {
+	if (!trimmedMessage && rawDocuments.length === 0) {
 		throw new AiEngineError('Digite uma mensagem ou anexe um documento antes de enviar.', 400);
 	}
 
-	const document = rawDocument ? validateDocument(rawDocument) : null;
+	const documents = validateDocuments(rawDocuments);
 
-	let history: AiChatMessage[] = [];
+	let historyMessages: AiChatMessage[] = [];
+	let sessionId: string | null = null;
+	let sessionModel: string | null = null;
+	let pendingToolCalls: AiPendingToolCall[] = [];
+
 	if (input.conversationId !== null) {
 		const existing = getConversation(ctx, input.conversationId);
 		if (!existing) {
 			throw new AiEngineError('Conversa não encontrada.', 404);
 		}
-		history = existing.messages;
+		historyMessages = existing.messages;
+		sessionId = existing.sessionId;
+		sessionModel = existing.sessionModel;
+		pendingToolCalls = existing.pendingToolCalls;
 	}
 
-	const effectivePrompt = trimmedMessage || DEFAULT_DOCUMENT_USER_MESSAGE;
-	const turns = buildConversationTurns(history, effectivePrompt, document);
+	const defaultDocPrompt =
+		documents.length > 1
+			? DEFAULT_MULTI_DOCUMENT_USER_MESSAGE
+			: DEFAULT_SINGLE_DOCUMENT_USER_MESSAGE;
+	const effectivePrompt = trimmedMessage || defaultDocPrompt;
+	const history = buildHistoryTurns(historyMessages);
+	const pendingToolResults = resolvePendingToolResults(historyMessages, pendingToolCalls);
 
 	const response = await runAiChat(ctx, {
 		systemInstruction: ASSISTANT_CHAT_SYSTEM_PROMPT,
-		turns,
+		latestTurn: {
+			role: 'USER',
+			text: effectivePrompt,
+			documents
+		},
+		history,
+		sessionId,
+		sessionModel,
+		pendingToolResults,
 		tools: [PROPOSE_FIXED_INCOME_DECLARATION]
 	});
 
@@ -97,77 +125,115 @@ export async function sendChatMessage(
 		: null;
 	const assistantContent = response.text || buildProposalSummaryText(fixedIncomeProposal);
 
-	const userAttachments: AiMessageAttachment[] = document
-		? [
-				{
-					filename: document.filename,
-					mimeType: document.mimeType,
-					sizeBytes: document.bytes.byteLength
-				}
-			]
-		: [];
+	const userAttachments: AiMessageAttachment[] = documents.map((doc) => ({
+		filename: doc.filename,
+		mimeType: doc.mimeType,
+		sizeBytes: doc.bytes.byteLength
+	}));
 
 	return persistChatExchange(ctx, {
 		conversationId: input.conversationId,
-		userContent: trimmedMessage || `Documento anexado: ${userAttachments[0].filename}`,
+		userContent: trimmedMessage || buildAttachmentsFallbackContent(userAttachments),
 		assistantContent,
 		userAttachments,
 		assistantProposal,
-		fallbackTitle: userAttachments[0]?.filename
+		fallbackTitle: userAttachments.at(0)?.filename,
+		providerSessionId: response.sessionId,
+		providerSessionModel: response.model,
+		pendingToolCalls: response.toolCalls.map((call) => ({ id: call.id, name: call.name }))
 	});
 }
 
 /**
- * Convert stored conversation history plus the current user prompt (and optional document)
- * into provider-agnostic `AiConversationTurn[]`, carrying compact status summaries for past proposals.
+ * Convert stored SQLite messages into fallback text history turns carrying compact summaries
+ * for previous document uploads and proposal outcomes.
  */
-function buildConversationTurns(
-	history: readonly AiChatMessage[],
-	nextUserPrompt: string,
-	document: AiDocumentInput | null
-): AiConversationTurn[] {
-	const turns: AiConversationTurn[] = history.map((msg) => ({
+function buildHistoryTurns(history: readonly AiChatMessage[]): AiConversationTurn[] {
+	return history.map((msg) => ({
 		role: msg.role,
 		text: formatHistoricalMessageText(msg)
 	}));
-
-	turns.push({
-		role: 'USER',
-		text: nextUserPrompt,
-		document
-	});
-
-	return turns;
 }
 
 /**
- * Format a persisted message with lightweight metadata notes so multi-turn follow-ups
- * retain awareness of previous document uploads and import proposals without re-sending files.
+ * Resolve pending provider tool calls into `AiToolResultInput[]` reflecting each proposal's
+ * current SQLite status (`CONFIRMED`, `DISMISSED`, or `PENDING`).
+ */
+function resolvePendingToolResults(
+	messages: readonly AiChatMessage[],
+	pendingToolCalls: readonly AiPendingToolCall[]
+): AiToolResultInput[] {
+	if (pendingToolCalls.length === 0) {
+		return [];
+	}
+
+	const byId = new Map(messages.map((msg) => [msg.id, msg]));
+	return pendingToolCalls.map((call) => {
+		const msg = byId.get(call.messageId);
+		return {
+			callId: call.id,
+			name: call.name,
+			result: buildToolResultPayload(msg)
+		};
+	});
+}
+
+/**
+ * Build a compact JSON-serializable tool result summarizing the user's decision on a staged proposal.
+ */
+function buildToolResultPayload(msg: AiChatMessage | undefined): Record<string, unknown> {
+	if (msg?.proposalStatus === 'CONFIRMED') {
+		if (msg.proposalResult?.kind === 'fixed_income_import') {
+			const { created, updated, skipped, warnings } = msg.proposalResult.data;
+			return { status: 'CONFIRMED', created, updated, skipped, warnings };
+		}
+		return { status: 'CONFIRMED' };
+	}
+	if (msg?.proposalStatus === 'DISMISSED') {
+		return { status: 'DISMISSED' };
+	}
+	return { status: 'PENDING' };
+}
+
+/**
+ * Format a persisted message with lightweight metadata notes so fallback history replays
+ * retain awareness of previous document uploads and import proposal outcomes.
  */
 function formatHistoricalMessageText(msg: AiChatMessage): string {
 	const segments: string[] = [msg.content];
 	if (msg.attachments.length > 0) {
 		const names = msg.attachments.map((att) => att.filename).join(', ');
-		segments.push(`[Anexo enviado anteriormente: ${names}]`);
+		const label =
+			msg.attachments.length === 1
+				? 'Anexo enviado anteriormente'
+				: 'Anexos enviados anteriormente';
+		segments.push(`[${label}: ${names}]`);
 	}
 	if (msg.proposal) {
-		segments.push(formatProposalHistoryNote(msg.proposal, msg.proposalStatus));
+		segments.push(formatProposalHistoryNote(msg.proposal, msg.proposalStatus, msg.proposalResult));
 	}
 	return segments.join('\n');
 }
 
 /**
- * Summarize a persisted proposal envelope as a compact text tag for multi-turn AI context.
+ * Summarize a persisted proposal envelope and its resolution outcome for fallback history context.
  */
 function formatProposalHistoryNote(
 	proposal: AiMessageProposal,
-	status: AiProposalStatus | null
+	status: AiProposalStatus | null,
+	result: AiMessageProposalResult | null
 ): string {
+	const effectiveStatus = status ?? 'PENDING';
+	const outcomeSuffix =
+		effectiveStatus === 'CONFIRMED' && result?.kind === 'fixed_income_import'
+			? ` (${result.data.created} criado(s), ${result.data.updated} atualizado(s), ${result.data.skipped} ignorado(s))`
+			: '';
+
 	switch (proposal.kind) {
 		case 'fixed_income_import':
-			return `[Proposta de importação de ${proposal.data.rows.length} ativo(s) de Renda Fixa — status: ${status ?? 'PENDING'}]`;
+			return `[Proposta de importação de ${proposal.data.rows.length} ativo(s) de Renda Fixa — status: ${effectiveStatus}${outcomeSuffix}]`;
 		case 'unknown':
-			return `[Proposta — status: ${status ?? 'PENDING'}]`;
+			return `[Proposta — status: ${effectiveStatus}${outcomeSuffix}]`;
 	}
 }
 
@@ -230,4 +296,12 @@ function buildProposalSummaryText(proposal: FixedIncomeImportProposal | null): s
 
 	parts.push('Clique em "Revisar importação" abaixo para conferir as alterações e confirmar.');
 	return parts.join(' ');
+}
+
+/**
+ * Build a concise pt-BR user bubble label when files are sent without accompanying text.
+ */
+function buildAttachmentsFallbackContent(attachments: readonly AiMessageAttachment[]): string {
+	const names = attachments.map((att) => att.filename).join(', ');
+	return attachments.length === 1 ? `Documento anexado: ${names}` : `Documentos anexados: ${names}`;
 }

@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
 	MAX_DOCUMENT_BYTES,
+	MAX_DOCUMENT_COUNT,
 	resolveDocumentMimeType,
-	SUPPORTED_DOCUMENT_ACCEPT
+	SUPPORTED_DOCUMENT_ACCEPT,
+	validateStagedDocuments
 } from './attachments';
 
 describe('document attachments helpers', () => {
-	it('exports a 20 MB limit and HTML accept list including pdf and docx', () => {
+	it('exports a 20 MB per-file limit, 5-document cap, and HTML accept list including pdf and docx', () => {
 		expect(MAX_DOCUMENT_BYTES).toBe(20 * 1024 * 1024);
+		expect(MAX_DOCUMENT_COUNT).toBe(5);
 		expect(SUPPORTED_DOCUMENT_ACCEPT).toContain('.pdf');
 		expect(SUPPORTED_DOCUMENT_ACCEPT).toContain('.docx');
 		expect(SUPPORTED_DOCUMENT_ACCEPT).toContain('.xlsx');
@@ -41,5 +44,23 @@ describe('document attachments helpers', () => {
 		expect(resolveDocumentMimeType('archive.zip', 'application/zip')).toBeNull();
 		expect(resolveDocumentMimeType('program.exe', 'application/octet-stream')).toBeNull();
 		expect(resolveDocumentMimeType('noextension', '')).toBeNull();
+	});
+
+	it('validates staged document batches against count, size, empty, and MIME rules', () => {
+		const validPdf = { name: 'extrato.pdf', type: 'application/pdf', size: 1024 };
+		expect(validateStagedDocuments(0, [validPdf])).toBeNull();
+		expect(validateStagedDocuments(4, [validPdf])).toBeNull();
+		expect(validateStagedDocuments(4, [validPdf, validPdf])).toContain('Máximo de 5 documentos');
+		expect(
+			validateStagedDocuments(0, [{ name: 'vazio.pdf', type: 'application/pdf', size: 0 }])
+		).toContain('vazio');
+		expect(
+			validateStagedDocuments(0, [
+				{ name: 'grande.pdf', type: 'application/pdf', size: MAX_DOCUMENT_BYTES + 1 }
+			])
+		).toContain('20 MB');
+		expect(
+			validateStagedDocuments(0, [{ name: 'arquivo.zip', type: 'application/zip', size: 100 }])
+		).toContain('não suportado');
 	});
 });

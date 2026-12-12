@@ -91,10 +91,6 @@ describe('AI conversations SQLite persistence', () => {
 			assistantProposal: {
 				kind: 'fixed_income_import',
 				data: {
-					statementDate: toIsoDate('2026-12-09'),
-					statementDateEstimated: false,
-					detectedBrokerName: 'BTG Pactual',
-					suggestedBrokerId: null,
 					skippedNonRfCount: 0,
 					rows: []
 				}
@@ -117,7 +113,7 @@ describe('AI conversations SQLite persistence', () => {
 			updated: 0,
 			skipped: 0,
 			warnings: [],
-			valuationDate: toIsoDate('2026-12-09')
+			valuationDates: [toIsoDate('2026-12-09')]
 		};
 		const resultEnvelope = { kind: 'fixed_income_import' as const, data: summary };
 		const confirmed = updateMessageProposalStatus(
@@ -137,5 +133,43 @@ describe('AI conversations SQLite persistence', () => {
 		expect(() =>
 			updateMessageProposalStatus(alice, saved.assistantMessage.id, 'DISMISSED')
 		).toThrow(/já foi processada/);
+	});
+
+	it('persists and updates provider session metadata and pending tool calls atomically', () => {
+		conn = openTestDb();
+		const alice = createTestUserDb(conn, 'alice');
+
+		const turn1 = persistChatExchange(alice, {
+			conversationId: null,
+			userContent: 'Importe este extrato.',
+			assistantContent: 'Extraí 1 posição.',
+			providerSessionId: 'int-001',
+			providerSessionModel: 'gemini-2.5-flash',
+			pendingToolCalls: [{ id: 'call-1', name: 'propose_fixed_income_positions' }]
+		});
+
+		const afterTurn1 = getConversation(alice, turn1.conversation.id);
+		expect(afterTurn1?.sessionId).toBe('int-001');
+		expect(afterTurn1?.sessionModel).toBe('gemini-2.5-flash');
+		expect(afterTurn1?.pendingToolCalls).toEqual([
+			{
+				id: 'call-1',
+				name: 'propose_fixed_income_positions',
+				messageId: turn1.assistantMessage.id
+			}
+		]);
+
+		persistChatExchange(alice, {
+			conversationId: turn1.conversation.id,
+			userContent: 'Obrigado!',
+			assistantContent: 'Por nada!',
+			providerSessionId: 'int-002',
+			providerSessionModel: 'gemini-2.5-flash',
+			pendingToolCalls: []
+		});
+
+		const afterTurn2 = getConversation(alice, turn1.conversation.id);
+		expect(afterTurn2?.sessionId).toBe('int-002');
+		expect(afterTurn2?.pendingToolCalls).toEqual([]);
 	});
 });

@@ -22,20 +22,26 @@ export interface AiProviderStatus {
 }
 
 /**
- * Parameters for a multi-turn conversational AI call with optional tool declarations.
+ * Parameters for a stateful or history-backed conversational AI turn with optional tool declarations.
  */
 export interface AiChatParams {
 	systemInstruction: string;
-	turns: readonly AiConversationTurn[];
+	latestTurn: AiConversationTurn;
+	history: readonly AiConversationTurn[];
+	sessionId?: string | null;
+	sessionModel?: string | null;
+	pendingToolResults?: readonly AiToolResultInput[];
 	tools?: readonly AiToolDeclaration[];
 }
 
 /**
- * Normalized response returned by a conversational AI turn.
+ * Normalized response returned by a conversational AI turn, including updated session state.
  */
 export interface AiChatResult {
 	text: string;
 	toolCalls: AiToolCall[];
+	sessionId: string | null;
+	model: string;
 }
 
 /**
@@ -44,7 +50,7 @@ export interface AiChatResult {
 export interface AiStructuredParams<TSchema extends z.ZodType> {
 	systemInstruction: string;
 	prompt: string;
-	document?: AiDocumentInput | null;
+	documents?: readonly AiDocumentInput[];
 	schema: TSchema;
 	jsonSchema: Record<string, unknown>;
 }
@@ -55,7 +61,7 @@ export interface AiStructuredParams<TSchema extends z.ZodType> {
 export interface AiConversationTurn {
 	role: 'USER' | 'ASSISTANT';
 	text: string;
-	document?: AiDocumentInput | null;
+	documents?: readonly AiDocumentInput[];
 }
 
 /**
@@ -71,8 +77,18 @@ export interface AiToolDeclaration {
  * Normalized tool invocation emitted by an AI model during a chat turn.
  */
 export interface AiToolCall {
+	id: string;
 	name: string;
 	args: Record<string, unknown>;
+}
+
+/**
+ * Normalized tool execution result fed back to a stateful provider session on the next turn.
+ */
+export interface AiToolResultInput {
+	callId: string;
+	name: string;
+	result: Record<string, unknown>;
 }
 
 /**

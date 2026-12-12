@@ -39,7 +39,6 @@ export interface GeminiModelOption {
 export type FetchGeminiModelsResult =
 	{ ok: true; models: GeminiModelOption[] } | { ok: false; error: string };
 
-
 /**
  * Fetch available Gemini models in real time using the provided API key.
  */
@@ -112,7 +111,7 @@ export function filterGeminiModels(rawModels: readonly RawGeminiModel[]): Gemini
 
 	for (const model of rawModels) {
 		if (!model.supportedGenerationMethods?.includes('generateContent')) continue;
-		
+
 		// Models under 256k input aren't usually for parsing
 		if ((model.inputTokenLimit ?? 0) < 256 * 1024) continue;
 

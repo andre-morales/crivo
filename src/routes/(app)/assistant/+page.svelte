@@ -102,12 +102,12 @@
 
 	async function handleSend({
 		text,
-		document
+		documents
 	}: {
 		text: string;
-		document: File | null;
+		documents: File[];
 	}): Promise<boolean> {
-		if ((!text && !document) || isBusy || !data.aiStatus.configured) {
+		if ((!text && documents.length === 0) || isBusy || !data.aiStatus.configured) {
 			return false;
 		}
 
@@ -117,13 +117,15 @@
 
 		try {
 			let response: Response;
-			if (document) {
+			if (documents.length > 0) {
 				const formData = new FormData();
 				formData.set('message', text);
 				if (previousConversationId !== null) {
 					formData.set('conversationId', String(previousConversationId));
 				}
-				formData.set('document', document);
+				for (const file of documents) {
+					formData.append('document', file);
+				}
 				response = await fetch('/api/ai/chat', {
 					method: 'POST',
 					body: formData

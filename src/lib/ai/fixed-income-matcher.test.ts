@@ -26,6 +26,8 @@ function makeRow(overrides: Partial<ExtractedFixedIncomeRow> = {}): ExtractedFix
 		netValue: 10990,
 		marketValue: 11150,
 		quantity: null,
+		brokerName: 'BTG Pactual Digital',
+		statementDate: '2026-12-08',
 		...overrides
 	};
 }
@@ -56,8 +58,6 @@ function makeExtraction(
 	overrides: Partial<FixedIncomeStatementExtraction> = {}
 ): FixedIncomeStatementExtraction {
 	return {
-		statementDate: '2026-12-08',
-		brokerName: 'BTG Pactual Digital',
 		skippedNonRfCount: 2,
 		positions: [makeRow()],
 		...overrides
@@ -78,12 +78,13 @@ describe('matchExtractedFixedIncomePositions', () => {
 			TODAY
 		);
 
-		expect(proposal.statementDate).toBe('2026-12-08');
-		expect(proposal.statementDateEstimated).toBe(false);
-		expect(proposal.suggestedBrokerId).toBe(1);
 		expect(proposal.skippedNonRfCount).toBe(2);
 
 		const [row] = proposal.rows;
+		expect(row.statementDate).toBe('2026-12-08');
+		expect(row.statementDateEstimated).toBe(false);
+		expect(row.detectedBrokerName).toBe('BTG Pactual Digital');
+		expect(row.suggestedBrokerId).toBe(1);
 		expect(row.suggestedAssetId).toBe(10);
 		expect(row.confidence).toBe('HIGH');
 		expect(row.matchScore).toBeGreaterThanOrEqual(115);
@@ -148,17 +149,31 @@ describe('matchExtractedFixedIncomePositions', () => {
 		expect(proposal.rows[0].confidence).toBe('NONE');
 	});
 
-	it('matches brokers accent-insensitively and falls back to todayIso when statementDate is null', () => {
+	it('matches per-row B3/multi-broker custodians accent-insensitively and falls back to todayIso per row', () => {
 		const proposal = matchExtractedFixedIncomePositions(
-			makeExtraction({ statementDate: null, brokerName: 'Itau' }),
+			makeExtraction({
+				positions: [
+					makeRow({ statementDate: null, brokerName: 'Itau' }),
+					makeRow({ statementDate: '2026-12-06', brokerName: 'BTG Pactual' }),
+					makeRow({ statementDate: '2026-12-07', brokerName: null })
+				]
+			}),
 			[],
 			brokers,
 			TODAY
 		);
 
-		expect(proposal.statementDate).toBe(TODAY);
-		expect(proposal.statementDateEstimated).toBe(true);
-		expect(proposal.suggestedBrokerId).toBe(2);
+		expect(proposal.rows[0].statementDate).toBe(TODAY);
+		expect(proposal.rows[0].statementDateEstimated).toBe(true);
+		expect(proposal.rows[0].suggestedBrokerId).toBe(2);
+
+		expect(proposal.rows[1].statementDate).toBe('2026-12-06');
+		expect(proposal.rows[1].statementDateEstimated).toBe(false);
+		expect(proposal.rows[1].suggestedBrokerId).toBe(1);
+
+		expect(proposal.rows[2].statementDate).toBe('2026-12-07');
+		expect(proposal.rows[2].detectedBrokerName).toBeNull();
+		expect(proposal.rows[2].suggestedBrokerId).toBeNull();
 	});
 
 	it('flags tax-regime warnings when IR disagrees with rfType default exemption', () => {

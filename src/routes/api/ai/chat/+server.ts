@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { fileToRawDocument, type RawDocumentInput } from '#lib/server/ai/documents';
+import { filesToRawDocuments, type RawDocumentInput } from '#lib/server/ai/documents';
 import { AiEngineError, aiErrorResponse } from '#lib/server/ai/errors';
 import { sendChatMessage } from '#lib/server/ai/facades/chat';
 import { requireUserDb } from '#lib/server/auth/session';
@@ -13,7 +13,7 @@ const chatBodySchema = z.object({
 interface ParsedChatRequest {
 	conversationId: number | null;
 	message: string;
-	document: RawDocumentInput | null;
+	documents: RawDocumentInput[];
 }
 
 export const POST: RequestHandler = async ({ locals, request }) => {
@@ -70,13 +70,15 @@ async function parseMultipartChatRequest(request: Request): Promise<ParsedChatRe
 	const rawMessage = formData.get('message');
 	const message = typeof rawMessage === 'string' ? rawMessage : '';
 
-	const rawFile = formData.get('document');
-	const document =
-		rawFile instanceof File && (rawFile.size > 0 || rawFile.name.trim().length > 0)
-			? await fileToRawDocument(rawFile)
-			: null;
+	const files = formData
+		.getAll('document')
+		.filter(
+			(entry): entry is File =>
+				entry instanceof File && (entry.size > 0 || entry.name.trim().length > 0)
+		);
+	const documents = await filesToRawDocuments(files);
 
-	return { conversationId, message, document };
+	return { conversationId, message, documents };
 }
 
 /**
@@ -91,7 +93,7 @@ async function parseJsonChatRequest(request: Request): Promise<ParsedChatRequest
 		return {
 			conversationId: parsed.data.conversationId ?? null,
 			message: parsed.data.message,
-			document: null
+			documents: []
 		};
 	} catch {
 		throw new AiEngineError('Parâmetros inválidos.', 400);

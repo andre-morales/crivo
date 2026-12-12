@@ -97,13 +97,23 @@ export function applyFixedIncomeImport(
 ): FixedIncomeImportSummary {
 	return ctx.db.transaction((tx) => {
 		const txDb = tx as unknown as CrivoDb;
-		assertBrokerOwned(txDb, ctx.userId, input.brokerId);
+
+		const includedBrokerIds = new Set<number>();
+		for (const row of input.rows) {
+			if (row.included && row.brokerId !== null) {
+				includedBrokerIds.add(row.brokerId);
+			}
+		}
+		for (const brokerId of includedBrokerIds) {
+			assertBrokerOwned(txDb, ctx.userId, brokerId);
+		}
 
 		let created = 0;
 		let updated = 0;
 		let skipped = 0;
 		const warnings: string[] = [];
 		const seenTargetIds = new Set<number>();
+		const valuationDateSet = new Set<IsoDate>();
 
 		for (const row of input.rows) {
 			if (!row.included) {
@@ -111,8 +121,10 @@ export function applyFixedIncomeImport(
 				continue;
 			}
 
+			valuationDateSet.add(row.statementDate);
+
 			if (row.targetAssetId === null) {
-				insertNewFixedIncomeAsset(txDb, ctx.userId, input.statementDate, input.brokerId, row);
+				insertNewFixedIncomeAsset(txDb, ctx.userId, row);
 				created += 1;
 			} else {
 				// Safety check (defense-in-depth beyond Zod): reject duplicate targetAssetId across
@@ -125,14 +137,7 @@ export function applyFixedIncomeImport(
 				}
 				seenTargetIds.add(row.targetAssetId);
 
-				const outcome = updateExistingFixedIncomeAsset(
-					txDb,
-					ctx.userId,
-					input.statementDate,
-					input.brokerId,
-					row.targetAssetId,
-					row
-				);
+				const outcome = updateExistingFixedIncomeAsset(txDb, ctx.userId, row.targetAssetId, row);
 				if (outcome.warning) {
 					warnings.push(outcome.warning);
 				}
@@ -151,7 +156,7 @@ export function applyFixedIncomeImport(
 			updated,
 			skipped,
 			warnings,
-			valuationDate: input.statementDate
+			valuationDates: [...valuationDateSet].sort((a, b) => a.localeCompare(b))
 		};
 	});
 }
@@ -159,13 +164,7 @@ export function applyFixedIncomeImport(
 /**
  * Create a new Renda Fixa asset, its terms, its opening `BUY` lot, and optional market snapshot.
  */
-function insertNewFixedIncomeAsset(
-	db: CrivoDb,
-	userId: number,
-	statementDate: IsoDate,
-	brokerId: number | null,
-	row: ConfirmRow
-): void {
+function insertNewFixedIncomeAsset(db: CrivoDb, userId: number, row: ConfirmRow): void {
 	const ticker = cleanOptional(row.ticker);
 	const issuer = cleanOptional(row.issuer);
 	const taxRegime = row.taxRegime ?? defaultTaxRegimeForRfType(row.rfType);
@@ -183,7 +182,7 @@ function insertNewFixedIncomeAsset(
 			userId,
 			name: row.name,
 			ticker,
-			brokerId,
+			brokerId: row.brokerId,
 			assetClass: 'RENDA_FIXA',
 			rfType: row.rfType,
 			taxRegime,
@@ -217,7 +216,7 @@ function insertNewFixedIncomeAsset(
 
 	if (row.marketValue !== null) {
 		const marketUnitPrice = d(row.marketValue).div(quantity).toDecimalPlaces(8);
-		upsertManualValuation(db, inserted.id, statementDate, marketUnitPrice);
+		upsertManualValuation(db, inserted.id, row.statementDate, marketUnitPrice);
 	}
 }
 
@@ -229,8 +228,6 @@ function insertNewFixedIncomeAsset(
 function updateExistingFixedIncomeAsset(
 	db: CrivoDb,
 	userId: number,
-	statementDate: IsoDate,
-	brokerId: number | null,
 	assetId: number,
 	row: ConfirmRow
 ): UpdateExistingOutcome {
@@ -252,12 +249,12 @@ function updateExistingFixedIncomeAsset(
 		throw new AiEngineError(`Ativo de Renda Fixa #${assetId} não encontrado.`, 400);
 	}
 
-	let changed = applyAssetMetadataPatch(db, userId, existing, brokerId, row);
+	let changed = applyAssetMetadataPatch(db, userId, existing, row);
 	if (applyFixedIncomeTermsPatch(db, assetId, row)) {
 		changed = true;
 	}
 
-	const lotResult = applyBuyLotUpdate(db, assetId, statementDate, row);
+	const lotResult = applyBuyLotUpdate(db, assetId, row.statementDate, row);
 	if (lotResult.changed) {
 		changed = true;
 	}
@@ -270,12 +267,12 @@ function updateExistingFixedIncomeAsset(
 		const displayName = row.name.trim() || existing.name;
 		return {
 			changed,
-			warning: `Ativo "${displayName}" não possui saldo em aberto em ${isoToBrDate(statementDate)} — marcação a mercado ignorada.`
+			warning: `Ativo "${displayName}" não possui saldo em aberto em ${isoToBrDate(row.statementDate)} — marcação a mercado ignorada.`
 		};
 	}
 
 	const marketUnitPrice = d(row.marketValue).div(lotResult.openQuantity).toDecimalPlaces(8);
-	upsertManualValuation(db, assetId, statementDate, marketUnitPrice);
+	upsertManualValuation(db, assetId, row.statementDate, marketUnitPrice);
 	return { changed: true, warning: null };
 }
 
@@ -287,7 +284,6 @@ function applyAssetMetadataPatch(
 	db: CrivoDb,
 	userId: number,
 	existing: ExistingAssetRow,
-	brokerId: number | null,
 	row: ConfirmRow
 ): boolean {
 	const assetPatch: Partial<typeof assets.$inferInsert> = {};
@@ -301,8 +297,8 @@ function applyAssetMetadataPatch(
 		assetPatch.issuer = nextIssuer;
 	}
 
-	if (existing.brokerId === null && brokerId !== null) {
-		assetPatch.brokerId = brokerId;
+	if (existing.brokerId === null && row.brokerId !== null) {
+		assetPatch.brokerId = row.brokerId;
 	}
 	const nextTicker = cleanOptional(row.ticker);
 	if (!cleanOptional(existing.ticker) && nextTicker) {
@@ -527,10 +523,9 @@ function upsertManualValuation(
 }
 
 /**
- * Verify that an optional brokerId belongs to the current user before referencing it.
+ * Verify that a brokerId belongs to the current user before referencing it.
  */
-function assertBrokerOwned(db: CrivoDb, userId: number, brokerId: number | null): void {
-	if (brokerId === null) return;
+function assertBrokerOwned(db: CrivoDb, userId: number, brokerId: number): void {
 	const row = db
 		.select({ id: brokers.id })
 		.from(brokers)

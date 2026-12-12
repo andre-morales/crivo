@@ -3,6 +3,7 @@
  * Kept free of Svelte/DB imports so it can be unit-tested directly and shared cleanly by the UI.
  */
 import {
+	type BrokerMatchOption,
 	type ConfirmFixedIncomeImportInput,
 	confirmFixedIncomeImportSchema,
 	type ExistingManualValuationSnapshot,
@@ -24,6 +25,7 @@ export const IMPORT_FIELD_KEYS = [
 	'rfType',
 	'ticker',
 	'issuer',
+	'brokerId',
 	'indexer',
 	'ratePercent',
 	'buyDate',
@@ -40,6 +42,7 @@ export const IMPORT_FIELD_LABELS: Record<ImportFieldKey, string> = {
 	rfType: 'Tipo',
 	ticker: 'Código',
 	issuer: 'Emissor',
+	brokerId: 'Corretora',
 	indexer: 'Indexador',
 	ratePercent: 'Taxa (%)',
 	buyDate: 'Aplicação',
@@ -82,6 +85,7 @@ export interface FixedIncomeImportAssetOption {
 export interface ImportRowDraft {
 	index: number;
 	targetValue: string;
+	statementDate: string;
 	suggestedAssetId: number | null;
 	confidence: MatchConfidence;
 	matchReasons: string[];
@@ -90,12 +94,22 @@ export interface ImportRowDraft {
 }
 
 /**
- * Complete header + row draft state for an open Renda Fixa import review session.
+ * Complete row draft state for an open Renda Fixa import review session.
  */
 export interface ImportDraftState {
-	statementDate: string;
-	selectedBrokerId: string;
 	rows: ImportRowDraft[];
+}
+
+interface BrokerGroupableRow {
+	row: ImportRowDraft;
+	targetAsset: FixedIncomeImportAssetOption | null;
+}
+
+interface BrokerRowGroup<T extends BrokerGroupableRow = BrokerGroupableRow> {
+	key: string;
+	brokerId: number | null;
+	brokerName: string;
+	items: T[];
 }
 
 /**
@@ -135,7 +149,6 @@ export interface ComputedRowDiff {
 	activeUpdateCount: number;
 	detectedDiffCount: number;
 	totalUpdateCount: number;
-	willFillBroker: boolean;
 	dbValuation: ResolvedDbValuation;
 }
 
@@ -166,6 +179,8 @@ interface FieldDiffSpec<T> {
 
 const AMOUNT_TOLERANCE_BRL = 0.005;
 const RATE_TOLERANCE_PP = 0.0001;
+const NO_BROKER_LABEL = 'Sem corretora';
+const EMPTY_BROKER_NAME_MAP: ReadonlyMap<number, string> = new Map();
 
 // Mirrors server importer: only PRE and CDI_PCT treat DB rate === 0 as blank-fillable;
 // spread indexers (SELIC_PLUS, CDI_PLUS, IPCA_PLUS) legitimately use 0% (e.g. Tesouro Selic flat).
@@ -179,18 +194,16 @@ export function createInitialImportDraft(
 	proposal: FixedIncomeImportProposal,
 	assetById: ReadonlyMap<number, FixedIncomeImportAssetOption>
 ): ImportDraftState {
-	const statementDate = proposal.statementDate;
-	const selectedBrokerId =
-		proposal.suggestedBrokerId !== null ? String(proposal.suggestedBrokerId) : '';
-
 	const rows = proposal.rows.map((source, index) => {
 		const targetAsset =
 			source.suggestedAssetId !== null ? (assetById.get(source.suggestedAssetId) ?? null) : null;
 		const targetValue = targetAsset ? String(targetAsset.id) : NEW_TARGET_VALUE;
+		const statementDate = source.statementDate;
 
 		return {
 			index,
 			targetValue,
+			statementDate,
 			suggestedAssetId: source.suggestedAssetId,
 			confidence: source.confidence,
 			matchReasons: source.matchReasons,
@@ -199,11 +212,7 @@ export function createInitialImportDraft(
 		};
 	});
 
-	return {
-		statementDate,
-		selectedBrokerId,
-		rows
-	};
+	return { rows };
 }
 
 /**
@@ -215,12 +224,15 @@ export function buildInitialRowValues(
 	asset: FixedIncomeImportAssetOption | null,
 	statementDate: string
 ): Record<ImportFieldKey, string> {
+	const suggestedBroker = source.suggestedBrokerId !== null ? String(source.suggestedBrokerId) : '';
+
 	if (!asset) {
 		return {
 			name: source.name,
 			rfType: source.rfType,
 			ticker: source.ticker ?? '',
 			issuer: source.issuer ?? '',
+			brokerId: suggestedBroker,
 			indexer: source.indexer,
 			ratePercent: formatEditableRate(source.ratePercent),
 			buyDate: source.buyDate,
@@ -266,6 +278,7 @@ export function buildInitialRowValues(
 		rfType: asset.rfType ?? source.rfType,
 		ticker: dbTicker ?? aiTicker ?? '',
 		issuer: dbIssuer ?? aiIssuer ?? '',
+		brokerId: asset.brokerId !== null ? String(asset.brokerId) : suggestedBroker,
 		indexer: asset.indexer ?? source.indexer,
 		ratePercent: initialRate,
 		buyDate: initialBuyDate,
@@ -279,46 +292,76 @@ export function buildInitialRowValues(
 }
 
 /**
- * Re-sync untouched `marketValue` inputs when the user changes `statementDate` so a row sitting on
- * the old DB baseline doesn't turn into a phantom custom edit against the newly resolved date.
+ * Re-sync an untouched row's `marketValue` input when its `statementDate` changes so a row sitting
+ * on the old DB baseline doesn't turn into a phantom custom edit against the newly resolved date.
  */
-export function syncRowsForStatementDateChange(
-	rows: readonly ImportRowDraft[],
-	assetById: ReadonlyMap<number, FixedIncomeImportAssetOption>,
+export function syncRowForStatementDateChange(
+	row: ImportRowDraft,
+	targetAsset: FixedIncomeImportAssetOption | null,
 	previousDate: string,
 	nextDate: string
 ): void {
-	if (previousDate === nextDate) return;
+	if (!targetAsset || previousDate === nextDate) return;
 
-	for (const row of rows) {
-		const asset = resolveTargetAsset(row.targetValue, assetById);
-		if (!asset) continue;
+	const prevVal = resolveDbValuation(targetAsset, previousDate);
+	const nextVal = resolveDbValuation(targetAsset, nextDate);
+	const raw = row.values.marketValue.trim();
+	const parsed = parseEditableNumber(raw);
 
-		const prevVal = resolveDbValuation(asset, previousDate);
-		const nextVal = resolveDbValuation(asset, nextDate);
-		const raw = row.values.marketValue.trim();
-		const parsed = parseEditableNumber(raw);
+	const wasPrevDb =
+		(prevVal.marketValue === null && raw === '') ||
+		(prevVal.marketValue !== null && parsed !== null && amountsEqual(parsed, prevVal.marketValue));
+	const wasAi =
+		row.source.marketValue !== null &&
+		parsed !== null &&
+		amountsEqual(parsed, row.source.marketValue);
 
-		const wasPrevDb =
-			(prevVal.marketValue === null && raw === '') ||
-			(prevVal.marketValue !== null &&
-				parsed !== null &&
-				amountsEqual(parsed, prevVal.marketValue));
-		const wasAi =
-			row.source.marketValue !== null &&
-			parsed !== null &&
-			amountsEqual(parsed, row.source.marketValue);
+	// Preserve custom user-typed values; only re-apply safe defaults if the field was untouched.
+	if (!wasPrevDb && !wasAi) return;
 
-		// Preserve custom user-typed values; only re-apply safe defaults if the field was untouched.
-		if (!wasPrevDb && !wasAi) continue;
+	const nextHasDiff =
+		row.source.marketValue !== null &&
+		(nextVal.marketValue === null || !amountsEqual(nextVal.marketValue, row.source.marketValue));
+	row.values.marketValue = nextHasDiff
+		? formatEditableMoney(row.source.marketValue)
+		: formatEditableMoney(nextVal.marketValue);
+}
 
-		const nextHasDiff =
-			row.source.marketValue !== null &&
-			(nextVal.marketValue === null || !amountsEqual(nextVal.marketValue, row.source.marketValue));
-		row.values.marketValue = nextHasDiff
-			? formatEditableMoney(row.source.marketValue)
-			: formatEditableMoney(nextVal.marketValue);
+/**
+ * Group visible import rows by their effective broker (existing asset's `brokerId` if populated,
+ * else the row's selected `brokerId`, else `null` / "Sem corretora"), ordering named brokers
+ * alphabetically (`pt-BR`) and placing "Sem corretora" last.
+ */
+export function groupRowsByBroker<T extends BrokerGroupableRow>(
+	items: readonly T[],
+	brokers: readonly BrokerMatchOption[]
+): Array<BrokerRowGroup<T>> {
+	const brokerNameById = new Map(brokers.map((broker) => [broker.id, broker.name]));
+	const buckets = new Map<number | null, BrokerRowGroup<T>>();
+
+	for (const item of items) {
+		const rawBrokerId = item.targetAsset?.brokerId ?? parseBrokerId(item.row.values.brokerId);
+		const brokerName = rawBrokerId !== null ? (brokerNameById.get(rawBrokerId) ?? null) : null;
+		const resolvedId = brokerName !== null ? rawBrokerId : null;
+
+		let group = buckets.get(resolvedId);
+		if (!group) {
+			group = {
+				key: resolvedId !== null ? String(resolvedId) : 'none',
+				brokerId: resolvedId,
+				brokerName: brokerName ?? NO_BROKER_LABEL,
+				items: []
+			};
+			buckets.set(resolvedId, group);
+		}
+		group.items.push(item);
 	}
+
+	return [...buckets.values()].sort((a, b) => {
+		if (a.brokerId === null && b.brokerId !== null) return 1;
+		if (a.brokerId !== null && b.brokerId === null) return -1;
+		return a.brokerName.localeCompare(b.brokerName, 'pt-BR');
+	});
 }
 
 /**
@@ -360,11 +403,10 @@ export function resolveDbValuation(
 export function computeRowDiff(
 	row: ImportRowDraft,
 	asset: FixedIncomeImportAssetOption | null,
-	statementDate: string,
-	selectedBrokerId: string
+	brokerNameById: ReadonlyMap<number, string>
 ): ComputedRowDiff {
 	if (!asset) {
-		const fields = buildNewRowFieldDiffs(row);
+		const fields = buildNewRowFieldDiffs(row, brokerNameById);
 		return {
 			fields,
 			changedKeys: [],
@@ -373,29 +415,23 @@ export function computeRowDiff(
 			activeUpdateCount: 0,
 			detectedDiffCount: 0,
 			totalUpdateCount: 0,
-			willFillBroker: false,
 			dbValuation: { marketValue: null, date: null, isSameDate: false }
 		};
 	}
 
-	const dbValuation = resolveDbValuation(asset, statementDate);
-	const fields = computeExistingAssetFieldDiffs(row, asset, dbValuation);
+	const dbValuation = resolveDbValuation(asset, row.statementDate);
+	const fields = computeExistingAssetFieldDiffs(row, asset, dbValuation, brokerNameById);
 
 	// Keep changedKeys purely structural (hasDiff) so editing a field inside the unaltered
 	// disclosure never jumps the input mid-keystroke and steals focus.
 	const changedKeys = IMPORT_FIELD_KEYS.filter((key) => fields[key].hasDiff);
 	const unchangedKeys = IMPORT_FIELD_KEYS.filter((key) => !fields[key].hasDiff);
 
-	// Account for header broker blank-fill so rows whose only write is filling brokerId
-	// appear under "Com atualizações" rather than "Sem atualizações".
-	const willFillBroker = asset.brokerId === null && selectedBrokerId.trim().length > 0;
-	const activeFieldUpdates = IMPORT_FIELD_KEYS.filter((key) => fields[key].isUpdating).length;
-	const totalFieldUpdates = IMPORT_FIELD_KEYS.filter(
+	const activeUpdateCount = IMPORT_FIELD_KEYS.filter((key) => fields[key].isUpdating).length;
+	const detectedDiffCount = changedKeys.length;
+	const totalUpdateCount = IMPORT_FIELD_KEYS.filter(
 		(key) => fields[key].hasDiff || fields[key].isUpdating
 	).length;
-	const activeUpdateCount = activeFieldUpdates + (willFillBroker ? 1 : 0);
-	const detectedDiffCount = changedKeys.length + (willFillBroker ? 1 : 0);
-	const totalUpdateCount = totalFieldUpdates + (willFillBroker ? 1 : 0);
 	const classification: RfRowClassification =
 		activeUpdateCount > 0 || detectedDiffCount > 0 ? 'updates' : 'unchanged';
 
@@ -407,7 +443,6 @@ export function computeRowDiff(
 		activeUpdateCount,
 		detectedDiffCount,
 		totalUpdateCount,
-		willFillBroker,
 		dbValuation
 	};
 }
@@ -435,14 +470,12 @@ export function validateAndBuildConfirmPayload(
 		const targetAsset = resolveTargetAsset(row.targetValue, assetById);
 		const targetAssetId = targetAsset ? targetAsset.id : null;
 		if (!selectedIds.has(row.index)) {
-			return buildExcludedFallbackRow(row, targetAssetId, draft.statementDate);
+			return buildExcludedFallbackRow(row, targetAssetId);
 		}
-		return projectIncludedRow(row, targetAsset, draft);
+		return projectIncludedRow(row, targetAsset);
 	});
 
 	const parsed = confirmFixedIncomeImportSchema.safeParse({
-		statementDate: draft.statementDate,
-		brokerId: draft.selectedBrokerId ? Number(draft.selectedBrokerId) : null,
 		rows: rawRows
 	});
 
@@ -512,12 +545,11 @@ export function isAssetLotHistoryLocked(asset: FixedIncomeImportAssetOption): bo
 
 function projectIncludedRow(
 	row: ImportRowDraft,
-	targetAsset: FixedIncomeImportAssetOption | null,
-	draft: ImportDraftState
+	targetAsset: FixedIncomeImportAssetOption | null
 ): Record<string, unknown> {
 	const isNew = targetAsset === null;
 	const lotLocked = targetAsset !== null && isAssetLotHistoryLocked(targetAsset);
-	const diff = computeRowDiff(row, targetAsset, draft.statementDate, draft.selectedBrokerId);
+	const diff = computeRowDiff(row, targetAsset, EMPTY_BROKER_NAME_MAP);
 
 	let buyDate: string;
 	let investedAmount: number;
@@ -552,6 +584,8 @@ function projectIncludedRow(
 	return {
 		included: true,
 		targetAssetId: targetAsset ? targetAsset.id : null,
+		statementDate: row.statementDate.trim(),
+		brokerId: parseBrokerId(row.values.brokerId),
 		name: row.values.name,
 		rfType: row.values.rfType,
 		ticker: cleanText(row.values.ticker),
@@ -568,21 +602,22 @@ function projectIncludedRow(
 
 function buildExcludedFallbackRow(
 	row: ImportRowDraft,
-	targetAssetId: number | null,
-	statementDate: string
+	targetAssetId: number | null
 ): Record<string, unknown> {
 	// Safety check: unchecked rows are skipped by the backend, so serialize valid values from the
 	// immutable source snapshot in case the user typed invalid draft text before unchecking.
 	return {
 		included: false,
 		targetAssetId,
+		statementDate: row.source.statementDate,
+		brokerId: row.source.suggestedBrokerId,
 		name: row.source.name.trim() || 'Ativo',
 		rfType: row.source.rfType,
 		ticker: row.source.ticker,
 		issuer: row.source.issuer,
 		indexer: row.source.indexer,
 		ratePercent: row.source.ratePercent,
-		buyDate: isIsoDate(row.source.buyDate) ? row.source.buyDate : statementDate,
+		buyDate: isIsoDate(row.source.buyDate) ? row.source.buyDate : row.source.statementDate,
 		maturityDate: row.source.maturityDate,
 		investedAmount: row.source.investedAmount > 0 ? row.source.investedAmount : 1,
 		marketValue: null,
@@ -590,8 +625,19 @@ function buildExcludedFallbackRow(
 	};
 }
 
-function buildNewRowFieldDiffs(row: ImportRowDraft): Record<ImportFieldKey, ComputedFieldDiff> {
+function buildNewRowFieldDiffs(
+	row: ImportRowDraft,
+	brokerNameById: ReadonlyMap<number, string>
+): Record<ImportFieldKey, ComputedFieldDiff> {
 	const entries = IMPORT_FIELD_KEYS.map((key) => {
+		let aiDisplay = row.values[key] || '—';
+		if (key === 'brokerId') {
+			const parsedBrokerId = parseBrokerId(row.values.brokerId);
+			aiDisplay =
+				parsedBrokerId !== null
+					? (brokerNameById.get(parsedBrokerId) ?? NO_BROKER_LABEL)
+					: NO_BROKER_LABEL;
+		}
 		const field: ComputedFieldDiff = {
 			key,
 			label: IMPORT_FIELD_LABELS[key],
@@ -599,7 +645,7 @@ function buildNewRowFieldDiffs(row: ImportRowDraft): Record<ImportFieldKey, Comp
 			dbInputValue: '',
 			aiInputValue: row.values[key],
 			dbDisplay: '—',
-			aiDisplay: row.values[key] || '—',
+			aiDisplay,
 			dbMetaNote: null,
 			hasDiff: false,
 			isUpdating: false,
@@ -613,7 +659,8 @@ function buildNewRowFieldDiffs(row: ImportRowDraft): Record<ImportFieldKey, Comp
 function computeExistingAssetFieldDiffs(
 	row: ImportRowDraft,
 	asset: FixedIncomeImportAssetOption,
-	dbValuation: ResolvedDbValuation
+	dbValuation: ResolvedDbValuation,
+	brokerNameById: ReadonlyMap<number, string>
 ): Record<ImportFieldKey, ComputedFieldDiff> {
 	const dbTicker = cleanText(asset.ticker);
 	const dbIssuer = cleanText(asset.issuer);
@@ -671,6 +718,16 @@ function computeExistingAssetFieldDiffs(
 			current: cleanText(row.values.issuer),
 			allowClearing: true,
 			formatInput: identity
+		}),
+		brokerId: buildFieldDiff<number>({
+			key: 'brokerId',
+			policy: asset.brokerId !== null ? 'locked-populated' : 'blank-fill',
+			db: asset.brokerId,
+			ai: row.source.suggestedBrokerId,
+			current: parseBrokerId(row.values.brokerId),
+			dbEmptyDisplay: NO_BROKER_LABEL,
+			formatInput: (id) => String(id),
+			formatDisplay: (id) => brokerNameById.get(id) ?? NO_BROKER_LABEL
 		}),
 		indexer: buildFieldDiff<SupportedCurveIndexer>({
 			key: 'indexer',
@@ -852,6 +909,13 @@ function canBlankFillRate(
 		source.indexer === asset.indexer &&
 		NON_SPREAD_ZERO_BLANK_INDEXERS.has(asset.indexer)
 	);
+}
+
+function parseBrokerId(raw: string): number | null {
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	const num = Number(trimmed);
+	return Number.isInteger(num) && num > 0 ? num : null;
 }
 
 function parseOptionalEditableNumber(raw: string): number | null {

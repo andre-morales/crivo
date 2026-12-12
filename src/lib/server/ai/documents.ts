@@ -1,7 +1,11 @@
 /**
  * Server-side validation and MIME-type normalization for uploaded AI documents.
  */
-import { MAX_DOCUMENT_BYTES, resolveDocumentMimeType } from '#lib/ai/attachments';
+import {
+	MAX_DOCUMENT_BYTES,
+	MAX_DOCUMENT_COUNT,
+	resolveDocumentMimeType
+} from '#lib/ai/attachments';
 import type { AiDocumentInput } from '#lib/server/ai/driver';
 import { AiEngineError } from '#lib/server/ai/errors';
 
@@ -15,9 +19,27 @@ export interface RawDocumentInput {
 }
 
 /**
- * Read a multipart `File` upload into a `RawDocumentInput` ready for validation.
+ * Read multipart `File` uploads into `RawDocumentInput[]` ready for validation.
  */
-export async function fileToRawDocument(file: File): Promise<RawDocumentInput> {
+export async function filesToRawDocuments(files: readonly File[]): Promise<RawDocumentInput[]> {
+	return Promise.all(files.map(fileToRawDocument));
+}
+
+/**
+ * Validate a batch of uploaded documents (count limit, non-empty, within size cap, and supported
+ * MIME/extension) and normalize their metadata.
+ */
+export function validateDocuments(inputs: readonly RawDocumentInput[]): AiDocumentInput[] {
+	if (inputs.length > MAX_DOCUMENT_COUNT) {
+		throw new AiEngineError(`Máximo de ${MAX_DOCUMENT_COUNT} documentos por envio.`, 400);
+	}
+	return inputs.map(validateDocument);
+}
+
+/**
+ * Read a single multipart `File` upload into a `RawDocumentInput`.
+ */
+async function fileToRawDocument(file: File): Promise<RawDocumentInput> {
 	return {
 		filename: file.name || 'documento',
 		mimeType: file.type || null,
@@ -26,10 +48,10 @@ export async function fileToRawDocument(file: File): Promise<RawDocumentInput> {
 }
 
 /**
- * Validate an uploaded document (non-empty, within size cap, supported format, and
- * valid `%PDF-` signature when the document is a PDF) and normalize its metadata.
+ * Validate a single uploaded document (non-empty, within 20 MB cap, and supported format)
+ * and normalize its metadata.
  */
-export function validateDocument(input: RawDocumentInput): AiDocumentInput {
+function validateDocument(input: RawDocumentInput): AiDocumentInput {
 	if (input.bytes.byteLength === 0) {
 		throw new AiEngineError('O documento enviado está vazio.', 400);
 	}

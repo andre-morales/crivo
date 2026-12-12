@@ -1,4 +1,5 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { getAiStatus } from '#lib/server/ai/client';
 import { requireUserDb } from '#lib/server/auth/session';
 import { positiveInt } from '#lib/server/forms';
 import { listAllAssets } from '#lib/server/portfolio/assets';
@@ -13,6 +14,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		assets: listAllAssets(ctx),
 		brokers: listBrokers(ctx),
+		aiStatus: getAiStatus(ctx),
 		hiddenColumns: getUiState(ctx, 'assets.hiddenColumns'),
 		sort: getUiState(ctx, 'assets.sort')
 	};

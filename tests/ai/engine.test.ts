@@ -1,14 +1,15 @@
+/* eslint-disable camelcase -- @google/genai Interactions API uses snake_case wire properties */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as GenAiModule from '@google/genai';
 
-const generateContentMock = vi.hoisted(() => vi.fn());
+const interactionsCreateMock = vi.hoisted(() => vi.fn());
 const googleGenAIConstructorMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@google/genai', async (importOriginal) => {
 	const actual = await importOriginal<typeof GenAiModule>();
 	class MockGoogleGenAI {
-		public models = {
-			generateContent: generateContentMock
+		public interactions = {
+			create: interactionsCreateMock
 		};
 
 		public constructor(opts: unknown) {
@@ -23,10 +24,14 @@ vi.mock('@google/genai', async (importOriginal) => {
 
 import { ApiError } from '@google/genai';
 import { FIXED_INCOME_IMPORT_JSON_SCHEMA } from '#lib/ai/fixed-income-import-schema';
-import { getConversation, listConversations } from '#lib/server/ai/conversations';
+import {
+	getConversation,
+	listConversations,
+	updateMessageProposalStatus
+} from '#lib/server/ai/conversations';
 import { AiEngineError } from '#lib/server/ai/errors';
 import { sendChatMessage } from '#lib/server/ai/facades/chat';
-import { extractFixedIncomeFromDocument } from '#lib/server/ai/facades/extract-fixed-income';
+import { extractFixedIncomeFromDocuments } from '#lib/server/ai/facades/extract-fixed-income';
 import { createDb, type DbConnection, runMigrations, type UserDb } from '#lib/server/db';
 import { assets, brokers, fixedIncomeTerms, transactions, users } from '#lib/server/db/schema';
 import { saveGeminiPreferences } from '#lib/server/preferences';
@@ -44,11 +49,11 @@ function createTestUserDb(conn: DbConnection, username = 'tester'): UserDb {
 	return { db: conn.db, userId: user.id };
 }
 
-describe('AI chat engine façade', () => {
+describe('AI chat engine façade (Interactions API)', () => {
 	let conn: DbConnection | null = null;
 
 	beforeEach(() => {
-		generateContentMock.mockReset();
+		interactionsCreateMock.mockReset();
 		googleGenAIConstructorMock.mockReset();
 	});
 
@@ -74,15 +79,25 @@ describe('AI chat engine façade', () => {
 		expect(listConversations(ctx)).toEqual([]);
 	});
 
-	it('sends multi-turn history through the active driver and persists both messages', async () => {
+	it('chains multi-turn conversations via previous_interaction_id and persists session state', async () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn);
 		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-flash' });
 
-		generateContentMock
-			.mockResolvedValueOnce({ text: 'Olá! Sou o assistente do Crivo.' })
-			.mockResolvedValueOnce({ text: 'CDB é um Certificado de Depósito Bancário.' });
+		interactionsCreateMock
+			.mockResolvedValueOnce({
+				id: 'int-1',
+				status: 'completed',
+				output_text: 'Olá! Sou o assistente do Crivo.',
+				steps: []
+			})
+			.mockResolvedValueOnce({
+				id: 'int-2',
+				status: 'completed',
+				output_text: 'CDB é um Certificado de Depósito Bancário.',
+				steps: []
+			});
 
 		const turn1 = await sendChatMessage(ctx, {
 			conversationId: null,
@@ -90,11 +105,12 @@ describe('AI chat engine façade', () => {
 		});
 
 		expect(googleGenAIConstructorMock).toHaveBeenCalledWith({ apiKey: 'AIza-secret' });
-		expect(generateContentMock).toHaveBeenNthCalledWith(
+		expect(interactionsCreateMock).toHaveBeenNthCalledWith(
 			1,
 			expect.objectContaining({
 				model: 'gemini-2.5-flash',
-				contents: [{ role: 'user', parts: [{ text: 'Oi!' }] }]
+				store: true,
+				input: [{ type: 'user_input', content: [{ type: 'text', text: 'Oi!' }] }]
 			})
 		);
 		expect(turn1.assistantMessage.content).toBe('Olá! Sou o assistente do Crivo.');
@@ -104,34 +120,217 @@ describe('AI chat engine façade', () => {
 			message: 'O que é CDB?'
 		});
 
-		expect(generateContentMock).toHaveBeenNthCalledWith(
+		expect(interactionsCreateMock).toHaveBeenNthCalledWith(
 			2,
 			expect.objectContaining({
 				model: 'gemini-2.5-flash',
-				contents: [
-					{ role: 'user', parts: [{ text: 'Oi!' }] },
-					{ role: 'model', parts: [{ text: 'Olá! Sou o assistente do Crivo.' }] },
-					{ role: 'user', parts: [{ text: 'O que é CDB?' }] }
-				]
+				store: true,
+				previous_interaction_id: 'int-1',
+				input: [{ type: 'user_input', content: [{ type: 'text', text: 'O que é CDB?' }] }]
 			})
 		);
 
 		const detail = getConversation(ctx, turn2.conversation.id);
 		expect(detail?.messages).toHaveLength(4);
+		expect(detail?.sessionId).toBe('int-2');
+		expect(detail?.sessionModel).toBe('gemini-2.5-flash');
 	});
 
-	it('translates driver ApiError responses without leaving orphaned threads', async () => {
+	it('sends lazy function_result with proposal outcome on follow-up and falls back cleanly on expiry or model switch', async () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn);
+		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-flash' });
+
+		const extractedPayload = {
+			skippedNonRfCount: 0,
+			positions: [
+				{
+					name: 'CDB Banco Inter 110% CDI',
+					rfType: 'CDB',
+					ticker: null,
+					issuer: 'Banco Inter',
+					indexer: 'CDI_PCT',
+					ratePercent: 110,
+					buyDate: '2025-08-01',
+					maturityDate: '2028-08-01',
+					investedAmount: 5000,
+					grossValue: 5500,
+					irAmount: 100,
+					netValue: 5400,
+					marketValue: 5480,
+					quantity: null,
+					brokerName: 'BTG Pactual',
+					statementDate: '2026-12-09'
+				}
+			]
+		};
+
+		// Turn 1: model emits function_call (requires_action)
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-tool-1',
+			status: 'requires_action',
+			steps: [
+				{
+					type: 'function_call',
+					id: 'call-rf-1',
+					name: 'propose_fixed_income_positions',
+					arguments: extractedPayload
+				}
+			]
+		});
+
+		const turn1 = await sendChatMessage(ctx, {
+			conversationId: null,
+			message: 'Importe isso',
+			documents: [
+				{
+					filename: 'extrato.pdf',
+					mimeType: 'application/pdf',
+					bytes: new TextEncoder().encode('%PDF-1.7')
+				}
+			]
+		});
+
+		// Simulate user confirming the proposal before sending Turn 2
+		updateMessageProposalStatus(
+			ctx,
+			turn1.assistantMessage.id,
+			'CONFIRMED',
+			{
+				kind: 'fixed_income_import',
+				data: {
+					created: 1,
+					updated: 0,
+					skipped: 0,
+					warnings: [],
+					valuationDates: [toIsoDate('2026-12-09')]
+				}
+			},
+			'fixed_income_import'
+		);
+
+		// Turn 2: chains off int-tool-1 and prepends function_result with CONFIRMED summary
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-tool-2',
+			status: 'completed',
+			output_text: 'Ótimo, o CDB já está na sua carteira!',
+			steps: []
+		});
+
+		await sendChatMessage(ctx, {
+			conversationId: turn1.conversation.id,
+			message: 'Já confirmei, qual a taxa?'
+		});
+
+		expect(interactionsCreateMock).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining({
+				previous_interaction_id: 'int-tool-1',
+				input: [
+					{
+						type: 'function_result',
+						call_id: 'call-rf-1',
+						name: 'propose_fixed_income_positions',
+						result: { status: 'CONFIRMED', created: 1, updated: 0, skipped: 0, warnings: [] }
+					},
+					{
+						type: 'user_input',
+						content: [{ type: 'text', text: 'Já confirmei, qual a taxa?' }]
+					}
+				]
+			})
+		);
+
+		// Turn 3: remote session expired (404) -> retries once with full SQLite history including outcome note
+		interactionsCreateMock
+			.mockRejectedValueOnce({ status: 404, message: 'Interaction not found' })
+			.mockResolvedValueOnce({
+				id: 'int-fresh-3',
+				status: 'completed',
+				output_text: 'Foi 110% do CDI.',
+				steps: []
+			});
+
+		await sendChatMessage(ctx, {
+			conversationId: turn1.conversation.id,
+			message: 'Repita por favor'
+		});
+
+		expect(interactionsCreateMock).toHaveBeenCalledTimes(4);
+		const retryPayload = interactionsCreateMock.mock.calls[3][0] as {
+			previous_interaction_id?: string;
+			input: Array<{ type: string; content?: Array<{ type: string; text?: string }> }>;
+		};
+		expect(retryPayload.previous_interaction_id).toBeUndefined();
+		expect(retryPayload.input[1].content?.[0].text).toContain('status: CONFIRMED');
+		expect(retryPayload.input[1].content?.[0].text).toContain('1 criado(s)');
+		expect(getConversation(ctx, turn1.conversation.id)?.sessionId).toBe('int-fresh-3');
+
+		// Turn 4: user switches model in Settings -> proactively replays history without chaining old ID
+		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-pro' });
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-pro-4',
+			status: 'completed',
+			output_text: 'Respondendo no Pro.',
+			steps: []
+		});
+
+		await sendChatMessage(ctx, {
+			conversationId: turn1.conversation.id,
+			message: 'E agora no Pro?'
+		});
+
+		const proPayload = interactionsCreateMock.mock.calls[4][0] as {
+			model: string;
+			previous_interaction_id?: string;
+		};
+		expect(proPayload.model).toBe('gemini-2.5-pro');
+		expect(proPayload.previous_interaction_id).toBeUndefined();
+		expect(getConversation(ctx, turn1.conversation.id)?.sessionModel).toBe('gemini-2.5-pro');
+	});
+
+	it('does not blindly retry unrelated 400 errors on chained turns', async () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn);
+		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-flash' });
+
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-ok-1',
+			status: 'completed',
+			output_text: 'Oi!',
+			steps: []
+		});
+		const turn1 = await sendChatMessage(ctx, { conversationId: null, message: 'Oi' });
+
+		interactionsCreateMock.mockRejectedValueOnce({
+			status: 400,
+			message: 'Request payload size exceeds limit'
+		});
+
+		await expect(
+			sendChatMessage(ctx, { conversationId: turn1.conversation.id, message: 'Outro envio' })
+		).rejects.toThrow(/Requisição rejeitada/);
+
+		// Only 2 total calls: Turn 1 + single failed Turn 2 (no double upload retry)
+		expect(interactionsCreateMock).toHaveBeenCalledTimes(2);
+	});
+
+	it('translates driver ApiError and Interactions statusCode errors without leaving orphaned threads', async () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn);
 		saveGeminiPreferences(ctx, { apiKey: 'AIza-bad', model: 'gemini-2.5-flash' });
 
-		generateContentMock.mockRejectedValueOnce(new ApiError({ message: 'Forbidden', status: 403 }));
+		interactionsCreateMock.mockRejectedValueOnce(
+			new ApiError({ message: 'Forbidden', status: 403 })
+		);
 		await expect(sendChatMessage(ctx, { conversationId: null, message: 'Teste' })).rejects.toThrow(
 			/Chave de API do Gemini inválida/
 		);
 
-		generateContentMock.mockRejectedValueOnce(new ApiError({ message: 'Quota', status: 429 }));
+		interactionsCreateMock.mockRejectedValueOnce({ statusCode: 429, message: 'Rate limited' });
 		await expect(sendChatMessage(ctx, { conversationId: null, message: 'Teste' })).rejects.toThrow(
 			/Limite de requisições/
 		);
@@ -155,13 +354,12 @@ describe('AI chat engine façade', () => {
 	});
 });
 
-describe('AI structured-output fixed-income document façade', () => {
+describe('AI structured-output fixed-income document façade (Interactions API)', () => {
 	let conn: DbConnection | null = null;
 	const validPdfBytes = new TextEncoder().encode('%PDF-1.7\n%mock-statement');
-	const validDocxBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
 
 	beforeEach(() => {
-		generateContentMock.mockReset();
+		interactionsCreateMock.mockReset();
 		googleGenAIConstructorMock.mockReset();
 	});
 
@@ -170,7 +368,7 @@ describe('AI structured-output fixed-income document façade', () => {
 		conn = null;
 	});
 
-	it('sends canonical JSON schema with inline document and matches extracted rows against SQLite assets', async () => {
+	it('sends canonical JSON schema with store=false and matches extracted rows against SQLite assets', async () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn);
@@ -219,10 +417,10 @@ describe('AI structured-output fixed-income document façade', () => {
 			})
 			.run();
 
-		generateContentMock.mockResolvedValueOnce({
-			text: JSON.stringify({
-				statementDate: '2026-12-09',
-				brokerName: 'BTG Pactual',
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-struct-1',
+			status: 'completed',
+			output_text: JSON.stringify({
 				skippedNonRfCount: 1,
 				positions: [
 					{
@@ -239,44 +437,163 @@ describe('AI structured-output fixed-income document façade', () => {
 						irAmount: 0,
 						netValue: 11250,
 						marketValue: 11100,
-						quantity: 10
+						quantity: 10,
+						brokerName: 'BTG Pactual',
+						statementDate: '2026-12-09'
 					}
 				]
-			})
+			}),
+			steps: []
 		});
 
-		const proposal = await extractFixedIncomeFromDocument(ctx, {
-			filename: 'extrato-btg.pdf',
-			mimeType: 'application/pdf',
-			bytes: validPdfBytes
-		});
+		const proposal = await extractFixedIncomeFromDocuments(ctx, [
+			{
+				filename: 'extrato-btg.pdf',
+				mimeType: 'application/pdf',
+				bytes: validPdfBytes
+			}
+		]);
 
-		expect(generateContentMock).toHaveBeenCalledTimes(1);
-		const requestPayload = generateContentMock.mock.calls[0][0] as {
+		expect(interactionsCreateMock).toHaveBeenCalledTimes(1);
+		const requestPayload = interactionsCreateMock.mock.calls[0][0] as {
 			model: string;
-			config: { responseMimeType: string; responseJsonSchema: unknown };
+			store: boolean;
+			response_format: unknown;
+			input: Array<{ type: string; mime_type?: string }>;
 		};
 		expect(requestPayload.model).toBe('gemini-2.5-flash');
-		expect(requestPayload.config.responseMimeType).toBe('application/json');
-		expect(requestPayload.config.responseJsonSchema).toEqual(FIXED_INCOME_IMPORT_JSON_SCHEMA);
+		expect(requestPayload.store).toBe(false);
+		expect(requestPayload.response_format).toEqual(FIXED_INCOME_IMPORT_JSON_SCHEMA);
+		expect(requestPayload.input[0].type).toBe('document');
+		expect(requestPayload.input[0].mime_type).toBe('application/pdf');
 
-		expect(proposal.statementDate).toBe('2026-12-09');
-		expect(proposal.suggestedBrokerId).toBe(broker.id);
 		expect(proposal.skippedNonRfCount).toBe(1);
 		expect(proposal.rows).toHaveLength(1);
+		expect(proposal.rows[0].statementDate).toBe('2026-12-09');
+		expect(proposal.rows[0].suggestedBrokerId).toBe(broker.id);
 		expect(proposal.rows[0].suggestedAssetId).toBe(existingAsset.id);
 		expect(proposal.rows[0].confidence).toBe('HIGH');
 	});
+});
 
-	it('accepts non-PDF documents such as DOCX across both chat and structured extraction', async () => {
+describe('AI multi-document batching and façade parity (Interactions API)', () => {
+	let conn: DbConnection | null = null;
+	const validPdfBytes = new TextEncoder().encode('%PDF-1.7\n%mock-statement');
+	const validDocxBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+	const validPngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+
+	beforeEach(() => {
+		interactionsCreateMock.mockReset();
+		googleGenAIConstructorMock.mockReset();
+	});
+
+	afterEach(() => {
+		conn?.sqlite.close();
+		conn = null;
+	});
+
+	it('sends multiple documents in a single Interactions API call for both chat and structured extraction', async () => {
+		conn = createDb(':memory:');
+		runMigrations(conn.db);
+		const ctx = createTestUserDb(conn);
+		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-flash' });
+
+		const multiPayload = {
+			skippedNonRfCount: 0,
+			positions: [
+				{
+					name: 'CDB BTG 105% CDI',
+					rfType: 'CDB',
+					ticker: null,
+					issuer: 'BTG',
+					indexer: 'CDI_PCT',
+					ratePercent: 105,
+					buyDate: '2026-01-10',
+					maturityDate: '2028-01-10',
+					investedAmount: 5000,
+					grossValue: 5200,
+					irAmount: 40,
+					netValue: 5160,
+					marketValue: 5180,
+					quantity: null,
+					brokerName: 'BTG Pactual',
+					statementDate: '2026-12-09'
+				},
+				{
+					name: 'LCI XP 92% CDI',
+					rfType: 'LCI',
+					ticker: null,
+					issuer: 'Banco XP',
+					indexer: 'CDI_PCT',
+					ratePercent: 92,
+					buyDate: '2026-02-10',
+					maturityDate: '2028-02-10',
+					investedAmount: 8000,
+					grossValue: 8450,
+					irAmount: 0,
+					netValue: 8450,
+					marketValue: 8450,
+					quantity: null,
+					brokerName: 'XP Investimentos',
+					statementDate: '2026-12-10'
+				}
+			]
+		};
+
+		// Structured multi-file call: 2 document blocks + 1 prompt text block
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-multi-struct',
+			status: 'completed',
+			output_text: JSON.stringify(multiPayload),
+			steps: []
+		});
+
+		const proposal = await extractFixedIncomeFromDocuments(ctx, [
+			{ filename: 'extrato-btg.pdf', mimeType: 'application/pdf', bytes: validPdfBytes },
+			{ filename: 'print-xp.png', mimeType: 'image/png', bytes: validPngBytes }
+		]);
+		expect(proposal.rows).toHaveLength(2);
+		expect(proposal.rows[0].detectedBrokerName).toBe('BTG Pactual');
+		expect(proposal.rows[1].detectedBrokerName).toBe('XP Investimentos');
+
+		const structCall = interactionsCreateMock.mock.calls[0][0] as {
+			input: Array<{ type: string; mime_type?: string }>;
+		};
+		expect(structCall.input).toHaveLength(3);
+		expect(structCall.input[0]).toMatchObject({ type: 'document', mime_type: 'application/pdf' });
+		expect(structCall.input[1]).toMatchObject({ type: 'image', mime_type: 'image/png' });
+		expect(structCall.input[2].type).toBe('text');
+
+		// Chat multi-file call without text: persists both attachments and default plural label
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-multi-chat',
+			status: 'completed',
+			output_text: 'Recebi os dois arquivos.',
+			steps: []
+		});
+		const chatTurn = await sendChatMessage(ctx, {
+			conversationId: null,
+			message: '',
+			documents: [
+				{ filename: 'a.pdf', mimeType: 'application/pdf', bytes: validPdfBytes },
+				{ filename: 'b.png', mimeType: 'image/png', bytes: validPngBytes }
+			]
+		});
+		expect(chatTurn.userMessage.attachments).toHaveLength(2);
+		expect(chatTurn.userMessage.content).toBe('Documentos anexados: a.pdf, b.png');
+		const chatCall = interactionsCreateMock.mock.calls[1][0] as {
+			input: Array<{ content: Array<{ type: string }> }>;
+		};
+		expect(chatCall.input[0].content.map((c) => c.type)).toEqual(['document', 'image', 'text']);
+	});
+
+	it('maps document, image, and text attachments to appropriate Interactions API content blocks', async () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn);
 		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-flash' });
 
 		const extractedPayload = {
-			statementDate: '2026-12-09',
-			brokerName: 'XP Investimentos',
 			skippedNonRfCount: 0,
 			positions: [
 				{
@@ -293,108 +610,166 @@ describe('AI structured-output fixed-income document façade', () => {
 					irAmount: 0,
 					netValue: 8450,
 					marketValue: 8450,
-					quantity: null
+					quantity: null,
+					brokerName: 'XP Investimentos',
+					statementDate: '2026-12-09'
 				}
 			]
 		};
 
-		generateContentMock.mockResolvedValueOnce({ text: JSON.stringify(extractedPayload) });
-		const structured = await extractFixedIncomeFromDocument(ctx, {
-			filename: 'extrato-xp.docx',
-			mimeType: null,
-			bytes: validDocxBytes
+		// DOCX -> document block
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-docx',
+			status: 'completed',
+			output_text: JSON.stringify(extractedPayload),
+			steps: []
 		});
-
-		expect(structured.rows).toHaveLength(1);
-		const structuredCall = generateContentMock.mock.calls[0][0] as {
-			contents: Array<{ parts: Array<{ inlineData?: { mimeType: string } }> }>;
-		};
-		expect(structuredCall.contents[0].parts[0].inlineData?.mimeType).toBe(DOCX_MIME);
-
-		generateContentMock.mockResolvedValueOnce({
-			text: 'Recebi seu documento Word.',
-			functionCalls: []
-		});
-		const chatTurn = await sendChatMessage(ctx, {
-			conversationId: null,
-			message: '',
-			document: {
-				filename: 'carteira.docx',
-				mimeType: DOCX_MIME,
+		const structured = await extractFixedIncomeFromDocuments(ctx, [
+			{
+				filename: 'extrato-xp.docx',
+				mimeType: null,
 				bytes: validDocxBytes
 			}
-		});
-
-		expect(chatTurn.userMessage.content).toBe('Documento anexado: carteira.docx');
-		expect(chatTurn.userMessage.attachments).toEqual([
-			{
-				filename: 'carteira.docx',
-				mimeType: DOCX_MIME,
-				sizeBytes: validDocxBytes.byteLength
-			}
 		]);
-		const chatCall = generateContentMock.mock.calls[1][0] as {
-			contents: Array<{ parts: Array<{ inlineData?: { mimeType: string } }> }>;
+		expect(structured.rows).toHaveLength(1);
+		const docxCall = interactionsCreateMock.mock.calls[0][0] as {
+			input: Array<{ type: string; mime_type?: string }>;
 		};
-		expect(chatCall.contents[0].parts[0].inlineData?.mimeType).toBe(DOCX_MIME);
+		expect(docxCall.input[0].type).toBe('document');
+		expect(docxCall.input[0].mime_type).toBe(DOCX_MIME);
+
+		// PNG -> image block in chat
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-png',
+			status: 'completed',
+			output_text: 'Recebi a imagem.',
+			steps: []
+		});
+		await sendChatMessage(ctx, {
+			conversationId: null,
+			message: '',
+			documents: [
+				{
+					filename: 'print.png',
+					mimeType: 'image/png',
+					bytes: validPngBytes
+				}
+			]
+		});
+		const pngCall = interactionsCreateMock.mock.calls[1][0] as {
+			input: Array<{ content: Array<{ type: string; mime_type?: string }> }>;
+		};
+		expect(pngCall.input[0].content[0].type).toBe('image');
+		expect(pngCall.input[0].content[0].mime_type).toBe('image/png');
+
+		// TXT -> decoded UTF-8 text block in chat
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-txt',
+			status: 'completed',
+			output_text: 'Li o texto.',
+			steps: []
+		});
+		await sendChatMessage(ctx, {
+			conversationId: null,
+			message: 'Analise',
+			documents: [
+				{
+					filename: 'notas.txt',
+					mimeType: 'text/plain',
+					bytes: new TextEncoder().encode('CDB 120% CDI')
+				}
+			]
+		});
+		const txtCall = interactionsCreateMock.mock.calls[2][0] as {
+			input: Array<{ content: Array<{ type: string; text?: string }> }>;
+		};
+		expect(txtCall.input[0].content[0].type).toBe('text');
+		expect(txtCall.input[0].content[0].text).toContain('notas.txt');
+		expect(txtCall.input[0].content[0].text).toContain('CDB 120% CDI');
 	});
 
-	it('rejects empty, unsupported, invalid-PDF, oversized, or malformed structured responses', async () => {
+	it('rejects empty batches, >5 documents, empty files, unsupported, oversized, or malformed structured responses', async () => {
 		conn = createDb(':memory:');
 		runMigrations(conn.db);
 		const ctx = createTestUserDb(conn);
 		saveGeminiPreferences(ctx, { apiKey: 'AIza-secret', model: 'gemini-2.5-flash' });
 
+		await expect(extractFixedIncomeFromDocuments(ctx, [])).rejects.toThrow(/ao menos um documento/);
+
+		const sixDocs = Array.from({ length: 6 }, (_, i) => ({
+			filename: `doc-${i + 1}.pdf`,
+			mimeType: 'application/pdf',
+			bytes: validPdfBytes
+		}));
+		await expect(extractFixedIncomeFromDocuments(ctx, sixDocs)).rejects.toThrow(
+			/Máximo de 5 documentos/
+		);
 		await expect(
-			extractFixedIncomeFromDocument(ctx, {
-				filename: 'vazio.pdf',
-				mimeType: 'application/pdf',
-				bytes: new Uint8Array()
-			})
+			sendChatMessage(ctx, { conversationId: null, message: '', documents: sixDocs })
+		).rejects.toThrow(/Máximo de 5 documentos/);
+
+		await expect(
+			extractFixedIncomeFromDocuments(ctx, [
+				{
+					filename: 'vazio.pdf',
+					mimeType: 'application/pdf',
+					bytes: new Uint8Array()
+				}
+			])
 		).rejects.toThrow(/vazio/);
 
 		await expect(
-			extractFixedIncomeFromDocument(ctx, {
-				filename: 'arquivo.zip',
-				mimeType: 'application/zip',
-				bytes: new TextEncoder().encode('PK...')
-			})
+			extractFixedIncomeFromDocuments(ctx, [
+				{
+					filename: 'arquivo.zip',
+					mimeType: 'application/zip',
+					bytes: new TextEncoder().encode('PK...')
+				}
+			])
 		).rejects.toThrow(/não suportado/);
-
-		await expect(
-			extractFixedIncomeFromDocument(ctx, {
-				filename: 'falso.pdf',
-				mimeType: 'application/pdf',
-				bytes: new TextEncoder().encode('not-a-pdf')
-			})
-		).rejects.toThrow(/PDF válido/);
 
 		const oversized = new Uint8Array(20 * 1024 * 1024 + 1);
 		oversized.set([0x25, 0x50, 0x44, 0x46, 0x2d]);
 		await expect(
-			extractFixedIncomeFromDocument(ctx, {
-				filename: 'grande.pdf',
-				mimeType: 'application/pdf',
-				bytes: oversized
-			})
+			extractFixedIncomeFromDocuments(ctx, [
+				{
+					filename: 'grande.pdf',
+					mimeType: 'application/pdf',
+					bytes: oversized
+				}
+			])
 		).rejects.toThrow(/20 MB/);
 
-		generateContentMock.mockResolvedValueOnce({ text: '{bad-json' });
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-bad-json',
+			status: 'completed',
+			output_text: '{bad-json',
+			steps: []
+		});
 		await expect(
-			extractFixedIncomeFromDocument(ctx, {
-				filename: 'extrato.pdf',
-				mimeType: 'application/pdf',
-				bytes: validPdfBytes
-			})
+			extractFixedIncomeFromDocuments(ctx, [
+				{
+					filename: 'extrato.pdf',
+					mimeType: 'application/pdf',
+					bytes: validPdfBytes
+				}
+			])
 		).rejects.toThrow(/JSON válido/);
 
-		generateContentMock.mockResolvedValueOnce({ text: JSON.stringify({ wrong: true }) });
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-bad-schema',
+			status: 'completed',
+			output_text: JSON.stringify({ wrong: true }),
+			steps: []
+		});
 		await expect(
-			extractFixedIncomeFromDocument(ctx, {
-				filename: 'extrato.pdf',
-				mimeType: 'application/pdf',
-				bytes: validPdfBytes
-			})
+			extractFixedIncomeFromDocuments(ctx, [
+				{
+					filename: 'extrato.pdf',
+					mimeType: 'application/pdf',
+					bytes: validPdfBytes
+				}
+			])
 		).rejects.toThrow(/formato esperado/);
 	});
 
@@ -448,8 +823,6 @@ describe('AI structured-output fixed-income document façade', () => {
 			.run();
 
 		const extractedPayload = {
-			statementDate: '2026-12-09',
-			brokerName: 'XP Investimentos',
 			skippedNonRfCount: 2,
 			positions: [
 				{
@@ -466,45 +839,58 @@ describe('AI structured-output fixed-income document façade', () => {
 					irAmount: 108.5,
 					netValue: 5511.5,
 					marketValue: 5590,
-					quantity: null
+					quantity: null,
+					brokerName: 'XP Investimentos',
+					statementDate: '2026-12-09'
 				}
 			]
 		};
 
 		// 1. Structured Output façade
-		generateContentMock.mockResolvedValueOnce({ text: JSON.stringify(extractedPayload) });
-		const structuredProposal = await extractFixedIncomeFromDocument(ctx, {
-			filename: 'extrato-xp.pdf',
-			mimeType: 'application/pdf',
-			bytes: validPdfBytes
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-struct-2',
+			status: 'completed',
+			output_text: JSON.stringify(extractedPayload),
+			steps: []
 		});
+		const structuredProposal = await extractFixedIncomeFromDocuments(ctx, [
+			{
+				filename: 'extrato-xp.pdf',
+				mimeType: 'application/pdf',
+				bytes: validPdfBytes
+			}
+		]);
 
 		// 2. Function Calling façade (document-only upload with empty text)
-		generateContentMock.mockResolvedValueOnce({
-			text: '',
-			functionCalls: [
+		interactionsCreateMock.mockResolvedValueOnce({
+			id: 'int-chat-fc',
+			status: 'requires_action',
+			steps: [
 				{
+					type: 'function_call',
+					id: 'call-xp-1',
 					name: 'propose_fixed_income_positions',
-					args: extractedPayload
+					arguments: extractedPayload
 				}
 			]
 		});
 		const chatTurn = await sendChatMessage(ctx, {
 			conversationId: null,
 			message: '',
-			document: {
-				filename: 'extrato-xp.pdf',
-				mimeType: 'application/pdf',
-				bytes: validPdfBytes
-			}
+			documents: [
+				{
+					filename: 'extrato-xp.pdf',
+					mimeType: 'application/pdf',
+					bytes: validPdfBytes
+				}
+			]
 		});
 
-		const chatRequest = generateContentMock.mock.calls[1][0] as {
-			config: { tools: Array<{ functionDeclarations: Array<{ parametersJsonSchema: unknown }> }> };
+		const chatRequest = interactionsCreateMock.mock.calls[1][0] as {
+			tools: Array<{ type: string; name: string; parameters: unknown }>;
 		};
-		expect(chatRequest.config.tools[0].functionDeclarations[0].parametersJsonSchema).toEqual(
-			FIXED_INCOME_IMPORT_JSON_SCHEMA
-		);
+		expect(chatRequest.tools[0].type).toBe('function');
+		expect(chatRequest.tools[0].parameters).toEqual(FIXED_INCOME_IMPORT_JSON_SCHEMA);
 
 		expect(chatTurn.userMessage.attachments).toEqual([
 			{

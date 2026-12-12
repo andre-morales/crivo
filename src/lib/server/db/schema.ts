@@ -264,6 +264,9 @@ export const aiConversations = sqliteTable(
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
 		title: text('title').notNull(),
+		providerSessionId: text('provider_session_id'),
+		providerSessionModel: text('provider_session_model'),
+		pendingToolCallsJson: text('pending_tool_calls_json'),
 		createdAt: text('created_at')
 			.notNull()
 			.default(sql`CURRENT_TIMESTAMP`),

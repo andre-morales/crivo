@@ -3,6 +3,7 @@
  * attachment metadata, and generic structured message proposals.
  */
 import { and, asc, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import type {
 	AiMessageAttachment,
 	AiMessageProposal,
@@ -17,12 +18,23 @@ import { aiConversations, type AiMessageRole, aiMessages } from '#lib/server/db/
 const DEFAULT_CONVERSATION_TITLE = 'Nova conversa';
 const MAX_TITLE_LENGTH = 60;
 
+const pendingToolCallsSchema = z.array(
+	z.object({
+		id: z.string().min(1),
+		name: z.string().min(1),
+		messageId: z.number().int().positive()
+	})
+);
+
 /**
- * Full conversation record together with its chronological message list.
+ * Full conversation record together with its chronological message list and provider session state.
  */
 export interface AiConversation {
 	conversation: AiConversationSummary;
 	messages: AiChatMessage[];
+	sessionId: string | null;
+	sessionModel: string | null;
+	pendingToolCalls: AiPendingToolCall[];
 }
 
 /**
@@ -33,6 +45,15 @@ export interface AiConversationSummary {
 	title: string;
 	createdAt: string;
 	updatedAt: string;
+}
+
+/**
+ * Pending provider tool call awaiting lazy `function_result` acknowledgement on the next user turn.
+ */
+export interface AiPendingToolCall {
+	id: string;
+	name: string;
+	messageId: number;
 }
 
 /**
@@ -92,13 +113,16 @@ export function listConversations(ctx: UserDb): AiConversationSummary[] {
 }
 
 /**
- * Load a single tenant-owned conversation and all its messages in chronological order.
+ * Load a single tenant-owned conversation, its messages, and its provider session state.
  */
 export function getConversation(ctx: UserDb, conversationId: number): AiConversation | null {
-	const conversation = ctx.db
+	const row = ctx.db
 		.select({
 			id: aiConversations.id,
 			title: aiConversations.title,
+			providerSessionId: aiConversations.providerSessionId,
+			providerSessionModel: aiConversations.providerSessionModel,
+			pendingToolCallsJson: aiConversations.pendingToolCallsJson,
 			createdAt: aiConversations.createdAt,
 			updatedAt: aiConversations.updatedAt
 		})
@@ -106,20 +130,28 @@ export function getConversation(ctx: UserDb, conversationId: number): AiConversa
 		.where(and(eq(aiConversations.id, conversationId), eq(aiConversations.userId, ctx.userId)))
 		.get();
 
-	if (!conversation) {
+	if (!row) {
 		return null;
 	}
 
-	const rows = ctx.db
+	const messages = ctx.db
 		.select(MESSAGE_SELECT_COLUMNS)
 		.from(aiMessages)
-		.where(eq(aiMessages.conversationId, conversation.id))
+		.where(eq(aiMessages.conversationId, row.id))
 		.orderBy(asc(aiMessages.id))
 		.all();
 
 	return {
-		conversation,
-		messages: rows.map(toAiChatMessage)
+		conversation: {
+			id: row.id,
+			title: row.title,
+			createdAt: row.createdAt,
+			updatedAt: row.updatedAt
+		},
+		messages: messages.map(toAiChatMessage),
+		sessionId: row.providerSessionId,
+		sessionModel: row.providerSessionModel,
+		pendingToolCalls: parsePendingToolCalls(row.pendingToolCallsJson)
 	};
 }
 
@@ -148,6 +180,9 @@ export function persistChatExchange(
 		userAttachments?: readonly AiMessageAttachment[];
 		assistantProposal?: AiMessageProposal | null;
 		fallbackTitle?: string;
+		providerSessionId?: string | null;
+		providerSessionModel?: string | null;
+		pendingToolCalls?: ReadonlyArray<{ id: string; name: string }>;
 	}
 ): {
 	conversation: AiConversationSummary;
@@ -162,6 +197,8 @@ export function persistChatExchange(
 			: null;
 	const proposalJson = params.assistantProposal ? JSON.stringify(params.assistantProposal) : null;
 	const proposalStatus: AiProposalStatus | null = params.assistantProposal ? 'PENDING' : null;
+	const providerSessionId = params.providerSessionId ?? null;
+	const providerSessionModel = providerSessionId ? (params.providerSessionModel ?? null) : null;
 
 	return ctx.db.transaction((tx) => {
 		let conversation: AiConversationSummary;
@@ -172,6 +209,8 @@ export function persistChatExchange(
 				.values({
 					userId: ctx.userId,
 					title: deriveConversationTitle(titleSource),
+					providerSessionId,
+					providerSessionModel,
 					createdAt: now,
 					updatedAt: now
 				})
@@ -207,7 +246,12 @@ export function persistChatExchange(
 
 			conversation = tx
 				.update(aiConversations)
-				.set({ title: nextTitle, updatedAt: now })
+				.set({
+					title: nextTitle,
+					providerSessionId,
+					providerSessionModel,
+					updatedAt: now
+				})
 				.where(eq(aiConversations.id, existing.id))
 				.returning({
 					id: aiConversations.id,
@@ -242,6 +286,18 @@ export function persistChatExchange(
 			})
 			.returning(MESSAGE_SELECT_COLUMNS)
 			.get();
+
+		const pendingEntries: AiPendingToolCall[] = (params.pendingToolCalls ?? []).map((call) => ({
+			id: call.id,
+			name: call.name,
+			messageId: assistantRow.id
+		}));
+		tx.update(aiConversations)
+			.set({
+				pendingToolCallsJson: pendingEntries.length > 0 ? JSON.stringify(pendingEntries) : null
+			})
+			.where(eq(aiConversations.id, conversation.id))
+			.run();
 
 		return {
 			conversation,
@@ -323,6 +379,14 @@ function toAiChatMessage(row: RawMessageRow): AiChatMessage {
 		proposalResult: parseOptionalJson(row.proposalResultJson) as AiMessageProposalResult | null,
 		createdAt: row.createdAt
 	};
+}
+
+/**
+ * Parse persisted pending tool calls safely via Zod, returning an empty list if malformed.
+ */
+function parsePendingToolCalls(raw: string | null): AiPendingToolCall[] {
+	const parsed = pendingToolCallsSchema.safeParse(parseOptionalJson(raw));
+	return parsed.success ? parsed.data : [];
 }
 
 /**

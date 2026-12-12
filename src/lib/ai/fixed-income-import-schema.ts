@@ -79,23 +79,25 @@ const extractedFixedIncomeRowSchema = z.object({
 		.number()
 		.positive()
 		.nullable()
-		.describe('Quantidade de papéis/unidades se explicitamente informada na tabela, ou null.')
+		.describe('Quantidade de papéis/unidades se explicitamente informada na tabela, ou null.'),
+	brokerName: z
+		.string()
+		.nullable()
+		.describe(
+			'Nome da corretora/instituição custodiante desta posição (do cabeçalho do extrato ou da coluna de corretora em extratos da B3), ou null se ausente.'
+		),
+	statementDate: z.iso
+		.date()
+		.nullable()
+		.describe(
+			'Data de referência/cotação desta posição (ex.: data do extrato ou data da última marcação) em YYYY-MM-DD, ou null se ausente.'
+		)
 });
 
 /**
  * Root Zod schema for an extracted broker fixed-income positions statement.
  */
 export const fixedIncomeStatementExtractionSchema = z.object({
-	statementDate: z.iso
-		.date()
-		.nullable()
-		.describe(
-			'Data de referência do extrato ("Posição em DD/MM/YYYY") convertida para YYYY-MM-DD, ou null se não constar.'
-		),
-	brokerName: z
-		.string()
-		.nullable()
-		.describe('Nome da corretora/instituição emissora do extrato, ou null se não identificável.'),
 	skippedNonRfCount: z
 		.number()
 		.int()
@@ -105,7 +107,7 @@ export const fixedIncomeStatementExtractionSchema = z.object({
 		),
 	positions: z
 		.array(extractedFixedIncomeRowSchema)
-		.describe('Lista de todas as posições de Renda Fixa encontradas na tabela do extrato.')
+		.describe('Lista de todas as posições de Renda Fixa encontradas nos documentos anexados.')
 });
 
 /**
@@ -149,6 +151,10 @@ export interface MatchedFixedIncomeRow {
 	netValue: number | null;
 	marketValue: number | null;
 	quantity: number | null;
+	statementDate: IsoDate;
+	statementDateEstimated: boolean;
+	detectedBrokerName: string | null;
+	suggestedBrokerId: number | null;
 	inferredTaxRegime: TaxRegime;
 	taxWarning: string | null;
 	suggestedAssetId: number | null;
@@ -161,10 +167,6 @@ export interface MatchedFixedIncomeRow {
  * Complete staged import proposal produced identically by both AI calling façades.
  */
 export interface FixedIncomeImportProposal {
-	statementDate: IsoDate;
-	statementDateEstimated: boolean;
-	detectedBrokerName: string | null;
-	suggestedBrokerId: number | null;
 	skippedNonRfCount: number;
 	rows: MatchedFixedIncomeRow[];
 }
@@ -221,13 +223,17 @@ export interface FixedIncomeImportSummary {
 	updated: number;
 	skipped: number;
 	warnings: string[];
-	valuationDate: IsoDate;
+	valuationDates: IsoDate[];
 }
 
 const confirmFixedIncomeRowSchema = z
 	.object({
 		included: z.boolean(),
 		targetAssetId: z.number().int().positive().nullable(),
+		statementDate: z.iso
+			.date({ error: 'Informe uma data base válida para a posição (DD/MM/AAAA).' })
+			.transform(toIsoDate),
+		brokerId: z.number().int().positive().nullable(),
 		name: z.string().trim().min(1, 'Informe o nome do ativo.'),
 		rfType: z.enum(RF_TYPES, { error: 'Tipo de Renda Fixa inválido.' }),
 		ticker: z.string().trim().nullable(),
@@ -267,10 +273,6 @@ const confirmFixedIncomeRowSchema = z
  */
 export const confirmFixedIncomeImportSchema = z
 	.object({
-		statementDate: z.iso
-			.date({ error: 'Informe uma data base válida para o extrato (DD/MM/AAAA).' })
-			.transform(toIsoDate),
-		brokerId: z.number().int().positive().nullable(),
 		rows: z.array(confirmFixedIncomeRowSchema).min(1, 'Nenhuma linha para importar.')
 	})
 	.superRefine((payload, ctx) => {

@@ -6,10 +6,8 @@ import {
 } from './fixed-income-import-schema';
 
 describe('fixedIncomeStatementExtractionSchema', () => {
-	it('parses a complete Brazilian broker fixed-income extraction payload', () => {
+	it('parses a multi-broker Brazilian fixed-income extraction payload with per-row broker and date', () => {
 		const parsed = fixedIncomeStatementExtractionSchema.parse({
-			statementDate: '2026-12-09',
-			brokerName: 'BTG Pactual',
 			skippedNonRfCount: 3,
 			positions: [
 				{
@@ -26,20 +24,21 @@ describe('fixedIncomeStatementExtractionSchema', () => {
 					irAmount: 330.68,
 					netValue: 16559.44,
 					marketValue: 16720.0,
-					quantity: null
+					quantity: null,
+					brokerName: 'BTG Pactual',
+					statementDate: '2026-12-09'
 				}
 			]
 		});
 
-		expect(parsed.statementDate).toBe('2026-12-09');
 		expect(parsed.positions).toHaveLength(1);
+		expect(parsed.positions[0].brokerName).toBe('BTG Pactual');
+		expect(parsed.positions[0].statementDate).toBe('2026-12-09');
 		expect(parsed.positions[0].marketValue).toBe(16720);
 	});
 
 	it('rejects invalid dates, unsupported indexers, or non-positive invested amounts', () => {
 		const bad = fixedIncomeStatementExtractionSchema.safeParse({
-			statementDate: '09/12/2026',
-			brokerName: null,
 			skippedNonRfCount: 0,
 			positions: [
 				{
@@ -56,7 +55,9 @@ describe('fixedIncomeStatementExtractionSchema', () => {
 					irAmount: null,
 					netValue: null,
 					marketValue: null,
-					quantity: null
+					quantity: null,
+					brokerName: null,
+					statementDate: '09/12/2026'
 				}
 			]
 		});
@@ -64,12 +65,12 @@ describe('fixedIncomeStatementExtractionSchema', () => {
 		expect(bad.success).toBe(false);
 	});
 
-	it('exports a valid JSON Schema object usable by AI structured output and tool declarations', () => {
+	it('exports a valid JSON Schema object with per-row brokerName and statementDate', () => {
 		expect(FIXED_INCOME_IMPORT_JSON_SCHEMA.type).toBe('object');
 		const props = FIXED_INCOME_IMPORT_JSON_SCHEMA.properties as Record<string, unknown>;
-		expect(Object.keys(props)).toEqual(
-			expect.arrayContaining(['statementDate', 'brokerName', 'skippedNonRfCount', 'positions'])
-		);
+		expect(Object.keys(props)).toEqual(expect.arrayContaining(['skippedNonRfCount', 'positions']));
+		expect(props).not.toHaveProperty('statementDate');
+		expect(props).not.toHaveProperty('brokerName');
 		const positionsSchema = props.positions as {
 			type: string;
 			items: { properties: Record<string, { description?: string }> };
@@ -77,12 +78,12 @@ describe('fixedIncomeStatementExtractionSchema', () => {
 		expect(positionsSchema.type).toBe('array');
 		expect(positionsSchema.items.properties.marketValue.description).toContain('Valor de mercado');
 		expect(positionsSchema.items.properties.ticker.description).toContain('Código');
+		expect(positionsSchema.items.properties.brokerName.description).toContain('B3');
+		expect(positionsSchema.items.properties.statementDate.description).toContain('YYYY-MM-DD');
 	});
 
-	it('accepts nullable ratePercent when a statement omits the contracted rate', () => {
+	it('accepts nullable ratePercent, brokerName, and statementDate when omitted by a statement', () => {
 		const parsed = fixedIncomeStatementExtractionSchema.parse({
-			statementDate: '2026-12-09',
-			brokerName: 'Inter',
 			skippedNonRfCount: 0,
 			positions: [
 				{
@@ -99,12 +100,16 @@ describe('fixedIncomeStatementExtractionSchema', () => {
 					irAmount: 0,
 					netValue: 1180.12,
 					marketValue: 1180.12,
-					quantity: null
+					quantity: null,
+					brokerName: null,
+					statementDate: null
 				}
 			]
 		});
 
 		expect(parsed.positions[0].ratePercent).toBeNull();
+		expect(parsed.positions[0].brokerName).toBeNull();
+		expect(parsed.positions[0].statementDate).toBeNull();
 	});
 });
 
@@ -112,6 +117,8 @@ describe('confirmFixedIncomeImportSchema', () => {
 	const baseRow = {
 		included: true,
 		targetAssetId: null as number | null,
+		statementDate: '2026-12-09',
+		brokerId: null as number | null,
 		name: 'CDB Banco X',
 		rfType: 'CDB' as const,
 		ticker: null,
@@ -127,31 +134,38 @@ describe('confirmFixedIncomeImportSchema', () => {
 
 	it('requires non-null ratePercent for included new assets, but allows null for existing assets', () => {
 		const missingOnNew = confirmFixedIncomeImportSchema.safeParse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [{ ...baseRow, targetAssetId: null, ratePercent: null }]
 		});
 		expect(missingOnNew.success).toBe(false);
 
 		const missingOnExisting = confirmFixedIncomeImportSchema.safeParse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [{ ...baseRow, targetAssetId: 42, ratePercent: null }]
 		});
 		expect(missingOnExisting.success).toBe(true);
 
 		const missingOnExcludedNew = confirmFixedIncomeImportSchema.safeParse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [{ ...baseRow, included: false, targetAssetId: null, ratePercent: null }]
 		});
 		expect(missingOnExcludedNew.success).toBe(true);
 	});
 
+	it('accepts distinct per-row statementDates and brokerIds and rejects invalid row dates', () => {
+		const multiRow = confirmFixedIncomeImportSchema.safeParse({
+			rows: [
+				{ ...baseRow, statementDate: '2026-12-09', brokerId: 1 },
+				{ ...baseRow, statementDate: '2026-12-10', brokerId: 2 }
+			]
+		});
+		expect(multiRow.success).toBe(true);
+
+		const badRowDate = confirmFixedIncomeImportSchema.safeParse({
+			rows: [{ ...baseRow, statementDate: '2026-02-31' }]
+		});
+		expect(badRowDate.success).toBe(false);
+	});
+
 	it('rejects duplicate targetAssetId among included rows while allowing it on excluded rows', () => {
 		const duplicateIncluded = confirmFixedIncomeImportSchema.safeParse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [
 				{ ...baseRow, targetAssetId: 10 },
 				{ ...baseRow, targetAssetId: 10 }
@@ -160,8 +174,6 @@ describe('confirmFixedIncomeImportSchema', () => {
 		expect(duplicateIncluded.success).toBe(false);
 
 		const duplicateWithExcluded = confirmFixedIncomeImportSchema.safeParse({
-			statementDate: '2026-12-09',
-			brokerId: null,
 			rows: [
 				{ ...baseRow, included: true, targetAssetId: 10 },
 				{ ...baseRow, included: false, targetAssetId: 10 }

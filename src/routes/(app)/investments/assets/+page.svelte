@@ -1,7 +1,10 @@
 <script lang="ts">
+	import { Upload } from '@lucide/svelte';
+	import { refreshAll } from '$app/navigation';
 	import Money from '#lib/components/format/Money.svelte';
 	import Percent from '#lib/components/format/Percent.svelte';
 	import AssetFilterBar from '#lib/components/portfolio/AssetFilterBar.svelte';
+	import AssetImportModal from '#lib/components/portfolio/AssetImportModal.svelte';
 	import AssetTypeBadges from '#lib/components/portfolio/AssetTypeBadges.svelte';
 	import FixedIncomeAssetForm from '#lib/components/portfolio/FixedIncomeAssetForm.svelte';
 	import NonRfAssetForm from '#lib/components/portfolio/NonRfAssetForm.svelte';
@@ -50,6 +53,7 @@
 	let selectedCreateClass = $state<AssetClass>('RENDA_FIXA');
 	let filter = $state<AssetFilter>(EMPTY_ASSET_FILTER);
 	let hiddenColumns = $derived(data.hiddenColumns);
+	let importModalOpen = $state(false);
 
 	const createDrawer = createDisclosure({
 		lockedOpen: () => data.assets.length === 0,
@@ -112,12 +116,24 @@
 			Cadastre títulos de Renda Fixa, FIIs, ETFs, Fundos e Ações e acompanhe cada posição.
 		</p>
 	</div>
-	<CollapsibleToggle
-		size="lg"
-		disclosure={createDrawer}
-		closedLabel="+ Novo ativo"
-		openLabel="Fechar formulário"
-	/>
+	<div class="head-controls">
+		<button
+			type="button"
+			class="btn btn--outlined btn--lg"
+			onclick={() => {
+				importModalOpen = true;
+			}}
+		>
+			<Upload size={16} />
+			Importar
+		</button>
+		<CollapsibleToggle
+			size="lg"
+			disclosure={createDrawer}
+			closedLabel="+ Novo ativo"
+			openLabel="Fechar formulário"
+		/>
+	</div>
 </section>
 
 <div class="stack">
@@ -360,6 +376,17 @@
 		</section>
 	{/if}
 </div>
+
+<AssetImportModal
+	open={importModalOpen}
+	aiStatus={data.aiStatus}
+	onClose={() => {
+		importModalOpen = false;
+	}}
+	onImported={async () => {
+		await refreshAll();
+	}}
+/>
 
 <style lang="scss">
 	@use 'tokens' as *;

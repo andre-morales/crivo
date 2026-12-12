@@ -46,16 +46,16 @@ export function matchExtractedFixedIncomePositions(
 	brokers: readonly BrokerMatchOption[],
 	todayIso: IsoDate
 ): FixedIncomeImportProposal {
-	const statementDate = extraction.statementDate ? toIsoDate(extraction.statementDate) : todayIso;
-	const statementDateEstimated = extraction.statementDate === null;
-	const suggestedBrokerId = matchBrokerId(extraction.brokerName, brokers);
-
 	const assignedByRow = assignBestMatches(extraction.positions, existingAssets);
 
 	const rows: MatchedFixedIncomeRow[] = extraction.positions.map((row, index) => {
 		const match = assignedByRow.get(index) ?? null;
 		const inferredTaxRegime = defaultTaxRegimeForRfType(row.rfType);
 		const taxWarning = checkTaxRegimeConsistency(row, inferredTaxRegime);
+		const detectedBrokerName = cleanOptionalText(row.brokerName);
+		const suggestedBrokerId = matchBrokerId(detectedBrokerName, brokers);
+		const statementDate = row.statementDate ? toIsoDate(row.statementDate) : todayIso;
+		const statementDateEstimated = row.statementDate === null;
 
 		return {
 			name: row.name.trim(),
@@ -72,6 +72,10 @@ export function matchExtractedFixedIncomePositions(
 			netValue: row.netValue,
 			marketValue: row.marketValue,
 			quantity: row.quantity,
+			statementDate,
+			statementDateEstimated,
+			detectedBrokerName,
+			suggestedBrokerId,
 			inferredTaxRegime,
 			taxWarning,
 			suggestedAssetId: match ? match.assetId : null,
@@ -82,10 +86,6 @@ export function matchExtractedFixedIncomePositions(
 	});
 
 	return {
-		statementDate,
-		statementDateEstimated,
-		detectedBrokerName: cleanOptionalText(extraction.brokerName),
-		suggestedBrokerId,
 		skippedNonRfCount: extraction.skippedNonRfCount,
 		rows
 	};

@@ -8,6 +8,11 @@
  */
 export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 
+/**
+ * Maximum number of document attachments accepted in a single AI request.
+ */
+export const MAX_DOCUMENT_COUNT = 5;
+
 const EXTENSION_TO_MIME: Readonly<Record<string, string>> = {
 	'.pdf': 'application/pdf',
 	'.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -47,6 +52,39 @@ const SUPPORTED_MIME_TYPES = new Set<string>(Object.values(EXTENSION_TO_MIME));
  * HTML `accept` attribute value listing all supported document extensions.
  */
 export const SUPPORTED_DOCUMENT_ACCEPT = Object.keys(EXTENSION_TO_MIME).join(',');
+
+interface ClientDocumentFileLike {
+	name: string;
+	type: string;
+	size: number;
+}
+
+/**
+ * Validate a batch of newly selected browser files against count, MIME/extension, non-empty,
+ * and 20 MB per-file limits, returning a pt-BR error message or `null` when valid.
+ */
+export function validateStagedDocuments(
+	existingCount: number,
+	incoming: readonly ClientDocumentFileLike[]
+): string | null {
+	if (existingCount + incoming.length > MAX_DOCUMENT_COUNT) {
+		return `Máximo de ${MAX_DOCUMENT_COUNT} documentos por envio.`;
+	}
+
+	for (const file of incoming) {
+		if (!resolveDocumentMimeType(file.name, file.type)) {
+			return `Formato de documento não suportado: ${file.name}.`;
+		}
+		if (file.size === 0) {
+			return `O documento enviado está vazio: ${file.name}.`;
+		}
+		if (file.size > MAX_DOCUMENT_BYTES) {
+			return `O documento excede o limite de 20 MB: ${file.name}.`;
+		}
+	}
+
+	return null;
+}
 
 /**
  * Resolve a canonical supported MIME type from a browser-declared MIME type and/or filename
